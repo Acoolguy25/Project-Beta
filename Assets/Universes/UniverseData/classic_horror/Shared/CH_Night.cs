@@ -53,6 +53,8 @@ namespace Universes.UniverseData.classic_horror {
             public int Singer = -1;
             public bool Done;
             public int Progress;
+            /// <summary>Mistakes made here tonight. Kept with the station like <see cref="Progress"/>, so stepping back and reopening does not wipe the noise growth.</summary>
+            public int Mistakes;
         }
 
         /// <summary>Where the night's items and slots are, chosen by the runner from the map's anchors.</summary>

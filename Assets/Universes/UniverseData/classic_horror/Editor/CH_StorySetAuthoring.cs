@@ -44,6 +44,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// Cover is kept this far from the jetty's boarding point, where the arrival and prologue cutscenes are filmed, so a
         /// cabinet never stands in a shot. The locker beside the engine (which is on the ferry) is allowed closer.
         /// </summary>
+        /// <summary>The Act II graves shot looks at the graves' centre from this far back; cover keeps this clear of the middle of that view.</summary>
+        const float GraveShotCentreBack = 6f, GraveShotClearance = 12f;
         const float CutsceneStageClearance = 11f, EngineCoverStageClearance = 3f, EngineCoverMaximumDistance = 30f;
         static readonly (Vector3 position, float yaw)[] ChapelWardrobes = { (new(641.2f, 17.5f, 509.6f), 90f), (new(655.8f, 17.5f, 509.6f), -90f) };
         // Bedrooms where Lily's music box can turn up, off the routes the acts send you along.
@@ -472,13 +474,13 @@ namespace Universes.UniverseData.classic_horror.Editor {
         // ---- The minigame stations ------------------------------------------------------------------------------------------
 
         /// <summary>
-        /// The ferry's engine (an outboard on the stern, which is where its parts are fitted) and the chains and padlocks that
+        /// The ferry's engine (the pack boat's own outboard, plus a starter cord, on the stern where its parts are fitted) and the chains and padlocks that
         /// hold the bell to the altar. The hymn stations are the graves themselves.
         /// </summary>
         static void BuildStations(Transform set, CH_Map map, Harbour harbour) {
             Transform group = Group(set, "Minigames");
             map.engineStation = Mark(group, "Engine station", map.boatSlots[0].position, harbour.outward);
-            CH_Authoring.BuildEngineProp(harbour.ferry, harbour.stern.position, harbour.outward);
+            CH_Authoring.BuildEngineStarter(harbour.ferry);
             Vector3 nave = map.altar.forward;
             map.bellLockStation = Mark(group, "Bell lock station", map.altar.position, nave);
             GameObject chains = CH_Authoring.BuildBellChains(group, map.altar.position, nave);
@@ -512,7 +514,12 @@ namespace Universes.UniverseData.classic_horror.Editor {
             // Cover beside each minigame: the engine at the jetty, the hymns in the graveyard, the locks in the chapel.
                         PlaceCover(group, furniture, map.arrival.position, OuthousePrefab, "outhouse", 1, map.boardingPoint.position, CutsceneStageClearance);
             PlaceCover(group, furniture, map.engineStation.position, OuthousePrefab, "outhouse", 1, map.boardingPoint.position, EngineCoverStageClearance, EngineCoverMaximumDistance);
-            foreach (Transform grave in map.graves) PlaceCover(group, furniture, grave.position, OuthousePrefab, "outhouse", 1);
+            // Not in the middle of the Act II graves shot (the camera glides in towards the graves' centre from the south side).
+            Vector3 graveCentre = Vector3.zero, graveFront = Vector3.zero;
+            foreach (Transform grave in map.graves) { graveCentre += grave.position / map.graves.Length; graveFront += grave.forward; }
+            graveFront.y = 0f;
+            Vector3 graveShot = graveCentre - (graveFront.sqrMagnitude > 1e-4f ? graveFront.normalized : Vector3.forward) * GraveShotCentreBack;
+            foreach (Transform grave in map.graves) PlaceCover(group, furniture, grave.position, OuthousePrefab, "outhouse", 1, graveShot, GraveShotClearance);
             PlaceCover(group, furniture, map.bellLockStation.position, CupboardPrefab, "choir cupboard", 1);
             Physics.SyncTransforms();
             var spots = new List<CH_HidingSpot>();
@@ -699,7 +706,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
                             actorMark: M("Taking", "3b priest from", onEdge), actorTarget: M("Taking", "3b priest to", riseTo), actorPose: ActorPose.Sink, shake: 0.5f, cue: "splash",
                             maraMark: M("Taking", "3b mara from", onEdge + heldBeside, -side), maraTarget: M("Taking", "3b mara to", riseTo + heldBeside), maraPose: ActorPose.Sink),
                         Take(M("Taking", "4 from", chapel - Vector3.forward * 20f + up * 3f), M("Taking", "4 to", chapel - Vector3.forward * 12f + up * 2.5f), M("Taking", "4 look", chapel + up * 4f), 6f, 50f, cue: "bell", fill: 0.5f),
-                        Take(M("Taking", "5 from", graves - graveFacing * 9f + up * 3f), M("Taking", "5 to", graves - graveFacing * 5f + up * 2f), M("Taking", "5 look", graves + up * 0.6f), 8f, 50f, fill: 1f)
+                        Take(M("Taking", "5 from", graves - graveFacing * 9f + up * 3f), M("Taking", "5 to", graves - graveFacing * 5f + up * 2f), M("Taking", "5 look", graves + up * 0.6f), 8f, 50f, fill: 2.2f)
                     }
                 },
                 new CH_CutsceneSet.Scene {

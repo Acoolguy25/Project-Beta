@@ -238,7 +238,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             heatRoot.SetActive(message.kind == CH_PuzzleKind.BellLock);
             readout.text = "";
             for (int i = 0; i < tileKeys.Length; i++) tileKeys[i].text = CH_Story.HymnKeys[i];
-            status.text = message.kind switch { CH_PuzzleKind.Engine => "Wait for the needle...", CH_PuzzleKind.Hymn => "Listen...", _ => "Turn the dial" };
+            status.text = message.kind switch { CH_PuzzleKind.Engine => "Wait for the needle...", CH_PuzzleKind.Hymn => "Listen...", _ => DialIdle };
             SetPips(message.progress, message.total);
             warmth = 0f;
             dialAngle = UnityEngine.Random.Range(0f, 360f);
@@ -385,6 +385,8 @@ namespace Universes.UniverseData.classic_horror.Client {
             Play(CH_Tones.Note(litTile), 1f);
         }
 
+        const string DialIdle = "Turn the dial", DialReady = "It has stopped: set it (E)";
+
         void UpdateLock() {
             float turn = Mathf.Clamp(turnRight.ReadValue<float>() - turnLeft.ReadValue<float>() + externalTurn, -1f, 1f) * dialSpeed * Time.unscaledDeltaTime;
             dialAngle = Mathf.Repeat(dialAngle + turn, 360f);
@@ -401,6 +403,9 @@ namespace Universes.UniverseData.classic_horror.Client {
             heatImage.color = heat;
             dialNeedleImage.color = Time.unscaledTime < flashUntil ? flashColour : heat;
             readout.text = ReadsHot ? "HOT: set it (E)" : warmth > warmAt ? "warm" : warmth > coolAt ? "cool" : "cold";
+            // The status line follows the readout, but only over its own two idle lines (a result such as "One lock open." stays until the next turn).
+            if (ReadsHot && status.text == DialIdle) status.text = DialReady;
+            else if (!ReadsHot && status.text == DialReady) status.text = DialIdle;
             humSource.volume = warmth * warmth * humLoudness * volume;
             humSource.pitch = Mathf.Lerp(humPitch.x, humPitch.y, warmth);
         }
