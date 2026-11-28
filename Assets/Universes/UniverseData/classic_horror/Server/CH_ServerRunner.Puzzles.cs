@@ -73,8 +73,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             if (request.action == CH_PuzzleAction.Open) { TryOpenStation(connection, character, night.GetStation(request.stationId)); return; }
             if (!openStations.TryGetValue(connection, out OpenStation open) || open.station.Id != request.stationId) return;
             if (request.action == CH_PuzzleAction.Close) { CloseStation(connection, CH_PuzzleEvent.Closed, ""); return; }
-            // Only a repeat of the same action is rate-limited, so setting a lock right after a probe is never dropped.
-            if (request.action == open.lastAction && Time.unscaledTime - open.lastInput < puzzleTuning.inputGap) return;
+            if (!puzzleTuning.TakesInput(request.action, open.lastAction, Time.unscaledTime - open.lastInput)) return;
             open.lastInput = Time.unscaledTime;
             open.lastAction = request.action;
             CH_PuzzleStep step = request.action switch {
@@ -86,7 +85,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             };
             if (step.total == 0) return;
             if (step.evt == CH_PuzzleEvent.Mistake) {
-                // The card says whether he heard it, so "He heard that." is never shown when he did not.
+                // The card says whether he heard it, so "Heard!" is never shown when he did not.
                 bool heard = OnPuzzleMistake(open);
                 Send(open, step, heard ? CH_Story.MistakeHeard : CH_Story.MistakeUnheard);
                 return;
@@ -99,10 +98,10 @@ namespace Universes.UniverseData.classic_horror.Server {
             string refusal = null;
             if (openStations.ContainsKey(connection)) return;
             if (station == null || !night.IsAvailable(station)) refusal = "Not now.";
-            else if (hidden.ContainsKey(character)) refusal = "Leave your hiding place first.";
+            else if (hidden.ContainsKey(character)) refusal = "Leave first.";
             else if (!CanReach(character, CH_Night.StationReachPoint(station.Kind, station.Position), puzzleTuning.reach)) refusal = "Move closer.";
-            else if (station.Kind != CH_PuzzleKind.BellLock && night.CarriedBy(CarrierKey(connection)) is { } held && held.Kind == CH_ItemKind.Bell) refusal = "The bell is ringing.";
-            else foreach (OpenStation other in openStations.Values) if (other.station == station) { refusal = "Someone is already at it."; break; }
+            else if (station.Kind != CH_PuzzleKind.BellLock && night.CarriedBy(CarrierKey(connection)) is { } held && held.Kind == CH_ItemKind.Bell) refusal = "The bell rings.";
+            else foreach (OpenStation other in openStations.Values) if (other.station == station) { refusal = "Taken."; break; }
             if (refusal != null) {
                 InstanceFinder.ServerManager.Broadcast(connection, new CH_PuzzleBroadcast { seed = night.Seed, stationId = station?.Id ?? -1, evt = CH_PuzzleEvent.Closed, message = refusal });
                 return;
@@ -215,7 +214,7 @@ namespace Universes.UniverseData.classic_horror.Server {
                 if (character == null || character.IsDead || !connection.IsActive) { CloseStation(connection, CH_PuzzleEvent.Closed, ""); continue; }
                 if (!night.IsAvailable(open.station)) { CloseStation(connection, CH_PuzzleEvent.Closed, ""); continue; }
                 if (monster != null && monster.IsChasing && monster.Quarry == character) {
-                    CloseStation(connection, CH_PuzzleEvent.Interrupted, "He is coming!");
+                    CloseStation(connection, CH_PuzzleEvent.Interrupted, "Run!");
                     continue;
                 }
                 Vector3 reach = CH_Night.StationReachPoint(open.station.Kind, open.station.Position);

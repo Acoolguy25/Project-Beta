@@ -107,7 +107,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             if (entries.Length == 0) return;
             page = Mathf.Clamp(page, 0, entries.Length - 1);
             body.text = Format(entries[page]);
-            pageLabel.text = $"Page {page + 1} of {entries.Length}";
+            pageLabel.text = $"{page + 1} / {entries.Length}";
             previous.interactable = page > 0;
             next.interactable = page + 1 < entries.Length;
         }

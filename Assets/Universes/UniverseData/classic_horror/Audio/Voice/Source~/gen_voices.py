@@ -46,7 +46,7 @@ def read_lines():
     for raw in (HERE / "lines.tsv").read_text(encoding="utf-8").splitlines():
         if not raw.strip() or raw.startswith("#"):
             continue
-        line_id, speaker, profile, text = raw.split("\t")
+        line_id, speaker, profile, text = raw.split("\t")[:4]  # a fifth column, the short caption, is subtitle-only
         lines.append((line_id, speaker, profile, text))
     return lines
 

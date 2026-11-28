@@ -73,7 +73,8 @@ namespace Universes.UniverseData.classic_horror {
         public int Progress => station.Progress;
         public int Total { get; }
         public bool Solved => station.Done;
-        public int Mistakes { get; private set; }
+        /// <summary>Mistakes made at this station tonight (kept on the station, so a reopen does not reset them).</summary>
+        public int Mistakes => station.Mistakes;
         /// <summary>The hymn's notes (empty for the other minigames).</summary>
         public int[] Sequence => sequence;
 
@@ -211,7 +212,7 @@ namespace Universes.UniverseData.classic_horror {
         }
 
         CH_PuzzleStep Miss() {
-            Mistakes++;
+            station.Mistakes++;
             // The engine's miss costs the last hit (the cord frays); a wrong note or lock has already been dealt with above.
             if (Kind == CH_PuzzleKind.Engine) station.Progress = Mathf.Max(0, station.Progress - 1);
             return Describe(CH_PuzzleEvent.Mistake, true);

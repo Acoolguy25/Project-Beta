@@ -81,6 +81,12 @@ namespace Universes.UniverseData.classic_horror {
 
         static float Pick(Vector3 values, int index) => index <= 0 ? values.x : index == 1 ? values.y : values.z;
 
+        /// <summary>
+        /// Whether an input arriving <paramref name="sinceLast"/> seconds after the previous one is taken. Only a repeat of the
+        /// same action is rate-limited, so setting a lock right after a probe is never dropped.
+        /// </summary>
+        public bool TakesInput(CH_PuzzleAction action, CH_PuzzleAction lastAction, float sinceLast) => action != lastAction || sinceLast >= inputGap;
+
         /// <summary>How far he hears someone moving at <paramref name="speed"/> during a Hush, given the walk and sprint thresholds.</summary>
         public float HushHearing(float speed, float walkSpeedThreshold, float sprintSpeedThreshold) =>
             speed > sprintSpeedThreshold ? hushSprintHearing : speed > walkSpeedThreshold ? hushWalkHearing : hushStillHearing;

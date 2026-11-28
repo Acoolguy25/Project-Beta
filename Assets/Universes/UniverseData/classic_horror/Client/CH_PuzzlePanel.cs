@@ -146,7 +146,8 @@ namespace Universes.UniverseData.classic_horror.Client {
                 Play(CH_Tones.Cord(), 1f);
                 send(CH_PuzzleAction.Strike, stationId, 0f);
             } else if (current.kind == CH_PuzzleKind.BellLock) {
-                send(CH_PuzzleAction.Set, stationId, dialAngle);
+                // Set where the readout was judged: the last probed angle, which can trail the dial by a fraction of a degree.
+                send(CH_PuzzleAction.Set, stationId, lastProbedAngle > -999f ? lastProbedAngle : dialAngle);
             }
         }
 
@@ -180,20 +181,20 @@ namespace Universes.UniverseData.classic_horror.Client {
                     Sync(message);
                     Flash(good, 0.25f);
                     SetPips(message.progress, message.total);
-                    if (message.kind == CH_PuzzleKind.Engine) { Play(CH_Tones.Click(), 0.8f); status.text = "Caught. Again."; }
-                    else if (message.kind == CH_PuzzleKind.BellLock) { Play(CH_Tones.Chain(), 0.7f); status.text = "One lock open."; dialAngle = UnityEngine.Random.Range(0f, 360f); lastProbedAngle = -1000f; }
-                    else status.text = "Yes. Go on.";
+                    if (message.kind == CH_PuzzleKind.Engine) { Play(CH_Tones.Click(), 0.8f); status.text = "Again"; }
+                    else if (message.kind == CH_PuzzleKind.BellLock) { Play(CH_Tones.Chain(), 0.7f); status.text = "Open"; dialAngle = UnityEngine.Random.Range(0f, 360f); lastProbedAngle = -1000f; }
+                    else status.text = "";
                     break;
                 case CH_PuzzleEvent.Mistake:
                     Sync(message);
                     Flash(bad, 0.5f);
                     SetPips(message.progress, message.total);
                     bool heard = message.message != CH_Story.MistakeUnheard;
-                    string tail = heard ? " He heard that." : " Nothing stirred.";
+                    string tail = heard ? "  ·  HEARD" : "";
                     status.text = message.kind switch {
-                        CH_PuzzleKind.Engine => "Flooded!" + tail,
-                        CH_PuzzleKind.Hymn => "Wrong note." + tail,
-                        _ => "The chain clanked." + tail
+                        CH_PuzzleKind.Engine => "Flooded" + tail,
+                        CH_PuzzleKind.Hymn => "Wrong" + tail,
+                        _ => "Clank" + tail
                     };
                     if (message.kind == CH_PuzzleKind.Hymn) replayAt = Time.unscaledTime + replayAfterMistake;
                     else Play(CH_Tones.Chain(), 1f);
@@ -204,14 +205,14 @@ namespace Universes.UniverseData.classic_horror.Client {
                 case CH_PuzzleEvent.Solved:
                     SetPips(message.total, message.total);
                     Flash(good, resultSeconds);
-                    status.text = message.kind switch { CH_PuzzleKind.Engine => "She's running.", CH_PuzzleKind.Hymn => "They are free.", _ => "The bell is loose." };
+                    status.text = message.kind switch { CH_PuzzleKind.Engine => "Running", CH_PuzzleKind.Hymn => "Free", _ => "Loose" };
                     if (message.kind == CH_PuzzleKind.Engine) Play(CH_Tones.Ignition(), 1f);
                     else Play(CH_Tones.Chain(), 1f);
                     End(resultSeconds);
                     break;
                 case CH_PuzzleEvent.Interrupted:
                     Flash(bad, 0.6f);
-                    status.text = string.IsNullOrEmpty(message.message) ? "He is coming!" : message.message;
+                    status.text = string.IsNullOrEmpty(message.message) ? "Run!" : message.message;
                     End(0.9f);
                     break;
                 default:
@@ -238,7 +239,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             heatRoot.SetActive(message.kind == CH_PuzzleKind.BellLock);
             readout.text = "";
             for (int i = 0; i < tileKeys.Length; i++) tileKeys[i].text = CH_Story.HymnKeys[i];
-            status.text = message.kind switch { CH_PuzzleKind.Engine => "Wait for the needle...", CH_PuzzleKind.Hymn => "Listen...", _ => "Turn the dial" };
+            status.text = message.kind switch { CH_PuzzleKind.Engine => "", CH_PuzzleKind.Hymn => "Listen", _ => "" };
             SetPips(message.progress, message.total);
             warmth = 0f;
             dialAngle = UnityEngine.Random.Range(0f, 360f);
@@ -340,7 +341,7 @@ namespace Universes.UniverseData.classic_horror.Client {
                 if (playPos >= playing.Length) {
                     playPos = -1;
                     litTile = -1;
-                    status.text = $"Your turn: {string.Join(" ", CH_Story.HymnKeys)}";
+                    status.text = "Your turn";
                 } else {
                     LightTile(playing[playPos], noteSeconds * 0.8f);
                     playPos++;
@@ -376,7 +377,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             playPos = playing.Length > 0 ? 0 : -1;
             playNextAt = Time.unscaledTime + delay;
             litTile = -1;
-            if (playPos >= 0) status.text = "Listen...";
+            if (playPos >= 0) status.text = "Listen";
         }
 
         void LightTile(int note, float seconds) {
@@ -400,7 +401,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             Color heat = Color.Lerp(coldDial, hotDial, warmth);
             heatImage.color = heat;
             dialNeedleImage.color = Time.unscaledTime < flashUntil ? flashColour : heat;
-            readout.text = ReadsHot ? "HOT: set it (E)" : warmth > warmAt ? "warm" : warmth > coolAt ? "cool" : "cold";
+            readout.text = ReadsHot ? "HOT" : warmth > warmAt ? "warm" : warmth > coolAt ? "cool" : "cold";
             humSource.volume = warmth * warmth * humLoudness * volume;
             humSource.pitch = Mathf.Lerp(humPitch.x, humPitch.y, warmth);
         }

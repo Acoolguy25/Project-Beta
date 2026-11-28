@@ -25,10 +25,14 @@ namespace Universes.UniverseData.classic_horror.Client {
         [Tooltip("Fraction of a Lunge shot the spring itself takes.")]
         [SerializeField, Range(0.05f, 1f)] float lungeLength = 0.4f;
 
+        [Tooltip("Where the elbow points when a hand reaches for something (in the puppet's own frame): down and out.")]
+        [SerializeField] Vector3 elbowPole = new(0.6f, -1f, -0.4f);
+
         static readonly int SpeedId = Animator.StringToHash("Speed");
         static readonly int MotionSpeedId = Animator.StringToHash("MotionSpeed");
         static readonly int GroundedId = Animator.StringToHash("Grounded");
         Renderer[] renderers;
+        Transform handTarget;
 
         public bool Visible { get; private set; }
 
@@ -38,6 +42,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         }
 
         public void Hide() {
+            handTarget = null;
             if (renderers == null) renderers = GetComponentsInChildren<Renderer>(true);
             foreach (Renderer part in renderers) part.enabled = false;
             if (faceLight != null) faceLight.enabled = false;
@@ -66,15 +71,42 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         public void OnLand(AnimationEvent animationEvent) { }
 
+        // After the animator: the right arm reaches for the hand target (a two-bone reach, elbow down and out).
+        void LateUpdate() {
+            if (!Visible || handTarget == null || animator == null || !animator.isHuman) return;
+            Reach(animator.GetBoneTransform(HumanBodyBones.RightUpperArm), animator.GetBoneTransform(HumanBodyBones.RightLowerArm),
+                animator.GetBoneTransform(HumanBodyBones.RightHand), handTarget.position, transform.TransformDirection(elbowPole));
+        }
+
+        /// <summary>Bends <paramref name="upper"/> and <paramref name="lower"/> so <paramref name="hand"/> ends on <paramref name="goal"/>, or as near as the arm reaches.</summary>
+        static void Reach(Transform upper, Transform lower, Transform hand, Vector3 goal, Vector3 pole) {
+            if (upper == null || lower == null || hand == null) return;
+            float a = Vector3.Distance(upper.position, lower.position), b = Vector3.Distance(lower.position, hand.position);
+            Vector3 toGoal = goal - upper.position;
+            float distance = Mathf.Clamp(toGoal.magnitude, Mathf.Abs(a - b) + 1e-3f, a + b - 1e-3f);
+            Vector3 direction = toGoal.normalized;
+            Vector3 bendAxis = Vector3.Cross(direction, pole);
+            if (bendAxis.sqrMagnitude < 1e-6f) bendAxis = Vector3.Cross(direction, Vector3.up);
+            float shoulder = Mathf.Acos(Mathf.Clamp((a * a + distance * distance - b * b) / (2f * a * distance), -1f, 1f)) * Mathf.Rad2Deg;
+            Vector3 elbow = upper.position + Quaternion.AngleAxis(-shoulder, bendAxis.normalized) * direction * a;
+            upper.rotation = Quaternion.FromToRotation(lower.position - upper.position, elbow - upper.position) * upper.rotation;
+            lower.rotation = Quaternion.FromToRotation(hand.position - lower.position, upper.position + direction * distance - lower.position) * lower.rotation;
+        }
+
         /// <summary>Poses it on <paramref name="mark"/> (moving toward <paramref name="target"/>) <paramref name="progress"/> (0 to 1) through a shot.</summary>
         public void Animate(Transform mark, Transform target, CH_CutsceneSet.ActorPose pose, float progress) {
             if (mark == null || pose == CH_CutsceneSet.ActorPose.Hidden) { if (Visible) Hide(); return; }
             Vector3 start = mark.position;
             Vector3 end = target != null ? target.position : start;
             Vector3 facing = target != null && (end - start).sqrMagnitude > 0.01f ? end - start : mark.forward;
+            handTarget = null;
             switch (pose) {
                 case CH_CutsceneSet.ActorPose.Stand:
                     Place(start, mark.forward);
+                    break;
+                case CH_CutsceneSet.ActorPose.Helm:
+                    Place(start, mark.forward);
+                    handTarget = target;
                     break;
                 case CH_CutsceneSet.ActorPose.Walk:
                     Place(Vector3.Lerp(start, end, progress), facing, walkAnimationSpeed);

@@ -41,7 +41,7 @@ namespace Universes.UniverseData.classic_horror {
 
         /// <summary>
         /// A place where an investigator stops to work a minigame (<see cref="CH_PuzzleRun"/>): the ferry's engine, the
-        /// bell's locks, and a hymn at each singer's grave. <see cref="Progress"/> is kept here, so stepping away or being
+        /// bell's locks, and a hymn at each singer's grave. <see cref="Progress"/> and <see cref="Mistakes"/> are kept here, so stepping away or being
         /// chased off loses nothing.
         /// </summary>
         public sealed class Station {
@@ -53,7 +53,15 @@ namespace Universes.UniverseData.classic_horror {
             public int Singer = -1;
             public bool Done;
             public int Progress;
+            /// <summary>Mistakes made here tonight, by anyone. Kept with the station so stepping back and reopening it does not quieten the next one.</summary>
+            public int Mistakes;
         }
+
+        /// <summary>
+        /// Lives each investigator starts a night with: <paramref name="perPlayer"/> in a crew, at least
+        /// <paramref name="solo"/> alone, since a lone player has nobody to pass the bell to or draw Crane off them.
+        /// </summary>
+        public static int StartingLives(int players, int perPlayer, int solo) => players <= 1 ? Mathf.Max(perPlayer, solo) : perPlayer;
 
         /// <summary>Where the night's items and slots are, chosen by the runner from the map's anchors.</summary>
         public struct Layout {

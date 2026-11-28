@@ -216,6 +216,31 @@ namespace Universes.UniverseData.classic_horror.Editor {
             EditorUtility.SetDirty(map);
         }
 
+        /// <summary>
+        /// A lantern post standing at <paramref name="ground"/> with its arm along <paramref name="arm"/>, and a dim warm
+        /// light in its glass. Used by the story set to light the singers' graves for the Act II shot and for searchers.
+        /// </summary>
+        internal static Light PlaceLanternPost(Transform parent, string name, Vector3 ground, Vector3 arm, float brightness) {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(SearchLanternPath);
+            if (prefab == null) throw new System.InvalidOperationException("Rebuild the map lighting first: the search lantern prefab is missing.");
+            var post = ((GameObject)PrefabUtility.InstantiatePrefab(prefab, parent)).transform;
+            post.name = name;
+            post.SetPositionAndRotation(ground, Quaternion.LookRotation(arm));
+            Vector3 glass = ground + Vector3.up * 2.4f;
+            foreach (var renderer in post.GetComponentsInChildren<Renderer>())
+                if (renderer.name.EndsWith("_lantern")) glass = renderer.bounds.center;
+            var lamp = new GameObject("Light").AddComponent<Light>();
+            lamp.transform.SetParent(post, false);
+            lamp.transform.position = glass;
+            lamp.type = LightType.Point;
+            lamp.color = new Color(1f, 0.72f, 0.42f);
+            lamp.range = LanternRange * 0.7f;
+            lamp.intensity = AuthoredLampIntensity() * brightness;
+            lamp.shadows = LightShadows.None;
+            lamp.renderMode = LightRenderMode.ForcePixel;
+            return lamp;
+        }
+
         /// <summary>The first spot around the search point, LanternOffset away, with open ground and room for the post.</summary>
         static Vector3 LanternGround(Transform spot, Transform post) {
             Vector3[] directions = { spot.right, -spot.right, -spot.forward, spot.forward, (spot.right - spot.forward).normalized, (-spot.right - spot.forward).normalized };
@@ -720,7 +745,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             // The crack's own shadow falls off towards its edges.
             Panel("Crack shadow left", view, new Vector2(CrackLeft, SlatBottom), new Vector2(CrackLeft + 0.014f, SlatTop), new Color(0f, 0f, 0f, 0.55f));
             Panel("Crack shadow right", view, new Vector2(CrackRight - 0.014f, SlatBottom), new Vector2(CrackRight, SlatTop), new Color(0f, 0f, 0f, 0.55f));
-            client.hidingLabel = UIKit.Text(view, "Hint", "Hiding  ·  press E to leave", UIText.Strong, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
+            client.hidingLabel = UIKit.Text(view, "Hint", CH_Story.Key("E") + "Leave", UIText.Strong, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
             var hint = client.hidingLabel.rectTransform;
             // Above the shared hotbar, which keeps the bottom of the screen.
             hint.anchorMin = new Vector2(0f, 0.2f); hint.anchorMax = new Vector2(1f, 0.26f); hint.offsetMin = hint.offsetMax = Vector2.zero;
@@ -729,11 +754,11 @@ namespace Universes.UniverseData.classic_horror.Editor {
 
         /// <summary>The boarding countdown: big, centred above the prompt, impossible to miss.</summary>
         static void BuildBoarding(RectTransform canvas, CH_ClientController client) {
-            RectTransform card = HudKit.Card(canvas, "Boarding", new Vector2(0.5f, 0.5f), new Vector2(0f, 170f), new Vector2(560f, 76f));
+            RectTransform card = HudKit.Card(canvas, "Boarding", new Vector2(0.5f, 0.5f), new Vector2(0f, 170f), new Vector2(200f, 76f));
             HudKit.AccentStripe(card, new Color(0.86f, 0.24f, 0.2f), 4f);
             UIKit.Row(card.gameObject, 12f, new RectOffset(22, 26, 10, 10), TextAnchor.MiddleCenter);
             HudKit.Icon(card, "directions_run", 34f, new Color(0.86f, 0.24f, 0.2f));
-            client.boardingLabel = UIKit.Text(card, "Countdown", "GET TO THE BOAT  ·  25", UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            client.boardingLabel = UIKit.Text(card, "Countdown", "25", UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             client.boardingPopup = card.GetComponent<RyanAssets.UI.GameHud.HudPopup>();
         }
 
@@ -988,7 +1013,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             client.chapterLabel = UIKit.Text(text, "Chapter", CH_Story.Title, UIText.Caption, UIColorRole.TextMuted);
             client.chapterLabel.color = Amber;
             Object.DestroyImmediate(client.chapterLabel.GetComponent<UIThemeColor>());
-            client.objectiveLabel = UIKit.Text(text, "Objective", "Crossing the reservoir...", UIText.Strong);
+            client.objectiveLabel = UIKit.Text(text, "Objective", string.Empty, UIText.Strong);
             client.objectiveLabel.fontSize = 18f;
             client.objectiveLabel.textWrappingMode = TextWrappingModes.Normal;
             client.detailLabel = UIKit.Text(text, "Detail", string.Empty, UIText.Small, UIColorRole.TextSecondary);
@@ -999,7 +1024,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             client.progressChip = HudKit.Chip(chips, "Progress", "compass", "0 / 3", Amber, 28f, UIText.Small);
             client.timerChip = HudKit.Chip(chips, "Time", "hourglass", "00:00", Amber, 28f, UIText.Small);
             // What you carry sits just above the hotbar, where your hands are, not in the crowded objective row.
-            client.carryChip = HudKit.Chip(canvas, "Carrying", "pan_tool", "Nothing", Amber, 34f, UIText.Strong);
+            client.carryChip = HudKit.Chip(canvas, "Carrying", "pan_tool", "Fuel", Amber, 34f, UIText.Strong);
             var carry = (RectTransform)client.carryChip.transform;
             carry.anchorMin = carry.anchorMax = new Vector2(0.5f, 0f);
             carry.pivot = new Vector2(0.5f, 0f);
@@ -1008,9 +1033,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
             RectTransform journal = UIKit.Node(chips, "JournalHint");
             UIKit.Row(journal.gameObject, 6f, new RectOffset(6, 0, 0, 0), TextAnchor.MiddleLeft);
             HudKit.KeyCap(journal, "F");
-            UIKit.Text(journal, "Label", "Journal", UIText.Small, UIColorRole.TextSecondary);
             client.journal.hint = journal;
-            RyanAssets.UI.GameHud.HudChip badge = HudKit.Chip(chips, "NewEntry", "notebook", "New entry", Amber, 28f, UIText.Small);
+            RyanAssets.UI.GameHud.HudChip badge = HudKit.Chip(chips, "NewEntry", "notebook", "New", Amber, 28f, UIText.Small);
             client.journal.newEntryBadge = HudKit.Popup(badge, false);
         }
 
@@ -1068,8 +1092,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
             RectTransform titles = UIKit.Node(header, "Titles");
             UIKit.Size(titles, -1f, -1f, 1f);
             UIKit.Column(titles.gameObject, 0f, null, TextAnchor.MiddleLeft);
-            UIKit.Text(titles, "Title", "What was said tonight", UIText.Title);
-            journal.pageLabel = UIKit.Text(titles, "Page", "Page 1 / 1", UIText.Small, UIColorRole.TextMuted);
+            UIKit.Text(titles, "Title", "Journal", UIText.Title);
+            journal.pageLabel = UIKit.Text(titles, "Page", "1 / 1", UIText.Small, UIColorRole.TextMuted);
             journal.close = UIKit.IconButton(header, "Close", "close", 40f, UIColorRole.SurfaceInset, 20f, out _, out _);
             UIKit.Divider(card);
 
@@ -1083,14 +1107,12 @@ namespace Universes.UniverseData.classic_horror.Editor {
 
             RectTransform footer = UIKit.Node(card, "Footer");
             UIKit.Row(footer.gameObject, 10f, null, TextAnchor.MiddleLeft);
+            // Hollowmere does not pause while the journal is open: the warning icon says so without a sentence.
             UnityEngine.UI.Image warn = HudKit.Icon(footer, "warning", 20f, Amber);
-            var note = UIKit.Text(footer, "Warning", "Hollowmere does not wait while you read.", UIText.Small, UIColorRole.TextSecondary);
-            UIKit.Size(note, -1f, -1f, 1f);
-            journal.previous = UIKit.TextButton(footer, "Previous", "Previous", "arrow_back", UIColorRole.SurfaceInset, UIColorRole.TextPrimary, 42f);
-            UIKit.Size(journal.previous, 150f, 42f);
-            journal.next = UIKit.TextButton(footer, "Next", "Next", "arrow_forward", UIColorRole.Accent, UIColorRole.OnAccent, 42f);
-            UIKit.Size(journal.next, 150f, 42f);
             warn.raycastTarget = false;
+            UIKit.Size(UIKit.Node(footer, "Spacer"), -1f, -1f, 1f);
+            journal.previous = UIKit.IconButton(footer, "Previous", "arrow_back", 42f, UIColorRole.SurfaceInset, 21f, out _, out _);
+            journal.next = UIKit.IconButton(footer, "Next", "arrow_forward", 42f, UIColorRole.Accent, 21f, out _, out _);
             card.gameObject.SetActive(false);
             // The journal opens and closes by script, not through HudPopup.
             Object.DestroyImmediate(card.GetComponent<RyanAssets.UI.GameHud.HudPopup>());
@@ -1106,7 +1128,6 @@ namespace Universes.UniverseData.classic_horror.Editor {
             UIKit.Column(card.gameObject, 10f, new RectOffset(48, 48, 32, 30), TextAnchor.UpperCenter);
             UIKit.FitContent(card.gameObject, false, true);
             HudKit.Emblem(card, "Emblem", "laurels_trophy", 92f, Amber, out client.endingDisc, out client.endingIcon);
-            UIKit.Text(card, "Kicker", "The night is over", UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.Center);
             client.endingTitle = UIKit.Text(card, "Title", "YOU ESCAPED", UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             Object.DestroyImmediate(client.endingTitle.GetComponent<UIThemeColor>());
             client.endingLabel = UIKit.Text(card, "Epilogue", string.Empty, UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
@@ -1120,8 +1141,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
             client.endingSummary.lineSpacing = 6f;
             RectTransform chips = UIKit.Node(card, "Chips");
             UIKit.Row(chips.gameObject, 10f, new RectOffset(0, 0, 10, 0), TextAnchor.MiddleCenter);
-            client.endingNextCase = HudKit.Chip(chips, "NextNight", "hourglass_bottom", "Next night in 20s", Amber, 32f, UIText.Small);
-            client.endingSolved = HudKit.Chip(chips, "Escapes", "star_medal", "Escapes tonight: 0", Amber, 32f, UIText.Small);
+            client.endingNextCase = HudKit.Chip(chips, "NextNight", "hourglass_bottom", "20s", Amber, 32f, UIText.Small);
+            client.endingSolved = HudKit.Chip(chips, "Escapes", "star_medal", "0", Amber, 32f, UIText.Small);
             client.endingPopup = card.GetComponent<RyanAssets.UI.GameHud.HudPopup>();
         }
     }

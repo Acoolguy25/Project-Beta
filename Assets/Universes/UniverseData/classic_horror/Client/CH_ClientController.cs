@@ -138,7 +138,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             if (hidingOverlay != null) hidingOverlay.alpha = 0f;
             radio.Clear();
             chapterLabel.text = CH_Story.Title;
-            objectiveLabel.text = "Crossing the reservoir...";
+            objectiveLabel.text = "";
             if (detailLabel != null) detailLabel.text = string.Empty;
             if (map != null) {
                 voice.Bind(map.voices);
@@ -371,6 +371,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             if (detailLabel != null && next.detail != shownDetail) {
                 shownDetail = next.detail;
                 detailLabel.text = next.detail;
+                detailLabel.gameObject.SetActive(!string.IsNullOrEmpty(next.detail));
             }
             if (next.progress != shownProgress || next.progressTotal != shownTotal) {
                 shownProgress = next.progress;
@@ -400,19 +401,22 @@ namespace Universes.UniverseData.classic_horror.Client {
             _ => 1
         };
 
-        // Short enough to share the objective panel's chip row with the timer and the journal.
-        string CarryText(CH_ItemKind kind) => kind switch {
-            CH_ItemKind.Fuel => "Fuel · heavy · R drop",
-            CH_ItemKind.Bell => "Bell · he hears it · R drop",
-            CH_ItemKind.MusicBox => "Music box · R drop",
-            _ => CH_Story.ItemName(kind) + " · R drop"
+        // One or two words: the chip sits in the objective card's row next to the timer (R drops it, as the hotbar shows).
+        static string CarryText(CH_ItemKind kind) => kind switch {
+            CH_ItemKind.Fuel => "Fuel",
+            CH_ItemKind.Toolbox => "Toolbox",
+            CH_ItemKind.Lantern => "Lantern",
+            CH_ItemKind.Photograph => "Photo",
+            CH_ItemKind.Candle => "Candle",
+            CH_ItemKind.MusicBox => "Music box",
+            _ => CH_Story.ItemName(kind)
         };
 
         void UpdateBoarding(CH_StateBroadcast next) {
             if (boardingPopup == null) return;
             bool boarding = next.phase == CH_Phase.Boarding;
             boardingPopup.SetVisible(boarding);
-            if (boarding) boardingLabel.text = $"GET TO THE BOAT  ·  {next.countdown}";
+            if (boarding) boardingLabel.text = next.countdown.ToString();
         }
 
         void UpdateHiddenCharacters(CH_StateBroadcast next) {
@@ -470,7 +474,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             float target = LocalHidden ? 1f : 0f;
             cutscenes.HideGameplayHud = LocalHidden;
             hidingOverlay.alpha = Mathf.MoveTowards(hidingOverlay.alpha, target, Time.unscaledDeltaTime / hidingFadeSeconds);
-            if (hidingLabel != null && LocalHidden) hidingLabel.text = fearLoop.Fear > 0.4f ? "Don't move. Don't breathe." : "Hiding  ·  press E to leave";
+            if (hidingLabel != null && LocalHidden) hidingLabel.text = fearLoop.Fear > 0.4f ? "Shh..." : CH_Story.Key("E") + "Leave";
         }
 
         /// <summary>The ending card: its title, the epilogue, the night in numbers and when the next night starts.</summary>
@@ -480,8 +484,8 @@ namespace Universes.UniverseData.classic_horror.Client {
             // The spectate bar shares the bottom of the screen with the card; while the night is over the card wins.
             ClientSpectate.SetBarHidden(over);
             if (!over) { endingShown = false; return; }
-            endingNextCase.Text = $"Next night in {next.nextNightSeconds}s";
-            endingSolved.Text = $"Escapes tonight: {next.escapes}";
+            endingNextCase.Text = $"{next.nextNightSeconds}s";
+            endingSolved.Text = next.escapes.ToString();
             if (endingShown) return;
             endingShown = true;
             string text = CH_Story.Endings[Mathf.Clamp(next.ending, 0, CH_Story.Endings.Length - 1)];
@@ -501,8 +505,8 @@ namespace Universes.UniverseData.classic_horror.Client {
             if (next.stations != null) foreach (CH_StationView station in next.stations) if (station.kind == CH_PuzzleKind.Hymn && station.done) freed++;
             foreach (CH_ItemView item in next.items) if (item.kind is CH_ItemKind.Hymnal or CH_ItemKind.Photograph or CH_ItemKind.Candle) total++;
             bool musicBox = System.Array.Exists(next.slots, slot => slot.kind == CH_SlotKind.LilyMarker && slot.filled);
-            string secret = musicBox ? "Lily's music box returned" : "Somewhere in Hollowmere, a music box is still waiting...";
-            string tonight = $"Singers freed {freed}/{total}   ·   Lives lost {next.livesLost}   ·   {FormatTime(next.nightSeconds)}\n{secret}";
+            string secret = musicBox ? "  ·  Music box home" : "";
+            string tonight = $"Freed {freed}/{total}   ·   Lives lost {next.livesLost}   ·   {FormatTime(next.nightSeconds)}{secret}";
             return hasProgress ? tonight + "\n" + Record(progress) : tonight;
         }
 
@@ -513,7 +517,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             int singers = 0;
             for (int i = 0; i < CH_Story.SingerCount; i++) if ((record.singersMet & (1 << i)) != 0) singers++;
             string best = record.bestSeconds > 0 ? FormatTime(record.bestSeconds) : "--:--";
-            return $"Endings {endings}/{RealEndings.Length}   ·   Singers met {singers}/{CH_Story.SingerCount}   ·   Best escape {best}   ·   Minigames {record.puzzlesSolved}   ·   Nights {record.nightsPlayed}";
+            return $"Endings {endings}/{RealEndings.Length}   ·   Best {best}   ·   Nights {record.nightsPlayed}";
         }
 
         static readonly byte[] RealEndings = { CH_Story.EndingTrue, CH_Story.EndingEscaped, CH_Story.EndingDrowned };
@@ -605,23 +609,21 @@ namespace Universes.UniverseData.classic_horror.Client {
         string PromptFor(FocusKind kind, int index, CH_ItemKind? carried) {
             switch (kind) {
                 case FocusKind.Item:
-                    CH_ItemView item = state.items[index];
-                    string name = item.singer >= 0 ? item.title : CH_Story.ItemInSentence(item.kind);
-                    return carried.HasValue ? $"Swap for {name}" : $"Take {name}";
+                    return (carried.HasValue ? "Swap for " : "Take ") + CarryText(state.items[index].kind).ToLowerInvariant();
                 case FocusKind.Slot:
                     return SlotPrompt(state.slots[index], carried ?? CH_ItemKind.Fuel);
                 case FocusKind.Station:
                     return CH_Story.StationPrompt(state.stations[index].kind, state.stations[index].singer);
                 default:
-                    return $"Hide in the {map.hidingSpots[index].label}";
+                    return "Hide";
             }
         }
 
         static string SlotPrompt(CH_SlotView slot, CH_ItemKind carried) => slot.kind switch {
-            CH_SlotKind.Grave => $"Lay it on {slot.title}",
-            CH_SlotKind.LilyMarker => "Leave the music box for Lily",
-            CH_SlotKind.BoatBell => "Throw the bell into the boat",
-            _ => $"Fit {CH_Story.ItemInSentence(carried)} to the boat"
+            CH_SlotKind.Grave => "Lay it here",
+            CH_SlotKind.LilyMarker => "Leave it",
+            CH_SlotKind.BoatBell => "Load the bell",
+            _ => "Fit"
         };
 
         void SetFocusedGlow(CH_ItemGlow glow) {
@@ -671,7 +673,7 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         string[] TranscriptEntries() {
             var lines = voice.Transcript;
-            if (lines.Count == 0) return new[] { $"{CH_Story.Title.ToUpperInvariant()} / Everything said tonight is written down here." };
+            if (lines.Count == 0) return new[] { $"{CH_Story.Title.ToUpperInvariant()} / Nothing yet." };
             var entries = new string[lines.Count];
             for (int i = 0; i < lines.Count; i++) entries[i] = lines[i];
             return entries;

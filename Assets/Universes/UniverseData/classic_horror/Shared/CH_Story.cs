@@ -37,31 +37,34 @@ namespace Universes.UniverseData.classic_horror {
         /// <summary>Ending card text: title, then the epilogue.</summary>
         public static readonly string[] Endings = {
             "",
-            "SHE CAME HOME\nYou carried Mara back across the black water, and Lily's song went with you. When the sun came up over the reservoir the chapel bell was silent for the first time in sixty years.",
-            "YOU ESCAPED\nThe boat cut through the fog with Mara shaking at the tiller. Behind you the bell started ringing again. Somewhere in Hollowmere a little girl is still waiting on the jetty steps.",
-            "THE CHOIR SINGS ON\nNobody left Hollowmere. On still nights fishermen on the reservoir hear new voices in the chapel, singing slightly out of tune."
+            "SHE CAME HOME\nLily's song went with you.",
+            "YOU ESCAPED\nBehind you, the bell rings again.",
+            "THE CHOIR SINGS ON\nNobody left Hollowmere."
         };
 
         /// <summary>The minigames' names as the prompt and the panel title them.</summary>
         public static string StationTitle(CH_PuzzleKind kind, int singer) => kind switch {
-            CH_PuzzleKind.Engine => "The ferry's engine",
-            CH_PuzzleKind.Hymn => singer >= 0 ? $"{SingerName(singer)}'s hymn" : "The drowned choir's hymn",
-            _ => "The bell's locks"
+            CH_PuzzleKind.Engine => "Engine",
+            CH_PuzzleKind.Hymn => singer >= 0 ? SingerName(singer) : "Hymn",
+            _ => "Bell locks"
         };
 
-        /// <summary>What the prompt says at a station ("Sing Agnes Pell's hymn").</summary>
+        /// <summary>What the prompt says at a station: a verb, two words at most.</summary>
         public static string StationPrompt(CH_PuzzleKind kind, int singer) => kind switch {
-            CH_PuzzleKind.Engine => "Turn the engine over",
-            CH_PuzzleKind.Hymn => $"Sing {SingerName(singer)}'s hymn",
-            _ => "Pick the bell's locks"
+            CH_PuzzleKind.Engine => "Start engine",
+            CH_PuzzleKind.Hymn => "Sing",
+            _ => "Pick locks"
         };
 
-        /// <summary>The panel's one-line instruction for each minigame.</summary>
+        /// <summary>The panel's controls line: key caps only (the gauge, tiles and dial say the rest).</summary>
         public static string StationHint(CH_PuzzleKind kind) => kind switch {
-            CH_PuzzleKind.Engine => "Pull the cord (E) as the needle crosses the green. A miss roars across the water.",
-            CH_PuzzleKind.Hymn => "Listen to the hymn, then sing it back: keys G H J K. A wrong note wails.",
-            _ => "Turn the dial (A / D) until it runs hot, then set the lock (E). A wrong lock clanks the chain."
+            CH_PuzzleKind.Engine => $"{Key("E")} pull on green",
+            CH_PuzzleKind.Hymn => $"{Key(HymnKeys[0])}{Key(HymnKeys[1])}{Key(HymnKeys[2])}{Key(HymnKeys[3])} sing it back",
+            _ => $"{Key("A")}{Key("D")} turn    {Key("E")} set when hot"
         };
+
+        /// <summary>A key cap in rich text (a bracketed, bold letter), so hints read as keys, not sentences.</summary>
+        public static string Key(string key) => $"<b><mark=#FFFFFF33 padding=6,6,2,2> {key} </mark></b> ";
 
         /// <summary>Carried by a mistake's message: whether Crane was in earshot of it.</summary>
         public const string MistakeHeard = "heard", MistakeUnheard = "quiet";
@@ -105,12 +108,9 @@ namespace Universes.UniverseData.classic_horror {
 
         public static string ActName(CH_Phase phase) => phase switch {
             CH_Phase.Prologue or CH_Phase.Arrival => "Prologue",
-            CH_Phase.Stranded => "Act I  ·  Stranded",
-            CH_Phase.Taking => "Act I  ·  Stranded",
-            CH_Phase.Choir => "Act II  ·  The choir",
-            CH_Phase.ChapelOpens => "Act II  ·  The choir",
-            CH_Phase.Sermon => "Act III  ·  The last sermon",
-            CH_Phase.Boarding => "Act III  ·  The last sermon",
+            CH_Phase.Stranded or CH_Phase.Taking => "Act I",
+            CH_Phase.Choir or CH_Phase.ChapelOpens => "Act II",
+            CH_Phase.Sermon or CH_Phase.Boarding => "Act III",
             CH_Phase.Departure => "Epilogue",
             CH_Phase.Complete => "Night over",
             CH_Phase.Failed => "Night over",

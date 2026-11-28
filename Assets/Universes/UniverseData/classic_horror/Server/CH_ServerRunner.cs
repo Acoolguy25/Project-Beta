@@ -28,6 +28,8 @@ namespace Universes.UniverseData.classic_horror.Server {
         [Header("Night")]
         [Tooltip("Spawns each investigator gets per night, counting the first. Losing the last one leaves them watching.")]
         [SerializeField, Min(1)] int livesPerPlayer = 3;
+        [Tooltip("Lives for someone playing alone: nobody can take the bell off them or draw Crane away (CH_Night.StartingLives).")]
+        [SerializeField, Min(1)] int soloLives = 5;
         [Tooltip("Seconds everyone still ashore has to reach the boat once the bell is aboard.")]
         [SerializeField, Min(5)] int boardingSeconds = 40;
         [SerializeField, Min(3)] int nextNightDelay = 20;
@@ -199,13 +201,15 @@ namespace Universes.UniverseData.classic_horror.Server {
             player.jumpHeight.Value = hiding ? 0f : jumpHeight;
         }
 
+        int StartingLives => CH_Night.StartingLives(PlayerData.Players.Count, livesPerPlayer, soloLives);
+
         protected override void OnPlayerAdded(PlayerData player) {
             base.OnPlayerAdded(player);
             PreparePlayer(player);
             LoadProgress(player).Forget();
             string account = AccountKey(player.Owner);
             bool active = night != null && !night.IsOver;
-            player.lives.Value = account != null && active && accountLives.TryGetValue(account, out int left) ? left : livesPerPlayer;
+            player.lives.Value = account != null && active && accountLives.TryGetValue(account, out int left) ? left : StartingLives;
             if (account != null && active && eliminatedAccounts.Contains(account)) {
                 eliminated.Add(player.Owner);
                 player.LockCamera(GameCameraType.SpectateCamera);
@@ -277,7 +281,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             CacheTitles();
             CacheStationTitles();
             ResetNightState();
-            foreach (var player in PlayerData.Players.Values) { player.lives.Value = livesPerPlayer; PreparePlayer(player); }
+            foreach (var player in PlayerData.Players.Values) { player.lives.Value = StartingLives; PreparePlayer(player); }
             acceptingPlayers = true;
             caseStartSpawn = true;
             try { ServerPlayerCharacter.Instance.SpawnAllPlayerCharacters(); }
@@ -592,19 +596,19 @@ namespace Universes.UniverseData.classic_horror.Server {
                 || !LocalCharacter.Characters.TryGetValue(connection, out var character) || character == null || character.IsDead) return;
             if (requestTimes.TryGetValue(connection, out float previous) && Time.unscaledTime - previous < 0.25f) return;
             requestTimes[connection] = Time.unscaledTime;
-            if (request.seed != night.Seed) { Reject(connection, request.target, "A new night has begun."); return; }
+            if (request.seed != night.Seed) { Reject(connection, request.target, "New night."); return; }
 
             if (request.target == CH_Target.Hide) { ToggleHiding(connection, character, request.id); return; }
-            if (hidden.ContainsKey(character)) { Reject(connection, request.target, "Leave your hiding place first."); return; }
-            if (openStations.ContainsKey(connection)) { Reject(connection, request.target, "Finish what you are doing first."); return; }
+            if (hidden.ContainsKey(character)) { Reject(connection, request.target, "Leave first."); return; }
+            if (openStations.ContainsKey(connection)) { Reject(connection, request.target, "Busy."); return; }
             if (request.target == CH_Target.Drop) { PutDown(connection, character); return; }
             if (!TryGetInteractPoint(request.target, request.id, out Vector3 point)) { Reject(connection, request.target, "That's gone."); return; }
             if (!CanReach(character, point)) { Reject(connection, request.target, "Move closer."); return; }
 
             int key = CarrierKey(connection);
             if (request.target == CH_Target.Item) {
-                if (!night.CanTake(night.GetItem(request.id))) { Reject(connection, request.target, "The bell is chained to the altar. Pick its locks first."); return; }
-                if (!night.TryPickUp(key, request.id, out CH_Night.Item swapped, out bool firstTouch)) { Reject(connection, request.target, "You can't take that now."); return; }
+                if (!night.CanTake(night.GetItem(request.id))) { Reject(connection, request.target, "Locked."); return; }
+                if (!night.TryPickUp(key, request.id, out CH_Night.Item swapped, out bool firstTouch)) { Reject(connection, request.target, "Not now."); return; }
                 OnPickedUp(connection, character, night.GetItem(request.id), firstTouch);
                 if (swapped != null) Debug.Log($"[Drowned Choir] client {connection.ClientId} swapped {swapped.Kind} for {night.GetItem(request.id).Kind}");
             } else {
@@ -613,7 +617,7 @@ namespace Universes.UniverseData.classic_horror.Server {
                 if (held == null) { Reject(connection, request.target, Hint(slot)); return; }
                 if (!night.TryPlace(key, request.id, out CH_Night.Item placed)) {
                     Reject(connection, request.target, slot.Kind == CH_SlotKind.Grave && held.Singer >= 0
-                        ? $"This isn't {CH_Story.SingerName(held.Singer)}'s grave." : $"The {CH_Story.ItemName(held.Kind).ToLowerInvariant()} doesn't go here.");
+                        ? "Wrong grave." : "Not here.");
                     return;
                 }
                 OnPlaced(connection, placed, slot);
@@ -625,7 +629,7 @@ namespace Universes.UniverseData.classic_horror.Server {
 
         /// <summary>The investigator sets what they carry down at their feet (to run, or to leave it for someone else).</summary>
         void PutDown(NetworkConnection connection, LocalCharacter character) {
-            if (night.CarriedBy(CarrierKey(connection)) == null) { Reject(connection, CH_Target.Drop, "Your hands are empty."); return; }
+            if (night.CarriedBy(CarrierKey(connection)) == null) { Reject(connection, CH_Target.Drop, "Empty hands."); return; }
             DropCarried(connection, character.transform.position, character.transform.eulerAngles.y);
             if (PlayerData.TryGetPlayerData(connection, out var player)) ApplyMovement(player);
             Accept(connection, CH_Target.Drop);
@@ -633,9 +637,9 @@ namespace Universes.UniverseData.classic_horror.Server {
         }
 
         string Hint(CH_Night.Slot slot) => slot.Kind switch {
-            CH_SlotKind.Grave => $"Here lies {CH_Story.SingerName(slot.Singer)}.",
-            CH_SlotKind.LilyMarker => "Lily Crane, 1954 - 1962.",
-            _ => "Bring the missing part here."
+            CH_SlotKind.Grave => CH_Story.SingerName(slot.Singer),
+            CH_SlotKind.LilyMarker => "Lily, 1954-1962",
+            _ => "Needs a part"
         };
 
         bool CanReach(LocalCharacter character, Vector3 point) => CanReach(character, point, interactionReach);
@@ -788,11 +792,11 @@ namespace Universes.UniverseData.classic_horror.Server {
                 Accept(connection, CH_Target.Hide);
                 return;
             }
-            if (spotId < 0 || spotId >= map.hidingSpots.Length || map.hidingSpots[spotId] == null) { Reject(connection, CH_Target.Hide, "There's nowhere to hide here."); return; }
+            if (spotId < 0 || spotId >= map.hidingSpots.Length || map.hidingSpots[spotId] == null) { Reject(connection, CH_Target.Hide, "No room."); return; }
             CH_HidingSpot spot = map.hidingSpots[spotId];
-            if (OccupantOf(spot) != null) { Reject(connection, CH_Target.Hide, "Someone is already hiding in there."); return; }
+            if (OccupantOf(spot) != null) { Reject(connection, CH_Target.Hide, "Taken."); return; }
             if (!CanReach(character, spot.Handle)) { Reject(connection, CH_Target.Hide, "Move closer."); return; }
-            if (IsCarryingBell(character)) { Reject(connection, CH_Target.Hide, "The bell won't stop ringing. He would hear it."); return; }
+            if (IsCarryingBell(character)) { Reject(connection, CH_Target.Hide, "The bell rings."); return; }
             hidden[character] = (spot, Time.time);
             character.TeleportTo(spot.Inside);
             if (PlayerData.TryGetPlayerData(connection, out var player)) ApplyMovement(player);
@@ -1264,7 +1268,7 @@ namespace Universes.UniverseData.classic_horror.Server {
                 progress = progress, progressTotal = total,
                 countdown = night.Phase == CH_Phase.Boarding ? Mathf.Max(0, Mathf.CeilToInt(boardingEnds - Time.time)) : 0,
                 monsterId = monster != null ? monster.Entity.ObjectId : -1,
-                livesPerPlayer = livesPerPlayer, livesLost = livesLost, nightSeconds = NightSeconds,
+                livesPerPlayer = StartingLives, livesLost = livesLost, nightSeconds = NightSeconds,
                 ending = night.Ending, escapes = escapes, nextNightSeconds = nextNightCountdown
             };
         }
@@ -1281,39 +1285,34 @@ namespace Universes.UniverseData.classic_horror.Server {
             return -1;
         }
 
+        /// <summary>
+        /// The act card's objective: a few words, never a sentence. The progress chip, the compass and Mara's radio carry
+        /// the rest, so <paramref name="detail"/> stays empty (the field is kept for the wire format).
+        /// </summary>
         void Objective(out string objective, out string detail, out int progress, out int total) {
             progress = total = 0;
             detail = "";
             switch (night.Phase) {
                 case CH_Phase.Stranded:
                     bool fitted = night.PartsFixed == CH_Story.BoatParts.Length;
-                    objective = fitted ? "Start the engine" : "Repair the boat";
-                    detail = fitted ? "The parts are in. Turn the engine over at the boat: pull the cord as the needle crosses the green."
-                        : "Find fuel, a toolbox and a lantern. Bring them to the boat.";
+                    objective = fitted ? "Start the engine" : "Fix the boat";
                     progress = night.PartsFixed + (night.EngineStarted ? 1 : 0); total = CH_Story.BoatParts.Length + 1;
                     break;
                 case CH_Phase.Choir:
-                    objective = "Free the drowned choir";
-                    detail = night.RelicsLaid > night.SingersFreed ? "Sing the hymn back at the grave: listen, then play the notes (G H J K)."
-                        : "Lay each singer's belonging on their grave by the chapel, then sing their hymn.";
+                    objective = night.RelicsLaid > night.SingersFreed ? "Sing at the grave" : "Free the choir";
                     progress = night.SingersFreed; total = CH_Story.SingersPerNight;
                     break;
                 case CH_Phase.Sermon:
-                    bool carried = BellTaken();
-                    objective = carried ? "Carry the bell to the boat" : night.BellUnchained ? "Take Crane's bell from the chapel altar" : "Pick the bell's three locks";
-                    detail = carried ? "He hears it. R puts it down for a teammate."
-                        : night.BellUnchained ? "Mara is in the chapel. Take his bell and he will let her go."
-                        : "The bell is chained to the altar. Turn each dial until it runs hot, then set the lock. Every clank carries.";
+                    objective = BellTaken() ? "Bell to the boat" : night.BellUnchained ? "Take the bell" : "Pick the locks";
                     break;
                 case CH_Phase.Boarding:
-                    objective = "Board the ferry";
-                    detail = "Anyone left ashore stays with the choir.";
+                    objective = "Board the boat";
                     break;
                 case CH_Phase.Complete:
-                    objective = "You escaped Hollowmere";
+                    objective = "Escaped";
                     break;
                 case CH_Phase.Failed:
-                    objective = "The choir sings on";
+                    objective = "Lost";
                     break;
                 default:
                     objective = CH_Story.Title;

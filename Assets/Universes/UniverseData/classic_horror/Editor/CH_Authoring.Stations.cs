@@ -4,31 +4,34 @@ using UnityEngine;
 
 namespace Universes.UniverseData.classic_horror.Editor {
     /// <summary>
-    /// The set pieces of the minigames: the ferry's outboard and the chains and padlocks on the bell. The pack has no
-    /// outboard, chain or padlock, so they are modelled here from lathed and swept meshes (saved as mesh assets) and
-    /// lit like everything else; nothing is a Unity primitive and nothing glows.
+    /// The set pieces of the minigames: a starter cord on the pack boat's own outboard, and the chains and padlocks on the
+    /// bell. The pack has no chain or padlock, so they are modelled here from lathed and swept meshes (saved as mesh
+    /// assets) and lit like everything else; nothing is a Unity primitive and nothing glows.
     /// </summary>
     public static partial class CH_Authoring {
-        static readonly Color EngineMetal = new(0.13f, 0.14f, 0.15f), EngineCowl = new(0.3f, 0.1f, 0.07f), CordGrip = new(0.85f, 0.5f, 0.12f), EngineRubber = new(0.04f, 0.04f, 0.045f);
+        static readonly Color CordGrip = new(0.85f, 0.5f, 0.12f), EngineRubber = new(0.04f, 0.04f, 0.045f);
         static readonly Color ChainIron = new(0.17f, 0.17f, 0.18f), LockBrass = new(0.62f, 0.45f, 0.18f);
 
-        /// <summary>Sizes of the outboard, in metres, from the stern clamp up and down.</summary>
+        /// <summary>
+        /// The pack outboard on <c>lo_Prop_Boat_A</c>, measured from its mesh (metres, the mesh's own frame: +x aft, -z the
+        /// motor's side): where the starter cord leaves the cowling, and where on the tiller arm a hand at the helm holds it.
+        /// </summary>
         static class Outboard {
-            public const float CowlBottom = 0.38f, CowlTop = 0.98f, LegBottom = -0.62f, TorpedoLength = 0.34f, TorpedoRadius = 0.052f;
-            public const float BladeLength = 0.24f, BladeWidth = 0.05f, BladeTwist = 28f;
-            public const float CordLength = 0.34f, CordRadius = 0.01f, GripLength = 0.1f, GripRadius = 0.022f;
+            public static readonly Vector3 CordAnchor = new(0.05f, 2.22f, -0.75f), TillerGrip = new(-0.62f, 2.1f, -0.3f);
+            public const float CordLength = 0.3f, CordRadius = 0.009f, CordLean = -35f, UpperRun = 0.35f, LowerRun = 0.8f, GripLength = 0.11f, GripRadius = 0.02f;
         }
 
         /// <summary>Sizes of the chains and padlocks on the bell.</summary>
         static class BellLocks {
-            public const float BellRadius = 0.27f, Height = 0.34f, Standoff = 0.045f;
+            public const float BellRadius = 0.19f, Height = 0.33f, Standoff = 0.03f;
             public const int Links = 13;
             public const float LinkLength = 0.075f, LinkWidth = 0.046f, LinkTube = 0.0105f;
             public const float PadlockWidth = 0.06f, PadlockHeight = 0.11f, PadlockDepth = 0.026f, ShackleRadius = 0.032f, ShackleTube = 0.0085f;
+            /// <summary>How far the crown padlock lies over from upright (degrees), shackle up at the crown, body on the bell's front shoulder.</summary>
+            public const float CrownLockTilt = 55f;
+            /// <summary>How far each strap is turned from across the altar (degrees), so the two cross over the bell's crown.</summary>
+            public const float StrapTurn = 25f;
         }
-
-        /// <summary>How far past the stern mark, and how high, the outboard's clamp sits so its leg hangs over the transom into the water.</summary>
-        const float TransomOffset = 0.95f, TransomLift = 0.0f;
 
         static Material Metal(string name, Color colour, float metallic, float smoothness) {
             Material material = Material(name, colour);
@@ -98,69 +101,40 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>
-        /// The ferry's outboard engine, clamped to the stern: a cowling with a seam and a choke knob, a leg down into the
-        /// water, a torpedo gearbox with a three-bladed propeller, a tiller arm and a pull cord with a bright grip, so the
-        /// first minigame has something to be done to. It is a child of the ferry and sails with it.
+        /// The ferry's engine is the outboard the pack's boat already carries (<c>lo_Prop_Boat_A</c> models one on the
+        /// transom). All it lacks for the minigame is a starter cord, so this hangs one off the cowling's outboard face: a
+        /// slack cord and a bright T-grip, in the boat's own frame so it sails with her (and follows the hull's mirroring).
         /// </summary>
-        internal static GameObject BuildEngineProp(Transform ferry, Vector3 stern, Vector3 outward) {
-            var root = new GameObject("Outboard engine").transform;
-            root.SetParent(ferry, true);
-            root.position = stern + outward.normalized * TransomOffset + Vector3.up * TransomLift;
-            outward.y = 0f;
-            root.rotation = Quaternion.LookRotation(outward.sqrMagnitude > 1e-4f ? outward : Vector3.forward);
-            Material cowl = Metal("EngineCowl", EngineCowl, 0.15f, 0.32f), steel = Metal("EngineMetal", EngineMetal, 0.8f, 0.45f);
+        internal static GameObject BuildPullCord(Transform ferry) {
+            var root = new GameObject("Outboard pull cord").transform;
+            root.SetParent(ferry, false);
+            root.localPosition = Outboard.CordAnchor;
             Material rubber = Metal("EngineRubber", EngineRubber, 0f, 0.3f), grip = Metal("EngineCord", CordGrip, 0f, 0.4f);
-            Vector3 R(float y, float x, float z) => new(y, x, z);
-            const float Bottom = Outboard.CowlBottom, Top = Outboard.CowlTop;
-            // The hood: a barrel with a flat vented band round the middle and a rounded crown, long fore and aft.
-            Piece("Cowling", root, Turned("CHEngineCowling",
-                R(Bottom, 0.17f, 0.23f), R(Bottom + 0.025f, 0.19f, 0.255f), R(Bottom + 0.12f, 0.195f, 0.265f), R(Bottom + 0.4f, 0.19f, 0.26f),
-                R(Top - 0.13f, 0.175f, 0.24f), R(Top - 0.07f, 0.14f, 0.2f), R(Top - 0.025f, 0.08f, 0.12f), R(Top, 0f, 0f)), cowl, Vector3.zero);
-            Piece("Vent band", root, Turned("CHEngineVent", R(Bottom + 0.16f, 0.196f, 0.268f), R(Bottom + 0.17f, 0.2f, 0.272f), R(Bottom + 0.3f, 0.2f, 0.272f), R(Bottom + 0.31f, 0.196f, 0.268f)), steel, Vector3.zero);
-            Piece("Fuel cap", root, Turned("CHEngineFuelCap", R(0f, 0.04f, 0.04f), R(0.02f, 0.045f, 0.045f), R(0.035f, 0.04f, 0.04f), R(0.04f, 0f, 0f)), steel, new Vector3(0f, Top - 0.045f, -0.1f));
-            Piece("Cowl seam", root, Turned("CHEngineSeam", R(Bottom - 0.012f, 0.176f, 0.236f), R(Bottom + 0.018f, 0.196f, 0.262f), R(Bottom + 0.05f, 0.198f, 0.268f)), steel, Vector3.zero);
-            Piece("Choke knob", root, Turned("CHEngineKnob", R(0f, 0.012f, 0.012f), R(0.03f, 0.012f, 0.012f), R(0.045f, 0.022f, 0.022f), R(0.06f, 0.02f, 0.02f), R(0.065f, 0f, 0f)), rubber,
-                new Vector3(0.21f, Bottom + 0.3f, 0.02f), new Vector3(0f, 0f, -90f));
-            // The drive shaft housing and the leg down under the water.
-            Piece("Midsection", root, Turned("CHEngineMid", R(Bottom, 0.1f, 0.14f), R(Bottom - 0.1f, 0.082f, 0.115f), R(Bottom - 0.4f, 0.07f, 0.1f)), steel, Vector3.zero);
-            Piece("Leg", root, Turned("CHEngineLeg", R(0f, 0.07f, 0.1f), R(-0.2f, 0.062f, 0.088f), R(Outboard.LegBottom + 0.0f, 0.05f, 0.07f)), steel, new Vector3(0f, Bottom - 0.4f, 0f));
-            // The gearbox: a torpedo along the outward direction at the foot of the leg.
-            float footY = Bottom - 0.4f + Outboard.LegBottom;
-            float length = Outboard.TorpedoLength, radius = Outboard.TorpedoRadius;
-            Piece("Gearbox", root, Turned("CHEngineTorpedo",
-                R(-length * 0.5f, 0.005f, 0.005f), R(-length * 0.42f, radius * 0.7f, radius * 0.7f), R(-length * 0.25f, radius, radius), R(length * 0.2f, radius, radius),
-                R(length * 0.42f, radius * 0.6f, radius * 0.6f), R(length * 0.5f, 0.01f, 0.01f)), steel, new Vector3(0f, footY + 0.03f, length * 0.1f), new Vector3(90f, 0f, 0f));
-            Piece("Skeg", root, Turned("CHEngineSkeg", R(0f, 0.004f, 0.09f), R(0.07f, 0.004f, 0.07f), R(0.12f, 0.002f, 0.03f)), steel, new Vector3(0f, footY - 0.14f, 0.0f));
-            // The propeller: a hub and three twisted blades, on the far end of the torpedo.
-            Vector3 hub = new(0f, footY + 0.03f, length * 0.1f + length * 0.5f);
-            Piece("Propeller hub", root, Turned("CHEngineHub", R(0f, 0.004f, 0.004f), R(0.012f, 0.02f, 0.02f), R(0.045f, 0.018f, 0.018f), R(0.06f, 0.004f, 0.004f)), steel, hub - Vector3.forward * 0.01f, new Vector3(90f, 0f, 0f));
-            Mesh blade = Turned("CHEngineBlade", R(0f, 0.008f, 0.003f), R(0.03f, 0.022f, 0.005f), R(Outboard.BladeLength * 0.5f, Outboard.BladeWidth, 0.006f), R(Outboard.BladeLength * 0.85f, 0.03f, 0.004f), R(Outboard.BladeLength, 0.004f, 0.002f));
-            for (int i = 0; i < 3; i++) {
-                var spoke = new GameObject($"Blade {i + 1}").transform;
-                spoke.SetParent(root, false);
-                spoke.localPosition = hub;
-                spoke.localRotation = Quaternion.Euler(0f, 0f, i * 120f);
-                Piece("Blade", spoke, blade, steel, Vector3.zero, new Vector3(0f, Outboard.BladeTwist, 0f));
-            }
-            // The tiller arm, running forward over the stern, and the clamp that holds all of it to the transom.
-            Piece("Tiller arm", root, Turned("CHEngineTiller", R(0f, 0.014f, 0.014f), R(0.55f, 0.011f, 0.011f), R(0.6f, 0.022f, 0.022f), R(0.78f, 0.022f, 0.022f), R(0.8f, 0f, 0f)), rubber, new Vector3(0f, Bottom + 0.22f, 0f), new Vector3(-80f, 0f, 0f));
-            Piece("Clamp", root, Turned("CHEngineClamp", R(0f, 0.09f, 0.025f), R(0.1f, 0.095f, 0.03f), R(0.2f, 0.09f, 0.025f)), steel, new Vector3(0f, Bottom - 0.1f, -0.15f));
-            // The cord: out of the side of the cowling, hanging in two slack runs to a bright grip.
-            Vector3 anchor = new(0.19f, Bottom + 0.4f, 0.04f);
-            Mesh run = Turned("CHEngineCord", R(0f, Outboard.CordRadius, Outboard.CordRadius), R(Outboard.CordLength * 0.5f, Outboard.CordRadius, Outboard.CordRadius), R(Outboard.CordLength, Outboard.CordRadius, Outboard.CordRadius));
-            Piece("Cord upper", root, run, rubber, anchor, new Vector3(0f, 0f, -28f));
-            Vector3 elbow = anchor + Quaternion.Euler(0f, 0f, -28f) * (Vector3.up * Outboard.CordLength);
-            Piece("Cord lower", root, run, rubber, elbow, new Vector3(0f, 0f, 168f), new Vector3(1f, 0.6f, 1f));
-            Piece("Cord grip", root, Turned("CHEngineGrip", R(0f, 0.006f, 0.006f), R(0.008f, Outboard.GripRadius * 0.9f, Outboard.GripRadius * 0.9f), R(Outboard.GripLength * 0.5f, Outboard.GripRadius, Outboard.GripRadius),
-                R(Outboard.GripLength - 0.008f, Outboard.GripRadius * 0.9f, Outboard.GripRadius * 0.9f), R(Outboard.GripLength, 0.006f, 0.006f)), grip,
-                elbow + Quaternion.Euler(0f, 0f, 168f) * (Vector3.up * Outboard.CordLength * 0.6f), new Vector3(0f, 0f, 90f));
+            Mesh run = Turned("CHEngineCord", new Vector3(0f, Outboard.CordRadius, Outboard.CordRadius), new Vector3(Outboard.CordLength, Outboard.CordRadius, Outboard.CordRadius));
+            // Out of the cowling, then hanging: the first run leans out from the cowl (-z is outboard), the second drops to the grip.
+            Piece("Cord upper", root, run, rubber, Vector3.zero, new Vector3(Outboard.CordLean, 0f, 0f), new Vector3(1f, Outboard.UpperRun, 1f));
+            Vector3 elbow = Quaternion.Euler(Outboard.CordLean, 0f, 0f) * (Vector3.up * Outboard.CordLength * Outboard.UpperRun);
+            Piece("Cord lower", root, run, rubber, elbow, new Vector3(180f, 0f, 0f), new Vector3(1f, Outboard.LowerRun, 1f));
+            Vector3 handle = elbow + Vector3.down * Outboard.CordLength * Outboard.LowerRun;
+            Piece("Cord grip", root, Turned("CHEngineGrip", new Vector3(0f, 0.006f, 0.006f), new Vector3(0.008f, Outboard.GripRadius * 0.9f, Outboard.GripRadius * 0.9f),
+                new Vector3(Outboard.GripLength * 0.5f, Outboard.GripRadius, Outboard.GripRadius), new Vector3(Outboard.GripLength - 0.008f, Outboard.GripRadius * 0.9f, Outboard.GripRadius * 0.9f),
+                new Vector3(Outboard.GripLength, 0.006f, 0.006f)), grip, handle + Vector3.left * (Outboard.GripLength * 0.5f), new Vector3(0f, 0f, -90f));
             return root.gameObject;
         }
+
+        /// <summary>Where the pack outboard's tiller grip is, in the boat mesh's own frame: Mara's right hand goes here at the helm.</summary>
+        internal static Vector3 TillerGrip => Outboard.TillerGrip;
 
         /// <summary>
         /// The chains and three padlocks holding the bell to the altar: two straps of links crossed over where the bell
         /// stands, one lock at each end and one where they cross. The client hides them when the third lock is picked.
         /// </summary>
+        /// <summary>Link <paramref name="index"/> of a strap: a half ellipse over the bell, its feet on the altar's top.</summary>
+        static Vector3 StrapPoint(int index, float reach, float rise) {
+            float t = (index + 0.5f) / BellLocks.Links * Mathf.PI;
+            return new Vector3(Mathf.Cos(t) * reach, BellLocks.LinkTube + Mathf.Sin(t) * rise, 0f);
+        }
+
         internal static GameObject BuildBellChains(Transform parent, Vector3 altarTop, Vector3 nave) {
             var root = new GameObject("Bell chains").transform;
             root.SetParent(parent, false);
@@ -173,31 +147,43 @@ namespace Universes.UniverseData.classic_horror.Editor {
             for (int strap = 0; strap < 2; strap++) {
                 var arc = new GameObject($"Strap {strap + 1}").transform;
                 arc.SetParent(root, false);
-                arc.localEulerAngles = new Vector3(0f, strap == 0 ? 40f : -40f, 0f);
+                arc.localEulerAngles = new Vector3(0f, strap == 0 ? BellLocks.StrapTurn : -BellLocks.StrapTurn, 0f);
                 for (int i = 0; i < BellLocks.Links; i++) {
                     float t = (i + 0.5f) / BellLocks.Links * Mathf.PI;
-                    Vector3 at = new(Mathf.Cos(t) * Reach, 0.03f + Mathf.Sin(t) * Rise, 0f);
+                    Vector3 at = StrapPoint(i, Reach, Rise);
                     Vector3 along = new Vector3(-Mathf.Sin(t) * Reach, Mathf.Cos(t) * Rise, 0f).normalized;
                     float roll = i % 2 == 0 ? 0f : 90f;
                     Quaternion face = Quaternion.FromToRotation(Vector3.up, along) * Quaternion.AngleAxis(roll, Vector3.up);
                     Piece($"Link {i + 1}", arc, link, iron, at, face.eulerAngles);
                 }
             }
-            // Three padlocks: at each end of the straps and on top where they cross.
+            // Three padlocks, each shackled through a link: one at the foot of each strap, lying on the altar, and one
+            // where the straps cross on the bell's crown, hanging down its shoulder towards the nave.
             Mesh body = Turned("CHPadlockBody", new Vector3(0f, 0.045f, 0.02f), new Vector3(0.012f, BellLocks.PadlockWidth * 0.5f, BellLocks.PadlockDepth * 0.5f),
                 new Vector3(BellLocks.PadlockHeight * 0.85f, BellLocks.PadlockWidth * 0.5f, BellLocks.PadlockDepth * 0.5f), new Vector3(BellLocks.PadlockHeight, 0.045f, 0.02f));
             Mesh shackle = LinkMesh("CHPadlockShackle", 0.012f, BellLocks.ShackleRadius * 2f, BellLocks.ShackleTube);
             Mesh keyhole = Turned("CHPadlockKeyhole", new Vector3(0f, 0.008f, 0.008f), new Vector3(0.003f, 0.008f, 0.008f), new Vector3(0.006f, 0.003f, 0.003f));
-            Vector3[] lockAt = { new(Reach + 0.03f, 0.02f, 0f), new(-(Reach + 0.03f), 0.02f, 0f), new(0f, 0.03f + Rise - 0.02f, 0.07f) };
             Material hole = Metal("LockKeyhole", Color.black, 0f, 0.1f);
-            for (int i = 0; i < lockAt.Length; i++) {
-                var padlock = new GameObject($"Padlock {i + 1}").transform;
-                padlock.SetParent(root, false);
-                padlock.localPosition = lockAt[i];
-                                Piece("Body", padlock, body, brass, Vector3.zero);
+            // From a lock's root to the top of its shackle: the shackle loops through the link this far out.
+            const float ShackleReach = BellLocks.PadlockHeight + 0.018f + BellLocks.ShackleRadius;
+            Vector3 foot = StrapPoint(0, Reach, Rise);
+            Transform Padlock(int number, Transform strap, Vector3 position, Vector3 angles) {
+                var padlock = new GameObject($"Padlock {number}").transform;
+                padlock.SetParent(strap, false);
+                padlock.localPosition = position;
+                padlock.localEulerAngles = angles;
+                Piece("Body", padlock, body, brass, Vector3.zero);
                 Piece("Shackle", padlock, shackle, iron, new Vector3(0f, BellLocks.PadlockHeight + 0.018f, 0f));
                 Piece("Keyhole", padlock, keyhole, hole, new Vector3(0f, BellLocks.PadlockHeight * 0.45f, BellLocks.PadlockDepth * 0.5f), new Vector3(90f, 0f, 0f));
+                return padlock;
             }
+            // At each foot a lock lies on the altar's top, shackle through the last link, body pointing away from the bell.
+            Padlock(1, root.Find("Strap 1"), new Vector3(foot.x + ShackleReach, BellLocks.PadlockDepth * 0.5f, 0f), new Vector3(-90f, 0f, 90f));
+            Padlock(2, root.Find("Strap 2"), new Vector3(-(foot.x + ShackleReach), BellLocks.PadlockDepth * 0.5f, 0f), new Vector3(-90f, 0f, -90f));
+            // On the crown: tipped forward so it rests on the bell's shoulder instead of standing in the air.
+            Vector3 crown = StrapPoint(BellLocks.Links / 2, Reach, Rise);
+            Quaternion rest = Quaternion.Euler(-BellLocks.CrownLockTilt, 0f, 0f); // the shackle points up and back to the crown
+            Padlock(3, root, crown - rest * (Vector3.up * ShackleReach), rest.eulerAngles);
             return root.gameObject;
         }
     }

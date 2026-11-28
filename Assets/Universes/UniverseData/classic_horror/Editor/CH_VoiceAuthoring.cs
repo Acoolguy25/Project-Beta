@@ -7,7 +7,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
     /// <summary>
     /// Builds <c>Data/VoiceBank.asset</c> from the script in <c>Audio/Voice/Source~/lines.tsv</c> and the clips generated
     /// next to it (<c>gen_voices.py</c> writes <c>Audio/Voice/&lt;id&gt;.ogg</c>). Rerun after editing a line or regenerating
-    /// its audio; every line keeps the clip's length so the server can time lines without loading audio.
+    /// its audio. A line's optional fifth column is its short subtitle (the game shows as little text as it can); every line keeps the clip's length so the server can time lines without loading audio.
     /// </summary>
     public static class CH_VoiceAuthoring {
         public const string BankPath = CH_Authoring.Root + "/Data/VoiceBank.asset";
@@ -33,7 +33,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 lines.Add(new CH_VoiceBank.Line {
                     id = id,
                     speaker = fields[1].Trim(),
-                    text = fields[3].Trim(),
+                    // The subtitle is the short caption when the script has one; the clip still says the whole line.
+                    text = fields.Length > 4 && !string.IsNullOrWhiteSpace(fields[4]) ? fields[4].Trim() : fields[3].Trim(),
                     clip = clip,
                     radio = RadioProfiles.Contains(fields[2].Trim()),
                     seconds = clip != null ? clip.length : 3f

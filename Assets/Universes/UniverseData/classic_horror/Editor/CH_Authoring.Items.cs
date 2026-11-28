@@ -142,15 +142,20 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 Material("ItemFlame", FlameColour, true));
         }
 
-        /// <summary>Father Crane's hand bell: bronze, heavy, with a dark wooden yoke.</summary>
+        /// <summary>
+        /// Father Crane's hand bell: one lathed bronze casting with a real bell's profile (a flared lip and sound bow, a
+        /// waist that narrows to the shoulder, a domed crown) and a turned wooden handle in a bronze collar.
+        /// </summary>
         static void BuildBell(Transform parent) {
             Material bronze = Material("ItemBellBronze", BellBronze);
             bronze.SetFloat("_Metallic", 0.85f); bronze.SetFloat("_Smoothness", 0.55f);
-            Shape("Lip", PrimitiveType.Cylinder, parent, new Vector3(0f, 0.02f, 0f), new Vector3(0.3f, 0.02f, 0.3f), bronze);
-            Shape("Mouth", PrimitiveType.Cylinder, parent, new Vector3(0f, 0.06f, 0f), new Vector3(0.27f, 0.04f, 0.27f), bronze);
-            Shape("Waist", PrimitiveType.Cylinder, parent, new Vector3(0f, 0.15f, 0f), new Vector3(0.21f, 0.08f, 0.21f), bronze);
-            Shape("Crown", PrimitiveType.Sphere, parent, new Vector3(0f, 0.24f, 0f), new Vector3(0.21f, 0.15f, 0.21f), bronze);
-            Shape("Yoke", PrimitiveType.Cylinder, parent, new Vector3(0f, 0.37f, 0f), new Vector3(0.045f, 0.09f, 0.045f), Material("ItemBellYoke", BellYoke));
+            Vector3 R(float height, float radius) => new(height, radius, radius);
+            // From inside the mouth, round the lip, up the outside to the crown (height, radius in metres).
+            Piece("Bell", parent, Turned("CHBellCasting", R(0.03f, 0.118f), R(0.004f, 0.135f), R(0f, 0.15f), R(0.012f, 0.156f), R(0.035f, 0.15f),
+                R(0.07f, 0.13f), R(0.12f, 0.11f), R(0.19f, 0.098f), R(0.245f, 0.092f), R(0.275f, 0.078f), R(0.295f, 0.052f), R(0.305f, 0.022f), R(0.308f, 0f)), bronze, Vector3.zero);
+            Piece("Collar", parent, Turned("CHBellCollar", R(0.3f, 0.034f), R(0.315f, 0.036f), R(0.33f, 0.03f), R(0.335f, 0f)), bronze, Vector3.zero);
+            Piece("Handle", parent, Turned("CHBellHandle", R(0.325f, 0.022f), R(0.35f, 0.018f), R(0.39f, 0.024f), R(0.43f, 0.027f), R(0.455f, 0.022f), R(0.465f, 0.01f), R(0.468f, 0f)),
+                Material("ItemBellYoke", BellYoke), Vector3.zero);
         }
 
         /// <summary>A soft pool of amber light on the ground: where the thing in your hands goes.</summary>
@@ -344,7 +349,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 animator.applyRootMotion = false;
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 DressAsSkipper(root, animator, oilskin);
-                root.transform.localScale = Vector3.one * MaraScale; // the crew robot is small; a skipper stands nearly as tall as the priest
+                root.transform.localScale = Vector3.one * MaraScale; // the crew robot is small; this makes her about 1.75 m, a head shorter than the priest
                 foreach (var renderer in root.GetComponentsInChildren<Renderer>(true)) renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 var actor = root.AddComponent<CH_Puppet>();
                 actor.animator = animator;
@@ -381,7 +386,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>Her height against the crew robot's, so she stands about nine tenths as tall as the priest.</summary>
-        const float MaraScale = 1.3f;
+        const float MaraScale = 1.1f;
 
         static readonly Color MaraHair = new(0.2f, 0.1f, 0.06f), MaraLips = new(0.36f, 0.16f, 0.14f), MaraEyes = new(0.06f, 0.04f, 0.035f);
 

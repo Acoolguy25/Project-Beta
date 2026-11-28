@@ -143,7 +143,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e79cf48bba7847c88c683351c16df004, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Universes.UniverseData.classic_horror.Client::Universes.UniverseData.classic_horror.Client.CH_EvidenceGlow
+  m_EditorClassIdentifier: Universes.UniverseData.classic_horror.Client::Universes.UniverseData.classic_horror.Client.CH_ItemGlow
   rimRenderers:
   - {fileID: 1945939579001039038}
   - {fileID: 2261279344043258056}

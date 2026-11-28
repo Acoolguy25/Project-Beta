@@ -223,6 +223,35 @@ namespace Universes.UniverseData.classic_horror.Tests {
             Assert.IsTrue(night.BellUnchained);
         }
 
+        [Test] public void ALonePlayerGetsTheSoloLivesAndACrewTheUsualOnes() {
+            Assert.AreEqual(5, CH_Night.StartingLives(1, 3, 5));
+            Assert.AreEqual(3, CH_Night.StartingLives(2, 3, 5));
+            Assert.AreEqual(4, CH_Night.StartingLives(1, 4, 2), "Solo never gets fewer than a crew member.");
+        }
+
+        [Test] public void OnlyARepeatedActionIsRateLimited() {
+            float soon = Tuning.inputGap * 0.5f;
+            Assert.IsTrue(Tuning.TakesInput(CH_PuzzleAction.Set, CH_PuzzleAction.Probe, soon), "A set right after a probe is never dropped.");
+            Assert.IsFalse(Tuning.TakesInput(CH_PuzzleAction.Probe, CH_PuzzleAction.Probe, soon), "Probes are throttled.");
+            Assert.IsTrue(Tuning.TakesInput(CH_PuzzleAction.Probe, CH_PuzzleAction.Probe, Tuning.inputGap));
+        }
+
+        [Test] public void MistakesOutliveSteppingBackAndReopening() {
+            CH_Night night = Night(CH_Phase.Sermon);
+            CH_Night.Station station = Station(night, CH_PuzzleKind.BellLock);
+            float[] angles = CH_PuzzleRun.LockAngles(Seed, Tuning.lockRings, Tuning.lockMinimumSeparation);
+            var first = new CH_PuzzleRun(station, Seed, Tuning, 0f);
+            first.Set(angles[0] + 90f);
+            first.Set(angles[0] + 90f);
+            Assert.AreEqual(2, first.Mistakes);
+            // R steps back; opening the station again (anyone) starts a new run on the same station.
+            var reopened = new CH_PuzzleRun(station, Seed, Tuning, 5f);
+            Assert.AreEqual(2, reopened.Mistakes, "Reopening must not reset the noise growth.");
+            reopened.Set(angles[0] + 90f);
+            Assert.AreEqual(3, reopened.Mistakes);
+            Assert.AreEqual(3, station.Mistakes);
+        }
+
         [Test] public void TheServerNeverSendsTheLocksAngles() {
             var station = Station(Night(CH_Phase.Sermon), CH_PuzzleKind.BellLock);
             var run = new CH_PuzzleRun(station, Seed, Tuning, 0f);
@@ -300,7 +329,35 @@ namespace Universes.UniverseData.classic_horror.Tests {
                 Assert.IsNotEmpty(CH_Story.StationPrompt(kind, 2), kind.ToString());
                 Assert.IsNotEmpty(CH_Story.StationHint(kind), kind.ToString());
             }
-            StringAssert.Contains(CH_Story.SingerName(2), CH_Story.StationPrompt(CH_PuzzleKind.Hymn, 2));
+            StringAssert.Contains(CH_Story.SingerName(2), CH_Story.StationTitle(CH_PuzzleKind.Hymn, 2));
+        }
+
+        /// <summary>The game shows as little text as it can: prompts are a verb or two, titles a name, epilogues one line.</summary>
+        [Test] public void OnScreenTextStaysShort() {
+            foreach (CH_PuzzleKind kind in System.Enum.GetValues(typeof(CH_PuzzleKind))) {
+                Assert.LessOrEqual(CH_Story.StationPrompt(kind, 2).Split(' ').Length, 2, kind.ToString());
+                Assert.LessOrEqual(CH_Story.StationTitle(kind, 2).Length, 16, kind.ToString());
+            }
+            for (int i = 1; i < CH_Story.Endings.Length; i++) {
+                string[] parts = CH_Story.Endings[i].Split('\n');
+                Assert.AreEqual(2, parts.Length, "An ending is a title and one line.");
+                Assert.LessOrEqual(parts[1].Length, 40, CH_Story.Endings[i]);
+            }
+            foreach (CH_Phase phase in System.Enum.GetValues(typeof(CH_Phase))) Assert.LessOrEqual(CH_Story.ActName(phase).Length, 18, phase.ToString());
+        }
+
+        /// <summary>Every subtitle (the short caption when a line has one) fits on one line of the subtitle card.</summary>
+        [Test] public void SubtitlesFitOnOneLine() {
+            string script = System.IO.Path.Combine(UnityEngine.Application.dataPath, "Universes/UniverseData/classic_horror/Audio/Voice/Source~/lines.tsv");
+            int checkedLines = 0;
+            foreach (string raw in System.IO.File.ReadAllLines(script)) {
+                if (string.IsNullOrWhiteSpace(raw) || raw.StartsWith("#")) continue;
+                string[] fields = raw.Split('\t');
+                string subtitle = fields.Length > 4 && !string.IsNullOrWhiteSpace(fields[4]) ? fields[4] : fields[3];
+                Assert.LessOrEqual(subtitle.Trim().Length, 42, fields[0] + ": " + subtitle);
+                checkedLines++;
+            }
+            Assert.Greater(checkedLines, 60);
         }
     }
 }
