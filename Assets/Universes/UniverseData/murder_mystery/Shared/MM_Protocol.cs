@@ -204,6 +204,8 @@ namespace Universes.UniverseData.murder_mystery {
         public byte murdererChance, sheriffChance;
         /// <summary>The receiving player's Classic wins in a row (0 after a loss) and their best streak.</summary>
         public int winStreak, bestWinStreak;
+        /// <summary>The receiving player's own row: an index into <see cref="entries"/>, or -1 if they did not play.</summary>
+        public int yourEntry;
     }
 
     public static class MM_Text {
@@ -218,10 +220,10 @@ namespace Universes.UniverseData.murder_mystery {
         public static string RoleName(MM_Role role, bool hero) => hero && role == MM_Role.Sheriff ? "Hero" : RoleName(role);
 
         public static string RoleGoal(MM_Role role) => role switch {
-            MM_Role.Innocent => "Stay alive and grab coins. If the sheriff falls, take their gun and become the hero.",
-            MM_Role.Sheriff => "Find the murderer and shoot them. Shoot an innocent and you die too.",
-            MM_Role.Murderer => "Eliminate everyone before time runs out. Stab up close, or press E to throw your knife.",
-            MM_Role.Spectator => "You joined mid-round. Watch, and play next round.",
+            MM_Role.Innocent => "Survive, grab coins",
+            MM_Role.Sheriff => "Shoot the murderer",
+            MM_Role.Murderer => "Kill everyone",
+            MM_Role.Spectator => "Next round soon",
             _ => "",
         };
 

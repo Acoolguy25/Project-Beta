@@ -591,8 +591,6 @@ namespace Universes.murder_mystery.Server {
                     gun.UpdateServerCooldown(tuning.wrongShotJamSeconds);
                 return;
             }
-            if (sheriff.player != null)
-                ServerChat.SendSystemMessage(sheriff.player.Owner, new("You shot an innocent. That was your last mistake.", SystemMessageSource.CustomMessage));
             Announce(MM_Announcement.SheriffMistake, null);
             // The victim's death is still being processed; the sheriff falls on the next frame.
             KillNextFrame(sheriff.character, runner.destroyCancellationToken).Forget(e => Debug.LogException(e, runner));
@@ -737,7 +735,6 @@ namespace Universes.murder_mystery.Server {
             manhuntRanksStale = true;
             if (p.player != null) {
                 PlayerProgress.Modify<MM_SaveData>(p.player, save => save.gunsPickedUp++);
-                ServerChat.SendSystemMessage(p.player.Owner, new("You picked up the gun. You are the hero now: stop the murderer.", SystemMessageSource.CustomMessage));
             } else {
                 character.gameObject.AddComponent<MM_NpcSheriff>().Configure(this, tuning, gun);
             }
@@ -757,7 +754,7 @@ namespace Universes.murder_mystery.Server {
             BroadcastToolSkins();
             for (int i = tuning.roleRevealSeconds; i > 0; i--) {
                 SecondsLeft = i;
-                ServerRunner.SetTopMessage($"Round {Round}: check your role! ({i})");
+                ServerRunner.SetTopMessage($"Round {Round} · {MM_Text.Clock(i)}");
                 if (await runner.AwaitTime(1000, token))
                     break;
             }
@@ -793,9 +790,7 @@ namespace Universes.murder_mystery.Server {
         }
 
         string TopMessage() {
-            int survivors = SurvivorsAlive();
-            string who = survivors == 1 ? "1 innocent left" : $"{survivors} innocents left";
-            return playersOut ? $"Finishing up · {who} · {MM_Text.Clock(SecondsLeft)}" : $"{who} · {MM_Text.Clock(SecondsLeft)}";
+            return $"{SurvivorsAlive()} left · {MM_Text.Clock(SecondsLeft)}";
         }
 
         MM_Outcome Decide(bool timeUp) => MM_RoundRules.Decide(MurderersAlive(), SurvivorsAlive(), timeUp);
@@ -824,19 +819,19 @@ namespace Universes.murder_mystery.Server {
                 headline = MM_Text.OutcomeHeadline(Outcome),
                 summary = Summary(),
                 entries = BuildEntries(),
+                owners = new List<Participant>(participants),
                 murderers = NamesWith(p => p.role == MM_Role.Murderer),
                 sheriff = NamesWith(p => p.role == MM_Role.Sheriff && !p.hero),
                 hero = NamesWith(p => p.hero),
             };
             string headline = results.headline;
-            ServerChat.SendSystemMessage(new($"{headline}! {results.summary}", SystemMessageSource.CustomMessage));
             // The card is sent once; its countdown follows the state broadcast's secondsLeft.
             SecondsLeft = seconds;
             foreach (PlayerData player in PlayerData.Players.Values)
                 SendResults(player);
             for (int i = seconds; i > 0; i--) {
                 SecondsLeft = i;
-                ServerRunner.SetTopMessage($"{headline}! Next round in {i}");
+                ServerRunner.SetTopMessage(MM_Text.Clock(i));
                 if (await runner.AwaitTime(1000, token))
                     break;
             }
@@ -846,6 +841,8 @@ namespace Universes.murder_mystery.Server {
         sealed class RoundResults {
             public string headline, summary, murderers, sheriff, hero;
             public MM_ResultEntry[] entries;
+            /// <summary>Who each entry is, in the same order, so a player's own row is found by position.</summary>
+            public List<Participant> owners;
         }
 
         RoundResults results;
@@ -882,13 +879,14 @@ namespace Universes.murder_mystery.Server {
                 sheriffChance = sheriffChance,
                 winStreak = save.winStreak,
                 bestWinStreak = save.bestWinStreak,
+                yourEntry = results.owners.IndexOf(me),
             });
         }
 
         string Summary() {
             int survivors = SurvivorsAlive();
             string reason = MM_RoundRules.Reason(Outcome, stoppedBy);
-            return Outcome == MM_Outcome.MurdererWon ? $"{reason}." : $"{reason}. {survivors} survived.";
+            return Outcome == MM_Outcome.MurdererWon ? reason : $"{reason} · {survivors} alive";
         }
 
         MM_ResultEntry[] BuildEntries() {

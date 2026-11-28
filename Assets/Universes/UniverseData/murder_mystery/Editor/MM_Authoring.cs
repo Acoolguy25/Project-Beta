@@ -75,6 +75,10 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const ulong CoinValue = 1;
         // The announcement headline may shrink to this share of its size to fit on one line.
         const float AnnouncementMinTitleScale = 0.7f;
+        // Opacity of the bottom-left panels (role chip, perk card) over the lit rooms.
+        const float CornerPanelOpacity = 0.88f;
+        /// <summary>The results card is one name column wide: the row icon carries the role.</summary>
+        const float ResultsCardWidth = 540f;
         const string StartScene = Root + "/murder_mystery_start.unity";
         const string Sounds = "Assets/Universes/UniverseData/classic_horror/Flooded_Grounds/Content/Sounds/";
         const string OwnSounds = Root + "/Audio/";
@@ -1002,8 +1006,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
             // Role reveal, top centre under the top bar (where announcements go during the hunt), so the
             // player's own character stays in view below it: who you are and what to do.
-            hud.roleReveal = HudKit.Banner(root, "RoleReveal", new Vector2(0.5f, 1f), new Vector2(0f, -76f), 640f,
-                "innocent", RoleColor(MM_Role.Innocent), 80f, MM_ClientHUD.RoundStartKicker);
+            hud.roleReveal = HudKit.Banner(root, "RoleReveal", new Vector2(0.5f, 1f), new Vector2(0f, -76f), 360f,
+                "innocent", RoleColor(MM_Role.Innocent), 80f);
 
             BuildSenseMarkers(root);
             BuildRoleChip(root, hud);
@@ -1011,7 +1015,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             BuildPerks(root);
 
             // Between rounds, where the role chip sits during a round: your odds for the next one.
-            hud.oddsChip = HudKit.Chip(root, "Odds", "dagger", "Next round", RoleColor(MM_Role.Murderer), 40f, UIText.Small);
+            hud.oddsChip = HudKit.Chip(root, "Odds", "dagger", "Odds", RoleColor(MM_Role.Murderer), 40f, UIText.Small);
             RectTransform odds = (RectTransform)hud.oddsChip.transform;
             odds.anchorMin = odds.anchorMax = odds.pivot = Vector2.zero;
             odds.anchoredPosition = new Vector2(20f, 200f);
@@ -1019,7 +1023,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             hud.oddsChip.label.font = UIKit.Theme.semiBoldFont;
 
             // Just above: your knife skin and the coins to the next one (between rounds and on the role card).
-            hud.skinChip = HudKit.Chip(root, "Skin", "dagger", "Knife skin", Gold, 40f, UIText.Small);
+            hud.skinChip = HudKit.Chip(root, "Skin", "dagger", "Plain", Gold, 40f, UIText.Small);
             RectTransform skin = (RectTransform)hud.skinChip.transform;
             skin.anchorMin = skin.anchorMax = skin.pivot = Vector2.zero;
             skin.anchoredPosition = new Vector2(20f, 252f);
@@ -1027,18 +1031,21 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
             // Bottom left, above the role chip and clear of your own character: which way the dropped gun is,
             // and how far. It shares the corner with the skin chip, which is never up during the hunt.
-            hud.gunCompass = HudKit.Chip(root, "GunCompass", "pistol", "Sheriff's gun · 0 m", RoleColor(MM_Role.Sheriff), 44f);
+            hud.gunCompass = HudKit.Chip(root, "GunCompass", "pistol", "0 m", RoleColor(MM_Role.Sheriff), 44f);
             RectTransform compass = (RectTransform)hud.gunCompass.transform;
             compass.anchorMin = compass.anchorMax = compass.pivot = Vector2.zero;
-            compass.anchoredPosition = new Vector2(20f, 300f);
-            hud.gunCompassArrow = (RectTransform)HudKit.Icon(compass, "navigation", 28f, RoleColor(MM_Role.Sheriff)).transform;
+            compass.anchoredPosition = new Vector2(20f, 280f);
+            // A full arrow with a shaft (an arrowhead alone was misread when tilted). The glyph points right at
+            // rest; MM_ClientHUD.gunCompassArrowRest turns it up before adding the bearing to the gun.
+            hud.gunCompassArrow = (RectTransform)HudKit.Icon(compass, "arrow_forward", 36f, RoleColor(MM_Role.Sheriff)).transform;
+            hud.gunCompassArrowRest = 90f;
             hud.gunCompassArrow.name = "Arrow";
             hud.droppedGunGlowPrefab = gunGlow;
             hud.droppedGunMaterial = droppedGunMaterial;
 
             // Announcements, top centre under the top bar: the moments everyone hears about. Kept compact so
             // it does not hide the room while the murderer may be close.
-            hud.announcement = HudKit.Banner(root, "Announcement", new Vector2(0.5f, 1f), new Vector2(0f, -76f), 520f,
+            hud.announcement = HudKit.Banner(root, "Announcement", new Vector2(0.5f, 1f), new Vector2(0f, -76f), 380f,
                 "pistol", RoleColor(MM_Role.Sheriff), 52f);
             RectTransform card = (RectTransform)hud.announcement.transform;
             card.pivot = new Vector2(0.5f, 1f);
@@ -1088,14 +1095,14 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// <summary>Bottom-left: your role as a small emblem and name, and your coin bag (the throw prompt counts a murderer's cooldowns).</summary>
         static void BuildRoleChip(RectTransform root, MM_ClientHUD hud) {
             RectTransform chip = UIKit.Pinned(root, "RoleChip", Vector2.zero, new Vector2(20f, 200f), new Vector2(260f, 64f));
-            HudKit.Glass(chip, 16f);
+            // Near-opaque, not glass: the chip often sits over a lamp-lit rug where a red name would wash out.
+            UIKit.Rounded(chip, UIColorRole.SurfaceRaised, 16f, CornerPanelOpacity, false);
             UIKit.Row(chip.gameObject, 12f, new RectOffset(10, 16, 0, 0), TextAnchor.MiddleLeft);
             UIKit.FitContent(chip.gameObject, true, false);
             HudKit.Emblem(chip, "Emblem", "innocent", 46f, RoleColor(MM_Role.Innocent), out hud.roleChipDisc, out hud.roleChipIcon);
 
             RectTransform text = UIKit.Node(chip, "Text");
             UIKit.Column(text.gameObject, 0f, null, TextAnchor.MiddleLeft);
-            UIKit.Text(text, "Caption", "Your role", UIText.Caption, UIColorRole.TextMuted);
             hud.roleChipName = UIKit.Text(text, "Role", "Innocent", UIText.Title);
             hud.roleChipName.fontSize = 20f;
             hud.roleChipName.richText = true;
@@ -1104,7 +1111,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             UIKit.Size(divider, 1f, 36f);
             UIKit.Paint(divider.gameObject.AddComponent<Image>(), UIColorRole.Stroke).raycastTarget = false;
 
-            hud.coinChip = HudKit.Chip(chip, "Coins", "coins", "Bag 0/40", Gold, 30f);
+            hud.coinChip = HudKit.Chip(chip, "Coins", "coins", "0/40", Gold, 30f);
             hud.coinChip.background.enabled = false;
             hud.roleChip = HudKit.Popup(chip, false);
         }
@@ -1117,18 +1124,19 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             MM_PerkHud perks = root.gameObject.AddComponent<MM_PerkHud>();
             // Two rows (murderer, innocent) so the card stays narrow and clear of the results card beside it.
             RectTransform card = UIKit.Pinned(root, "PerkCard", Vector2.zero, new Vector2(20f, 304f), new Vector2(300f, 110f));
-            HudKit.Glass(card, 16f);
+            UIKit.Rounded(card, UIColorRole.SurfaceRaised, 16f, CornerPanelOpacity, false);
             UIKit.Column(card.gameObject, 6f, new RectOffset(12, 18, 10, 10), TextAnchor.MiddleLeft);
             UIKit.FitContent(card.gameObject, true, true);
-            UIKit.Text(card, "Caption", "Your perks", UIText.Caption, UIColorRole.TextMuted);
             PerkSlot(card, "MurdererPerk", "G", out perks.murdererIcon, out perks.murdererName, out perks.murdererNote);
             PerkSlot(card, "InnocentPerk", "H", out perks.innocentIcon, out perks.innocentName, out perks.innocentNote);
             perks.card = HudKit.Popup(card, false);
 
-            perks.activeChip = HudKit.Chip(root, "ActivePerk", "eye", "Sixth Sense", RoleColor(MM_Role.Murderer), 36f, UIText.Small);
-            RectTransform chip = (RectTransform)perks.activeChip.transform;
-            chip.anchorMin = chip.anchorMax = chip.pivot = new Vector2(0.5f, 0f);
-            chip.anchoredPosition = new Vector2(0f, 290f);
+            // The perk in play: a small badge inside the role chip after the coin count (a countdown only for
+            // Sixth Sense), so the corner stays one chip and nothing stacks over your own character.
+            Transform roleChip = root.Find("RoleChip");
+            perks.activeChip = HudKit.Chip(roleChip != null ? roleChip : root, "ActivePerk", "eye", string.Empty,
+                RoleColor(MM_Role.Murderer), 40f, UIText.Small); // taller than the coin chip: perk glyphs have more padding
+            perks.activeChip.background.enabled = false;
             perks.activeChip.label.richText = true;
 
             perks.perkIcons = new Sprite[MM_Perks.All.Length];
@@ -1150,7 +1158,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             UIKit.Column(text.gameObject, -2f, null, TextAnchor.MiddleLeft);
             label = UIKit.Text(text, "Name", "No perk", UIText.Strong);
             label.fontSize = 17f;
-            note = UIKit.Text(text, "Note", "As murderer", UIText.Caption, UIColorRole.TextMuted);
+            note = UIKit.Text(text, "Note", string.Empty, UIText.Caption, UIColorRole.TextMuted);
+            note.fontStyle &= ~FontStyles.UpperCase; // sentence case reads lighter at caption size
         }
 
         /// <summary>
@@ -1177,7 +1186,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// smoke bomb (MM_ClientHUD swaps the dagger icon for <see cref="MM_ClientHUD.smokeIcon"/>).
         /// </summary>
         static void BuildThrowPrompt(RectTransform root, MM_ClientHUD hud) {
-            RectTransform prompt = HudKit.KeyPrompt(root, "ThrowPrompt", "E", "Throw your knife", RoleColor(MM_Role.Murderer), out hud.throwText, out hud.throwKey, 48f);
+            RectTransform prompt = HudKit.KeyPrompt(root, "ThrowPrompt", "E", "Throw", RoleColor(MM_Role.Murderer), out hud.throwText, out hud.throwKey, 48f);
             prompt.anchorMin = prompt.anchorMax = prompt.pivot = new Vector2(0.5f, 0f);
             prompt.anchoredPosition = new Vector2(0f, 230f);
             HudKit.Icon(prompt, "dagger", 26f, new Color(1f, 1f, 1f, 0.7f)).transform.SetSiblingIndex(prompt.childCount - 2);
@@ -1189,33 +1198,33 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// close your next knife skin is, everyone's role and fate, and your odds for the next round.
         /// </summary>
         static void BuildResults(RectTransform root, MM_ClientHUD hud) {
-            RectTransform card = HudKit.Card(root, "Results", new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(900f, 760f));
+            RectTransform card = HudKit.Card(root, "Results", new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(ResultsCardWidth, 700f));
             hud.resultsStripe = HudKit.AccentStripe(card, RoleColor(MM_Role.Innocent), 5f);
             UIKit.Column(card.gameObject, 8f, new RectOffset(36, 36, 24, 22), TextAnchor.UpperCenter);
             UIKit.FitContent(card.gameObject, false, true);
 
             HudKit.Emblem(card, "Emblem", "laurels_trophy", 76f, RoleColor(MM_Role.Innocent), out hud.resultsDisc, out hud.resultsIcon);
-            UIKit.Text(card, "Kicker", "Round over · roles revealed", UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.Center);
             hud.resultsTitle = UIKit.Text(card, "Winner", "Innocents win", UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             Object.DestroyImmediate(hud.resultsTitle.GetComponent<UIThemeColor>());
             hud.resultsSummary = UIKit.Text(card, "Summary", string.Empty, UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
             hud.resultsSummary.textWrappingMode = TextWrappingModes.Normal;
-            hud.resultsCast = UIKit.Text(card, "Cast", string.Empty, UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
-            hud.resultsCast.richText = true;
 
             // Your round: win or loss, coins bagged, XP earned.
             RectTransform you = UIKit.Node(card, "You");
             UIKit.Row(you.gameObject, 10f, new RectOffset(0, 0, 6, 0), TextAnchor.MiddleCenter);
             hud.resultsOutcome = HudKit.Chip(you, "Outcome", "trophy", "Victory", Gold, 36f);
-            hud.resultsCoins = HudKit.Chip(you, "Coins", "coins", "+0 coins", Gold, 36f);
+            hud.resultsCoins = HudKit.Chip(you, "Coins", "coins", "+0", Gold, 36f);
             hud.resultsXp = HudKit.Chip(you, "Xp", "trending_up", "+0 XP", RoleColor(MM_Role.Innocent), 36f);
-            hud.resultsStreak = HudKit.Chip(you, "Streak", "local_fire_department", "1 win in a row", new Color(1f, 0.71f, 0.28f), 36f);
+            hud.resultsStreak = HudKit.Chip(you, "Streak", "local_fire_department", "Streak 1", new Color(1f, 0.71f, 0.28f), 36f);
 
             // Lifetime coins towards the next knife skin.
             RectTransform skin = UIKit.Node(card, "SkinProgress");
-            UIKit.Size(skin, 520f, -1f);
+            UIKit.Size(skin, ResultsCardWidth - 80f, -1f);
             UIKit.Column(skin.gameObject, 4f, new RectOffset(0, 0, 4, 2), TextAnchor.MiddleCenter);
-            hud.skinText = UIKit.Text(skin, "Label", "Knife skin", UIText.Small, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            RectTransform line = UIKit.Node(skin, "Line");
+            UIKit.Row(line.gameObject, 6f, null, TextAnchor.MiddleCenter);
+            HudKit.Icon(line, "dagger", 18f, Gold);
+            hud.skinText = UIKit.Text(line, "Label", "Plain", UIText.Small, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             hud.skinText.richText = true;
             hud.skinBar = HudKit.Bar(skin, "Bar", 10f, Gold);
 
@@ -1223,16 +1232,16 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             UIKit.Size(gap, -1f, 4f);
             hud.resultsRows = HudKit.Table(card, "Table", new[] {
                 new HudKit.Column("Name"),
-                new HudKit.Column("Role", 140f),
-                new HudKit.Column("Fate", 120f),
-                new HudKit.Column("Kills", 70f, TextAlignmentOptions.MidlineRight),
-                new HudKit.Column("Coins", 80f, TextAlignmentOptions.MidlineRight),
             }, 34f);
+            // One column needs no "Name" caption over it.
+            Transform tableHeader = hud.resultsRows.transform.Find("Header");
+            if (tableHeader != null)
+                tableHeader.gameObject.SetActive(false);
             hud.resultsMore = UIKit.Text(card, "More", string.Empty, UIText.Small, UIColorRole.TextMuted, TextAlignmentOptions.Center);
 
             RectTransform footer = UIKit.Node(card, "Footer");
             UIKit.Row(footer.gameObject, 10f, new RectOffset(0, 0, 6, 0), TextAnchor.MiddleCenter);
-            hud.resultsOdds = HudKit.Chip(footer, "Odds", "dagger", "Next round", RoleColor(MM_Role.Murderer), 32f, UIText.Small);
+            hud.resultsOdds = HudKit.Chip(footer, "Odds", "dagger", "Odds", RoleColor(MM_Role.Murderer), 32f, UIText.Small);
             hud.resultsOdds.label.richText = true;
             hud.results = card.GetComponent<RyanAssets.UI.GameHud.HudPopup>();
         }

@@ -32,9 +32,9 @@ namespace Universes.UniverseData.murder_mystery {
 
         /// <summary>"Every murderer was caught" etc., the line under the results headline.</summary>
         public static string Reason(MM_Outcome outcome, string stoppedBy) => outcome switch {
-            MM_Outcome.MurdererStopped => string.IsNullOrEmpty(stoppedBy) ? "The murderer is dead" : $"{stoppedBy} stopped the murderer",
-            MM_Outcome.InnocentsSurvived => "The innocents outlasted the murderer",
-            MM_Outcome.MurdererWon => "Nobody was left to stop the murderer",
+            MM_Outcome.MurdererStopped => string.IsNullOrEmpty(stoppedBy) ? "Murderer down" : $"{stoppedBy} got the murderer",
+            MM_Outcome.InnocentsSurvived => "Time's up",
+            MM_Outcome.MurdererWon => "Nobody left",
             _ => string.Empty,
         };
     }

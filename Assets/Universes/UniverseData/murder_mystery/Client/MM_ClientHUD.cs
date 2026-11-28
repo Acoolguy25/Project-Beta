@@ -35,8 +35,6 @@ namespace Universes.UniverseData.murder_mystery.Client {
         static readonly Color Gold = new(1f, 0.82f, 0.3f);
         static readonly Color KeyDisabled = new(0.4f, 0.42f, 0.46f);
         // The line above the role card's title; the authored prefab text is the round-start one.
-        public const string RoundStartKicker = "The mystery begins";
-        const string HeroKicker = "You picked up the gun";
 
         [Header("Role reveal and role chip")]
         public HudBanner roleReveal;
@@ -58,10 +56,12 @@ namespace Universes.UniverseData.murder_mystery.Client {
         public HudChip skinChip;
 
         [Header("Dropped gun compass")]
-        [Tooltip("\"Sheriff's gun · 23 m\" with an arrow that turns towards it, while the gun is on the floor.")]
+        [Tooltip("\"23 m\" with an arrow that turns towards it, while the gun is on the floor.")]
         public HudChip gunCompass;
-        [Tooltip("The compass arrow (points up when the gun is straight ahead).")]
+        [Tooltip("The compass arrow, turned so it points at the gun (up = straight ahead).")]
         public RectTransform gunCompassArrow;
+        [Tooltip("Degrees (counter-clockwise) that turn the arrow glyph to point up at rest: 90 for a right-pointing arrow.")]
+        public float gunCompassArrowRest = 90f;
 
         [Header("Announcements")]
         public HudBanner announcement;
@@ -74,13 +74,17 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Header("Results")]
         public HudPopup results;
         public Image resultsDisc, resultsIcon, resultsStripe;
-        public TMP_Text resultsTitle, resultsSummary, resultsCast, resultsMore;
+        public TMP_Text resultsTitle, resultsSummary, resultsMore;
         public HudChip resultsOutcome, resultsCoins, resultsXp, resultsStreak, resultsOdds;
         public HudBar skinBar;
         public TMP_Text skinText;
         public HudRows resultsRows;
         [Tooltip("The results table lists at most this many people; the rest are summarised in one line.")]
-        [Min(1)] public int maxResultRows = 10;
+        [Min(1)] public int maxResultRows = 6;
+        [Tooltip("How far a dead player's row icon fades from their role colour towards grey (0 = full colour).")]
+        [Range(0f, 1f)] public float deadRowFade = 0.35f;
+        [Tooltip("The knife skin bar on the results card shows from this much progress (0-1).")]
+        [Range(0f, 1f)] public float minSkinBarFill = 0.05f;
 
         [Header("Icons")]
         public Sprite innocentIcon;
@@ -155,8 +159,16 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Min(0f)] public float deathFlashSeconds = 0.6f;
         [Range(0f, 1f)] public float deathKickStrength = 0.6f;
         [Min(0f)] public float deathKickSeconds = 0.4f;
-        [Tooltip("How long \"YOU WERE KILLED\" stays on screen.")]
+        [Tooltip("How long \"KILLED\" stays on screen.")]
         [Min(0f)] public float deathTextSeconds = 2f;
+        [Tooltip("Size of \"KILLED\" (1 = the kit's countdown size); kept small so your own body stays in view.")]
+        [Range(0.1f, 1f)] public float deathTextSize = 0.6f;
+
+        [Header("Shared HUD")]
+        [Tooltip("The shared tool hotbar's canvas. It is hidden outside the hunt so it never shows through the role card or the results.")]
+        public string toolbarCanvasName = "ToolbarCanvas";
+        [Tooltip("Seconds between looks for the hotbar canvas while it has not spawned yet.")]
+        [Min(0.1f)] public float toolbarSearchSeconds = 1f;
 
         [Header("Dropped gun")]
         [Tooltip("The kit's beacon beam over the gun. The robots are 5.6 m tall: it needs to clear the crowd, but " +
@@ -175,7 +187,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Min(0.1f)] public float droppedGunMatchDistance = 4f;
         [Tooltip("The callout floats this far above the dropped gun: above the name tags of the 5.6 m robots around it.")]
         [Min(0f)] public float gunCalloutHeight = 8f;
-        [Tooltip("Size of the \"SHERIFF'S GUN\" callout (1 = the kit's callout size).")]
+        [Tooltip("Size of the \"GUN\" callout (1 = the kit's callout size).")]
         [Min(0.1f)] public float gunCalloutSize = 0.5f;
 
         [Header("Camera")]
@@ -200,7 +212,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Min(0f)] public float mistakeMergeSeconds = 2f;
         [Tooltip("Confetti burst over your character when your side wins.")]
         [Min(0f)] public float winConfettiScale = 2f;
-        [Tooltip("How long \"NEW KNIFE SKIN\" stays on screen.")]
+        [Tooltip("How long \"NEW SKIN\" stays on screen.")]
         [Min(0f)] public float newSkinTextSeconds = 2.5f;
 
         ClientManager manager;
@@ -238,6 +250,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         readonly List<ParticleSystemRenderer> hiddenGunParticles = new();
         float nextDroppedGunSearch;
         int skinChipCoins = -1;
+        float deathTextUntil;
         int gunCompassMetres = -1;
         MM_Announcement shownAnnouncement;
         float shownAnnouncementAt = float.NegativeInfinity;
@@ -299,6 +312,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
             gunOnFloor = false;
             BannerQueue.Clear();
             ClientSpectate.SetBarHidden(false);
+            SetToolbarShown(true);
         }
 
         void OnDestroy() {
@@ -326,6 +340,23 @@ namespace Universes.UniverseData.murder_mystery.Client {
             }
             smoke.Tick();
             Refresh();
+            SetToolbarShown(!Classic || Hunting);
+        }
+
+        // ---------- shared hotbar ----------
+
+        Canvas toolbarCanvas;
+        float nextToolbarSearch;
+
+        /// <summary>Shows or hides the shared tool hotbar (found by name once it spawns; it lives outside this HUD).</summary>
+        void SetToolbarShown(bool shown) {
+            if (toolbarCanvas == null && Time.unscaledTime >= nextToolbarSearch) {
+                nextToolbarSearch = Time.unscaledTime + toolbarSearchSeconds;
+                GameObject found = GameObject.Find(toolbarCanvasName);
+                toolbarCanvas = found != null ? found.GetComponent<Canvas>() : null;
+            }
+            if (toolbarCanvas != null && toolbarCanvas.enabled != shown)
+                toolbarCanvas.enabled = shown;
         }
 
         bool Classic => hasState && state.classic;
@@ -390,7 +421,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
             if (kill.youDied) {
                 ScreenFx.Flash(deathFlash, deathFlashSeconds);
                 CameraShake.Kick(deathKickStrength, deathKickSeconds);
-                ScreenFx.ShowText("YOU WERE KILLED", Alarm, deathTextSeconds);
+                ScreenFx.ShowText("KILLED", Alarm, deathTextSeconds, deathTextSize);
+                deathTextUntil = Time.unscaledTime + deathTextSeconds;
             } else {
                 float strength = kill.youKilled ? killShakeStrength * killerShakeMultiplier : killShakeStrength;
                 CameraShake.Explosion(kill.position, killShakeRadius, strength, killShakeSeconds);
@@ -427,37 +459,35 @@ namespace Universes.UniverseData.murder_mystery.Client {
                     GameSfx.Play(SfxCue.Alarm, gunDroppedAlarmVolume);
                     ScreenFx.Flash(WithAlpha(MM_Text.RoleColor(MM_Role.Sheriff), gunDroppedFlashAlpha), gunDroppedFlashSeconds);
                     CameraShake.Kick(gunDroppedKickStrength, gunDroppedKickSeconds);
-                    string grab = murderer ? "Their gun is on the floor. Don't let anyone take it."
-                        : alive ? "Their gun is on the floor. Grab it and become the hero!"
-                        : "Their gun is on the floor. Will anyone grab it?";
+                    string grab = murderer ? "Guard the gun" : alive ? "Grab the gun!" : null;
                     // The sheriff falling right after shooting an innocent continues that story.
                     if (shownAnnouncement == MM_Announcement.SheriffMistake && now - shownAnnouncementAt <= mistakeMergeSeconds && announcement.Visible) {
-                        announcement.Set(mistakeIcon, Alarm, "THE SHERIFF SHOT AN INNOCENT", "And paid for it. " + grab);
+                        announcement.Set(mistakeIcon, Alarm, "SHERIFF MISFIRED", grab);
                         return;
                     }
-                    Announce(message.kind, gunIcon, MM_Text.RoleColor(MM_Role.Sheriff), "THE SHERIFF IS DOWN", grab);
+                    Announce(message.kind, gunIcon, MM_Text.RoleColor(MM_Role.Sheriff), "SHERIFF DOWN", grab);
                     break;
                 case MM_Announcement.GunTaken:
                     // The hero sees their own card instead.
                     if (state.hero)
                         return;
                     GameSfx.Play(SfxCue.Pickup);
-                    Announce(message.kind, heroIcon, MM_Text.HeroColor, "SOMEONE TOOK THE GUN",
-                        murderer ? "A hero is hunting you now. Watch your back." : "A hero has risen. Stay close to them.");
+                    Announce(message.kind, heroIcon, MM_Text.HeroColor, "NEW HERO",
+                        murderer ? "Watch your back" : null);
                     break;
                 case MM_Announcement.LastSurvivor:
                     GameSfx.Play(SfxCue.Alarm, lastSurvivorAlarmVolume);
                     bool itsYou = alive && !murderer;
-                    Announce(message.kind, survivorIcon, Amber, "ONE SURVIVOR LEFT",
-                        itsYou ? "It's you. Hide and hold out until the clock runs out!"
-                        : murderer ? "One left. Finish the job." : "Can they hold out?");
+                    Announce(message.kind, survivorIcon, Amber, "LAST SURVIVOR",
+                        itsYou ? "It's you. Hide!" : murderer ? "Finish it" : null);
                     break;
                 case MM_Announcement.SheriffMistake:
                     GameSfx.Play(SfxCue.Lose, sheriffMistakeVolume);
-                    Announce(message.kind, mistakeIcon, Alarm, "THE SHERIFF SHOT AN INNOCENT", "And paid for it.");
+                    Announce(message.kind, mistakeIcon, Alarm, "SHERIFF MISFIRED", null);
                     break;
                 case MM_Announcement.PlayersOut:
-                    Announce(message.kind, endgameIcon, Muted, "NO PLAYERS LEFT", "The townsfolk settle it. Next round soon.");
+                    // No banner: the KILLED text and the faster clock already tell it, and "no players left"
+                    // read as a contradiction next to the survivors count in the top bar.
                     break;
             }
         }
@@ -505,6 +535,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
             smoke.Clear();
             if (resultsShownRound != next.round) {
                 resultsShownRound = next.round;
+                // The results card is the round's last word: a banner still on screen would sit on top of it.
+                ClearAnnouncements();
                 FillResults();
                 PlayResultsMoment();
             }
@@ -648,12 +680,14 @@ namespace Universes.UniverseData.murder_mystery.Client {
             // A new round (a role reveal or a hunt) always clears the last round's card, even if it came early.
             if (hasState && (state.phase == MM_Phase.RoleReveal || state.phase == MM_Phase.Hunt) && state.round > resultsShownRound)
                 resultsUntil = 0f;
-            results.SetVisible(now < resultsUntil);
+            // The last kill of a round ends it at once: let "KILLED" play out before the card covers it.
+            results.SetVisible(now < resultsUntil && now >= deathTextUntil);
             // The spectate bar sits where the results card's table ends; the card wins.
             ClientSpectate.SetBarHidden(Classic && now < resultsUntil);
             bool betweenRounds = ShowOdds() && now >= resultsUntil;
             oddsChip.SetVisible(betweenRounds);
-            skinChip.SetVisible(Classic && hasState && (betweenRounds || state.phase == MM_Phase.RoleReveal));
+            // The knife skin progress lives on the results card only; between rounds the odds chip is enough.
+            skinChip.SetVisible(false);
         }
 
         // What the action prompt currently says (so a steady hunt builds no strings).
@@ -667,7 +701,9 @@ namespace Universes.UniverseData.murder_mystery.Client {
         /// </summary>
         void RefreshThrowPrompt() {
             bool murderer = Hunting && state.alive && state.role == MM_Role.Murderer;
-            bool innocent = Hunting && state.alive && state.role == MM_Role.Innocent && !state.hero;
+            // The smoke bomb is offered once it can be bought (or while it recharges), not greyed out all round.
+            bool innocent = Hunting && state.alive && state.role == MM_Role.Innocent && !state.hero
+                && SmokeCheck() is MM_SmokeCheck.Ok or MM_SmokeCheck.Cooling;
             throwPrompt.SetVisible(murderer || innocent);
             if (promptIcon != null && (murderer || innocent))
                 promptIcon.sprite = murderer || smokeIcon == null ? knifePromptIcon : smokeIcon;
@@ -685,9 +721,9 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 return;
             throwKey.color = mode == 1 ? MM_Text.RoleColor(MM_Role.Murderer) : KeyDisabled;
             if (mode == 0)
-                throwText.SetText("Knife ready in {0}s", seconds);
+                throwText.SetText("{0}s", seconds);
             else
-                throwText.text = mode == 1 ? "Throw your knife" : "Throw <color=#9AA3AF>· draw your knife first</color>";
+                throwText.text = mode == 1 ? "Throw" : "<color=#9AA3AF>Draw knife</color>";
         }
 
         void SetSmokePrompt() {
@@ -699,15 +735,13 @@ namespace Universes.UniverseData.murder_mystery.Client {
             throwKey.color = check == MM_SmokeCheck.Ok ? MM_Text.RoleColor(MM_Role.Innocent) : KeyDisabled;
             switch (check) {
                 case MM_SmokeCheck.Cooling:
-                    throwText.SetText("Smoke bomb ready in {0}s", seconds);
+                    throwText.SetText("{0}s", seconds);
                     break;
                 case MM_SmokeCheck.NotEnoughCoins:
-                    throwText.text = $"Smoke bomb <color=#9AA3AF>· {state.coins}/{state.smokeCost} coins</color>";
+                    throwText.text = $"<color=#9AA3AF>{state.coins}/{state.smokeCost}</color>";
                     break;
                 default:
-                    throwText.text = state.smokeCost > 0
-                        ? $"Smoke bomb <color=#FFD15A>· {state.smokeCost} coins</color>"
-                        : "Smoke bomb";
+                    throwText.text = state.smokeCost > 0 ? $"Smoke <color=#FFD15A>{state.smokeCost}</color>" : "Smoke";
                     break;
             }
         }
@@ -726,12 +760,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
             cardRound = state.round;
             cardRole = role;
             cardHero = hero;
-            string title = role == MM_Role.Spectator ? "You are spectating"
-                : hero ? "You are the hero"
-                : $"You are {(role == MM_Role.Innocent ? "" : "the ")}{MM_Text.RoleName(role)}";
-            string goal = hero ? "Shoot the murderer before they get you. Shoot an innocent and you die too." : MM_Text.RoleGoal(role);
-            if (roleReveal.kicker != null)
-                roleReveal.kicker.text = hero ? HeroKicker : RoundStartKicker;
+            string title = role == MM_Role.Spectator ? "Spectating" : MM_Text.RoleName(role, hero);
+            string goal = hero ? MM_Text.RoleGoal(MM_Role.Sheriff) : MM_Text.RoleGoal(role);
             Color color = MM_Text.RoleColor(role, hero);
             roleReveal.Show(RoleIcon(role, hero), color, title.ToUpperInvariant(), goal, 0f);
             GameSfx.Play(roleRevealSound);
@@ -752,8 +782,9 @@ namespace Universes.UniverseData.murder_mystery.Client {
                     chipAlive = state.alive;
                     chipHero = state.hero;
                     string name = MM_Text.RoleName(state.role, state.hero);
-                    roleChipName.text = state.alive ? name : $"{name} <size=70%><color=#9AA3AF>· eliminated</color></size>";
-                    roleChipName.color = Color.Lerp(color, Color.white, 0.2f);
+                    // Dead: only the emblem greys out (skull); the name stays readable.
+                    roleChipName.text = name;
+                    roleChipName.color = Color.Lerp(MM_Text.RoleColor(state.role, state.hero), Color.white, 0.35f);
                 }
                 coinChip.SetVisible(state.role != MM_Role.Spectator);
                 SetCoinChip();
@@ -769,14 +800,14 @@ namespace Universes.UniverseData.murder_mystery.Client {
 
         void SetCoinChip() {
             bool full = state.coinCap > 0 && state.coins >= state.coinCap;
-            coinChip.label.SetText("Bag {0}/{1}", (float)state.coins, (float)state.coinCap);
+            coinChip.label.SetText("{0}/{1}", (float)state.coins, (float)state.coinCap);
             coinChip.label.color = full ? Gold : Color.white;
         }
 
         bool ShowOdds() => Classic && state.phase == MM_Phase.Lobby && (state.murdererChance > 0 || state.sheriffChance > 0);
 
         static void SetOdds(HudChip chip, byte murderer, byte sheriff) {
-            chip.label.text = $"Next round  <color=#F25050>Murderer {murderer}%</color>  <color=#5A99FF>Sheriff {sheriff}%</color>";
+            chip.label.text = $"<color=#F25050>Murderer {murderer}%</color>  <color=#5A99FF>Sheriff {sheriff}%</color>";
         }
 
         void FillResults() {
@@ -787,62 +818,47 @@ namespace Universes.UniverseData.murder_mystery.Client {
             resultsTitle.color = Color.Lerp(color, Color.white, 0.2f);
             resultsDisc.color = color;
             resultsIcon.sprite = murdererWon ? murdererWinsIcon : innocentsWinIcon;
-            resultsStripe.color = color;
             resultsSummary.text = r.summary;
-            resultsCast.text = Cast(r);
 
-            // This player's round.
+            // This player's round. The top stripe is personal: the winners' colour, or red if your side lost.
             bool played = playedRound == r.round && playedRole is not (MM_Role.None or MM_Role.Spectator);
-            resultsOutcome.SetVisible(played);
-            resultsCoins.SetVisible(played);
-            resultsXp.SetVisible(played);
-            resultsStreak.SetVisible(played && (r.winStreak > 0 || r.bestWinStreak > 0));
+            resultsStripe.color = played && !r.youWon ? Alarm : color;
+            // The headline already says who won.
+            resultsOutcome.SetVisible(false);
+            // Only what you earned: a "+0" chip is noise.
+            resultsCoins.SetVisible(played && r.yourCoins > 0);
+            resultsXp.SetVisible(played && r.yourXp > 0);
+            resultsStreak.SetVisible(played && r.winStreak > 0);
             if (played) {
-                resultsOutcome.label.text = r.youWon ? "Victory" : "Defeat";
-                resultsOutcome.SetIcon(r.youWon ? victoryIcon : defeatIcon);
-                resultsOutcome.SetTint(r.youWon ? Gold : Muted);
-                resultsCoins.label.SetText("+{0} coins", r.yourCoins);
+                resultsCoins.label.SetText("+{0}", r.yourCoins);
                 resultsXp.label.SetText("+{0} XP", r.yourXp);
                 resultsStreak.label.text = StreakLine(r.winStreak, r.bestWinStreak);
-                resultsStreak.SetTint(r.winStreak > 1 ? Amber : Muted);
+                resultsStreak.SetTint(Amber);
             }
             FillSkinProgress(r.lifetimeCoins);
             SetOdds(resultsOdds, r.murdererChance, r.sheriffChance);
 
             // Murderers, the sheriff, the hero and real players first; the crowd of NPC innocents last.
-            var entries = new List<MM_ResultEntry>(r.entries ?? System.Array.Empty<MM_ResultEntry>());
-            entries.Sort((a, b) => Rank(a).CompareTo(Rank(b)));
-            int shown = Mathf.Min(entries.Count, maxResultRows);
+            MM_ResultEntry[] all = r.entries ?? System.Array.Empty<MM_ResultEntry>();
+            int[] order = MM_ResultOrder.Order(all);
+            int shown = Mathf.Min(order.Length, maxResultRows);
             resultsRows.SetCount(shown);
             for (int i = 0; i < shown; i++) {
-                MM_ResultEntry entry = entries[i];
+                MM_ResultEntry entry = all[order[i]];
                 HudRow row = resultsRows.Row(i);
+                // The dead are dimmed with a skull instead of a "Fate" column; players show their username.
                 Color roleColor = MM_Text.RoleColor(entry.role, entry.hero);
-                row.SetIcon(RoleIcon(entry.role, entry.hero), roleColor);
-                string who = !entry.isPlayer ? $"{entry.name} <size=80%><color=#7D8796>NPC</color></size>"
-                    : string.IsNullOrEmpty(entry.username) ? entry.name
-                    : $"{entry.name} <size=80%><color=#9AA3AF>@{entry.username}</color></size>";
-                row.Set(0, who);
-                row.Set(1, MM_Text.RoleName(entry.role, entry.hero), roleColor);
-                row.Set(2, entry.survived ? "Survived" : "Died", entry.survived ? MM_Text.RoleColor(MM_Role.Innocent) : Muted);
-                row.Set(3, entry.kills > 0 ? entry.kills.ToString() : "-", entry.kills > 0 ? Color.white : Muted);
-                row.Set(4, entry.coins > 0 ? entry.coins.ToString() : "-", entry.coins > 0 ? Gold : Muted);
+                // No role column: the icon says it, and a dead player's skull keeps their role's colour.
+                Color tint = entry.survived ? roleColor : Color.Lerp(roleColor, Muted, deadRowFade);
+                row.SetIcon(entry.survived ? RoleIcon(entry.role, entry.hero) : diedIcon, tint);
+                // Your own row is gold; kills are a small badge after the name instead of a mostly empty column.
+                bool you = order[i] == r.yourEntry;
+                string name = entry.kills > 0 ? $"{entry.name}  <size=85%><color=#F25050>×{entry.kills}</color></size>" : entry.name;
+                row.Set(0, name, you ? Gold : entry.survived ? Color.white : Muted);
             }
-            int hidden = entries.Count - shown;
-            resultsMore.text = hidden > 0 ? $"+ {hidden} more townsfolk" : string.Empty;
+            int hidden = order.Length - shown;
+            resultsMore.text = hidden > 0 ? $"+{hidden}" : string.Empty;
             resultsMore.gameObject.SetActive(hidden > 0);
-        }
-
-        /// <summary>"Murderer Ada · Sheriff Bo · Hero Cy": who played the big parts.</summary>
-        static string Cast(MM_ResultsBroadcast r) {
-            var parts = new List<string>(3);
-            if (!string.IsNullOrEmpty(r.murdererName))
-                parts.Add($"<color=#F25050>Murderer</color> <b>{r.murdererName}</b>");
-            if (!string.IsNullOrEmpty(r.sheriffName))
-                parts.Add($"<color=#5A99FF>Sheriff</color> <b>{r.sheriffName}</b>");
-            if (!string.IsNullOrEmpty(r.heroName))
-                parts.Add($"<color=#FFC740>Hero</color> <b>{r.heroName}</b>");
-            return string.Join("   ·   ", parts);
         }
 
         /// <summary>The long-term goal: lifetime coins towards the next knife skin.</summary>
@@ -850,28 +866,27 @@ namespace Universes.UniverseData.murder_mystery.Client {
             MM_KnifeSkins.Skin current = MM_KnifeSkins.Get(MM_KnifeSkins.Unlocked(lifetimeCoins));
             int next = MM_KnifeSkins.Next(lifetimeCoins);
             skinBar.Value = next < 0 ? 1f : Mathf.InverseLerp(current.coins, MM_KnifeSkins.Get(next).coins, lifetimeCoins);
+            // An empty grey track reads as broken UI: show the bar once there is some progress to see.
+            skinBar.gameObject.SetActive(skinBar.Value >= minSkinBarFill);
             skinBar.SetColor(next < 0 ? current.tint : MM_KnifeSkins.Get(next).tint);
             skinText.text = SkinLine(lifetimeCoins);
         }
 
-        /// <summary>"Knife skin Rusty · 59 lifetime coins to Crimson".</summary>
+        /// <summary>"59 to Crimson" (the next knife skin in its own colour), next to a dagger icon; just the name once all are unlocked.</summary>
         static string SkinLine(int lifetimeCoins) {
-            MM_KnifeSkins.Skin current = MM_KnifeSkins.Get(MM_KnifeSkins.Unlocked(lifetimeCoins));
             int next = MM_KnifeSkins.Next(lifetimeCoins);
-            if (next < 0)
-                return $"Knife skin <b>{current.name}</b>  <color=#9AA3AF>· every skin unlocked</color>";
+            if (next < 0) {
+                MM_KnifeSkins.Skin current = MM_KnifeSkins.Get(MM_KnifeSkins.Unlocked(lifetimeCoins));
+                return $"<color=#{ColorUtility.ToHtmlStringRGB(SkinTextColor(current))}>{current.name}</color>";
+            }
             MM_KnifeSkins.Skin upcoming = MM_KnifeSkins.Get(next);
-            return $"Knife skin <b>{current.name}</b>  <color=#9AA3AF>· {upcoming.coins - lifetimeCoins} lifetime coins to</color> <b>{upcoming.name}</b>";
+            return $"<b>{upcoming.coins - lifetimeCoins}</b> to <color=#{ColorUtility.ToHtmlStringRGB(SkinTextColor(upcoming))}><b>{upcoming.name}</b></color>";
         }
 
-        /// <summary>"3 wins in a row · new best!" / "Streak 0 · best 5".</summary>
-        static string StreakLine(int streak, int best) {
-            if (streak > 1 && streak >= best)
-                return $"{streak} wins in a row · new best!";
-            if (streak > 1)
-                return $"{streak} wins in a row · best {best}";
-            return streak == 1 ? $"1 win in a row · best {best}" : $"Streak lost · best {best}";
-        }
+        static Color SkinTextColor(MM_KnifeSkins.Skin skin) => Color.Lerp(skin.tint, Color.white, 0.35f);
+
+        /// <summary>The flame chip's number: your wins in a row, with "!" when it is your best yet.</summary>
+        static string StreakLine(int streak, int best) => streak >= best && streak > 1 ? $"{streak}!" : streak.ToString();
 
         /// <summary>The sting for how the round went for you, and a cheer when the coins just unlocked a skin.</summary>
         void PlayResultsMoment() {
@@ -887,16 +902,10 @@ namespace Universes.UniverseData.murder_mystery.Client {
             int after = MM_KnifeSkins.Unlocked(r.lifetimeCoins);
             if (r.yourCoins > 0 && after > before) {
                 MM_KnifeSkins.Skin skin = MM_KnifeSkins.Get(after);
-                ScreenFx.ShowText($"NEW KNIFE SKIN: {skin.name.ToUpperInvariant()}", Color.Lerp(skin.tint, Color.white, 0.25f), newSkinTextSeconds);
+                ScreenFx.ShowText($"NEW SKIN: {skin.name.ToUpperInvariant()}", Color.Lerp(skin.tint, Color.white, 0.25f), newSkinTextSeconds);
                 GameSfx.Play(SfxCue.Win);
             }
         }
-
-        static int Rank(MM_ResultEntry entry) => entry.role switch {
-            MM_Role.Murderer => 0,
-            MM_Role.Sheriff => entry.hero ? 2 : 1,
-            _ => entry.isPlayer ? 3 : entry.coins > 0 ? 4 : 5,
-        };
 
         static Color WithAlpha(Color color, float alpha) => new(color.r, color.g, color.b, alpha);
 
@@ -914,7 +923,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 nextDroppedGunSearch = 0f;
                 // The callout invites the living innocents to race for it.
                 if (state.alive && state.role == MM_Role.Innocent)
-                    FloatingText.Callout(state.gunPosition + Vector3.up * gunCalloutHeight, "SHERIFF'S GUN", MM_Text.RoleColor(MM_Role.Sheriff), gunCalloutSize);
+                    FloatingText.Callout(state.gunPosition + Vector3.up * gunCalloutHeight, "GUN", MM_Text.RoleColor(MM_Role.Sheriff), gunCalloutSize);
                 GameSfx.PlayAt(SfxCue.Whoosh, state.gunPosition);
             } else if (dropped && gunPosition != state.gunPosition) {
                 gunBeacon.SetPosition(state.gunPosition);
@@ -1022,11 +1031,11 @@ namespace Universes.UniverseData.murder_mystery.Client {
             Vector3 forward = cam.transform.forward;
             forward.y = 0f;
             if (forward.sqrMagnitude > 0.0001f && toGun.sqrMagnitude > 0.0001f)
-                gunCompassArrow.localRotation = Quaternion.Euler(0f, 0f, -Vector3.SignedAngle(forward, toGun, Vector3.up));
+                gunCompassArrow.localRotation = Quaternion.Euler(0f, 0f, gunCompassArrowRest - Vector3.SignedAngle(forward, toGun, Vector3.up));
             int metres = Mathf.RoundToInt(toGun.magnitude);
             if (metres != gunCompassMetres) {
                 gunCompassMetres = metres;
-                gunCompass.label.SetText("Sheriff's gun · {0} m", metres);
+                gunCompass.label.SetText("{0} m", metres);
             }
         }
     }

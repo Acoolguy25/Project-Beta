@@ -30,11 +30,15 @@ namespace Universes.UniverseData.murder_mystery.Client {
         public Sprite[] perkIcons = new Sprite[0];
         [SerializeField] InputAction murdererPerkInput = new("MurdererPerk", InputActionType.Button, "<Keyboard>/g");
         [SerializeField] InputAction innocentPerkInput = new("InnocentPerk", InputActionType.Button, "<Keyboard>/h");
-        [Min(0f)] public float changePunch = 0.15f;
-        [Tooltip("Centre notice for a pick or a locked key: seconds up and size (1 = the countdown's size).")]
-        [Min(0.2f)] public float noticeSeconds = 1.8f;
-        [Range(0.1f, 1f)] public float noticeSize = 0.32f;
-        [Min(0.2f)] public float newPerkSeconds = 3f;
+        [Tooltip("Punch on the card or icon (scale, seconds): a pick, a new perk, and a key with nothing to pick yet.")]
+        [Min(0f)] public float changePunch = 0.3f;
+        [Min(0.01f)] public float changePunchSeconds = 0.2f;
+        [Min(0f)] public float unlockPunch = 0.15f;
+        [Min(0.01f)] public float unlockPunchSeconds = 0.25f;
+        [Min(0f)] public float lockedPunch = 0.09f;
+        [Min(0.01f)] public float lockedPunchSeconds = 0.15f;
+        [Range(0f, 1f)] public float lockedVolume = 0.5f;
+        [Range(0f, 1f)] public float unlockVolume = 0.8f;
         public Color lockedColor = new(0.62f, 0.66f, 0.72f);
 
         [Header("Perk in play (during the hunt)")]
@@ -119,7 +123,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
             }
             bool classic = hasState && state.classic;
             bool hunting = classic && state.phase == MM_Phase.Hunt;
-            card.SetVisible(classic && hasPerks && !hunting);
+            // Between rounds and on the role card; the results card has the screen to itself.
+            card.SetVisible(classic && hasPerks && !hunting && state.phase != MM_Phase.Results);
             ReadKeys(classic);
             RefreshActiveChip(hunting);
             TickMarkers();
@@ -148,11 +153,11 @@ namespace Universes.UniverseData.murder_mystery.Client {
 
         void Ask(MM_PerkSlot slot, int step) {
             if (MM_Perks.Count(slot, perks.roundsPlayed).unlocked == 0) {
-                // Nothing to pick yet: say what unlocks next instead of a silent key.
+                // Nothing to pick yet: the slot's note says how many rounds until the first one.
                 if (MM_Perks.NextLocked(slot, perks.roundsPlayed, out MM_Perks.Definition next))
-                    ScreenFx.ShowText($"{next.title} unlocks after {next.unlockRounds} rounds", lockedColor, noticeSeconds, noticeSize);
-                GameSfx.Play(SfxCue.Error, 0.5f);
-                Punch.Scale(card.transform, changePunch * 0.6f, 0.15f);
+                    SetNote(slot, $"Unlocks in {next.unlockRounds - perks.roundsPlayed}", lockedColor);
+                GameSfx.Play(SfxCue.Error, lockedVolume);
+                Punch.Scale(card.transform, lockedPunch, lockedPunchSeconds);
                 return;
             }
             manager.Broadcast(new MM_PerkRequest { slot = slot, step = step });
@@ -165,35 +170,48 @@ namespace Universes.UniverseData.murder_mystery.Client {
             FillSlot(MM_PerkSlot.Murderer, message.murdererPerk, murdererIcon, murdererName, murdererNote);
             FillSlot(MM_PerkSlot.Innocent, message.innocentPerk, innocentIcon, innocentName, innocentNote);
 
+            // A new perk is announced on its own slot of the card, not across the middle of the screen.
             if (MM_Perks.JustUnlocked(roundsBefore, message.roundsPlayed, out MM_Perks.Definition unlocked)) {
-                string slot = unlocked.slot == MM_PerkSlot.Murderer ? "G" : "H";
-                ScreenFx.ShowText($"NEW PERK: {unlocked.title.ToUpperInvariant()}\n<size=55%>{unlocked.description}  Press {slot} to pick it.</size>",
-                    Color.Lerp(unlocked.color, Color.white, 0.3f), newPerkSeconds, noticeSize);
-                GameSfx.Play(SfxCue.LevelUp, 0.8f);
-                Punch.Scale(card.transform, changePunch, 0.25f);
+                Color tint = Color.Lerp(unlocked.color, Color.white, 0.3f);
+                TMP_Text label = unlocked.slot == MM_PerkSlot.Murderer ? murdererName : innocentName;
+                label.text = unlocked.title;
+                label.color = tint;
+                label.gameObject.SetActive(true);
+                SetNote(unlocked.slot, "New", tint);
+                GameSfx.Play(SfxCue.LevelUp, unlockVolume);
+                Punch.Scale(card.transform, unlockPunch, unlockPunchSeconds);
             }
             if (!message.changed)
                 return;
             MM_Perk picked = message.changedSlot == MM_PerkSlot.Murderer ? message.murdererPerk : message.innocentPerk;
             MM_Perks.Definition definition = MM_Perks.Get(picked);
-            Punch.Scale((message.changedSlot == MM_PerkSlot.Murderer ? murdererIcon : innocentIcon).transform, changePunch * 2f, 0.2f);
+            Punch.Scale((message.changedSlot == MM_PerkSlot.Murderer ? murdererIcon : innocentIcon).transform, changePunch, changePunchSeconds);
             GameSfx.Play(SfxCue.UiClick);
             // Changed mid-round: it applies from the next one.
             bool later = hasState && state.classic && state.phase is MM_Phase.RoleReveal or MM_Phase.Hunt;
-            string when = later ? "  (from next round)" : "";
-            ScreenFx.ShowText($"{definition.title}{when}\n<size=55%>{definition.description}</size>", Color.white, noticeSeconds, noticeSize);
+            if (later)
+                SetNote(message.changedSlot, "Next round", lockedColor);
+        }
+
+        void SetNote(MM_PerkSlot slot, string text, Color color) {
+            TMP_Text note = slot == MM_PerkSlot.Murderer ? murdererNote : innocentNote;
+            note.text = text;
+            note.color = color;
+            note.gameObject.SetActive(true);
         }
 
         void FillSlot(MM_PerkSlot slot, MM_Perk perk, Image icon, TMP_Text name, TMP_Text note) {
             MM_Perks.Definition definition = MM_Perks.Get(perk);
             icon.sprite = Icon(perk);
             icon.color = perk == MM_Perk.None ? lockedColor : Color.Lerp(definition.color, Color.white, 0.15f);
+            // An empty slot is just its key and a dim icon; a picked one shows its name and what it does.
             name.text = definition.title;
-            (int unlocked, int total) = MM_Perks.Count(slot, perks.roundsPlayed);
-            string role = slot == MM_PerkSlot.Murderer ? "As murderer" : "As innocent";
-            note.text = MM_Perks.NextLocked(slot, perks.roundsPlayed, out MM_Perks.Definition next)
-                ? $"{role} · {unlocked}/{total} · next in {next.unlockRounds - perks.roundsPlayed} rounds"
-                : $"{role} · {unlocked}/{total} unlocked";
+            name.color = Color.white;
+            name.gameObject.SetActive(perk != MM_Perk.None);
+            // What the picked perk does, in a few words; nothing under "No perk".
+            bool picked = perk != MM_Perk.None;
+            note.text = picked ? definition.description : string.Empty;
+            note.gameObject.SetActive(picked);
             note.color = lockedColor;
         }
 
@@ -220,7 +238,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
             MM_Perks.Definition definition = MM_Perks.Get(state.perk);
             activeChip.SetIcon(Icon(state.perk));
             activeChip.SetTint(definition.color);
-            activeChip.label.text = seconds > 0 ? $"{definition.title} <color=#9AA3AF>· ping in {seconds}s</color>" : definition.title;
+            activeChip.label.text = seconds > 0 ? $"{seconds}s" : string.Empty;
+            activeChip.label.gameObject.SetActive(seconds > 0);
         }
 
         // ---------- Sixth Sense ----------
@@ -240,7 +259,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 markers[i].until = 0f;
             GameSfx.Play(senseSound);
             ScreenFx.Flash(senseFlash, senseFlashSeconds);
-            Punch.Scale(activeChip.transform, changePunch, 0.2f);
+            Punch.Scale(activeChip.transform, unlockPunch, changePunchSeconds);
         }
 
         Marker MarkerAt(int index) {

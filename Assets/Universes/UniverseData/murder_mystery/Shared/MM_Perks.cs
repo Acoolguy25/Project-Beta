@@ -58,13 +58,13 @@ namespace Universes.UniverseData.murder_mystery {
 
         /// <summary>Every perk, indexed by <see cref="MM_Perk"/>. "None" is always available in both slots.</summary>
         public static readonly Definition[] All = {
-            new(MM_Perk.None, MM_PerkSlot.Murderer, "No perk", "Nothing extra.", "cancel", 0, Muted),
-            new(MM_Perk.Haste, MM_PerkSlot.Murderer, "Haste", "Your thrown knife comes back to your hand sooner.", "speed", 2, MurdererRed),
-            new(MM_Perk.Ninja, MM_PerkSlot.Murderer, "Ninja", "A drawn knife only gives you away up close. Heartbeats can't hear you.", "ghost", 8, MurdererRed),
-            new(MM_Perk.SixthSense, MM_PerkSlot.Murderer, "Sixth Sense", "Every so often, see where everyone is for a moment, through walls.", "visibility", 16, MurdererRed),
-            new(MM_Perk.Lucky, MM_PerkSlot.Innocent, "Lucky", "Your coin bag holds more coins each round.", "paid", 1, InnocentGreen),
-            new(MM_Perk.LightFeet, MM_PerkSlot.Innocent, "Light Feet", "Smoke bombs come back sooner and your dash lasts longer.", "directions_run", 5, InnocentGreen),
-            new(MM_Perk.Heartbeat, MM_PerkSlot.Innocent, "Heartbeat", "Your heart races when a murderer with the knife out is near.", "favorite", 12, InnocentGreen),
+            new(MM_Perk.None, MM_PerkSlot.Murderer, "No perk", "Nothing extra", "cancel", 0, Muted),
+            new(MM_Perk.Haste, MM_PerkSlot.Murderer, "Haste", "Knife returns faster", "speed", 2, MurdererRed),
+            new(MM_Perk.Ninja, MM_PerkSlot.Murderer, "Ninja", "Quiet knife", "ghost", 8, MurdererRed),
+            new(MM_Perk.SixthSense, MM_PerkSlot.Murderer, "Sixth Sense", "See everyone, briefly", "visibility", 16, MurdererRed),
+            new(MM_Perk.Lucky, MM_PerkSlot.Innocent, "Lucky", "Bigger coin bag", "paid", 1, InnocentGreen),
+            new(MM_Perk.LightFeet, MM_PerkSlot.Innocent, "Light Feet", "Faster smoke, longer dash", "directions_run", 5, InnocentGreen),
+            new(MM_Perk.Heartbeat, MM_PerkSlot.Innocent, "Heartbeat", "Feel the murderer near", "favorite", 12, InnocentGreen),
         };
 
         public static Definition Get(MM_Perk perk) => All[Mathf.Clamp((int)perk, 0, All.Length - 1)];
