@@ -1004,7 +1004,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             client.caseStatusCard = card.gameObject;
             HudKit.Glass(card, 16f);
             UIKit.Row(card.gameObject, 14f, new RectOffset(14, 20, 12, 12), TextAnchor.MiddleLeft);
-            UIKit.FitContent(card.gameObject, false, true);
+            UIKit.FitContent(card.gameObject, true, true); // hugs the few words of the objective
             HudKit.Emblem(card, "Emblem", "compass", 58f, Amber, out _, out client.caseIcon);
 
             RectTransform text = UIKit.Node(card, "Text");
@@ -1078,9 +1078,12 @@ namespace Universes.UniverseData.classic_horror.Editor {
             OwnCanvas(card.gameObject, SubtitleSortingOrder);
         }
 
+        /// <summary>The journal entry's height: a caption is one or two lines, so the card stays small.</summary>
+        const float JournalBodyHeight = 170f;
+
         /// <summary>The field journal: a readable card with page buttons; the world keeps running behind it.</summary>
         static void BuildJournal(RectTransform canvas, CH_Journal journal) {
-            RectTransform card = HudKit.Card(canvas, "FieldJournal", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1040f, 700f));
+            RectTransform card = HudKit.Card(canvas, "FieldJournal", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760f, 360f));
             journal.panel = card.gameObject;
             card.GetComponentInChildren<UnityEngine.UI.Image>().raycastTarget = true;
             HudKit.AccentStripe(card, Amber, 5f);
@@ -1103,13 +1106,10 @@ namespace Universes.UniverseData.classic_horror.Editor {
             journal.body.textWrappingMode = TextWrappingModes.Normal;
             journal.body.overflowMode = TextOverflowModes.Overflow;
             journal.body.richText = true;
-            UIKit.Size(journal.body, -1f, 440f);
+            UIKit.Size(journal.body, -1f, JournalBodyHeight);
 
             RectTransform footer = UIKit.Node(card, "Footer");
             UIKit.Row(footer.gameObject, 10f, null, TextAnchor.MiddleLeft);
-            // Hollowmere does not pause while the journal is open: the warning icon says so without a sentence.
-            UnityEngine.UI.Image warn = HudKit.Icon(footer, "warning", 20f, Amber);
-            warn.raycastTarget = false;
             UIKit.Size(UIKit.Node(footer, "Spacer"), -1f, -1f, 1f);
             journal.previous = UIKit.IconButton(footer, "Previous", "arrow_back", 42f, UIColorRole.SurfaceInset, 21f, out _, out _);
             journal.next = UIKit.IconButton(footer, "Next", "arrow_forward", 42f, UIColorRole.Accent, 21f, out _, out _);

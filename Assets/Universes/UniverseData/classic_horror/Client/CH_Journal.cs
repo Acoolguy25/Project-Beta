@@ -34,11 +34,12 @@ namespace Universes.UniverseData.classic_horror.Client {
         int page, readCount;
         InputAction closeInput;
         string headingHex;
+        /// <summary>The heading colour as hex, read on first use (so pages render even before Awake, as in an editor preview).</summary>
+        string HeadingHex => headingHex ??= ColorUtility.ToHtmlStringRGB(headingColor);
 
         public bool IsOpen { get; private set; }
 
         void Awake() {
-            headingHex = ColorUtility.ToHtmlStringRGB(headingColor);
             closeInput = new InputAction("Close case journal", InputActionType.Button, "<Keyboard>/f");
             closeInput.AddBinding("<Keyboard>/escape");
             closeInput.AddBinding("<Gamepad>/buttonEast");
@@ -116,7 +117,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         string Format(string entry) {
             CH_StoryText.Split(entry, out string heading, out string text);
             if (string.IsNullOrEmpty(heading)) return text;
-            return $"<size={headingScale * 100f:0}%><color=#{headingHex}><b>{heading.ToUpperInvariant()}</b></color></size>\n\n{text}";
+            return $"<size={headingScale * 100f:0}%><color=#{HeadingHex}><b>{heading.ToUpperInvariant()}</b></color></size>\n\n{text}";
         }
 
         void PlayPageSound() {

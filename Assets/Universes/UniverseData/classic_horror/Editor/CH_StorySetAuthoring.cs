@@ -1035,7 +1035,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// The ferry's wake: foam puffs per metre sailed, how long each lasts, how wide it starts and spreads, and how fast
         /// the two arms of the V drift outward from the hull (metres per second).
         /// </summary>
-        const float WakePerMetre = 6f, WakeSeconds = 14f, WakeStartSize = 0.6f, WakeSpreadSize = 2.8f, WakeAlpha = 0.15f, WakeArmSpeed = 1.2f;
+        const float WakePerMetre = 10f, WakeSeconds = 9f, WakeStartSize = 0.9f, WakeSpreadSize = 1.7f, WakeAlpha = 0.07f, WakeArmSpeed = 2.4f;
 
         /// <summary>
         /// Foam that the ferry leaves behind when a scene sails it: emitted at the stern by distance travelled (so a moored
@@ -1047,17 +1047,17 @@ namespace Universes.UniverseData.classic_horror.Editor {
             wake.transform.SetParent(harbour.ferry, false);
             Vector3 stern = harbour.stern.position;
             wake.transform.position = new Vector3(stern.x, lakeSurface + 0.04f, stern.z) + harbour.outward * 0.4f;
-            ParticleSystem centre = ConfigureWake(wake, 0f, 0.2f);
+            ParticleSystem centre = ConfigureWake(wake, 0f, 0.35f);
             foreach (float side in new[] { -1f, 1f }) {
                 var arm = new GameObject(side < 0f ? "Wake port arm" : "Wake starboard arm");
                 arm.transform.SetParent(wake.transform, false);
-                arm.transform.localPosition = new Vector3(side * 0.5f, 0f, 0f);
-                ConfigureWake(arm, side * WakeArmSpeed, 0.6f);
+                arm.transform.localPosition = new Vector3(0f, 0f, side * 0.5f); // the hull is long along its local x, so its beam is z
+                ConfigureWake(arm, side * WakeArmSpeed, 1f);
             }
             return centre;
         }
 
-        /// <summary>One trail of foam on <paramref name="holder"/>, drifting sideways at <paramref name="drift"/> m/s (in the hull's own frame).</summary>
+        /// <summary>One trail of foam on <paramref name="holder"/>, drifting across the beam (the hull's local z) at <paramref name="drift"/> m/s.</summary>
         static ParticleSystem ConfigureWake(GameObject holder, float drift, float alphaScale) {
             var particles = holder.AddComponent<ParticleSystem>();
             particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -1068,7 +1068,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             main.startSpeed = 0f;
             main.startSize = new ParticleSystem.MinMaxCurve(WakeStartSize * 0.7f, WakeStartSize * 1.3f);
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            main.startColor = new Color(0.72f, 0.82f, 0.88f, WakeAlpha * alphaScale * 2f);
+            main.startColor = new Color(0.55f, 0.66f, 0.72f, WakeAlpha * alphaScale * 2f);
             main.maxParticles = 600;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var emission = particles.emission;
@@ -1076,14 +1076,15 @@ namespace Universes.UniverseData.classic_horror.Editor {
             emission.rateOverDistance = WakePerMetre;
             var shape = particles.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(drift == 0f ? 1.2f : 0.4f, 0f, 0.3f);
+            shape.scale = new Vector3(0.3f, 0f, drift == 0f ? 1.2f : 0.4f);
             if (drift != 0f) {
                 var spread = particles.velocityOverLifetime;
                 spread.enabled = true;
                 spread.space = ParticleSystemSimulationSpace.Local;
-                spread.x = new ParticleSystem.MinMaxCurve(drift * 0.7f, drift * 1.3f);
-                spread.y = 0f;
-                spread.z = 0f;
+                // Across the beam (local z). Unity ignores the velocity unless all three axes use the same curve mode.
+                spread.x = new ParticleSystem.MinMaxCurve(0f, 0f);
+                spread.y = new ParticleSystem.MinMaxCurve(0f, 0f);
+                spread.z = new ParticleSystem.MinMaxCurve(drift * 0.7f, drift * 1.3f);
             }
             var size = particles.sizeOverLifetime;
             size.enabled = true;
@@ -1092,7 +1093,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             fade.enabled = true;
             var gradient = new Gradient();
             gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.08f), new GradientAlphaKey(0.5f, 0.5f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.05f), new GradientAlphaKey(0.25f, 0.4f), new GradientAlphaKey(0f, 1f) });
             fade.color = gradient;
             var renderer = holder.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.HorizontalBillboard;
