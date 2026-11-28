@@ -15,15 +15,24 @@ namespace Universes.UniverseData.tycoon {
     }
 
     /// <summary>
-    /// A lane's buy pad: the pad itself plus a floating sign with the next item's picture, name,
-    /// effect, price and a savings bar. One per lane per plot; the client points it at the lane's next item.
+    /// A lane's buy pad: the pad itself plus a floating sign. From a distance (and on other players'
+    /// plots) the sign is a small price tag; when its owner walks up to it, it opens into the full sign
+    /// with the next item's picture, name, effect, price and a savings bar. One per lane per plot; the
+    /// client points it at the lane's next item.
     /// </summary>
     public sealed class TY_ButtonView : MonoBehaviour {
         [Header("Sign")]
+        [Tooltip("The full sign (picture, name, effect, price, savings bar): shown while the owner is near the pad.")]
+        public GameObject fullSign;
+        [Tooltip("The small price tag shown from further away and on other players' plots.")]
+        public GameObject compactSign;
+        public TMP_Text compactPrice;
         public TMP_Text title;
         public TMP_Text effect;
         public TMP_Text price;
         public SpriteRenderer picture;
+        [Tooltip("Largest side (sign units) of the item's picture: pictures are scaled to fit, so a wide or tall render never covers the text.")]
+        [Min(0.1f)] public float pictureBox = 1.3f;
         public Color affordablePrice = new(0.45f, 1f, 0.55f);
         public Color expensivePrice = new(1f, 0.55f, 0.5f);
         public Color mutedPrice = new(0.8f, 0.82f, 0.86f);
@@ -47,6 +56,7 @@ namespace Universes.UniverseData.tycoon {
         [Min(0f)] public float pulseSpeed = 6f;
 
         TY_ButtonLook look;
+        bool near, nearSet;
 
         /// <summary>The look of the last <see cref="Show"/>.</summary>
         public TY_ButtonLook Look => look;
@@ -64,8 +74,17 @@ namespace Universes.UniverseData.tycoon {
                 TY_ButtonLook.Expensive => expensivePrice,
                 _ => mutedPrice,
             };
+            if (compactPrice != null) {
+                compactPrice.text = price.text;
+                compactPrice.color = price.color;
+            }
+            if (!nearSet) SetNear(false);
             if (picture != null) {
                 picture.sprite = itemPicture;
+                if (itemPicture != null) {
+                    Vector2 size = itemPicture.bounds.size;
+                    picture.transform.localScale = Vector3.one * (pictureBox / Mathf.Max(0.01f, Mathf.Max(size.x, size.y)));
+                }
                 picture.color = state is TY_ButtonLook.Locked or TY_ButtonLook.Foreign ? mutedPicture : Color.white;
             }
             pad.sharedMaterial = state switch {
@@ -77,6 +96,15 @@ namespace Universes.UniverseData.tycoon {
             bool saving = state == TY_ButtonLook.Expensive;
             if (saveBar != null && saveBar.activeSelf != saving) saveBar.SetActive(saving);
             if (saving && saveFill != null) saveFill.localScale = new Vector3(Mathf.Clamp01(saved), 1f, 1f);
+        }
+
+        /// <summary>Opens the full sign (the owner is standing near the pad) or folds it back to the price tag.</summary>
+        public void SetNear(bool value) {
+            if (nearSet && near == value) return;
+            near = value;
+            nearSet = true;
+            if (fullSign != null) fullSign.SetActive(value);
+            if (compactSign != null) compactSign.SetActive(!value);
         }
 
         void Update() {

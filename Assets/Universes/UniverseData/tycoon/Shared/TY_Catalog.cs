@@ -69,12 +69,12 @@ namespace Universes.UniverseData.tycoon {
         public string Effect => kind switch {
             TY_ItemKind.Dropper => $"+${value / interval:0.#}/s",
             TY_ItemKind.Upgrader => $"Bricks x{value:0.##}",
-            TY_ItemKind.Building => $"+{value * 100:0}% income",
-            TY_ItemKind.Utility => IsAutoCollector ? "Auto-collects cash" : $"Holds ${TY_Catalog.Money(value)}",
-            TY_ItemKind.Rebirth => "More income, +perk token",
-            TY_ItemKind.Landmark => $"x{value:0.##} income, kept",
-            TY_ItemKind.Invest => $"+{value * 100:0}% income, kept",
-            TY_ItemKind.Decor => "Looks great, no income",
+            TY_ItemKind.Building => $"+{value * 100:0}%",
+            TY_ItemKind.Utility => IsAutoCollector ? "Auto" : $"Holds ${TY_Catalog.Money(value)}",
+            TY_ItemKind.Rebirth => "More income",
+            TY_ItemKind.Landmark => $"x{value:0.##} forever",
+            TY_ItemKind.Invest => $"+{value * 100:0}% forever",
+            TY_ItemKind.Decor => "",
             _ => "",
         };
     }
@@ -248,14 +248,14 @@ namespace Universes.UniverseData.tycoon {
         }
 
         /// <summary>
-        /// Why an item is not for sale yet, for pads and build cards ("Unlocks at rebirth 2", "Needs Brick
+        /// Why an item is not for sale yet, for pads and build cards ("Rebirth 2", "Needs Brick
         /// Press"), or "" when it is. A missing rebirth is named first: that is the goal it gives.
         /// </summary>
         public static string LockReason(ulong purchased, int index, int rebirths) {
             if (Available(purchased, index, rebirths) || index < 0 || index >= Count) return "";
             var item = Items[index];
-            if (item.IsRepeatable) return "Build everything first";
-            if (rebirths < item.rebirths) return $"Unlocks at rebirth {item.rebirths}";
+            if (item.IsRepeatable) return "Build all first";
+            if (rebirths < item.rebirths) return $"Rebirth {item.rebirths}";
             return item.prereq >= 0 && !Owns(purchased, item.prereq) ? $"Needs {Items[item.prereq].name}" : "";
         }
 
@@ -335,8 +335,8 @@ namespace Universes.UniverseData.tycoon {
         /// <summary>The effect line for item <paramref name="index"/> on a pad or card (a rebirth names what it brings).</summary>
         public static string Effect(int index, int rebirths) {
             if (index != RebirthIndex) return Items[index].Effect;
-            string income = $"x{RebirthMultiplier(rebirths + 1):0.#} income";
-            return LandmarkOpenedBy(rebirths + 1) >= 0 ? income + ", new landmark" : income + ", +token";
+            string income = $"x{RebirthMultiplier(rebirths + 1):0.#}";
+            return LandmarkOpenedBy(rebirths + 1) >= 0 ? income + " +landmark" : income + " +token";
         }
 
         // ---------------------------------------------------------------- economy
@@ -397,7 +397,9 @@ namespace Universes.UniverseData.tycoon {
         /// <summary>Distance along the belt (from its start) where an item sits, for brick upgrades on clients.</summary>
         public static float BeltDistance(Vector3 plotPosition) => plotPosition.x - BeltStartX;
 
-        /// <summary>Short money text: 950, 12.5K, 3.2M.</summary>
-        public static string Money(double amount) => RyanAssets.Rounds.RoundFormat.Money(amount);
+        /// <summary>"8,150", "12.5K", "3.25M": the shared short format, with grouped digits below 10K so every amount on screen reads alike.</summary>
+        public static string Money(double amount) => System.Math.Abs(amount) < 10_000
+            ? ((long)amount).ToString("#,0", System.Globalization.CultureInfo.InvariantCulture)
+            : RyanAssets.Rounds.RoundFormat.Money(amount);
     }
 }

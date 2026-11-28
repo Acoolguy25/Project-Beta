@@ -49,9 +49,9 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             HS_Role role = RoleOf(connection);
             string refusal = HS_Doors.Refusal(phase, role, request.open);
             if (refusal == null && !HS_Doors.InReach(actor.transform.position, door.closedFrom, door.closedTo, doorTuning.reach, doorTuning.verticalReach))
-                refusal = "Too far from the door.";
+                refusal = "Too far";
             if (refusal == null && !request.open && SomeoneInDoorway(door))
-                refusal = "Someone is in the doorway.";
+                refusal = "Blocked";
             if (refusal != null) {
                 Refuse(connection, refusal);
                 return;
@@ -83,7 +83,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             int paid = closer != null && bluffsPaid.TryGetValue(closer, out int n) ? n : 0;
             if (closer != null && HS_Doors.PaysBluff(bySeeker, inside.Count > 0, RoleOf(closer) == HS_Role.Hider && closer.IsActive, paid, doorTuning.bluffsPerRound)) {
                 bluffsPaid[closer] = paid + 1;
-                AddPoints(closer, doorTuning.bluffPoints, $"Empty {door.spotName} fooled a seeker", true);
+                AddPoints(closer, doorTuning.bluffPoints, "Bluff", true);
                 retention.Count(closer, HS_Retention.Stats.Bluffs);
                 PlayerProgress.Modify<HS_SaveData>(closer, save => save.bluffs++);
             }

@@ -59,7 +59,7 @@ namespace Universes.UniverseData.hide_and_seek.Tests {
             Assert.That(HS_Abilities.Cancels(HS_Role.Caught, HS_Ability.Blend, 3f), Is.False, "not the seekers' ability");
             Assert.That(HS_Abilities.Cancels(HS_Role.None, HS_Ability.Blend, 3f), Is.False);
             // A cancel is not a new use: the cooldown from the first press keeps running, and a fresh press is still refused.
-            Assert.That(HS_Abilities.Refusal(HS_Phase.Seeking, HS_Role.Hider, HS_Ability.Blend, true, 20f), Does.Contain("recharging"));
+            Assert.That(HS_Abilities.Refusal(HS_Phase.Seeking, HS_Role.Hider, HS_Ability.Blend, true, 20f), Does.Contain("recharging").IgnoreCase);
         }
 
         [Test]
@@ -188,9 +188,9 @@ namespace Universes.UniverseData.hide_and_seek.Tests {
         public void TheCardPinsTheResultAndTheMvpAndAlwaysPaysSomething() {
             HS_ScoreTuning s = Scoring();
             List<RewardLine> won = HS_RoundEnd.Lines(true, true, true, 3, 120, true, 120, s);
-            Assert.That(won.Where(l => l.Pinned).Select(l => l.Label), Is.EqualTo(new[] { "Survived", "Round MVP" }));
+            Assert.That(won.Where(l => l.Pinned).Select(l => l.Label), Is.EqualTo(new[] { "Survived", "MVP" }));
             Assert.That(won.Any(l => l.Label == "Win streak" && l.Xp == s.WinStreakXp(3)), Is.True);
-            Assert.That(won.Single(l => l.Label == "Round points").Detail, Does.Contain("new best"));
+            Assert.That(won.Single(l => l.Label == "Points").Detail, Does.Contain("new best"));
             List<RewardLine> lost = HS_RoundEnd.Lines(false, false, false, 0, 0, false, 120, s);
             Assert.That(lost.Any(l => l.Pinned), Is.False);
             Assert.That(lost.Sum(l => l.Xp), Is.EqualTo(s.playedXp), "a lost round still pays Round played");

@@ -34,8 +34,8 @@ namespace Universes.UniverseData.tycoon.Editor {
         const string PrefabPath = TY_Authoring.Root + "/Prefabs/TycoonHUD.prefab";
 
         static readonly Color Pink = new(1f, 0.42f, 0.84f);
-        static readonly Color Rush = new(1f, 0.62f, 0.15f);
         static readonly Color GoalColor = new(0.36f, 0.85f, 1f);
+        const float BackingOpacity = 1f;
         const float LeftStackWidth = 380f;
         const float StackSpacing = 10f;
         const float HintHeight = 44f;
@@ -114,6 +114,8 @@ namespace Universes.UniverseData.tycoon.Editor {
         public static Sprite WhiteSprite() => AssetDatabase.LoadAssetAtPath<Sprite>(WhiteSpritePath);
         public static Sprite GlowSprite() => AssetDatabase.LoadAssetAtPath<Sprite>(GlowSpritePath);
         public static TMP_FontAsset Font(bool bold) => bold ? UIKit.Theme.boldFont : UIKit.Theme.semiBoldFont;
+        /// <summary>An icon from the shared UI theme (for world signs that need one the tycoon's own set lacks).</summary>
+        public static Sprite ThemeIcon(string name) => HudKit.Icon(name);
 
         // ---------------------------------------------------------------- building blocks
         static Image TyIcon(Transform parent, string icon, float size, Color color) {
@@ -189,16 +191,24 @@ namespace Universes.UniverseData.tycoon.Editor {
 
         static RectTransform Card(Transform parent, string name, Vector2 anchor, Vector2 position, float width, int padding = 16, float spacing = 10f) {
             RectTransform card = UIKit.Pinned(parent, name, anchor, position, new Vector2(width, 100f));
-            UIKit.Rounded(card, UIColorRole.Overlay, 18f);
+            Backing(card, 18f);
             UIKit.Column(card.gameObject, spacing, UIKit.Pad(padding));
             UIKit.FitContent(card.gameObject, false, true);
             return card;
         }
 
         /// <summary>A card inside a stack (a column layout sizes it, so it has no size fitter of its own).</summary>
+        /// <summary>
+        /// Backing of the cards and pills that stay on screen. The tycoon's floor is near white, so the
+        /// theme's see-through overlay turned grey under them and washed out their captions: these use the
+        /// raised surface, mostly opaque.
+        /// </summary>
+        static Image Backing(Component target, float radius, bool raycast = true) =>
+            UIKit.Rounded(target, UIColorRole.SurfaceRaised, radius, BackingOpacity, raycast);
+
         static RectTransform StackCard(Transform stack, string name, int padding = 16, float spacing = 10f) {
             RectTransform card = UIKit.Node(stack, name);
-            UIKit.Rounded(card, UIColorRole.Overlay, 18f);
+            Backing(card, 18f);
             UIKit.Column(card.gameObject, spacing, UIKit.Pad(padding));
             return card;
         }
@@ -261,8 +271,8 @@ namespace Universes.UniverseData.tycoon.Editor {
             PrefabUtility.RecordPrefabInstancePropertyModifications(panel);
         }
 
-        public const string StreakPendingText = "Day {0} streak: play 3 min or open your chest (+{1} XP)";
-        public const string StreakNoneText = "Play 3 min or open your chest to start a streak (+{0} XP)";
+        public const string StreakPendingText = "Day {0} streak  +{1} XP";
+        public const string StreakNoneText = "Play 3 min: +{0} XP";
 
         static void RecordRect(Component part) {
             if (part == null) throw new FileNotFoundException("The retention HUD prefab is missing a part; rebuild it (Ryan > Retention > Rebuild HUD).");
@@ -279,7 +289,7 @@ namespace Universes.UniverseData.tycoon.Editor {
 
             RectTransform header = HRow(card, "Header", 8f, 24f);
             TyIcon(header, "flag", 18f, GoalColor);
-            goal.number = Colored(Label(header, "Number", "GOAL 1", UIText.Caption, UIColorRole.TextSecondary), GoalColor);
+            goal.number = Colored(Label(header, "Number", "1", UIText.Caption, UIColorRole.TextSecondary), GoalColor);
             goal.number.characterSpacing = 1f;
             Spacer(header);
             goal.reward = Pill(header, "Reward", "payments", "+$25", theme.currency * new Color(1f, 1f, 1f, 0.2f), theme.currency, out RectTransform rewardPill, 24f);
@@ -287,10 +297,12 @@ namespace Universes.UniverseData.tycoon.Editor {
             goal.tokenText = Pill(header, "Tokens", "stars", "+1", Pink * new Color(1f, 1f, 1f, 0.22f), Pink, out RectTransform tokens, 24f);
             goal.tokenBadge = tokens.gameObject;
 
-            goal.text = Label(card, "Text", "Empty your collector at the blue pad", UIText.Strong, UIColorRole.TextPrimary);
+            goal.text = Label(card, "Text", "Collect at the blue pad", UIText.Strong, UIColorRole.TextPrimary);
             goal.text.textWrappingMode = TextWrappingModes.Normal;
             goal.fill = Bar(card, "Bar", 8f, GoalColor);
+            goal.progressBar = goal.fill.transform.parent.gameObject;
             goal.progress = Label(card, "Progress", "0 / 1", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.MidlineRight);
+            goal.progressRow = goal.progress.gameObject;
         }
 
         /// <summary>"Welcome back": time away, the counted-up earnings and a Collect button, centred.</summary>
@@ -308,8 +320,8 @@ namespace Universes.UniverseData.tycoon.Editor {
             header.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
             TyIcon(header, "savings", 32f, theme.currency);
             Label(header, "Title", "Welcome back!", UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
-            view.away = Label(card, "Away", "You were away for 2h 05m", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
-            Label(card, "Caption", "YOUR FACTORY EARNED", UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.Center).characterSpacing = 2f;
+            view.away = Label(card, "Away", "Away 2h 05m", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
+            Label(card, "Caption", "EARNED", UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.Center).characterSpacing = 2f;
             view.amount = Colored(Label(card, "Amount", "$0", UIText.Display, UIColorRole.Currency, TextAlignmentOptions.Center), theme.currency);
             view.amount.fontSize = 52f;
             UIKit.Size(view.amount, -1f, 64f);
@@ -338,15 +350,6 @@ namespace Universes.UniverseData.tycoon.Editor {
         static void BuildWallet(RectTransform stack, TY_Hud hud, UITheme theme) {
             RectTransform card = StackCard(stack, "Wallet");
 
-            RectTransform header = HRow(card, "Header", 8f, 26f);
-            TyIcon(header, "factory", 20f, theme.accent);
-            hud.plotTitle = Label(header, "PlotTitle", "BRICK TYCOON", UIText.Caption, UIColorRole.TextSecondary);
-            Spacer(header);
-            hud.rushText = Pill(header, "RushPill", "local_fire_department", "RUSH x2  30s", Rush * new Color(1f, 1f, 1f, 0.22f), Rush, out RectTransform rush);
-            hud.rushPill = rush.gameObject;
-            hud.rebirthText = Pill(header, "RebirthBadge", "autorenew", "x1.5", Pink * new Color(1f, 1f, 1f, 0.22f), Pink, out RectTransform badge);
-            hud.rebirthBadge = badge.gameObject;
-
             RectTransform cashRow = HRow(card, "CashRow", 10f, 54f);
             TyIcon(cashRow, "payments", 36f, theme.currency);
             hud.cash = Colored(Label(cashRow, "Cash", "$0", UIText.Display, UIColorRole.Currency), theme.currency);
@@ -356,25 +359,27 @@ namespace Universes.UniverseData.tycoon.Editor {
             TyIcon(incomeRow, "trending_up", 20f, theme.success);
             hud.income = Colored(Label(incomeRow, "Income", "+$0/s", UIText.Strong, UIColorRole.Success), theme.success);
             Spacer(incomeRow);
-            hud.multiplier = Pill(incomeRow, "Multiplier", "bolt", "x1 boost", theme.accent * new Color(1f, 1f, 1f, 0.22f), new Color(0.6f, 0.78f, 1f), out RectTransform multiplierPill);
+            hud.multiplier = Pill(incomeRow, "Multiplier", "bolt", "x1", theme.accent * new Color(1f, 1f, 1f, 0.22f), new Color(0.6f, 0.78f, 1f), out RectTransform multiplierPill);
             hud.multiplierPill = multiplierPill.gameObject;
 
-            UIKit.Divider(card);
-
-            RectTransform collectorHead = HRow(card, "CollectorHeader", 8f, 22f);
-            TyIcon(collectorHead, "savings", 18f, hud.collectorNormal);
-            Label(collectorHead, "Title", "Collector", UIText.Caption, UIColorRole.TextSecondary);
+            // The collector: an icon, the amount and the bar, no caption. Hidden once an Auto-Collector banks everything.
+            RectTransform collector = UIKit.Node(card, "Collector");
+            UIKit.Column(collector.gameObject, 6f);
+            hud.collectorGroup = collector.gameObject;
+            UIKit.Divider(collector);
+            RectTransform collectorHead = HRow(collector, "CollectorHeader", 8f, 22f);
+            TyIcon(collectorHead, "account_balance", 18f, hud.collectorNormal);
+            hud.collectorText = Label(collectorHead, "CollectorText", "$0 / $400", UIText.Small, UIColorRole.TextSecondary);
             Spacer(collectorHead);
             hud.collectorState = Colored(Label(collectorHead, "State", "", UIText.Caption, UIColorRole.Danger, TextAlignmentOptions.MidlineRight), hud.collectorFull);
-            hud.collectorFill = Bar(card, "CollectorBar", 12f, hud.collectorNormal);
-            hud.collectorText = Label(card, "CollectorText", "$0 / $400", UIText.Small, UIColorRole.TextSecondary);
+            hud.collectorFill = Bar(collector, "CollectorBar", 12f, hud.collectorNormal);
 
             RectTransform perkRow = HRow(card, "PerkRow", 8f, 40f);
-            hud.perksButton = UIKit.TextButton(perkRow, "PerksButton", "Rebirth perks", null, UIColorRole.SurfaceInset, UIColorRole.TextPrimary, 40f, "P");
+            hud.perksButton = UIKit.TextButton(perkRow, "PerksButton", "Perks", null, UIColorRole.SurfaceInset, UIColorRole.TextPrimary, 40f);
             var icon = TyIcon(hud.perksButton.transform, "stars", 20f, theme.currency);
             icon.transform.SetSiblingIndex(0);
             hud.perksButtonTokens = Pill(hud.perksButton.transform, "Tokens", null, "0", theme.currency * new Color(1f, 1f, 1f, 0.2f), theme.currency, out RectTransform tokens, 24f);
-            tokens.SetSiblingIndex(3);
+            hud.perksButtonTokenPill = tokens.gameObject;
         }
 
         static void BuildPlan(RectTransform root, TY_Hud hud, float margin) {
@@ -384,9 +389,9 @@ namespace Universes.UniverseData.tycoon.Editor {
             // The header is a button: the lane list below it folds away (B), so the plan costs one line of screen by default.
             RectTransform header = HRow(card, "Header", 8f, 28f);
             TyIcon(header, "construction", 22f, UIKit.Theme.warning);
-            Label(header, "Title", "Build plan", UIText.Title, UIColorRole.TextPrimary).fontSize = 20f;
+            Label(header, "Title", "Build", UIText.Title, UIColorRole.TextPrimary).fontSize = 20f;
             Spacer(header);
-            hud.buildText = Label(header, "Count", $"0/{TY_Catalog.BaseCount} built", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.MidlineRight);
+            hud.buildText = Label(header, "Count", $"0/{TY_Catalog.BaseCount}", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.MidlineRight);
             hud.planOpenIcon = HudKit.Icon("keyboard_arrow_up");
             hud.planClosedIcon = HudKit.Icon("expand_more");
             hud.planChevron = HudKit.Icon(header, "expand_more", 22f, UIKit.Theme.textSecondary);
@@ -412,7 +417,7 @@ namespace Universes.UniverseData.tycoon.Editor {
             Colored(Label(top, "Title", "Rebirth ready!", UIText.Strong, UIColorRole.TextPrimary), Pink);
             Spacer(top);
             hud.rebirthCardPrice = Colored(Label(top, "Price", "$50K", UIText.Strong, UIColorRole.Currency, TextAlignmentOptions.MidlineRight), UIKit.Theme.currency);
-            hud.rebirthCardInfo = Label(rebirth, "Info", "Step on the pink pad: income x1.5, +perk token, opens the Solar Farm landmark. Landmarks stay.",
+            hud.rebirthCardInfo = Label(rebirth, "Info", "x1.5 income  ·  +1 token",
                 UIText.Small, UIColorRole.TextSecondary);
             hud.rebirthCardInfo.textWrappingMode = TextWrappingModes.Normal;
             hud.rebirthCardFill = Bar(rebirth, "Bar", 8f, Pink);
@@ -455,13 +460,11 @@ namespace Universes.UniverseData.tycoon.Editor {
             RectTransform body = UIKit.Node(row, "Body");
             UIKit.Column(body.gameObject, 2f);
             body.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            // The lane reads from its colour and icon; no caption or step count.
             RectTransform titleRow = HRow(body, "TitleRow", 6f, 20f);
             TyIcon(titleRow, TY_Lanes.Icon(lane), 16f, color);
-            Colored(Label(titleRow, "Lane", TY_Lanes.Title(lane), UIText.Caption, UIColorRole.TextMuted), color);
-            Spacer(titleRow);
-            card.step = Label(titleRow, "Step", "0/0", UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.MidlineRight);
-            card.title = Label(body, "Title", "Item", UIText.Strong, UIColorRole.TextPrimary);
-            UIKit.Size(card.title, -1f, 20f);
+            card.title = Label(titleRow, "Title", "Item", UIText.Strong, UIColorRole.TextPrimary);
+            card.title.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
             RectTransform bottom = HRow(body, "Bottom", 8f, 18f);
             card.effect = Label(bottom, "Effect", "+$1/s", UIText.Small, UIColorRole.TextSecondary);
             card.effect.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
@@ -483,9 +486,10 @@ namespace Universes.UniverseData.tycoon.Editor {
 
         static void BuildHint(RectTransform root, TY_Hud hud, float margin) {
             RectTransform pill = UIKit.Pinned(root, "Hint", new Vector2(0.5f, 0f), new Vector2(0f, margin), new Vector2(600f, HintHeight));
-            UIKit.Rounded(pill, UIColorRole.Overlay, 22f, raycast: false);
+            Backing(pill, 22f, raycast: false);
             UIKit.Row(pill.gameObject, 10f, UIKit.Pad(18, 0), TextAnchor.MiddleCenter);
             UIKit.FitContent(pill.gameObject, true, false);
+            hud.hintPill = pill.gameObject;
             hud.hintIcon = TyIcon(pill, "flag", 22f, UIKit.Theme.warning);
             hud.hint = Label(pill, "Text", "Connecting...", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             hud.hintClaim = IconSprite("flag");
@@ -496,7 +500,7 @@ namespace Universes.UniverseData.tycoon.Editor {
 
         static void BuildToast(RectTransform root, TY_Hud hud) {
             RectTransform toast = UIKit.Pinned(root, "Toast", new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(520f, 56f));
-            UIKit.Rounded(toast, UIColorRole.Overlay, 16f, raycast: false);
+            Backing(toast, 16f, raycast: false);
             UIKit.Row(toast.gameObject, 12f, new RectOffset(0, 22, 0, 0), TextAnchor.MiddleLeft);
             UIKit.FitContent(toast.gameObject, true, false);
             hud.toast = toast.gameObject.AddComponent<CanvasGroup>();
@@ -537,12 +541,10 @@ namespace Universes.UniverseData.tycoon.Editor {
 
             RectTransform header = HRow(panel, "Header", 10f, 36f);
             TyIcon(header, "stars", 28f, theme.currency);
-            Label(header, "Title", "Rebirth perks", UIText.Title, UIColorRole.TextPrimary);
+            Label(header, "Title", "Perks", UIText.Title, UIColorRole.TextPrimary);
             Spacer(header);
-            hud.perksTokens = Pill(header, "Tokens", "star", "0 tokens", theme.currency * new Color(1f, 1f, 1f, 0.2f), theme.currency, out _, 28f);
+            hud.perksTokens = Pill(header, "Tokens", "star", "0", theme.currency * new Color(1f, 1f, 1f, 0.2f), theme.currency, out _, 28f);
             hud.perksClose = UIKit.IconButton(header, "Close", "close", 34f, UIColorRole.SurfaceInset, 10f, out _, out _);
-            Label(panel, "Subtitle", "Every rebirth earns a token. Perks are permanent and saved with your tycoon.", UIText.Small, UIColorRole.TextSecondary)
-                .textWrappingMode = TextWrappingModes.Normal;
 
             hud.perkRows = TY_Perks.All.Select(perk => PerkRow(panel, perk)).ToArray();
         }
@@ -609,6 +611,7 @@ namespace Universes.UniverseData.tycoon.Editor {
         public static Sprite WhiteSprite() => AssetDatabase.LoadAssetAtPath<Sprite>(Ui + "/White.png");
         public static Sprite GlowSprite() => AssetDatabase.LoadAssetAtPath<Sprite>(Ui + "/Glow.png");
         public static TMP_FontAsset Font(bool bold) => null;
+        public static Sprite ThemeIcon(string name) => null;
         public static GameObject Build() => AssetDatabase.LoadAssetAtPath<GameObject>(TY_Authoring.Root + "/Prefabs/TycoonHUD.prefab");
     }
 }

@@ -289,12 +289,12 @@ namespace Universes.UniverseData.tycoon.Client {
             if (view.claimPad != null && view.claimPad.activeSelf == owned) view.claimPad.SetActive(!owned);
             if (view.ownerLabel != null)
                 view.ownerLabel.text = owned
-                    ? $"{state.ownerName}'s Tycoon" + (state.rebirths > 0 ? $"\n<size=60%><color=#FF9CF2>Rebirth {state.rebirths}</color></size>" : "")
-                    : "FREE PLOT\n<size=60%>Step on the green pad to claim</size>";
+                    ? state.ownerName + (state.rebirths > 0 ? $"  <size=70%><color=#FF9CF2>R{state.rebirths}</color></size>" : "")
+                    : "FREE PLOT";
             if (view.bankLabel != null)
-                view.bankLabel.text = !owned ? ""
-                    : TY_Catalog.AutoCollects(state.purchased) ? $"${TY_Catalog.Money(state.income)}/s\n<size=55%>auto-collecting</size>"
-                    : $"${TY_Catalog.Money(state.bank)}<size=55%> / ${TY_Catalog.Money(state.capacity)}</size>\n<size=55%>{(state.bank >= state.capacity ? "<color=#FF6B6B>FULL! step here</color>" : "step here to collect")}</size>";
+                // Only a full collector is worth a sign: the HUD's gauge already shows the amount.
+                view.bankLabel.text = owned && !TY_Catalog.AutoCollects(state.purchased) && state.bank >= state.capacity
+                    ? "<color=#FF6B6B>FULL</color>" : "";
             if (reborn) feedback.RebirthWorld(map.World(index, Vector3.zero));
             int dropped = 0, torn = 0;
             // On a rebirth the starter collapses with the rest of the build and drops back in, so it shares the

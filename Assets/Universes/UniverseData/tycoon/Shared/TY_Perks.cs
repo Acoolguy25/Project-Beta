@@ -38,9 +38,9 @@ namespace Universes.UniverseData.tycoon {
 
         public static readonly TY_Perk[] All = {
             new(TY_PerkId.Income, "Brick Boom", "trending_up", 5, 1, 0.25, "+{0:0%} income"),
-            new(TY_PerkId.Vault, "Deep Pockets", "savings", 3, 1, 0.5, "+{0:0%} collector size"),
+            new(TY_PerkId.Vault, "Deep Pockets", "savings", 3, 1, 0.5, "+{0:0%} vault"),
             new(TY_PerkId.HeadStart, "Head Start", "rocket_launch", 3, 1, 250, "Start with ${0:0}"),
-            new(TY_PerkId.Speed, "Sprint Boots", "speed", 3, 1, 0.12, "+{0:0%} walk speed"),
+            new(TY_PerkId.Speed, "Sprint Boots", "speed", 3, 1, 0.12, "+{0:0%} speed"),
         };
 
         public static TY_Perk Get(TY_PerkId id) => All[(int)id];

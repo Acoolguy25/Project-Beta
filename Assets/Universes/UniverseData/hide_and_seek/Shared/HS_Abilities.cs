@@ -44,12 +44,12 @@ namespace Universes.UniverseData.hide_and_seek {
 
         static readonly HS_AbilityInfo[] Table = {
             default,
-            new(HS_Ability.Dash, false, 0, "Dash", "A burst of speed to reach a far hiding spot or break away.", "sprint", HS_Retention.UnlockIds.Dash, HS_Retention.UnlockIds.DashPlus),
-            new(HS_Ability.Decoy, false, 1, "Decoy", "Throw a noise maker: it sounds like a taunt and shows up on seeker pings and radar.", "campaign", HS_Retention.UnlockIds.Decoy, HS_Retention.UnlockIds.DecoyPlus),
-            new(HS_Ability.Blend, false, 2, "Blend In", "Freeze and fade out: seekers only see your shadow, and pings and radar miss you. Press again to move.", "ghost", HS_Retention.UnlockIds.Blend, HS_Retention.UnlockIds.BlendPlus),
-            new(HS_Ability.Rush, true, 0, "Rush", "A burst of speed to run a hider down.", "speed", HS_Retention.UnlockIds.Rush, HS_Retention.UnlockIds.RushPlus),
-            new(HS_Ability.Radar, true, 1, "Radar", "Sense roughly where hiders are around you. Decoys fool it.", "radio", HS_Retention.UnlockIds.Radar, HS_Retention.UnlockIds.RadarPlus),
-            new(HS_Ability.Flashlight, true, 2, "Flashlight", "A blinding flash ahead: hiders in the beam are revealed and slowed, and blending stops.", "bolt", HS_Retention.UnlockIds.Flashlight, HS_Retention.UnlockIds.FlashlightPlus),
+            new(HS_Ability.Dash, false, 0, "Dash", "Burst of speed", "sprint", HS_Retention.UnlockIds.Dash, HS_Retention.UnlockIds.DashPlus),
+            new(HS_Ability.Decoy, false, 1, "Decoy", "Fake taunt", "campaign", HS_Retention.UnlockIds.Decoy, HS_Retention.UnlockIds.DecoyPlus),
+            new(HS_Ability.Blend, false, 2, "Blend In", "Fade out", "ghost", HS_Retention.UnlockIds.Blend, HS_Retention.UnlockIds.BlendPlus),
+            new(HS_Ability.Rush, true, 0, "Rush", "Burst of speed", "speed", HS_Retention.UnlockIds.Rush, HS_Retention.UnlockIds.RushPlus),
+            new(HS_Ability.Radar, true, 1, "Radar", "Sense hiders", "radio", HS_Retention.UnlockIds.Radar, HS_Retention.UnlockIds.RadarPlus),
+            new(HS_Ability.Flashlight, true, 2, "Flashlight", "Blind and reveal", "bolt", HS_Retention.UnlockIds.Flashlight, HS_Retention.UnlockIds.FlashlightPlus),
         };
 
         /// <summary>The ability's description, or an invalid one for <see cref="HS_Ability.None"/> and unknown values.</summary>
@@ -76,11 +76,11 @@ namespace Universes.UniverseData.hide_and_seek {
         /// </summary>
         public static string Refusal(HS_Phase phase, HS_Role role, HS_Ability ability, bool unlocked, float readyIn) {
             HS_AbilityInfo info = Info(ability);
-            if (!info.IsValid || !HasBar(role) || info.Seeker != SeekerSide(role)) return "That ability is not yours this round.";
+            if (!info.IsValid || !HasBar(role) || info.Seeker != SeekerSide(role)) return "Not yours";
             bool open = info.Seeker ? phase == HS_Phase.Seeking : phase is HS_Phase.Hiding or HS_Phase.Seeking;
-            if (!open) return info.Seeker ? "Abilities wake up when the seekers are released." : "Abilities only work during a round.";
-            if (!unlocked) return $"{info.Name} is locked. Level up to unlock it.";
-            if (readyIn > 0f) return $"{info.Name} is recharging.";
+            if (!open) return info.Seeker ? "Wait for GO" : "Not now";
+            if (!unlocked) return $"Lv {HS_Retention.UnlockLevel(info.UnlockId)}";
+            if (readyIn > 0f) return "Recharging";
             return null;
         }
 

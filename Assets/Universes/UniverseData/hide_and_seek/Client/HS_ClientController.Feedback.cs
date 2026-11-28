@@ -106,7 +106,30 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             toastLayout.preferredWidth = wrap ? toastTextMaxWidth : width;
         }
 
+        /// <summary>
+        /// Shows a toast, or queues it while a headline (GO!, an event title, LAST HIDER) is up or the current toast
+        /// is still fresh, so two lines never stack or swap before they can be read.
+        /// </summary>
         void Toast(string message, Sprite icon, SfxSound sound, float seconds) {
+            if (ToastBusy) {
+                if (toastQueue.Count >= ToastQueueLimit) toastQueue.Dequeue();
+                toastQueue.Enqueue((message, icon, sound, seconds));
+                return;
+            }
+            ShowToast(message, icon, sound, seconds);
+        }
+
+        /// <summary>A headline is up, or the toast on screen has been there less than <see cref="toastMinSeconds"/>.</summary>
+        bool ToastBusy => alertAt >= 0f || (toast.isVisible && Time.unscaledTime < toastShownAt + toastMinSeconds && Time.unscaledTime < toastUntil);
+
+        void FlushToastQueue() {
+            if (toastQueue.Count == 0 || ToastBusy) return;
+            var (message, icon, sound, seconds) = toastQueue.Dequeue();
+            ShowToast(message, icon, sound, seconds);
+        }
+
+        void ShowToast(string message, Sprite icon, SfxSound sound, float seconds) {
+            toastShownAt = Time.unscaledTime;
             FitToastText(message);
             toastLabel.text = message;
             toastIcon.sprite = icon != null ? icon : infoIcon;

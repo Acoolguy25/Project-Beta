@@ -33,7 +33,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
 
         PromptTarget promptTarget;
         int promptDoor = -1, labelledDoor = -1;
-        bool labelledDoorOpen;
+        bool labelledDoorOpen, labelledDoorInside;
         float doorPendingUntil;
 
         /// <summary>E: a hider in reach is tagged first; otherwise the door in reach is worked; a seeker's E with neither still asks to tag (the server says why not).</summary>
@@ -67,24 +67,27 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             return found;
         }
 
-        /// <summary>"Shut yourself in", "Search the Coat Closet": what pressing E will do to <paramref name="index"/>.</summary>
-        string DoorPrompt(int index) {
+        /// <summary>"Shut in", "Search": what pressing E will do to <paramref name="index"/>.</summary>
+        string DoorPrompt(int index, bool inside) {
             HS_HideDoor door = map.doors[index];
-            var me = LocalPlayer.Character;
-            bool inside = me != null && door.Contains(me.transform.position);
             string spot = string.IsNullOrEmpty(door.spotName) ? "door" : door.spotName;
-            if (!door.IsOpen) return Seeks(MyRole) && state.phase == HS_Phase.Seeking ? $"Search the <b>{spot}</b>" : inside ? "Open the door" : $"Open the <b>{spot}</b>";
-            if (inside) return "Shut yourself in";
-            return MyRole == HS_Role.Hider ? $"Shut the <b>{spot}</b> <size=75%>(bluff)</size>" : $"Shut the <b>{spot}</b>";
+            if (!door.IsOpen) return Seeks(MyRole) && state.phase == HS_Phase.Seeking ? "Search" : "Open";
+            if (inside) return "Shut in";
+            return "Shut";
         }
 
         /// <summary>Shows the door prompt for <paramref name="index"/>, rewriting the label only when the door or its state changed.</summary>
         void ShowDoorPrompt(int index) {
-            bool open = map.doors[index].IsOpen;
-            if (index != labelledDoor || open != labelledDoorOpen) {
+            HS_HideDoor door = map.doors[index];
+            bool open = door.IsOpen;
+            var me = LocalPlayer.Character;
+            bool inside = me != null && door.Contains(me.transform.position);
+            // Stepping into the closet turns "Shut" into "Shut in", so being inside is part of the label's key.
+            if (index != labelledDoor || open != labelledDoorOpen || inside != labelledDoorInside) {
                 labelledDoor = index;
                 labelledDoorOpen = open;
-                doorLabel.text = DoorPrompt(index);
+                labelledDoorInside = inside;
+                doorLabel.text = DoorPrompt(index, inside);
             }
             Show(doorPrompt, true);
         }
@@ -103,7 +106,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             var me = LocalPlayer.Character;
             bool opener = message.clientId == MyId, behind = me != null && door.Contains(me.transform.position);
             if (opener || behind) CameraShake.Kick(doorFoundShake, 0.35f);
-            if (opener) Toast($"Someone is hiding in the {door.spotName}! Tag them!", tagIcon, null, ToastShort);
+            if (opener) Toast("FOUND ONE!", tagIcon, null, ToastShort);
         }
 
         /// <summary>Matches every door to the round state's mask (a late joiner, or a door message that was missed).</summary>

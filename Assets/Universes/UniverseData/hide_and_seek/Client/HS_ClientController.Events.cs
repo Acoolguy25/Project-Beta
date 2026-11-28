@@ -72,7 +72,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                 return;
             }
             eventIcon.sprite = EventIcon(kind);
-            Show(eventChip, true);
+            // A new event's chip waits for its title headline to go, with the help toast (see Update).
+            Show(eventChip, !(starting && announce));
             RefreshEventChip();
             if (!starting || !announce) return;
             GameSfx.Play(eventSound);
@@ -107,17 +108,17 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         string EventHelp(HS_RoundEvent kind, HS_Role me) {
             string help = BaseEventHelp(kind, me);
             // On its featured day the event pays double for its play: say so.
-            return kind == state.featuredEvent ? $"{help} {HS_Daily.Title(kind)}: {HS_Daily.Bonus(kind)}!" : help;
+            return kind == state.featuredEvent ? $"{help}  <color=#{UITheme.ToRichTextHex(Theme.warning)}>x2</color>" : help;
         }
 
         string BaseEventHelp(HS_RoundEvent kind, HS_Role me) => (kind, Seeks(me)) switch {
-            (HS_RoundEvent.Blackout, false) => "The lights are out! Sneak to a better spot.",
-            (HS_RoundEvent.Blackout, true) when abilityBar != null && abilityBar.Owns(HS_Ability.Flashlight) => "The lights are out! Your flashlight (3) lights the way.",
-            (HS_RoundEvent.Blackout, true) => "The lights are out! Listen for footsteps and taunts.",
-            (HS_RoundEvent.Frenzy, false) => "The seekers are faster for a while. Stay put!",
-            (HS_RoundEvent.Frenzy, true) => "Frenzy! You run faster for a while. Hunt!",
-            (HS_RoundEvent.Shuffle, false) => "Move to another room in time, or the seekers see you!",
-            (HS_RoundEvent.Shuffle, true) => "The hiders must move rooms. Watch the doorways!",
+            (HS_RoundEvent.Blackout, false) => "Sneak!",
+            (HS_RoundEvent.Blackout, true) when abilityBar != null && abilityBar.Owns(HS_Ability.Flashlight) => "Use your flashlight",
+            (HS_RoundEvent.Blackout, true) => "Listen...",
+            (HS_RoundEvent.Frenzy, false) => "Fast seekers! Stay put",
+            (HS_RoundEvent.Frenzy, true) => "Speed boost! Hunt",
+            (HS_RoundEvent.Shuffle, false) => "Change rooms!",
+            (HS_RoundEvent.Shuffle, true) => "Watch the doors",
             _ => "",
         };
     }

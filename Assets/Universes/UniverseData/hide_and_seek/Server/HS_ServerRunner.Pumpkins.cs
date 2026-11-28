@@ -92,10 +92,10 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 if (!paid) return;
                 int inBag = HS_Pumpkins.InBag(count, pumpkinTuning.bagSize);
                 AddPoints(taker, pumpkinTuning.collectPoints, $"Pumpkin {inBag}/{pumpkinTuning.bagSize}", true);
-                if (HS_Pumpkins.FillsBag(count, pumpkinTuning.bagSize)) AddPoints(taker, pumpkinTuning.bagPoints, "Full pumpkin bag", true);
+                if (HS_Pumpkins.FillsBag(count, pumpkinTuning.bagSize)) AddPoints(taker, pumpkinTuning.bagPoints, "Full bag", true);
             } else {
                 PlayerProgress.Modify<HS_SaveData>(taker, save => save.pumpkinsSnuffed++);
-                if (paid) AddPoints(taker, pumpkinTuning.snuffPoints, "Snuffed a pumpkin", true);
+                if (paid) AddPoints(taker, pumpkinTuning.snuffPoints, "Snuffed", true);
             }
         }
 

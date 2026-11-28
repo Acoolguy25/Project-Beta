@@ -21,7 +21,7 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("The card closes by itself after this many seconds.")]
         [Min(1f)] public float autoHideSeconds = 12f;
         [Tooltip("{0} = time away.")]
-        public string awayFormat = "You were away for {0}";
+        public string awayFormat = "Away {0}";
         public Transform punchTarget;
         [Range(0f, 1f)] public float landPunch = 0.2f;
 

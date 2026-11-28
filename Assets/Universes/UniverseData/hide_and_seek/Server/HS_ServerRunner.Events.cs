@@ -56,16 +56,9 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             }
             if (kind == HS_RoundEvent.Frenzy) ApplyAll();
             InstanceFinder.ServerManager.Broadcast(new HS_EventBroadcast { round = round, kind = kind, started = true, seconds = seconds });
-            ServerChat.SendSystemMessage(new(Announcement(kind), SystemMessageSource.CustomMessage));
+            // No chat line: the HUD's alert and event chip announce it.
             MarkDirty();
         }
-
-        static string Announcement(HS_RoundEvent kind) => kind switch {
-            HS_RoundEvent.Blackout => "BLACKOUT! The lights are out.",
-            HS_RoundEvent.Frenzy => "FRENZY! The seekers are faster for a while.",
-            HS_RoundEvent.Shuffle => "SHUFFLE! Hiders, get to another room or be pinged.",
-            _ => "",
-        };
 
         /// <summary>A hider who reaches a room other than the one they started the shuffle in is paid once.</summary>
         void CheckShuffle() {
@@ -74,7 +67,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 string room = map.AreaAt(hider.transform.position);
                 if (room.Length == 0 || room == pair.Value) continue;
                 shuffled.Add(pair.Key);
-                AddFeaturedPoints(pair.Key, scoring.shufflePoints, HS_RoundEvent.Shuffle, "Changed rooms", "Changed rooms (Shuffle Day)");
+                AddFeaturedPoints(pair.Key, scoring.shufflePoints, HS_RoundEvent.Shuffle, "Changed rooms", "Changed rooms x2");
             }
         }
 
@@ -98,7 +91,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 positions.Add(HS_Rules.Blur(hider.transform.position, random));
                 stayers.Add(pair.Key);
             }
-            SendPing(positions, "You didn't move! The seekers got a fix on you.", pair => stayers.Contains(pair.Key));
+            SendPing(positions, "PINGED! Move!", pair => stayers.Contains(pair.Key));
         }
 
         /// <summary>The round is over: end whatever runs (without its penalty) and forget the plan.</summary>

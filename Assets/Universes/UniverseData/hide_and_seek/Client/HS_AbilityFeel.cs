@@ -182,7 +182,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                     markers.Add(marker);
                 }
             }
-            Say("Decoy thrown: the seekers hear a taunt there.");
+            // No message: the slot's countdown and the marker show the throw.
         }
 
         void ClearMarkers() {
@@ -195,13 +195,13 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             float now = Time.unscaledTime;
             if (Mine(message)) {
                 if (message.seconds <= 0f) {
-                    if (myBlendUntil >= 0f) Say("You're visible again.");
+                    if (myBlendUntil >= 0f) Say("Visible");
                     myBlendUntil = -1f;
                     return;
                 }
                 GameSfx.Play(blendSound);
                 myBlendUntil = now + message.seconds;
-                Say("Blended in: seekers see only your shadow. Press 3 to move.", message.seconds);
+                Say("Blended  <b>3</b> move", message.seconds);
                 return;
             }
             if (message.seconds <= 0f) blends.Remove(message.clientId);
@@ -270,7 +270,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             float until = Time.unscaledTime + Mathf.Max(0.5f, message.seconds);
             if (message.positions != null)
                 foreach (Vector3 p in message.positions) timed.Add((GameFx.Start(FxKind.BeaconBeam, p, radarColor, radarBeaconScale), until));
-            Say(found == 0 ? "Radar: nothing close by." : found == 1 ? "Radar: 1 contact nearby!" : $"Radar: {found} contacts nearby!");
+            Say(found == 0 ? "Nothing near" : found == 1 ? "1 near!" : $"{found} near!");
         }
 
         // ---------------------------------------------------------------- flashlight
@@ -291,7 +291,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                     GameSfx.Play(dazzledSound);
                     ScreenFx.Flash(blindedFlash, blindedSeconds);
                     CameraShake.Kick(blindedShake, blindedSeconds);
-                    Say("Blinded! You're slowed and the seekers can see you.", message.seconds);
+                    Say("BLINDED!", message.seconds);
                     myBlendUntil = -1f;
                     continue;
                 }
@@ -306,7 +306,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                 FloatingText.Callout(hider.transform.position + Vector3.up * revealMarkHeight, "!", flashColor, revealMarkSize, message.seconds);
                 timed.Add((GameFx.Attach(FxKind.Trail, hider.transform, Vector3.up * revealMarkHeight * 0.5f, flashColor, trailScale), Time.unscaledTime + message.seconds));
             }
-            if (mine) Say(targets.Length == 0 ? "The beam hit nobody." : targets.Length == 1 ? "Dazzled a hider: they're marked and slowed!" : $"Dazzled {targets.Length} hiders!");
+            if (mine) Say(targets.Length == 0 ? "Missed" : targets.Length == 1 ? "Dazzled!" : $"Dazzled x{targets.Length}!");
         }
     }
 }

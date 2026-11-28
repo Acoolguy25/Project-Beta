@@ -13,6 +13,8 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("The pill around the reward text; hidden when the goal pays no cash.")]
         public GameObject rewardPill;
         public Image fill;
+        [Tooltip("The progress bar and its numbers: hidden for one-step goals (\"0 / 1\" says nothing).")]
+        public GameObject progressBar, progressRow;
         [Tooltip("Shown when the goal pays perk tokens.")]
         public GameObject tokenBadge;
         public TMP_Text tokenText;
@@ -22,7 +24,7 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("How fast the bar follows the progress (fraction per second).")]
         [Min(0.1f)] public float fillSpeed = 2.5f;
         [Tooltip("{0} = goal number (1-based).")]
-        public string numberFormat = "GOAL {0}";
+        public string numberFormat = "{0}";
         [Tooltip("{0} = progress, {1} = target.")]
         public string progressFormat = "{0} / {1}";
 
@@ -43,13 +45,16 @@ namespace Universes.UniverseData.tycoon.Client {
                 text.text = goal.Describe();
                 // A new goal's bar starts from its own progress, not from the old goal's full bar.
                 fill.fillAmount = 0f;
+                bool steps = goal.target > 1;
+                if (progressBar != null) progressBar.SetActive(steps);
+                if (progressRow != null) progressRow.SetActive(steps);
             }
             long clamped = System.Math.Min(value, goal.target);
             progress.text = string.Format(progressFormat, goal.Format(clamped), goal.Format(goal.target));
             fillTarget = goal.target > 0 ? Mathf.Clamp01((float)((double)clamped / goal.target)) : 1f;
-            // Seconds of income read the same at any income; right after a rebirth the dollars would look tiny.
-            reward.text = goal.PaysIncomeSeconds ? $"+{goal.incomeSeconds:0}s income"
-                : cash > 0 ? $"+${TY_Catalog.Money(cash)}" : goal.tokens > 0 ? "" : $"+{goal.xp} XP";
+            // The cash it pays now, in the wallet's own format; seconds of income only before the server sends the amount.
+            reward.text = cash > 0 ? $"+${TY_Catalog.Money(cash)}"
+                : goal.PaysIncomeSeconds ? $"+{goal.incomeSeconds:0}s" : goal.tokens > 0 ? "" : $"+{goal.xp} XP";
             if (rewardPill != null) rewardPill.SetActive(reward.text.Length > 0);
             if (tokenBadge != null) tokenBadge.SetActive(goal.tokens > 0);
             if (tokenText != null) tokenText.text = $"+{goal.tokens}";

@@ -282,7 +282,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             hud.seekersLabel = TeamCounter(card, "Seekers", SeekerIcon, UIColorRole.Danger, new Vector2(1f, 0.5f), new Vector2(-16f, 0f));
         }
 
-        /// <summary>An icon badge, a big count and a caption, on one side of the round card.</summary>
+        /// <summary>An icon badge and a big count on one side of the round card.</summary>
         static TMP_Text TeamCounter(RectTransform card, string caption, string icon, UIColorRole color, Vector2 anchor, Vector2 position) {
             RectTransform box = Pinned(card, caption, anchor, position, new Vector2(110f, 76f));
             RectTransform badge = Pinned(box, "Badge", new Vector2(anchor.x, 0.5f), Vector2.zero, new Vector2(44f, 44f));
@@ -291,29 +291,29 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             bool left = anchor.x < 0.5f;
             var align = left ? TextAlignmentOptions.Left : TextAlignmentOptions.Right;
             Vector2 min = left ? new Vector2(0.46f, 0.38f) : new Vector2(0f, 0.38f), max = left ? new Vector2(1f, 0.95f) : new Vector2(0.54f, 0.95f);
-            TMP_Text count = Label(box, "Count", "-", UIText.Title, UIColorRole.TextPrimary, align, min, max);
-            count.fontSize = 28f;
-            Label(box, "Caption", caption, UIText.Caption, color, align, new Vector2(min.x, 0.08f), new Vector2(max.x, 0.38f)).fontSize = 10f;
+            // The badge's icon names the side; no caption under the count.
+            TMP_Text count = Label(box, "Count", "-", UIText.Title, UIColorRole.TextPrimary, align, new Vector2(min.x, 0.12f), max);
+            count.fontSize = 30f;
             return count;
         }
 
         // ---------------------------------------------------------------- role card and location
         static void BuildRoleCard(RectTransform canvas, HS_ClientController hud) {
             RectTransform layer = Layer(canvas, "Role");
-            RectTransform card = Card(layer, "RoleCard", Vector2.zero, new Vector2(16f, 16f), new Vector2(400f, 100f), UIColorRole.Overlay, 18f);
+            RectTransform card = Card(layer, "RoleCard", Vector2.zero, new Vector2(16f, 16f), new Vector2(300f, 88f), UIColorRole.Overlay, 18f);
             hud.roleCard = Fader(layer, false);
             RectTransform accent = Pinned(card, "Accent", new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(6f, 64f));
             hud.roleAccent = Free(Rounded(accent, UIColorRole.Success, 3f, raycast: false));
             RectTransform badge = Pinned(card, "Badge", new Vector2(0f, 0.5f), new Vector2(28f, 0f), new Vector2(56f, 56f));
             Rounded(badge, UIColorRole.SurfaceInset, 28f, raycast: false);
             hud.roleIcon = Free(PlaceIcon(badge, HiderIcon, 32f, new Vector2(0.5f, 0.5f), Vector2.zero));
-            Label(card, "YouAre", "YOU ARE", UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.BottomLeft, new Vector2(0.25f, 0.66f), new Vector2(0.96f, 0.86f)).fontSize = 10f;
-            hud.roleTitle = Free(Label(card, "Role", "HIDER", UIText.Title, UIColorRole.Success, TextAlignmentOptions.MidlineLeft, new Vector2(0.25f, 0.4f), new Vector2(0.96f, 0.7f)));
+            hud.roleTitle = Free(Label(card, "Role", "HIDER", UIText.Title, UIColorRole.Success, TextAlignmentOptions.MidlineLeft, new Vector2(0.32f, 0.48f), new Vector2(0.96f, 0.86f)));
             hud.roleTitle.fontSize = 24f;
             hud.roleTitle.overflowMode = TextOverflowModes.Overflow; // a tight one-word line: never let TMP truncate it away
-            hud.roleHint = Label(card, "Hint", "", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.TopLeft, new Vector2(0.25f, 0.06f), new Vector2(0.96f, 0.42f));
-            hud.roleHint.textWrappingMode = TextWrappingModes.Normal;
-            hud.roleHint.overflowMode = TextOverflowModes.Ellipsis;
+            hud.roleHint = Label(card, "Hint", "", UIText.Strong, UIColorRole.TextSecondary, TextAlignmentOptions.TopLeft, new Vector2(0.32f, 0.14f), new Vector2(0.96f, 0.46f));
+            // One line of keys and single words ("E tag  1-3 tools"), never a sentence.
+            hud.roleHint.textWrappingMode = TextWrappingModes.NoWrap;
+            hud.roleHint.overflowMode = TextOverflowModes.Overflow;
 
             RectTransform chipLayer = Layer(canvas, "Location");
             RectTransform chip = Pinned(chipLayer, "LocationChip", Vector2.zero, new Vector2(16f, 126f), new Vector2(LocationChipWidth, 38f));
@@ -327,32 +327,42 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
         }
 
         // ---------------------------------------------------------------- prompt, feed, toast, banner
+        /// <summary>A key cap big enough to read at a glance: the prompts say little else.</summary>
+        static void Key(Transform parent, string key, UIColorRole foreground) {
+            RectTransform cap = KeyHint(parent, key, foreground);
+            Size(cap, -1f, KeyCapHeight, 0f);
+            cap.GetComponentInChildren<TMP_Text>().fontSize = KeyCapFontSize;
+        }
+
+        const float KeyCapHeight = 28f, KeyCapFontSize = 16f;
+
         static void BuildTagPrompt(RectTransform canvas, HS_ClientController hud) {
             RectTransform layer = Layer(canvas, "Tag");
             RectTransform prompt = Pinned(layer, "TagPrompt", new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(380f, 52f));
             Shadow(prompt, 20f, 6f, 0.4f);
             Rounded(prompt, UIColorRole.Danger, 26f, raycast: false);
             Row(prompt.gameObject, 10f, Pad(16, 0), TextAnchor.MiddleCenter);
-            KeyHint(prompt, "E", UIColorRole.OnAccent);
+            Key(prompt, "E", UIColorRole.OnAccent);
             Icon(prompt, TagIcon, 22f, UIColorRole.OnAccent);
             hud.tagLabel = Text(prompt, "Label", "Tag", UIText.Strong, UIColorRole.OnAccent, TextAlignmentOptions.MidlineLeft);
             hud.tagLabel.fontSize = 18f;
+            FitContent(prompt.gameObject, true, false); // the pill hugs "E  Tag Bramble"
             hud.tagPrompt = Fader(layer, false);
         }
 
         /// <summary>Hiders' taunt prompt, in the tag prompt's place (nobody sees both): key, label and a recharge bar.</summary>
         static void BuildTauntPrompt(RectTransform canvas, HS_ClientController hud) {
             RectTransform layer = Layer(canvas, "Taunt");
-            RectTransform prompt = Pinned(layer, "TauntPrompt", new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(300f, 52f));
+            RectTransform prompt = Pinned(layer, "TauntPrompt", new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(230f, 52f));
             Shadow(prompt, 20f, 6f, 0.4f);
             Rounded(prompt, UIColorRole.Overlay, 26f, raycast: false);
             RectTransform row = Fill(prompt, "Row", 16f, 0f, 16f, 6f);
             Row(row.gameObject, 10f, Pad(0), TextAnchor.MiddleCenter);
-            KeyHint(row, "R", UIColorRole.TextPrimary);
+            Key(row, "R", UIColorRole.TextPrimary);
             Icon(row, TauntIcon, 22f, UIColorRole.Warning);
             hud.tauntLabel = Text(row, "Label", "Taunt", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineLeft);
             hud.tauntLabel.fontSize = 17f;
-            RectTransform track = Pinned(prompt, "RechargeTrack", new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(220f, 4f));
+            RectTransform track = Pinned(prompt, "RechargeTrack", new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(170f, 4f));
             Rounded(track, UIColorRole.SurfaceInset, 2f, raycast: false);
             var fill = Rounded(Fill(track, "Fill"), UIColorRole.Warning, 2f, raycast: false);
             fill.type = Image.Type.Filled;
@@ -365,7 +375,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
 
         /// <summary>
         /// The closet-door prompt: neutral, with a door icon, and a row above the tag and taunt prompts so a hider
-        /// sees "R Taunt" and "E Shut yourself in" together.
+        /// sees "R Taunt" and "E Shut in" together.
         /// </summary>
         static void BuildDoorPrompt(RectTransform canvas, HS_ClientController hud) {
             RectTransform layer = Layer(canvas, "Door");
@@ -373,10 +383,11 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             Shadow(prompt, 20f, 6f, 0.4f);
             Rounded(prompt, UIColorRole.Overlay, 24f, raycast: false);
             Row(prompt.gameObject, 10f, Pad(16, 0), TextAnchor.MiddleCenter);
-            KeyHint(prompt, "E", UIColorRole.TextPrimary);
+            Key(prompt, "E", UIColorRole.TextPrimary);
             Icon(prompt, DoorIcon, 22f, UIColorRole.Accent);
-            hud.doorLabel = Text(prompt, "Label", "Shut the door", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            hud.doorLabel = Text(prompt, "Label", "Shut", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineLeft);
             hud.doorLabel.fontSize = 17f;
+            FitContent(prompt.gameObject, true, false); // one word ("Shut", "Search"): a small pill
             hud.doorPrompt = Fader(layer, false);
         }
 
@@ -420,7 +431,9 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             Rounded(toast, UIColorRole.Overlay, 32f, raycast: false);
             Row(toast.gameObject, 12f, Pad(22, 0), TextAnchor.MiddleCenter);
             hud.toastIcon = Icon(toast, InfoIcon, 28f, UIColorRole.Warning);
-            hud.toastLabel = Text(toast, "Message", "Run and hide!", UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            hud.toastLabel = Text(toast, "Message", "HIDE!", UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            // The controller sets the label's preferred width per message; the pill hugs it, so a one-word toast is a chip.
+            FitContent(toast.gameObject, true, false);
             hud.toast = Fader(layer, false);
         }
 
@@ -465,14 +478,12 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             hud.bannerTitle.fontSize = 34f;
             hud.bannerSubtitle = BannerRow(banner, "Subtitle", "", UIText.Body, UIColorRole.TextSecondary, 100f, 124f);
             hud.bannerSubtitle.fontSize = 18f;
-            // The round's MVP and your own points, record and streak (HS_RoundRecapBroadcast).
+            // The round's MVP (HS_RoundRecapBroadcast); your own points are on the match summary card.
             hud.bannerMvp = BannerRow(banner, "Mvp", "", UIText.Strong, UIColorRole.TextPrimary, 130f, 154f);
             hud.bannerMvp.fontSize = 18f;
-            hud.bannerYou = BannerRow(banner, "You", "", UIText.Body, UIColorRole.TextPrimary, 156f, 180f);
-            hud.bannerYou.fontSize = 17f;
             // A line taller than its row is dropped whole by Ellipsis/Truncate (the font has no ellipsis
             // glyph), so the fixed-height rows overflow instead; the texts are short and fit the width.
-            foreach (TMP_Text row in new TMP_Text[] { hud.bannerTitle, hud.bannerSubtitle, hud.bannerMvp, hud.bannerYou }) {
+            foreach (TMP_Text row in new TMP_Text[] { hud.bannerTitle, hud.bannerSubtitle, hud.bannerMvp }) {
                 row.textWrappingMode = TextWrappingModes.NoWrap;
                 row.overflowMode = TextOverflowModes.Overflow;
                 row.verticalAlignment = VerticalAlignmentOptions.Middle;
@@ -496,7 +507,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
 
         /// <summary>The results card: its list holds this many lines (the survivors plus "+N more").</summary>
         const int BannerListLines = 5;
-        const float BannerListFontSize = 17f, BannerListTop = 190f;
+        const float BannerListFontSize = 17f, BannerListTop = 164f;
         /// <summary>Card height: header, then the list at about 1.3 line heights per line, then the bottom margin.</summary>
         const float BannerHeight = BannerListTop + BannerListLines * BannerListFontSize * 1.3f + 18f;
 
@@ -689,7 +700,6 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             hud.blindHint.fontSize = 16f;
             hud.blindCountdown = Label(blind, "Countdown", "30", UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center, new Vector2(0f, 0.38f), new Vector2(1f, 0.6f));
             hud.blindCountdown.fontSize = 150f;
-            Label(blind, "Explain", "The hiders are hiding. You'll be released when the count reaches zero.", UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center, new Vector2(0f, 0.32f), new Vector2(1f, 0.37f)).fontSize = 20f;
             hud.blindMapName = Label(blind, "MapName", "", UIText.Caption, UIColorRole.Accent, TextAlignmentOptions.Center, new Vector2(0f, 0.26f), new Vector2(1f, 0.3f));
             // The 30 s a seeker waits is the best time to read what today is about: the twist, the next unlock, a challenge.
             hud.blindToday = Label(blind, "Today", "", UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center, new Vector2(0.2f, 0.08f), new Vector2(0.8f, 0.24f));

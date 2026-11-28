@@ -10,14 +10,14 @@ namespace Universes.UniverseData.tycoon.Client {
     public sealed class TY_BuildCard : MonoBehaviour {
         public TY_ItemKind lane;
         public Image picture;
-        public TMP_Text title, effect, price, step;
+        public TMP_Text title, effect, price;
         [Tooltip("Fill showing cash / price.")]
         public Image progressFill;
         public GameObject lockedBadge, doneBadge, readyBadge;
         public CanvasGroup group;
 
         /// <summary>Shows the lane's next item, costing <paramref name="itemPrice"/>.</summary>
-        public void Show(int item, long itemPrice, Sprite itemPicture, long cash, bool locked, string lockedNote, int built, int total) {
+        public void Show(int item, long itemPrice, Sprite itemPicture, long cash, bool locked, string lockedNote) {
             gameObject.SetActive(true);
             var data = TY_Catalog.Items[item];
             picture.sprite = itemPicture;
@@ -25,7 +25,6 @@ namespace Universes.UniverseData.tycoon.Client {
             title.text = data.name;
             effect.text = locked ? lockedNote : data.Effect;
             price.text = itemPrice > 0 ? $"${TY_Catalog.Money(itemPrice)}" : "FREE";
-            step.text = $"{built}/{total}";
             float progress = itemPrice <= 0 ? 1f : Mathf.Clamp01((float)cash / itemPrice);
             progressFill.fillAmount = locked ? 0f : progress;
             bool ready = !locked && progress >= 1f;
@@ -36,13 +35,12 @@ namespace Universes.UniverseData.tycoon.Client {
         }
 
         /// <summary>Shows a finished lane.</summary>
-        public void ShowDone(int total) {
+        public void ShowDone() {
             gameObject.SetActive(true);
             picture.enabled = false;
-            title.text = $"{TY_Lanes.Title(lane)} complete";
-            effect.text = "Every upgrade in this lane is built";
+            title.text = TY_Lanes.Title(lane);
+            effect.text = "Done";
             price.text = "";
-            step.text = $"{total}/{total}";
             progressFill.fillAmount = 1f;
             lockedBadge.SetActive(false);
             readyBadge.SetActive(false);

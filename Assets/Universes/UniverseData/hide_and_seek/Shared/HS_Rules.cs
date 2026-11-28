@@ -30,9 +30,9 @@ namespace Universes.UniverseData.hide_and_seek {
             TauntRefusal(phase, role, secondsSinceLastTaunt, tauntsThisRound, TauntsPerRound);
 
         public static string TauntRefusal(HS_Phase phase, HS_Role role, float secondsSinceLastTaunt, int tauntsThisRound, int allowance) {
-            if (phase != HS_Phase.Seeking || role != HS_Role.Hider) return "Only hiders can taunt, while the seekers hunt.";
-            if (tauntsThisRound >= allowance) return "No taunts left this round.";
-            if (secondsSinceLastTaunt < TauntCooldown) return "Your taunt is still recharging.";
+            if (phase != HS_Phase.Seeking || role != HS_Role.Hider) return "Only hiders can taunt";
+            if (tauntsThisRound >= allowance) return "No taunts left";
+            if (secondsSinceLastTaunt < TauntCooldown) return "Recharging";
             return null;
         }
 

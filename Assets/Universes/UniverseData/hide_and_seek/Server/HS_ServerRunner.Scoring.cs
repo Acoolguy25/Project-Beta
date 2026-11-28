@@ -146,7 +146,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 bool escaped = call.Step(NearestSeekerDistance(character.transform.position), Time.time, scoring);
                 closeCalls[hider] = call;
                 if (!escaped) continue;
-                AddFeaturedPoints(hider, scoring.closeCallPoints, HS_RoundEvent.Frenzy, "Close call", "Frenzy close call");
+                AddFeaturedPoints(hider, scoring.closeCallPoints, HS_RoundEvent.Frenzy, "Close call", "Frenzy close call x2");
                 retention.Count(hider, HS_Retention.Stats.CloseCalls);
                 PlayerProgress.Modify<HS_SaveData>(hider, save => save.closeCalls++);
             }
@@ -166,7 +166,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 NetworkConnection c = scoringScratch[i];
                 scoringScratch.RemoveAt(i);
                 string area = TryGetLiveCharacter(c, out LocalCharacter seeker) ? map.AreaAt(seeker.transform.position) : "";
-                AddPoints(c, scoring.searchPoints, area.Length > 0 ? $"Searched the {area}" : "Searched a room", true);
+                AddPoints(c, scoring.searchPoints, area.Length > 0 ? area : "Searched", true);
                 retention.Count(c, HS_Retention.Stats.RoomsSearched);
                 PlayerProgress.Modify<HS_SaveData>(c, save => save.roomsSearched++);
             }
@@ -185,14 +185,14 @@ namespace Universes.UniverseData.hide_and_seek.Server {
         /// <summary>Points for a tag: the tagger, a first find, a flashlight assist (<paramref name="assister"/>), and the hider left last.</summary>
         void OnTagScored(NetworkConnection seeker, NetworkConnection hider, NetworkConnection assister) {
             roundTags[seeker] = (roundTags.TryGetValue(seeker, out int tags) ? tags : 0) + 1;
-            AddFeaturedPoints(seeker, scoring.tagPoints, HS_RoundEvent.Blackout, "Tag", "Tag in the dark");
+            AddFeaturedPoints(seeker, scoring.tagPoints, HS_RoundEvent.Blackout, "Tag", "Dark tag x2");
             retention.Count(seeker, HS_Retention.Stats.Tags);
             if (!firstFindDone) {
                 firstFindDone = true;
                 AddPoints(seeker, scoring.firstFindPoints, "First find", true);
                 retention.Count(seeker, HS_Retention.Stats.FirstFind);
             }
-            if (assister != null) AddPoints(assister, scoring.flashAssistPoints, "Flashlight assist", true);
+            if (assister != null) AddPoints(assister, scoring.flashAssistPoints, "Assist", true);
             if (!HS_RoundEnd.LastHiderDue(lastHiderPaid, hidersAtStart, HidersLeft)) return;
             lastHiderPaid = true;
             foreach (var pair in roles) {
@@ -220,7 +220,6 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             var recap = new HS_RoundRecapBroadcast {
                 round = round, mvpClientId = hasMvp ? mvp.ClientId : -1, mvpName = mvpName, mvpPoints = mvpPoints,
             };
-            if (hasMvp) ServerChat.SendSystemMessage(new($"Round MVP: {mvpName} with {mvpPoints} points.", SystemMessageSource.CustomMessage));
 
             var byPlayer = new Dictionary<NetworkConnection, HS_RoundResult<NetworkConnection>>();
             foreach (var result in results) byPlayer[result.Player] = result;

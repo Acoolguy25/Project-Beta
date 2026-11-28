@@ -34,6 +34,8 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
         /// <summary>World units per plan metre, so a plan person is as tall as the game's character.</summary>
         public const float MapScale = CharacterHeight / PlanPersonHeight;
         const int HidePointCount = 72;
+        /// <summary>Half the height of the decoy and pumpkin marker beams (a unit cylinder is 2 tall): the top is 1 + 2 x this = 8 world units, about 1.4 robots.</summary>
+        const float BeamHalfHeight = 3.5f;
 
         [MenuItem("Ryan/Hide and Seek/Build Client Assets")]
         public static void BuildClientAssets() {
@@ -111,7 +113,8 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             var body = Empty("Body", root.transform, new Vector3(0f, 0.7f, 0f));
             NoShadows(Primitive(PrimitiveType.Sphere, "Speaker", body.transform, Vector3.zero, Vector3.one * 0.7f, glow, false));
             NoShadows(Primitive(PrimitiveType.Cylinder, "Horn", body.transform, new Vector3(0f, 0.48f, 0f), new Vector3(0.22f, 0.22f, 0.22f), glow, false));
-            NoShadows(Primitive(PrimitiveType.Cylinder, "Beam", root.transform, new Vector3(0f, 8.5f, 0f), new Vector3(0.08f, 7.5f, 0.08f), beamMat, false));
+            // A little over a robot tall: it finds the spot from the next room without cutting through the HUD.
+            NoShadows(Primitive(PrimitiveType.Cylinder, "Beam", root.transform, new Vector3(0f, 1f + BeamHalfHeight, 0f), new Vector3(0.08f, BeamHalfHeight, 0.08f), beamMat, false));
             // A thin glowing band on the ground (a hollow ring, soft on both edges) that pulses out like a taunt's sound.
             var ring = new GameObject("Ring", typeof(MeshFilter), typeof(MeshRenderer));
             ring.transform.SetParent(root.transform, false);
@@ -161,7 +164,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             haloRenderer.receiveShadows = false;
             haloRenderer.lightProbeUsage = LightProbeUsage.Off;
             var beamMat = Kit.Mat("PumpkinBeam", new Color(1f, 0.55f, 0.15f), emission: 1.2f, alpha: 0.08f);
-            NoShadows(Primitive(PrimitiveType.Cylinder, "Beam", root.transform, new Vector3(0f, 8f, 0f), new Vector3(0.08f, 5.5f, 0.08f), beamMat, false));
+            NoShadows(Primitive(PrimitiveType.Cylinder, "Beam", root.transform, new Vector3(0f, 1f + BeamHalfHeight, 0f), new Vector3(0.08f, BeamHalfHeight, 0.08f), beamMat, false));
 #if !UNITY_SERVER
             var view = root.AddComponent<HS_PumpkinView>();
             SetFields(view, ("body", body.transform), ("halo", haloRenderer));

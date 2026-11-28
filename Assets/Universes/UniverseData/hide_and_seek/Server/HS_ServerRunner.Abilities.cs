@@ -187,7 +187,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 if (pair.Value != HS_Role.Hider || IsBlended(pair.Key) || !TryGetLiveCharacter(pair.Key, out LocalCharacter hider)) continue;
                 if (Vector3.Distance(feet, hider.transform.position) > stats.power) continue;
                 positions.Add(Blur(hider.transform.position, abilityTuning.radarScatter));
-                InstanceFinder.ServerManager.Broadcast(pair.Key, new HS_ResultBroadcast { accepted = true, message = "A seeker's radar picked you up. Move!", ability = HS_Ability.Radar });
+                InstanceFinder.ServerManager.Broadcast(pair.Key, new HS_ResultBroadcast { accepted = true, message = "RADAR! Move!", ability = HS_Ability.Radar });
             }
             AddDecoyPositions(positions, feet, stats.power, abilityTuning.radarScatter);
             InstanceFinder.ServerManager.Broadcast(seeker, new HS_AbilityBroadcast {
@@ -278,7 +278,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 if (decoy.fooledSomeone || NearestSeekerDistance(decoy.position) > abilityTuning.decoyFoolRange) continue;
                 decoy.fooledSomeone = true;
                 decoys[i] = decoy;
-                if (decoy.owner.IsActive) AddPoints(decoy.owner, scoring.decoyFooledPoints, "Decoy fooled a seeker", true);
+                if (decoy.owner.IsActive) AddPoints(decoy.owner, scoring.decoyFooledPoints, "Decoy", true);
             }
         }
 

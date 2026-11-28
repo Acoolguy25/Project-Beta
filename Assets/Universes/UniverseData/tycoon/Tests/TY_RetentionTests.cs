@@ -140,7 +140,7 @@ namespace Universes.UniverseData.tycoon.Tests {
                 // Prerequisites aside, the rebirth count gates it.
                 ulong withPrereq = everything | (item.prereq >= 0 ? 1ul << item.prereq : 0ul);
                 Assert.IsFalse(TY_Catalog.Available(withPrereq, i, item.rebirths - 1));
-                Assert.AreEqual($"Unlocks at rebirth {item.rebirths}", TY_Catalog.LockReason(withPrereq, i, item.rebirths - 1));
+                Assert.AreEqual($"Rebirth {item.rebirths}", TY_Catalog.LockReason(withPrereq, i, item.rebirths - 1));
                 Assert.IsTrue(TY_Catalog.Available(withPrereq, i, item.rebirths));
                 Assert.AreEqual("", TY_Catalog.LockReason(withPrereq, i, item.rebirths));
             }
@@ -299,9 +299,9 @@ namespace Universes.UniverseData.tycoon.Tests {
             Assert.AreEqual(chest.weekTokens, chest.Tokens(chest.week * 2), "every week of the streak");
             Assert.AreEqual(chest.midWeekDay, chest.NextTokenDay(1));
             Assert.AreEqual(chest.week, chest.NextTokenDay(chest.midWeekDay + 1));
-            Assert.AreEqual("5 min of best income", TY_DailyChest.PrizeText(5, 0));
-            Assert.AreEqual("8 min of best income, +1 perk token", TY_DailyChest.PrizeText(8, 1));
-            Assert.AreEqual("20 min of best income, +2 perk tokens", TY_DailyChest.PrizeText(20, 2));
+            Assert.AreEqual("5 min income", TY_DailyChest.PrizeText(5, 0));
+            Assert.AreEqual("8 min income +1 token", TY_DailyChest.PrizeText(8, 1));
+            Assert.AreEqual("20 min income +2 tokens", TY_DailyChest.PrizeText(20, 2));
             Assert.AreEqual(TY_DailyChest.PrizeText(chest.Minutes(3), chest.Tokens(3)), chest.Prize(3), "the sign and the server name the same prize");
         }
 
