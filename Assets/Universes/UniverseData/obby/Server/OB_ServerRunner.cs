@@ -288,7 +288,7 @@ namespace Universes.UniverseData.obby.Server {
             phase = OB_Phase.Countdown;
             for (int i = countdownSeconds; i > 0; i--) {
                 secondsLeft = i;
-                SetTopMessage($"Course #{round}: {layout.StageCount} stages. Starting in {i}");
+                SetTopMessage($"Course #{round}");
                 BroadcastRound();
                 await AwaitTime(1000, token);
             }
@@ -302,9 +302,8 @@ namespace Universes.UniverseData.obby.Server {
                 token.ThrowIfCancellationRequested();
                 secondsLeft = Mathf.Max(0, Mathf.CeilToInt(raceDeadline - Time.time));
                 if (secondsLeft == 0 || AllActiveFinished()) break;
-                SetTopMessage(phase == OB_Phase.Closing
-                    ? $"{finishCount} finished. Course closes in {OB_Scoring.Clock(secondsLeft)}"
-                    : $"Course #{round}: {OB_Scoring.Clock(secondsLeft)} left");
+                // While closing, the red count under each racer's clock says how long is left: the bar keeps the headline.
+                SetTopMessage(phase == OB_Phase.Closing ? headline : $"{OB_Scoring.Clock(secondsLeft)} left");
                 BroadcastRound();
                 await AwaitTime(1000, token);
             }
@@ -318,12 +317,12 @@ namespace Universes.UniverseData.obby.Server {
             FinishMatches(final);
             var winner = final.Count > 0 && final[0].Value.finished ? final[0] : default;
             // Times are on every client's results board, so the top bar only names the winner.
-            headline = winner.Key == null ? "Nobody finished this one. New course next!"
-                : final.Count < 2 ? "Course complete!"
+            headline = winner.Key == null ? "Nobody finished!"
+                : final.Count < 2 ? "" // alone, the racer's own card already says they finished
                 : $"{NameOf(winner.Key)} wins!";
             for (int i = resultsSeconds; i > 0; i--) {
                 secondsLeft = i;
-                SetTopMessage($"{headline}  Next course in {i}");
+                SetTopMessage(headline.Length > 0 ? $"{headline}  Next in {i}" : $"Next in {i}");
                 BroadcastRound();
                 await AwaitTime(1000, token);
             }
@@ -469,7 +468,7 @@ namespace Universes.UniverseData.obby.Server {
             PlayerProgress.Modify<OB_SaveData>(connection, save => personalBest = save.RecordFinish(finishTime, scoredTime, medal, stages));
             runner.personalBest = personalBest;
             string name = NameOf(connection);
-            headline = $"{name} finished in {OB_Scoring.Clock(runner.scoredTime, true)}" + (runner.place == 1 ? ", the best time so far!" : "!");
+            headline = $"{name}: {OB_Scoring.Clock(runner.scoredTime, true)}";
             standingsDirty = true;
             if (firstFinisher && phase == OB_Phase.Racing) {
                 phase = OB_Phase.Closing;

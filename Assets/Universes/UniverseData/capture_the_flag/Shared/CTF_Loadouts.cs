@@ -122,31 +122,31 @@ namespace Universes.UniverseData.capture_the_flag {
         public const float ToolMaxSpreadDegrees = 15f;
 
         public static readonly CTF_WeaponDefinition[] Weapons = {
-            new(CTF_Weapon.Sidearm, "sidearm", "Sidearm", "One heavy round. Two hits drop anyone.", "pistol", null,
+            new(CTF_Weapon.Sidearm, "sidearm", "Sidearm", "Two hits drop anyone", "pistol", null,
                 new CTF_GunStats { damage = 100, clipShots = 1, reloadSeconds = 1.5f, fireInterval = 0.35f, roundsPerShot = 1, roundInterval = 0.1f,
                     worstAccuracy = 240, bestAccuracy = 300, range = 60f }),
-            new(CTF_Weapon.BurstRifle, "burst_rifle", "Burst Rifle", "Three-round bursts with a long, tight reach. Land all six to drop a full-health enemy.", "my_location", CTF_Retention.UnlockBurstRifle,
+            new(CTF_Weapon.BurstRifle, "burst_rifle", "Burst Rifle", "Long-range bursts", "my_location", CTF_Retention.UnlockBurstRifle,
                 new CTF_GunStats { damage = 35, clipShots = 2, reloadSeconds = 1.6f, fireInterval = 0.45f, roundsPerShot = 3, roundInterval = 0.08f,
                     worstAccuracy = 300, bestAccuracy = 330, range = 85f }),
-            new(CTF_Weapon.Scattergun, "scattergun", "Scattergun", "Six pellets. Deletes anyone at arm's length.", "local_fire_department", CTF_Retention.UnlockScattergun,
+            new(CTF_Weapon.Scattergun, "scattergun", "Scattergun", "Deadly up close", "local_fire_department", CTF_Retention.UnlockScattergun,
                 new CTF_GunStats { damage = 36, clipShots = 2, reloadSeconds = 1.4f, fireInterval = 0.6f, roundsPerShot = 6, roundInterval = 0f,
                     worstAccuracy = 160, bestAccuracy = 230, range = 26f }),
             // Two rounds a clip (try 1 had one and a 2.3 s reload, so its two-shot kill was slower than the
             // sidearm's everywhere the sidearm reaches; see the time-to-kill table in the tests).
-            new(CTF_Weapon.Marksman, "marksman", "Marksman Rifle", "Two dead-on shots drop anyone, across the whole arena.", "crosshair", CTF_Retention.UnlockMarksman,
+            new(CTF_Weapon.Marksman, "marksman", "Marksman Rifle", "Two shots, any range", "crosshair", CTF_Retention.UnlockMarksman,
                 new CTF_GunStats { damage = 150, clipShots = 2, reloadSeconds = 2.3f, fireInterval = 0.85f, roundsPerShot = 1, roundInterval = 0.1f,
                     worstAccuracy = 350, bestAccuracy = 360, range = 140f }),
         };
 
         public static readonly CTF_PerkDefinition[] Perks = {
-            new(CTF_Perk.None, "none", "No perk", "Unlock perks by levelling up.", "star", null),
-            new(CTF_Perk.SecondWind, "second_wind", "Second Wind", "Every elimination patches you up.", "favorite", CTF_Retention.UnlockSecondWind),
-            new(CTF_Perk.FleetFoot, "fleet_foot", "Fleet Foot", "Run faster everywhere.", "sprint", CTF_Retention.UnlockFleetFoot),
-            new(CTF_Perk.FlagRunner, "flag_runner", "Flag Runner", "Carry the flag at full speed.", "run", CTF_Retention.UnlockFlagRunner),
-            new(CTF_Perk.SteadyAim, "steady_aim", "Steady Aim", "Tighter spread on every gun.", "visibility", CTF_Retention.UnlockSteadyAim),
-            new(CTF_Perk.Adrenaline, "adrenaline", "Adrenaline", "Every elimination gives you a burst of speed.", "bolt", CTF_Retention.UnlockAdrenaline),
-            new(CTF_Perk.Guardian, "guardian", "Guardian", "Send your dropped flag home from three times as far.", "shield", CTF_Retention.UnlockGuardian),
-            new(CTF_Perk.FieldMedic, "field_medic", "Field Medic", "Taking, returning or capturing a flag heals you to full.", "flag", CTF_Retention.UnlockFieldMedic),
+            new(CTF_Perk.None, "none", "No perk", "Level up to unlock", "star", null),
+            new(CTF_Perk.SecondWind, "second_wind", "Second Wind", "Heal on kill", "favorite", CTF_Retention.UnlockSecondWind),
+            new(CTF_Perk.FleetFoot, "fleet_foot", "Fleet Foot", "Run faster", "sprint", CTF_Retention.UnlockFleetFoot),
+            new(CTF_Perk.FlagRunner, "flag_runner", "Flag Runner", "Full speed with flag", "run", CTF_Retention.UnlockFlagRunner),
+            new(CTF_Perk.SteadyAim, "steady_aim", "Steady Aim", "Tighter spread", "visibility", CTF_Retention.UnlockSteadyAim),
+            new(CTF_Perk.Adrenaline, "adrenaline", "Adrenaline", "Speed on kill", "bolt", CTF_Retention.UnlockAdrenaline),
+            new(CTF_Perk.Guardian, "guardian", "Guardian", "Return flag from 3x range", "shield", CTF_Retention.UnlockGuardian),
+            new(CTF_Perk.FieldMedic, "field_medic", "Field Medic", "Flag plays heal you", "flag", CTF_Retention.UnlockFieldMedic),
         };
 
         public static CTF_WeaponDefinition Get(CTF_Weapon weapon) {
@@ -199,7 +199,7 @@ namespace Universes.UniverseData.capture_the_flag {
         /// and, on the next line at <paramref name="descriptionSize"/> of the name's size, what it does.
         /// </summary>
         public static string PickNotice(string title, string description, bool nextLife, float descriptionSize) {
-            string name = nextLife ? $"{title}  (next life)" : title;
+            string name = nextLife ? $"{title}  <size=70%>next life</size>" : title;
             if (string.IsNullOrEmpty(description)) return name;
             int percent = (int)Math.Round(Math.Clamp(descriptionSize, 0.1f, 1f) * 100f);
             return $"{name}\n<size={percent}%>{description}</size>";

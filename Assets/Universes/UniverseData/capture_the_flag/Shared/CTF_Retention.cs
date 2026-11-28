@@ -66,19 +66,19 @@ namespace Universes.UniverseData.capture_the_flag {
         /// <c>CTF_PacingTests</c> prints the match and day each one lands on.
         /// </summary>
         public static readonly UnlockDefinition[] Unlocks = {
-            new(2, UnlockSecondWind, "Second Wind", "Perk: every elimination heals you. Pick perks with H.", "favorite"),
-            new(3, UnlockBurstRifle, "Burst Rifle", "Three-round bursts, long and tight. Pick guns with G.", "my_location"),
-            new(5, UnlockFleetFoot, "Fleet Foot", "Perk: run faster everywhere.", "sprint"),
-            new(7, UnlockScattergun, "Scattergun", "Six pellets that delete anyone up close.", "local_fire_department"),
-            new(10, UnlockFlagRunner, "Flag Runner", "Perk: carry the flag at full speed.", "run"),
-            new(13, UnlockMarksman, "Marksman Rifle", "Two dead-on shots drop anyone, across the arena.", "crosshair"),
-            new(15, UnlockSteadyAim, "Steady Aim", "Perk: tighter spread on every gun.", "visibility"),
-            new(17, UnlockAdrenaline, "Adrenaline", "Perk: every elimination gives you a burst of speed.", "bolt"),
-            new(19, UnlockGuardian, "Guardian", "Perk: send your dropped flag home from three times as far.", "shield"),
-            new(21, UnlockFieldMedic, "Field Medic", "Perk: flag grabs, returns and captures heal you to full.", "flag"),
-            new(24, UnlockFlagTrail, "Flag Trail", "A flag you carry leaves a blazing trail everyone sees.", "speed"),
-            new(27, UnlockGoldTracers, "Gold Tracers", "Every gun you fire draws gold tracers, for everyone.", "star"),
-            new(MaxLevel, UnlockFlagLegend, LegendTitle, "The title before your name in every feed and on the MVP line.", "military_tech"),
+            new(2, UnlockSecondWind, "Second Wind", "Perk: heal on kill (H)", "favorite"),
+            new(3, UnlockBurstRifle, "Burst Rifle", "Long-range bursts (G)", "my_location"),
+            new(5, UnlockFleetFoot, "Fleet Foot", "Perk: run faster", "sprint"),
+            new(7, UnlockScattergun, "Scattergun", "Deadly up close", "local_fire_department"),
+            new(10, UnlockFlagRunner, "Flag Runner", "Perk: full speed with flag", "run"),
+            new(13, UnlockMarksman, "Marksman Rifle", "Two shots, any range", "crosshair"),
+            new(15, UnlockSteadyAim, "Steady Aim", "Perk: tighter spread", "visibility"),
+            new(17, UnlockAdrenaline, "Adrenaline", "Perk: speed on kill", "bolt"),
+            new(19, UnlockGuardian, "Guardian", "Perk: return from 3x range", "shield"),
+            new(21, UnlockFieldMedic, "Field Medic", "Perk: flag plays heal", "flag"),
+            new(24, UnlockFlagTrail, "Flag Trail", "Blazing flag trail", "speed"),
+            new(27, UnlockGoldTracers, "Gold Tracers", "Gold tracers", "star"),
+            new(MaxLevel, UnlockFlagLegend, LegendTitle, "Title before your name", "military_tech"),
         };
 
         /// <summary>

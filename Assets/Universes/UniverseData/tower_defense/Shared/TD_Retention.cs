@@ -43,19 +43,19 @@ namespace Universes.UniverseData.tower_defense {
         public const float ReloadBonus = 0.05f;
 
         public static readonly UnlockDefinition[] Unlocks = {
-            new(2, WarChestUnlock, "War Chest", $"+${WarChestCash} team cash at the start of every game you play.", "paid"),
-            new(3, TeslaUnlock, "Tesla Coil", "New tower: lightning that chains through swarms and breaks shields.", "bolt"),
-            new(4, AirstrikeUnlock, "Airstrike", "Press F in a wave: a jet bombs the enemies closest to the base.", "jet_fighter"),
-            new(EndlessLevel, EndlessUnlock, "Endless Mode", "Vote for Endless: the waves never stop. Set a record.", "hourglass_bottom"),
-            new(6, MortarUnlock, "Artillery", "New tower: huge range and big blasts on the ground army.", "my_location"),
-            new(7, SalvageUnlock, "Salvage Crew", "Your towers sell back for 85% instead of 70%.", "refresh"),
-            new(EliteLevel, EliteUnlock, "Tower Specialists", "Upgrade a level 3 tower once more into one of two elite forms.", "emoji_events"),
-            new(9, VeteranUnlock, "Veteran Crews", $"Towers you build deal 10% more damage: enough for level 3 Gunners to break shields.", "military_tech"),
-            new(11, EmpUnlock, "EMP Blast", "Press V in a wave: stun every enemy and strip all shields.", "hub"),
-            new(13, EngineersUnlock, "Field Engineers", "Your upgrades cost 15% less.", "trending_up"),
-            new(16, GoldUnlock, "Gold Trim", "Towers you build glow gold for everyone to see.", "star_medal"),
-            new(20, SupplyUnlock, "Supply Drop", $"+${SupplyCash} more team cash at the start of every game, on top of War Chest.", "paid"),
-            new(25, ReloadUnlock, "Rapid Reload", "Towers you build fire 5% faster.", "speed"),
+            new(2, WarChestUnlock, "War Chest", $"+${WarChestCash} team cash each game", "paid"),
+            new(3, TeslaUnlock, "Tesla Coil", "New tower: chain lightning", "bolt"),
+            new(4, AirstrikeUnlock, "Airstrike", "F in a wave: bomb the lead", "jet_fighter"),
+            new(EndlessLevel, EndlessUnlock, "Endless Mode", "Waves never stop", "hourglass_bottom"),
+            new(6, MortarUnlock, "Artillery", "New tower: huge blasts", "my_location"),
+            new(7, SalvageUnlock, "Salvage Crew", "Sell for 85%", "refresh"),
+            new(EliteLevel, EliteUnlock, "Tower Specialists", "Level 3 towers go elite", "emoji_events"),
+            new(9, VeteranUnlock, "Veteran Crews", "+10% damage: L3 Gunners break shields", "military_tech"),
+            new(11, EmpUnlock, "EMP Blast", "V in a wave: stun all", "hub"),
+            new(13, EngineersUnlock, "Field Engineers", "Upgrades 15% cheaper", "trending_up"),
+            new(16, GoldUnlock, "Gold Trim", "Your towers glow gold", "star_medal"),
+            new(20, SupplyUnlock, "Supply Drop", $"+${SupplyCash} more team cash each game", "paid"),
+            new(25, ReloadUnlock, "Rapid Reload", "Towers fire 5% faster", "speed"),
         };
 
         // ---------------------------------------------------------------- stat keys (free-form, reported by the server)

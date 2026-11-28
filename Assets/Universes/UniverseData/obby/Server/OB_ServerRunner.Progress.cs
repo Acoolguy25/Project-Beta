@@ -174,16 +174,16 @@ namespace Universes.UniverseData.obby.Server {
                 lines.Clear();
                 int coins = OB_Scoring.CountCoins(runner.coins), stars = OB_Scoring.CountCoins(runner.stars);
                 lines.Add(runner.finished
-                    ? RewardLine.Info("Time", OB_Scoring.Clock(runner.scoredTime, true) + (runner.personalBest ? "  (new best)" : ""))
-                    : RewardLine.Info("Reached", $"stage {runner.checkpoint + 1} of {layout.StageCount}"));
+                    ? RewardLine.Info("Time", OB_Scoring.Clock(runner.scoredTime, true) + (runner.personalBest ? "  NEW BEST" : ""))
+                    : RewardLine.Info("Stage", $"{runner.checkpoint + 1} / {layout.StageCount}"));
                 if (layout.StarCount > 0) lines.Add(RewardLine.Info("Stars", $"{stars} / {layout.StarCount}"));
                 if (coins > 0) lines.Add(new RewardLine("Coins", 0, coinGold * coins, coins));
-                if (runner.finished) lines.Add(new RewardLine("Course complete", finishXP, finishGold));
+                if (runner.finished) lines.Add(new RewardLine("Finished", finishXP, finishGold));
                 if (runner.medal != OB_Medal.None) lines.Add(new RewardLine($"{runner.medal} medal", MedalXp(runner.medal)));
                 if (contest && runner.finished && runner.place >= 1 && runner.place <= podiumGold.Length)
                     lines.Add(new RewardLine(runner.place == 1 ? "Race won" : $"{OB_Scoring.Ordinal(runner.place)} place", 0, podiumGold[runner.place - 1]));
-                string title = !runner.finished ? $"Stage {runner.checkpoint + 1} of {layout.StageCount}"
-                    : runner.medal != OB_Medal.None ? $"{runner.medal} medal!" : "Course complete!";
+                string title = !runner.finished ? $"Stage {runner.checkpoint + 1} / {layout.StageCount}"
+                    : runner.medal != OB_Medal.None ? $"{runner.medal} medal!" : "Finished!";
                 retention.FinishMatch(connection, title, lines);
             }
         }

@@ -37,11 +37,11 @@ namespace Universes.UniverseData.tower_defense {
     public static class TD_Daily {
         static readonly TD_ModifierStats[] Modifiers = {
             new("", ""),
-            new("Fog", "Towers see 10% less far; kills pay 20% more.", rangeScale: 0.9f, rewardScale: 1.2f),
-            new("Gold Rush", "Kills pay 30% more; enemies are 12% tougher.", rewardScale: 1.3f, healthScale: 1.12f),
-            new("Blitz", "Enemies move 15% faster; the wave bonus is 30% bigger.", speedScale: 1.15f, waveBonusScale: 1.3f),
-            new("Overcharge", "Towers fire 10% faster; you start with $150 less.", fireRateScale: 1.1f, startCash: -150),
-            new("Iron Hulls", "Enemies are 15% tougher; you start with $200 more.", healthScale: 1.15f, startCash: 200),
+            new("Fog", "-10% range, +20% cash", rangeScale: 0.9f, rewardScale: 1.2f),
+            new("Gold Rush", "+30% cash, +12% enemy HP", rewardScale: 1.3f, healthScale: 1.12f),
+            new("Blitz", "+15% enemy speed, +30% wave bonus", speedScale: 1.15f, waveBonusScale: 1.3f),
+            new("Overcharge", "+10% fire rate, -$150 start", fireRateScale: 1.1f, startCash: -150),
+            new("Iron Hulls", "+15% enemy HP, +$200 start", healthScale: 1.15f, startCash: 200),
         };
 
         /// <summary>Modifiers including <see cref="TD_Modifier.None"/>.</summary>

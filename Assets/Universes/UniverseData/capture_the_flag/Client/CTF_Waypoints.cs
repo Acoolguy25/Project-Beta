@@ -29,7 +29,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         [Header("Feeds kept clear")]
         [Tooltip("HUD rectangles markers never sit on (the kill feed and flag toasts on the right edge): a marker that would " +
-                 "land on one moves just above or below it.")]
+                 "land on one moves sideways, just left of the shown rows.")]
         public RectTransform[] keepClear = new RectTransform[0];
         [Tooltip("Extra gap around those rectangles, in pixels (about half a marker).")]
         [Min(0f)] public float keepClearPadding = 28f;
@@ -125,21 +125,39 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             return point;
         }
 
-        /// <summary>Moves <paramref name="point"/> (screen pixels) off any kept-clear HUD rectangle, to its nearer edge inside <paramref name="inner"/>.</summary>
+        /// <summary>
+        /// Moves <paramref name="point"/> (screen pixels) off any kept-clear feed: sideways, to just left of
+        /// its shown rows, so a marker never lands on (or is pushed back between) stacked feed rows.
+        /// </summary>
         Vector2 KeepClear(Vector2 point, Rect inner) {
             if (keepClear == null) return point;
-            foreach (var rect in keepClear) {
-                if (rect == null || !rect.gameObject.activeInHierarchy) continue;
-                // The HUD canvas is screen-space overlay: world corners are screen pixels.
-                rect.GetWorldCorners(corners);
-                Rect r = Rect.MinMaxRect(corners[0].x - keepClearPadding, corners[0].y - keepClearPadding,
-                    corners[2].x + keepClearPadding, corners[2].y + keepClearPadding);
-                if (!r.Contains(point)) continue;
-                bool aboveFits = r.yMax <= inner.yMax, belowFits = r.yMin >= inner.yMin;
-                bool goUp = aboveFits && (!belowFits || r.yMax - point.y < point.y - r.yMin);
-                point.y = goUp ? r.yMax : r.yMin;
-            }
+            // Two passes: leaving one feed can land on the other (the flag toasts sit right above the kill feed).
+            for (int pass = 0; pass < 2; pass++)
+                foreach (var rect in keepClear) {
+                    if (rect == null || !rect.gameObject.activeInHierarchy || !TryRowBounds(rect, out Rect r)) continue;
+                    r = Rect.MinMaxRect(r.xMin - keepClearPadding, r.yMin - keepClearPadding, r.xMax + keepClearPadding, r.yMax + keepClearPadding);
+                    if (r.Contains(point)) point.x = Mathf.Max(inner.xMin, r.xMin);
+                }
             return point;
+        }
+
+        /// <summary>
+        /// Screen rectangle of a feed's shown rows (none shown: false). The feed's own rect is sized for
+        /// four rows, so empty space under one toast would push markers aside for nothing.
+        /// </summary>
+        bool TryRowBounds(RectTransform feed, out Rect bounds) {
+            float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
+            for (int i = 0; i < feed.childCount; i++) {
+                if (!(feed.GetChild(i) is RectTransform row) || !row.gameObject.activeInHierarchy) continue;
+                // The HUD canvas is screen-space overlay: world corners are screen pixels.
+                row.GetWorldCorners(corners);
+                xMin = Mathf.Min(xMin, corners[0].x);
+                yMin = Mathf.Min(yMin, corners[0].y);
+                xMax = Mathf.Max(xMax, corners[2].x);
+                yMax = Mathf.Max(yMax, corners[2].y);
+            }
+            bounds = Rect.MinMaxRect(xMin, yMin, xMax, yMax);
+            return xMax > xMin;
         }
     }
 }

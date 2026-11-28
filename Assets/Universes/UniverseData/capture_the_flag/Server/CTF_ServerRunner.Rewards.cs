@@ -230,8 +230,9 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             // At the cap the card has no next level to fill: it names the standing goal nearest done instead.
             string nextGoal = retention.LevelOf(c) >= CTF_Retention.MaxLevel ? CTF_Goals.Nearest(Career(c), goalScratch).ToString() : null;
             var input = new CTF_SummaryInput {
-                outcome = outcome, redScore = redScore, blueScore = blueScore, mvp = mvp,
-                captures = s.captures, kills = s.kills, deaths = s.deaths, joinedAtShare = actor.JoinedAtShare,
+                outcome = outcome, mvp = mvp,
+                ourScore = actor.Team == CTF_Team.Red ? redScore : blueScore, theirScore = actor.Team == CTF_Team.Red ? blueScore : redScore,
+                captures = s.captures, kills = s.kills, deaths = s.deaths,
                 twistBonusXp = CTF_Daily.ResultBonusXp(CTF_Summary.ResultXp(outcome, pay), twist, daily.toughBotsResultBonus),
                 twistTitle = CTF_Daily.Title(twist), nextGoal = nextGoal,
             };

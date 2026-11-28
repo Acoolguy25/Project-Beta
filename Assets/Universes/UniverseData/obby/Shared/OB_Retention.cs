@@ -21,14 +21,14 @@ namespace Universes.UniverseData.obby {
         public const string ChampionTrailUnlock = "champion_trail";
 
         public static readonly UnlockDefinition[] Unlocks = {
-            new(2, CloudTrailUnlock, "Cloud Trail", "A soft cloud trail follows your robot round the course.", "directions_run"),
-            new(4, StarRadarUnlock, "Star Radar", "Stars you have not collected shine a beam into the sky, so pro routes are easy to spot.", "star"),
-            new(6, GoldFlagsUnlock, "Gold Flags", "Checkpoints you reach raise a gold flag.", "flying_flag"),
-            new(8, SparkTrailUnlock, "Spark Trail", "Your trail throws sparks.", "bolt"),
-            new(10, ConfettiFinishUnlock, "Finish Fireworks", "A confetti storm and a shockwave when you cross the finish.", "emoji_events"),
-            new(13, RainbowTrailUnlock, "Rainbow Trail", "Your trail cycles through every colour of the course.", "favorite"),
-            new(17, CometTrailUnlock, "Comet Trail", "A blazing comet trail behind you.", "local_fire_department"),
-            new(22, ChampionTrailUnlock, "Champion's Gold", "A gold trail for the obby's best.", "laurels_trophy"),
+            new(2, CloudTrailUnlock, "Cloud Trail", "A cloud trail.", "directions_run"),
+            new(4, StarRadarUnlock, "Star Radar", "Missing stars glow.", "star"),
+            new(6, GoldFlagsUnlock, "Gold Flags", "Gold checkpoint flags.", "flying_flag"),
+            new(8, SparkTrailUnlock, "Spark Trail", "A sparking trail.", "bolt"),
+            new(10, ConfettiFinishUnlock, "Finish Fireworks", "Finish confetti.", "emoji_events"),
+            new(13, RainbowTrailUnlock, "Rainbow Trail", "A rainbow trail.", "favorite"),
+            new(17, CometTrailUnlock, "Comet Trail", "A comet trail.", "local_fire_department"),
+            new(22, ChampionTrailUnlock, "Champion's Gold", "A gold trail.", "laurels_trophy"),
         };
 
         // ---------------------------------------------------------------- stat keys (free-form, reported by the server)
@@ -58,23 +58,23 @@ namespace Universes.UniverseData.obby {
 
         /// <summary>The daily pool: one entry per stat key, so every day's three challenges ask for different things.</summary>
         public static readonly ChallengeDefinition[] Challenges = {
-            new("checkpoints_30", CheckpointsStat, 30, 110, 25, "Reach {target} checkpoints"),
-            new("coins_15", CoinsStat, 15, 110, 30, "Collect {target} coins"),
-            new("stars_3", StarsStat, 3, 150, 40, "Collect {target} hidden stars"),
-            new("finish_1", FinishStat, 1, 160, 40, "Finish a course"),
-            new("silver_1", SilverStat, 1, 180, 45, "Finish with a silver medal or better"),
-            new("gold_1", GoldStat, 1, 240, 70, "Win a gold medal"),
-            new("tier_5", TierStat, 5, 140, 35, "Reach the Insane tier"),
-            new("clean_tier_2", CleanTierStat, 2, 140, 35, "Clear {target} tiers without falling"),
-            new("perfect_tier_1", PerfectTierStat, 1, 170, 45, "Clear a tier with all of its coins and stars"),
-            new("gravity_6", GravityStat, 6, 120, 30, "Clear {target} gravity stages"),
-            new("lava_3", LavaStat, 3, 130, 35, "Outrun the rising lava {target} times"),
-            new("podium_1", PodiumStat, 1, 150, 40, "Finish in the top three of a race"),
-            new("rings_2", RingsStat, 2, 120, 30, "Fly through {target} boost ring chains"),
-            new("rides_3", RidesStat, 3, 120, 30, "Cross {target} trapeze or lift stages"),
-            new("vanish_3", VanishStat, 3, 130, 35, "Cross {target} ghost paths or rope bridges"),
+            new("checkpoints_30", CheckpointsStat, 30, 110, 25, "{target} checkpoints"),
+            new("coins_15", CoinsStat, 15, 110, 30, "{target} coins"),
+            new("stars_3", StarsStat, 3, 150, 40, "{target} stars"),
+            new("finish_1", FinishStat, 1, 160, 40, "Finish once"),
+            new("silver_1", SilverStat, 1, 180, 45, "Silver or better"),
+            new("gold_1", GoldStat, 1, 240, 70, "Win gold"),
+            new("tier_5", TierStat, 5, 140, 35, "Reach Insane"),
+            new("clean_tier_2", CleanTierStat, 2, 140, 35, "{target} tiers, no falls"),
+            new("perfect_tier_1", PerfectTierStat, 1, 170, 45, "Perfect a tier"),
+            new("gravity_6", GravityStat, 6, 120, 30, "{target} gravity stages"),
+            new("lava_3", LavaStat, 3, 130, 35, "Outrun lava {target}x"),
+            new("podium_1", PodiumStat, 1, 150, 40, "Top 3 finish"),
+            new("rings_2", RingsStat, 2, 120, 30, "{target} ring chains"),
+            new("rides_3", RidesStat, 3, 120, 30, "{target} rides"),
+            new("vanish_3", VanishStat, 3, 130, 35, "{target} vanishing paths"),
             new("power_ups_4", PowerUpsStat, 4, 110, 30, "Bump {target} ? blocks"),
-            new("shield_saves_2", ShieldSavesStat, 2, 130, 35, "Let a Bubble Shield save you {target} times"),
+            new("shield_saves_2", ShieldSavesStat, 2, 130, 35, "{target} shield saves"),
         };
 
         public static RetentionRules Rules(RetentionTuning tuning) => new(Universe, tuning, Unlocks, Challenges);

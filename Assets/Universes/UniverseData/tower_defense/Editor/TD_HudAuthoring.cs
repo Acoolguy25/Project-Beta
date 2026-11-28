@@ -69,7 +69,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             ["enemy_shield"] = "shield", ["enemy_medic"] = "favorite", ["enemy_carrier"] = "meeple_army", ["enemy_drone"] = "navigation",
             ["mode_normal"] = "flag", ["mode_hard"] = "local_fire_department", ["mode_endless"] = "hourglass_bottom",
             ["ability_airstrike"] = "jet_fighter", ["ability_emp"] = "power", ["level"] = "military_tech",
-            ["lock"] = "lock",
+            ["lock"] = "lock", ["chain"] = "hub",
         };
 
         /// <summary>Tower Defense's own icon <paramref name="name"/>, else its shared theme icon (<see cref="ThemeIcons"/>).</summary>
@@ -262,7 +262,6 @@ namespace Universes.UniverseData.tower_defense.Editor {
             RectTransform cash = Group(bar, "Cash", false, 12f, TextAnchor.MiddleLeft, 200f);
             Image coin = TdIcon(cash, "coins", 40f, Theme.currency);
             RectTransform cashText = Group(cash, "Text", true, 0f, TextAnchor.MiddleLeft);
-            Label(cashText, "Caption", "Cash", UIText.Caption, UIColorRole.TextMuted);
             hud.cashLabel = Label(cashText, "Value", "$0", UIText.Title, UIColorRole.Currency);
             hud.cashLabel.fontSize = 28f;
             hud.cashPunch = coin.rectTransform;
@@ -277,9 +276,10 @@ namespace Universes.UniverseData.tower_defense.Editor {
             hud.waveTitle = Label(wave, "Title", "TOWER DEFENSE", UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             hud.waveTitle.fontSize = 26f;
             RectTransform status = Group(wave, "Status", false, 6f, TextAnchor.MiddleCenter);
-            hud.waveStatusIcon = TdIcon(status, "timer", 16f, Theme.textSecondary);
-            hud.waveStatus = Label(status, "Text", "", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
-            hud.waveStatus.fontSize = 14f;
+            // No caption: the icon (timer, skull) says what the number is, so both are large.
+            hud.waveStatusIcon = TdIcon(status, "timer", 20f, Theme.textPrimary);
+            hud.waveStatus = Label(status, "Text", "", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            hud.waveStatus.fontSize = 17f;
             hud.waveProgress = Track(wave, "Progress", 6f, Theme.accent);
             Separator(bar);
 
@@ -291,7 +291,6 @@ namespace Universes.UniverseData.tower_defense.Editor {
             RectTransform baseText = Group(castle, "Text", true, 4f, TextAnchor.MiddleLeft);
             Size(baseText, 148f, -1f);
             RectTransform head = Group(baseText, "Head", false, 6f, TextAnchor.MiddleLeft);
-            Label(head, "Caption", "Base", UIText.Caption, UIColorRole.TextMuted);
             hud.baseLabel = Label(head, "Value", "100", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineRight);
             Size(hud.baseLabel, -1f, -1f, 1f);
             hud.baseFill = Track(baseText, "Health", 10f, TD_Palette.HealthHigh);
@@ -313,7 +312,6 @@ namespace Universes.UniverseData.tower_defense.Editor {
             hud.nextWave = panel.gameObject.AddComponent<TD_Fader>();
 
             TdIcon(panel, "wave", 18f, Theme.textSecondary);
-            Label(panel, "Caption", "Next wave", UIText.Caption, UIColorRole.TextSecondary);
             hud.enemyChips = new TD_EnemyChip[TD_Rules.Enemies.Length];
             for (int i = 0; i < hud.enemyChips.Length; i++) {
                 var kind = (TD_EnemyKind)i;
@@ -337,7 +335,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             Row(ready.gameObject, 6f, Pad(12, 2), TextAnchor.MiddleCenter);
             Size(ready, -1f, 36f, 0f);
             TdIcon(ready, "ready", 16f, Color.white);
-            hud.readyLabel = Label(ready, "Label", "[R]  Start now", UIText.Strong, UIColorRole.TextPrimary);
+            hud.readyLabel = Label(ready, "Label", "R  Start", UIText.Strong, UIColorRole.TextPrimary);
         }
 
         // ---------------------------------------------------------------- fast forward (shown during waves, where the next-wave preview sits in build phases)
@@ -355,7 +353,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             Row(back.gameObject, 6f, Pad(12, 2), TextAnchor.MiddleCenter);
             Size(back, -1f, 36f, 0f);
             TdIcon(back, "rate", 16f, Color.white);
-            hud.speedLabel = Label(back, "Label", "[G]  Fast forward", UIText.Strong, UIColorRole.TextPrimary);
+            hud.speedLabel = Label(back, "Label", "G  1x", UIText.Strong, UIColorRole.TextPrimary);
         }
 
         // ---------------------------------------------------------------- boss bar
@@ -374,7 +372,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             Rounded(panel, UIColorRole.Overlay, 24f, raycast: false);
             Row(panel.gameObject, 8f, Pad(14, 6), TextAnchor.MiddleLeft);
             TdIcon(panel, "enemy_boss", 22f, Theme.danger);
-            hud.bossLabel = Label(panel, "Name", "HEAVY TANK", UIText.Strong, UIColorRole.TextPrimary);
+            hud.bossLabel = Label(panel, "Name", "BOSS", UIText.Strong, UIColorRole.TextPrimary);
             hud.bossLabel.fontSize = 15f;
             hud.bossFill = Track(panel, "Health", 10f, Theme.danger); // takes the rest of the row
         }
@@ -433,6 +431,12 @@ namespace Universes.UniverseData.tower_defense.Editor {
             badge.rectTransform.anchorMin = badge.rectTransform.anchorMax = badge.rectTransform.pivot = new Vector2(1f, 1f);
             badge.rectTransform.anchoredPosition = new Vector2(-8f, -8f);
             badge.rectTransform.sizeDelta = new Vector2(22f, 22f);
+            if (stats.hitsAir) { // a plane in the art's bottom-right corner marks towers that hit air
+                Image air = TdIcon(art, "air", 18f, TD_Palette.Tower(TD_TowerKind.Frost));
+                air.rectTransform.anchorMin = air.rectTransform.anchorMax = air.rectTransform.pivot = new Vector2(1f, 0f);
+                air.rectTransform.anchoredPosition = new Vector2(-8f, 6f);
+                air.rectTransform.sizeDelta = new Vector2(18f, 18f);
+            }
 
             // Locked: a level badge over the darkened portrait (TD_ShopCard.Set shows it, with the level).
             RectTransform locked = Fill(art, "Locked");
@@ -449,6 +453,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             RectTransform info = Fill(body, "Info", 14f, CardSize.y - 52f, 14f, 8f);
             Column(info.gameObject, 2f, null, TextAnchor.UpperLeft);
             RectTransform head = Group(info, "Head", false, 6f, TextAnchor.MiddleLeft);
+            Size(head, -1f, 22f); // fixed, so a locked card (no price) keeps its stat row level with the others
             var title = Label(head, "Name", stats.name, UIText.Title, UIColorRole.TextPrimary);
             title.fontSize = 16f;
             Size(title, -1f, -1f, 1f);
@@ -457,21 +462,21 @@ namespace Universes.UniverseData.tower_defense.Editor {
             card.costIcon = TdIcon(cost, "coins", 16f, Theme.currency);
             card.costLabel = Label(cost, "Cost", $"${stats.cost}", UIText.Strong, UIColorRole.Currency, TextAlignmentOptions.MidlineRight);
             Object.DestroyImmediate(card.costLabel.GetComponent<UIThemeColor>());
-            RectTransform tags = Group(info, "Stats", false, 10f, TextAnchor.MiddleLeft);
-            Stat(tags, "damage", TD_Rules.Damage(kind, 1).ToString("0"));
-            Stat(tags, "range", TD_Rules.Range(kind, 1).ToString("0") + "m");
-            // The third stat is what sets the tower apart: slow, chain, splash, air or fire rate.
-            if (stats.slow > 0f) Stat(tags, "slow", $"{TD_Rules.SlowPercent(kind, 1)}%");
-            else if (stats.chain > 0) Stat(tags, "air", $"×{TD_Rules.ChainTargets(kind, 1)}");
-            else if (stats.splash > 0f) Stat(tags, "splash", $"{stats.splash:0}m");
-            else if (stats.hitsAir) Stat(tags, "air", "Air");
-            else Stat(tags, "rate", stats.fireRate.ToString("0.0"));
+            RectTransform tags = Group(info, "Stats", false, 6f, TextAnchor.MiddleLeft);
+            // Same tinted icons as the tower card; the third stat is what sets the tower apart (slow, chain,
+            // splash, else shots per second; the plane badge on the art marks towers that hit air).
+            Stat(tags, "damage", TD_Rules.Damage(kind, 1).ToString("0"), Theme.danger);
+            Stat(tags, "range", TD_Rules.Range(kind, 1).ToString("0") + "m", Theme.accent);
+            if (stats.slow > 0f) Stat(tags, "slow", $"{TD_Rules.SlowPercent(kind, 1)}%", TD_Palette.Tower(TD_TowerKind.Frost));
+            else if (stats.chain > 0) Stat(tags, "chain", $"×{TD_Rules.ChainTargets(kind, 1)}", TD_Palette.Tower(kind));
+            else if (stats.splash > 0f) Stat(tags, "splash", $"{stats.splash:0}m", Theme.warning);
+            else Stat(tags, "rate", stats.fireRate.ToString("0.0"), Theme.warning);
             return card;
         }
 
-        static void Stat(Transform parent, string icon, string value) {
-            RectTransform stat = Group(parent, icon, false, 3f, TextAnchor.MiddleLeft);
-            TdIcon(stat, icon, 14f, Theme.textMuted);
+        static void Stat(Transform parent, string icon, string value, Color tint) {
+            RectTransform stat = Group(parent, icon, false, 2f, TextAnchor.MiddleLeft);
+            TdIcon(stat, icon, 14f, tint);
             var text = Label(stat, "Value", value, UIText.Small, UIColorRole.TextSecondary);
             text.fontSize = 13f;
         }
@@ -498,6 +503,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
 
             RectTransform content = Fill(panel, "Content", 18f, 14f, 16f, 14f);
             Column(content.gameObject, 8f, null, TextAnchor.UpperLeft);
+            info.content = content;
+            info.contentInset = 28f; // the 14 + 14 above
 
             RectTransform header = Group(content, "Header", false, 12f, TextAnchor.MiddleLeft);
             RectTransform frame = Node(header, "Frame");
@@ -517,9 +524,9 @@ namespace Universes.UniverseData.tower_defense.Editor {
 
             info.tagsLabel = Label(content, "Tags", "", UIText.Small, UIColorRole.TextMuted);
             Divider(content);
-            info.damageValue = StatRow(content, "damage", "Damage");
-            info.rangeValue = StatRow(content, "range", "Range");
-            info.rateValue = StatRow(content, "rate", "Fire rate");
+            info.damageValue = StatRow(content, "damage", "Damage", Theme.danger);
+            info.rangeValue = StatRow(content, "range", "Range", Theme.accent);
+            info.rateValue = StatRow(content, "rate", "Fire rate", Theme.warning);
             info.targetLabel = Label(content, "Target", "", UIText.Small, UIColorRole.TextPrimary);
             info.recordLabel = Label(content, "Record", "", UIText.Small, UIColorRole.TextSecondary);
             info.sellLabel = Label(content, "Sell", "", UIText.Small, UIColorRole.TextSecondary);
@@ -561,12 +568,12 @@ namespace Universes.UniverseData.tower_defense.Editor {
             choices.gameObject.SetActive(false);
         }
 
-        static TextMeshProUGUI StatRow(Transform parent, string icon, string label) {
+        static TextMeshProUGUI StatRow(Transform parent, string icon, string label, Color tint) {
             RectTransform row = Group(parent, label, false, 8f, TextAnchor.MiddleLeft);
-            Size(row, -1f, 22f);
-            TdIcon(row, icon, 16f, Theme.textSecondary);
-            var name = Label(row, "Label", label, UIText.Body, UIColorRole.TextSecondary);
-            Size(name, -1f, -1f, 1f);
+            Size(row, -1f, 24f);
+            TdIcon(row, icon, 20f, tint); // tinted so the three icon-only rows tell apart at a glance
+            // Icon and number only: the icon names the stat.
+            Size(Node(row, "Spacer"), -1f, -1f, 1f);
             return Label(row, "Value", "", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineRight);
         }
 
@@ -600,7 +607,10 @@ namespace Universes.UniverseData.tower_defense.Editor {
             hud.banner = banner.gameObject.AddComponent<TD_Fader>();
             hud.banner.popScale = 0.8f;
             hud.banner.duration = 0.25f;
-            Column(banner.gameObject, 2f, null, TextAnchor.MiddleCenter);
+            // A dark pill hugging the words, so the banner reads over bright ground and towers.
+            Rounded(banner, UIColorRole.Overlay, 28f, raycast: false);
+            Column(banner.gameObject, 0f, Pad(32, 8), TextAnchor.MiddleCenter);
+            FitContent(banner.gameObject, true, true);
             RectTransform head = Group(banner, "Head", false, 16f, TextAnchor.MiddleCenter);
             hud.bannerIcon = TdIcon(head, "wave", 40f, Theme.warning);
             hud.bannerTitle = Overlay(Label(head, "Title", "WAVE 1", UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center));
@@ -692,7 +702,12 @@ namespace Universes.UniverseData.tower_defense.Editor {
             hud.votePanel = panel.gameObject.AddComponent<TD_Fader>();
             hud.votePanel.popScale = 0.9f;
             Column(panel.gameObject, 12f, null, TextAnchor.UpperCenter);
-            hud.voteTitle = Overlay(Label(panel, "Title", "CHOOSE A MODE", UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center));
+            // A dark backing behind the title, today's line and the hint, so they read over bright buildings.
+            RectTransform backing = Fill(panel, "Backing", -24f, -18f, -24f, -12f);
+            Rounded(backing, UIColorRole.Overlay, CardRadius, raycast: false);
+            backing.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            backing.SetAsFirstSibling();
+            hud.voteTitle = Overlay(Label(panel, "Title", "PICK A MODE", UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center));
             hud.voteTitle.fontSize = 38f;
             hud.voteTitle.characterSpacing = 3f;
             // What today's modifier does, under the title, so the vote is made knowing it.
@@ -702,7 +717,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             Size(row, width, ModeCardSize.y + 14f);
             hud.modeCards = new TD_ModeCard[TD_Modes.Count];
             for (int i = 0; i < hud.modeCards.Length; i++) hud.modeCards[i] = ModeCard(row, (TD_Difficulty)i, i);
-            hud.voteHint = Overlay(Label(panel, "Hint", "Press 1-3 to vote.", UIText.Body, UIColorRole.TextPrimary, TextAlignmentOptions.Center));
+            hud.voteHint = Overlay(Label(panel, "Hint", "Press 1-3", UIText.Body, UIColorRole.TextPrimary, TextAlignmentOptions.Center));
             hud.voteHint.fontSize = 17f;
         }
 

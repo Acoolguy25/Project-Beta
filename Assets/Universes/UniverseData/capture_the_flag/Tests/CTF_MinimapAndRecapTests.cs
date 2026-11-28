@@ -53,19 +53,17 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             var duel = recap.Get(rivet);
             Assert.That((duel.hitsTaken, duel.damageTaken, duel.hitsDealt, duel.damageDealt), Is.EqualTo((2, 200, 1, 35)));
             Assert.That(recap.Get(bolt).Any, Is.False);
-            Assert.That(CTF_DeathRecap.FightLine(duel), Is.EqualTo("They hit you 2× (200) · You hit them 1× (35)"));
+            Assert.That(CTF_DeathRecap.FightLine(duel), Does.Contain("-200").And.Contain("+35"));
             recap.Clear();
             Assert.That(recap.Get(rivet).Any, Is.False, "a new life starts clean");
         }
 
         [Test]
         public void RecapWordsOneSidedFightsRangeAndPayback() {
-            Assert.That(CTF_DeathRecap.FightLine(new CTF_Duel { hitsTaken = 1, damageTaken = 150 }), Is.EqualTo("They hit you 1× (150) · you never landed a hit"));
+            Assert.That(CTF_DeathRecap.FightLine(new CTF_Duel { hitsTaken = 1, damageTaken = 150 }), Does.Contain("-150").And.Contain("+0"));
             Assert.That(CTF_DeathRecap.FightLine(default), Is.Empty);
-            Assert.That(CTF_DeathRecap.RangeText(33.6f, 8f), Is.EqualTo("from 34 m"));
-            Assert.That(CTF_DeathRecap.RangeText(4f, 8f), Is.EqualTo("up close"));
             Assert.That(CTF_DeathRecap.PaybackLine(new CTF_Duel { damageDealt = 100 }, 200, 0.5f, 15), Does.StartWith("So close!"));
-            Assert.That(CTF_DeathRecap.PaybackLine(new CTF_Duel { damageDealt = 35 }, 200, 0.5f, 15), Is.EqualTo("Get even: eliminate them for <b>Payback</b> +15 XP"));
+            Assert.That(CTF_DeathRecap.PaybackLine(new CTF_Duel { damageDealt = 35 }, 200, 0.5f, 15), Is.EqualTo("<b>Payback</b> +15"));
         }
     }
 }

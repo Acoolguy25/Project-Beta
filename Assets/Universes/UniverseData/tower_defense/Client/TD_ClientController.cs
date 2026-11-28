@@ -252,7 +252,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (index < 0 || index >= TD_Rules.Towers.Length) return;
             var kind = (TD_TowerKind)index;
             if (!TD_Retention.CanBuild(Level, kind)) {
-                hud.Toast($"The {TD_Rules.Tower(kind).name} unlocks at level {TD_Retention.LevelOf(TD_Rules.Tower(kind).unlockId)}.", TD_Hud.ToastKind.Info, tuning.shortToastSeconds);
+                hud.Toast($"{TD_Rules.Tower(kind).name}: Lv {TD_Retention.LevelOf(TD_Rules.Tower(kind).unlockId)}", TD_Hud.ToastKind.Info, tuning.shortToastSeconds);
                 return;
             }
             selected = index;
@@ -281,7 +281,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (index < 0 || index >= TD_Modes.Count || manager == null || !manager.Started) return;
             var mode = (TD_Difficulty)index;
             if (!hud.ModeOpen(mode)) {
-                hud.Toast($"{TD_Modes.Get(mode).name} is locked: {TD_Modes.Get(mode).lockedHint}.", TD_Hud.ToastKind.Bad, tuning.toastSeconds);
+                hud.Toast($"{TD_Modes.Get(mode).name}: {TD_Modes.Get(mode).lockedHint}", TD_Hud.ToastKind.Bad, tuning.toastSeconds);
                 GameSfx.Play(SfxCue.Error);
                 return;
             }
@@ -299,7 +299,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (manager == null || !manager.Started || !hasState) return;
             var stats = TD_Abilities.Get(ability);
             if (!TD_Retention.Owns(Level, stats.unlockId)) {
-                hud.Toast($"{stats.name} unlocks at level {TD_Retention.LevelOf(stats.unlockId)}.", TD_Hud.ToastKind.Info, tuning.toastSeconds);
+                hud.Toast($"{stats.name}: Lv {TD_Retention.LevelOf(stats.unlockId)}", TD_Hud.ToastKind.Info, tuning.toastSeconds);
                 return;
             }
             manager.Broadcast(new TD_AbilityRequest { ability = ability });
@@ -310,7 +310,6 @@ namespace Universes.UniverseData.tower_defense.Client {
             ready = !ready;
             manager.Broadcast(new TD_ReadyRequest { ready = ready });
             hud.ShowState(state, ready, fastVote);
-            hud.Toast(ready ? "Ready! Waiting for the others..." : "Not ready", TD_Hud.ToastKind.Good, tuning.shortToastSeconds);
         }
 
         /// <summary>The action key (E): build, upgrade, or on a level 3 tower take its first elite form.</summary>
@@ -323,7 +322,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (towerViews[focusedSlot] != null && TD_Elites.CanSpecialise(towerSnaps[focusedSlot].level, towerSnaps[focusedSlot].path)) {
                 if (click) {
                     var kind = towerSnaps[focusedSlot].kind;
-                    hud.Toast($"Pick an elite form: {hud.InteractKey} {TD_Elites.Get(kind, TD_TowerPath.First).name}  or  {eliteKey} {TD_Elites.Get(kind, TD_TowerPath.Second).name}",
+                    hud.Toast($"{hud.InteractKey} {TD_Elites.Get(kind, TD_TowerPath.First).name}   {eliteKey} {TD_Elites.Get(kind, TD_TowerPath.Second).name}",
                         TD_Hud.ToastKind.Info, tuning.shortToastSeconds);
                 } else Specialise(TD_TowerPath.First);
                 return;
@@ -332,7 +331,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (towerViews[focusedSlot] != null && TD_Elites.IsElite(towerSnaps[focusedSlot].path)) return;
             if (towerViews[focusedSlot] == null && !placing) return; // an empty cell needs a tower in hand
             if (towerViews[focusedSlot] == null && !InPlaceReach(focusedSlot)) {
-                hud.Toast("Too far: walk closer to build there.", TD_Hud.ToastKind.Bad, tuning.shortToastSeconds);
+                hud.Toast("Too far", TD_Hud.ToastKind.Bad, tuning.shortToastSeconds);
                 GameSfx.Play(SfxCue.Error);
                 return;
             }
@@ -361,7 +360,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             var tower = towerSnaps[focusedSlot];
             if (!TD_Elites.CanSpecialise(tower.level, tower.path)) return;
             if (!TD_Retention.Owns(Level, TD_Retention.EliteUnlock)) {
-                hud.Toast($"Reach level {TD_Retention.EliteLevel} to specialise towers.", TD_Hud.ToastKind.Bad, tuning.shortToastSeconds);
+                hud.Toast($"Elite: Lv {TD_Retention.EliteLevel}", TD_Hud.ToastKind.Bad, tuning.shortToastSeconds);
                 GameSfx.Play(SfxCue.Error);
                 return;
             }
@@ -382,7 +381,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             var tower = towerSnaps[focusedSlot];
             if (!CanSell(tower)) {
                 // The server refuses it too; say so at once instead of asking for a second press.
-                hud.Toast($"Only {tower.owner} can sell this {TD_Rules.Tower(tower.kind).name}.", TD_Hud.ToastKind.Bad, tuning.shortToastSeconds);
+                hud.Toast($"{tower.owner}'s tower", TD_Hud.ToastKind.Bad, tuning.shortToastSeconds);
                 return;
             }
             if (sellSlot == focusedSlot && Time.unscaledTime < sellConfirmUntil) {
@@ -392,7 +391,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             }
             sellSlot = focusedSlot;
             sellConfirmUntil = Time.unscaledTime + sellConfirmSeconds;
-            hud.Toast($"Press {sellKey} again to sell the {TD_Rules.Tower(tower.kind).name} for ${TD_InfoPanel.RefundOf(tower)}", TD_Hud.ToastKind.Money, sellConfirmSeconds);
+            hud.Toast($"{sellKey} again: sell ${TD_InfoPanel.RefundOf(tower)}", TD_Hud.ToastKind.Money, sellConfirmSeconds);
         }
 
         /// <summary>Asks the server to aim the focused tower at the next <see cref="TD_TargetMode"/>; its reply toasts the result.</summary>
@@ -401,7 +400,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (focusedSlot < 0 || towerViews[focusedSlot] == null || manager == null || !manager.Started) return;
             var tower = towerSnaps[focusedSlot];
             if (!CanSell(tower)) {
-                hud.Toast($"Only {tower.owner} can retarget this {TD_Rules.Tower(tower.kind).name}.", TD_Hud.ToastKind.Bad, tuning.shortToastSeconds);
+                hud.Toast($"{tower.owner}'s tower", TD_Hud.ToastKind.Bad, tuning.shortToastSeconds);
                 GameSfx.Play(SfxCue.Error);
                 return;
             }
@@ -417,7 +416,6 @@ namespace Universes.UniverseData.tower_defense.Client {
             fastVote = !fastVote;
             manager.Broadcast(new TD_SpeedRequest { fast = fastVote });
             hud.ShowState(state, ready, fastVote);
-            hud.Toast(fastVote ? "Voted for fast forward" : "Voted for normal speed", TD_Hud.ToastKind.Info, tuning.shortToastSeconds);
         }
 
         // ---------------------------------------------------------------- focus + placement preview
@@ -600,7 +598,9 @@ namespace Universes.UniverseData.tower_defense.Client {
         }
 
         void RefreshFocusCard() {
-            if (focusedSlot < 0 && placing && hasState) hud.ShowPlaceHint((TD_TowerKind)selected);
+            // Only the build and wave phases show the tower card and prompt: the vote and result cards own the screen otherwise.
+            if (hasState && state.phase is not (TD_Phase.Build or TD_Phase.Wave)) hud.ClearFocus();
+            else if (focusedSlot < 0 && placing && hasState) hud.ShowPlaceHint((TD_TowerKind)selected);
             else if (focusedSlot < 0 || !hasState) hud.ClearFocus();
             else if (towerViews[focusedSlot] != null)
                 hud.ShowFocusTower(towerSnaps[focusedSlot], state.cash, sellKey.ToString(), targetKey.ToString(), CanSell(towerSnaps[focusedSlot]), Perks.upgradeDiscount,
@@ -621,13 +621,16 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (!first) {
                 if (message.phase == TD_Phase.Wave && message.wave != bannerWave) WaveStarted(message);
                 if (message.phase == TD_Phase.Build && previousPhase == TD_Phase.Wave && message.wave > 1) {
-                    hud.Toast($"Wave {message.wave - 1} cleared!  +${TD_Daily.WaveBonus(message.wave - 1, message.mode, message.modifier)}", TD_Hud.ToastKind.Money, tuning.toastSeconds);
+                    hud.Toast($"Cleared  +${TD_Daily.WaveBonus(message.wave - 1, message.mode, message.modifier)}", TD_Hud.ToastKind.Money, tuning.toastSeconds);
                     GameSfx.Play(SfxCue.Purchase);
                 }
                 if (message.phase == TD_Phase.Build && message.secondsLeft != lastSecondsLeft && message.secondsLeft <= countdownBeeps && message.secondsLeft > 0)
                     GameSfx.Play(SfxCue.CountdownBeep);
                 if (message.baseHealth < lastBase) BaseHit(lastBase - message.baseHealth, message.baseHealth);
-                if (message.phase != previousPhase && message.phase is TD_Phase.Victory or TD_Phase.Defeat) GameOver(message.phase == TD_Phase.Victory);
+                if (message.phase != previousPhase && message.phase is TD_Phase.Victory or TD_Phase.Defeat) {
+                    GameOver(message.phase == TD_Phase.Victory);
+                    if (placing) Drop(); // the tower in hand is put away with the game
+                }
                 if (message.phase == TD_Phase.Build && previousPhase == TD_Phase.Vote) ModeChosen(message.mode);
             }
             if (message.phase == TD_Phase.Vote && previousPhase != TD_Phase.Vote) {
@@ -654,6 +657,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             lastPhase = message.phase;
             lastSecondsLeft = message.secondsLeft;
             ApplyTowers(message.towers);
+            if (first || message.phase != previousPhase) RefreshFocusCard(); // the card hides outside build and wave
             hud.ShowState(message, ready, fastVote);
             ShowShop();
             if (hasAbilities && message.phase != previousPhase) hud.ShowAbilities(abilities, message.phase, Level);
@@ -665,7 +669,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         void ModeChosen(TD_Difficulty mode) {
             var stats = TD_Modes.Get(mode);
             var day = TD_Daily.Get(Modifier);
-            hud.Banner($"{stats.name.ToUpperInvariant()} MODE", day.name.Length > 0 ? $"{stats.blurb}  Today: {day.name}. {day.blurb}" : stats.blurb, mode == TD_Difficulty.Hard);
+            hud.Banner(stats.name.ToUpperInvariant(), day.name.Length > 0 ? $"{day.name}: {day.blurb}" : stats.blurb, mode == TD_Difficulty.Hard);
             GameSfx.Play(SfxCue.Go);
         }
 
@@ -674,13 +678,14 @@ namespace Universes.UniverseData.tower_defense.Client {
             bool boss = TD_Rules.HasBoss(message.wave);
             string title = message.waveCount > 0 && message.wave >= message.waveCount ? "FINAL WAVE" : message.waveCount <= 0 ? $"ENDLESS WAVE {message.wave}" : $"WAVE {message.wave}";
             string fresh = NewKinds(message.wave);
-            hud.Banner(title, (boss ? "BOSS WAVE  ·  " : "") + (fresh.Length > 0 ? $"NEW: {fresh}  ·  " : "") + Describe(message.wave), boss);
+            // The next-wave chips already listed the mix: the banner only calls out a boss or a new enemy.
+            hud.Banner(title, boss ? "BOSS" : fresh.Length > 0 ? $"NEW: {fresh}" : "", boss);
             GameSfx.Play(SfxCue.Horn);
             // The new-enemy card (up since the build phase, or from now for someone who just joined) stays a few seconds more.
             hud.ShowIntro(message.wave);
             introUntil = Time.unscaledTime + tuning.introWaveSeconds;
             if (message.earlyBonus > 0) {
-                hud.Toast($"Called early!  +${message.earlyBonus}", TD_Hud.ToastKind.Money, tuning.toastSeconds);
+                hud.Toast($"Early  +${message.earlyBonus}", TD_Hud.ToastKind.Money, tuning.toastSeconds);
                 GameSfx.Play(SfxCue.Coin);
             }
         }
@@ -691,7 +696,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         /// the HUD's red base bar and pulsing base icon are the standing warning.
         /// </summary>
         void BaseHit(int damage, int health) {
-            if (health > 0) hud.Toast($"The base took {damage} damage!", TD_Hud.ToastKind.Bad, tuning.shortToastSeconds); // at 0 the result card says it
+            if (health > 0) hud.Toast($"Base -{damage}", TD_Hud.ToastKind.Bad, tuning.shortToastSeconds); // at 0 the result card says it
             if (baseFlash != null) baseFlash.Flash(tuning.baseHitFlash, tuning.baseHitFlashSeconds);
             bool critical = health <= TD_Rules.BaseCriticalHealth;
             if (critical) ScreenFx.DangerFlash(tuning.leakFlashColor, tuning.criticalFlashSeconds, tuning.criticalFlashAlpha);
@@ -701,7 +706,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (!crossed && Time.unscaledTime - lastAlarm < tuning.alarmInterval) return;
             lastAlarm = Time.unscaledTime;
             GameSfx.Play(SfxCue.Alarm);
-            if (crossed && health > 0) hud.Toast("The base is critical!", TD_Hud.ToastKind.Bad, tuning.toastSeconds);
+            if (crossed && health > 0) hud.Toast("Base critical!", TD_Hud.ToastKind.Bad, tuning.toastSeconds);
         }
 
         void GameOver(bool won) {
@@ -738,14 +743,6 @@ namespace Universes.UniverseData.tower_defense.Client {
             for (int i = 0; i < TD_Rules.Enemies.Length; i++)
                 if (TD_Rules.IsNew((TD_EnemyKind)i, wave)) names.Add(TD_Rules.Enemies[i].name);
             return string.Join(", ", names);
-        }
-
-        static string Describe(int wave) {
-            int[] counts = TD_Rules.WaveCounts(wave);
-            var parts = new List<string>();
-            for (int i = 0; i < counts.Length; i++)
-                if (counts[i] > 0) parts.Add($"{counts[i]} {TD_Rules.Enemies[i].name}");
-            return string.Join("  ·  ", parts);
         }
 
         void ApplyTowers(TD_TowerSnap[] towers) {
@@ -812,7 +809,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                     var elite = TD_Elites.Get(message.tower, message.path);
                     fx.Specialised(punch, pad, TD_Palette.Elite(message.path));
                     string who = string.IsNullOrEmpty(message.player) ? "A player" : message.player;
-                    hud.Toast($"{who} made an elite {elite.name}!", TD_Hud.ToastKind.Good, tuning.toastSeconds);
+                    hud.Toast($"{who}: {elite.name}", TD_Hud.ToastKind.Good, tuning.toastSeconds);
                     fx.guard?.Invalidate();
                     break;
                 }
@@ -820,8 +817,9 @@ namespace Universes.UniverseData.tower_defense.Client {
         }
 
         void OnResult(TD_ResultBroadcast message, Channel channel) {
-            hud.Toast(message.message, message.accepted ? TD_Hud.ToastKind.Good : TD_Hud.ToastKind.Bad, tuning.toastSeconds);
-            if (!message.accepted) GameSfx.Play(SfxCue.Error);
+            // Only refusals arrive: accepted actions show in the world (build/upgrade/sell fx, the card).
+            hud.Toast(message.message, TD_Hud.ToastKind.Bad, tuning.toastSeconds);
+            GameSfx.Play(SfxCue.Error);
         }
 
         void OnProfile(TD_ProfileBroadcast message, Channel channel) {
@@ -833,11 +831,11 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (state.phase is TD_Phase.Victory or TD_Phase.Defeat) return;
             if (message.newBestEndless && !toldEndlessRecord) {
                 toldEndlessRecord = toldRecord = true;
-                hud.Toast($"New Endless best: wave {message.bestEndlessWave}!", TD_Hud.ToastKind.Good, tuning.toastSeconds);
+                hud.Toast($"New best: wave {message.bestEndlessWave}", TD_Hud.ToastKind.Good, tuning.toastSeconds);
                 GameSfx.Play(SfxCue.LevelUp);
             } else if (message.newBestWave && !toldRecord) {
                 toldRecord = true;
-                hud.Toast($"New personal best: wave {message.bestWave}!", TD_Hud.ToastKind.Good, tuning.toastSeconds);
+                hud.Toast($"New best: wave {message.bestWave}", TD_Hud.ToastKind.Good, tuning.toastSeconds);
                 GameSfx.Play(SfxCue.LevelUp);
             }
         }
@@ -854,8 +852,8 @@ namespace Universes.UniverseData.tower_defense.Client {
             string caster = string.IsNullOrEmpty(message.caster) ? "A player" : message.caster;
             // The toast first, so the ability's world callout below is kept clear of it (TD_ScreenGuard).
             // A second call in the same wave is weaker (TD_Abilities.RepeatScale); say so, so it is not a surprise.
-            string weaker = message.power > 0f && message.power < 0.99f ? $"  ({Mathf.RoundToInt(message.power * 100f)}%: already used this wave)" : "";
-            hud.Toast($"{caster}: {stats.name}!" + (message.hits > 0 && message.ability == TD_Ability.Emp ? $"  {message.hits} stopped" : "") + weaker, TD_Hud.ToastKind.Info, tuning.shortToastSeconds);
+            string weaker = message.power > 0f && message.power < 0.99f ? $"  {Mathf.RoundToInt(message.power * 100f)}%" : "";
+            hud.Toast($"{caster}: {stats.name}" + weaker, TD_Hud.ToastKind.Info, tuning.shortToastSeconds);
             fx.guard?.Invalidate();
             if (message.ability == TD_Ability.Airstrike) {
                 Vector3 target = TD_Rules.LaneTrack.Evaluate(message.distance, out Vector3 forward);
@@ -900,6 +898,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                         if (boss == null) boss = view; // the one furthest along the road
                     }
                 }
+            if (lastPhase != TD_Phase.Wave) bosses = 0; // the bar belongs to the fight, not the result screen
             hud.ShowBoss(bosses, boss != null ? boss.health : 0f);
 
             // Shots, chains, breaks and heals first, while the enemies they touch still have their views.
@@ -1087,7 +1086,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             fx.Ricochet(at, from);
             if (toldBlocked) return;
             toldBlocked = true;
-            hud.Toast($"{TD_Rules.Tower(kind).name} shots bounce off shields! Break them with a Cannon, Sniper or Tesla.", TD_Hud.ToastKind.Bad, tuning.blockedHintSeconds);
+            hud.Toast("Shielded! Use Cannon, Sniper, Tesla", TD_Hud.ToastKind.Bad, tuning.blockedHintSeconds);
         }
     }
 }

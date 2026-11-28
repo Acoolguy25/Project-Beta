@@ -24,6 +24,12 @@ namespace Universes.UniverseData.tower_defense.Client {
         public TMP_Text[] choiceKey, choiceName, choiceBlurb;
         [Range(0f, 1f)] public float choiceTint = 0.28f, choiceLockedTint = 0.08f;
         public Color starOn = new(1f, 0.8f, 0.24f), starOff = new(1f, 1f, 1f, 0.15f);
+        [Tooltip("The card's row column: the card is sized to it, so rows that say nothing leave no gap.")]
+        public RectTransform content;
+        [Tooltip("Top plus bottom inset of the content inside the card.")]
+        [Min(0f)] public float contentInset = 28f;
+        [Tooltip("The card never gets shorter than this (an empty pad's card should not jump around).")]
+        [Min(0f)] public float minHeight = 220f;
         public Color actionReady = new(0.2f, 0.78f, 0.48f), actionBlocked = new(0.95f, 0.33f, 0.36f), actionDone = new(1f, 1f, 1f, 0.12f);
 
         const string Up = "<color=#7CFF8A>";
@@ -36,16 +42,16 @@ namespace Universes.UniverseData.tower_defense.Client {
         /// <param name="unlockLevel">The level that unlocks the tower, or 0 when the player owns it.</param>
         public void ShowBuild(TD_TowerKind kind, Sprite towerPortrait, int cash, int unlockLevel = 0) {
             var t = TD_Rules.Tower(kind);
-            Header(kind, towerPortrait, $"Build {t.name}", t.blurb, 0);
+            Header(kind, towerPortrait, t.name, t.blurb, 0);
             Stats(kind, 1, false);
-            if (unlockLevel > 0) Action($"Unlocks at level {unlockLevel}", actionDone);
+            if (unlockLevel > 0) Action($"Lv {unlockLevel}", actionDone);
             else Action($"Build  ${t.cost}", cash >= t.cost ? actionReady : actionBlocked);
             sellLabel.gameObject.SetActive(false);
             ShowChoices(false);
-            // Same rows as a built tower's card, so the card keeps its size: how it will aim, and what it sells back for.
+            if (targetLabel != null) targetLabel.text = $"<color=#B4BCC8>Target</color>  {TD_Targeting.Name(TD_Targeting.Default(kind))}";
+            if (recordLabel != null) recordLabel.text = "";
             ShowRecord(true);
-            if (targetLabel != null) targetLabel.text = $"Target  <b>{TD_Targeting.Name(TD_Targeting.Default(kind))}</b>   <color=#B4BCC8>change it once built</color>";
-            if (recordLabel != null) recordLabel.text = $"<color=#B4BCC8>Sells back for ${TD_Rules.SellRefund(kind, 1)}</color>";
+            Fit();
             fader.Set(true);
         }
 
@@ -58,10 +64,10 @@ namespace Universes.UniverseData.tower_defense.Client {
             bool eliteUnlocked = false, float eliteDiscount = 0f, string firstKey = "E", string secondKey = "Z") {
             var t = TD_Rules.Tower(tower.kind);
             bool elite = TD_Elites.IsElite(tower.path);
-            string owner = string.IsNullOrEmpty(tower.owner) ? "Unclaimed" : $"Built by {tower.owner}";
-            // Elite towers name their form in the title; the subtitle stays one line.
-            if (elite) owner = $"<color=#{ColorUtility.ToHtmlStringRGB(TD_Palette.Elite(tower.path))}>Elite</color>  ·  {(string.IsNullOrEmpty(tower.owner) ? "Unclaimed" : tower.owner)}";
-            if (tower.veteran) owner += $"  <color=#7CFF8A>Veteran +{Mathf.RoundToInt((TD_Retention.VeteranDamage - 1f) * 100f)}%</color>";
+            // The subtitle is just the builder's name (elite towers name their form in the title).
+            string owner = string.IsNullOrEmpty(tower.owner) ? "" : $"<color=#B4BCC8>by</color> {tower.owner}";
+            if (elite) owner = $"<color=#{ColorUtility.ToHtmlStringRGB(TD_Palette.Elite(tower.path))}>Elite</color>" + (owner.Length > 0 ? $"  {owner}" : "");
+            if (tower.veteran) owner += $"  <color=#7CFF8A>+{Mathf.RoundToInt((TD_Retention.VeteranDamage - 1f) * 100f)}%</color>";
             float veteran = tower.veteran ? TD_Retention.VeteranDamage : 1f;
             Header(tower.kind, towerPortrait, TD_Elites.Name(tower.kind, tower.path), owner, tower.level, veteran, tower.path);
             bool max = tower.level >= TD_Rules.MaxLevel;
@@ -69,24 +75,21 @@ namespace Universes.UniverseData.tower_defense.Client {
             Stats(tower.kind, tower.level, !max, veteran, tower.path);
             ShowChoices(choosing);
             if (choosing) Choices(tower.kind, cash, eliteUnlocked, eliteDiscount, firstKey, secondKey);
-            else if (max) Action(elite ? TD_Elites.Get(tower.kind, tower.path).blurb : "Max level", actionDone);
-            else Action($"Upgrade to Lv {tower.level + 1}  ${upgradeCost}", cash >= upgradeCost ? actionReady : actionBlocked);
-            int refund = RefundOf(tower), standard = TD_Rules.SellRefund(tower.kind, tower.level);
-            // The builder's perks (Salvage Crew, Field Engineers) change the figure: name the bonus, not a rate.
-            string note = refund == standard ? $"({Mathf.RoundToInt(TD_Rules.SellRefundRate * 100f)}% back)" : refund > standard ? "(Salvage Crew)" : "";
-            sellLabel.gameObject.SetActive(!choosing);
-            sellLabel.text = canSell
-                ? $"<b>{sellKey}</b> ×2  Sell for ${refund}  <color=#B4BCC8>{note}</color>"
-                : $"<color=#B4BCC8>Only {tower.owner} can sell this tower</color>";
-            ShowRecord(true);
+            else if (max) Action(elite ? TD_Elites.Get(tower.kind, tower.path).blurb : "Max", actionDone);
+            else Action($"Lv {tower.level + 1}  ${upgradeCost}", cash >= upgradeCost ? actionReady : actionBlocked);
+            // Only the builder can sell: everyone else simply sees no sell row.
+            sellLabel.gameObject.SetActive(!choosing && canSell);
+            sellLabel.text = $"<b>{sellKey}</b>  <color=#B4BCC8>Sell</color>  ${RefundOf(tower)}"; // the confirm toast asks for the second press
             if (targetLabel != null) {
-                string mode = $"Target  <b>{TD_Targeting.Name(tower.target)}</b>";
-                targetLabel.text = canSell ? $"{mode}   <color=#B4BCC8><b>{targetKey}</b> change</color>" : mode;
+                string mode = TD_Targeting.Name(tower.target);
+                targetLabel.text = canSell ? $"<b>{targetKey}</b>  <color=#B4BCC8>Target</color>  {mode}" : $"<color=#B4BCC8>Target</color>  {mode}";
             }
             if (recordLabel != null)
                 recordLabel.text = tower.kills > 0 || tower.damage > 0
-                    ? $"{tower.kills} {(tower.kills == 1 ? "kill" : "kills")}  ·  {TD_Targeting.Short(tower.damage)} damage"
-                    : "<color=#B4BCC8>No hits yet</color>";
+                    ? $"{tower.kills} <color=#B4BCC8>kills</color>  ·  {TD_Targeting.Short(tower.damage)} <color=#B4BCC8>dmg</color>"
+                    : "";
+            ShowRecord(true);
+            Fit();
             fader.Set(true);
         }
 
@@ -117,9 +120,19 @@ namespace Universes.UniverseData.tower_defense.Client {
             }
         }
 
+        /// <summary>The target and record rows; a row with nothing to say is hidden, not left blank.</summary>
         void ShowRecord(bool show) {
-            if (targetLabel != null) targetLabel.gameObject.SetActive(show);
-            if (recordLabel != null) recordLabel.gameObject.SetActive(show);
+            if (targetLabel != null) targetLabel.gameObject.SetActive(show && targetLabel.text.Length > 0);
+            if (recordLabel != null) recordLabel.gameObject.SetActive(show && recordLabel.text.Length > 0);
+        }
+
+        /// <summary>Sizes the card (pinned at its bottom) to its visible rows.</summary>
+        void Fit() {
+            if (content == null) return;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+            var rect = (RectTransform)transform;
+            float height = Mathf.Max(minHeight, LayoutUtility.GetPreferredHeight(content) + contentInset);
+            if (!Mathf.Approximately(rect.sizeDelta.y, height)) rect.sizeDelta = new Vector2(rect.sizeDelta.x, height);
         }
 
         void Header(TD_TowerKind kind, Sprite towerPortrait, string heading, string sub, int level, float damageScale = 1f, TD_TowerPath path = TD_TowerPath.None) {
@@ -155,22 +168,22 @@ namespace Universes.UniverseData.tower_defense.Client {
         }
 
         /// <summary>
-        /// Short capability list at <paramref name="level"/>, e.g. "Hits air  ·  Slows 45%", with a warning
+        /// Short capability list at <paramref name="level"/>, e.g. "Hits air  ·  Slow 45%", with a warning
         /// when its hits (times <paramref name="damageScale"/>, Veteran Crews) bounce off shields.
         /// </summary>
         public static string Tags(TD_TowerKind kind, int level, float damageScale = 1f, TD_TowerPath path = TD_TowerPath.None) {
             var t = TD_Rules.Tower(kind);
             var elite = TD_Elites.Get(kind, path);
             var parts = new System.Collections.Generic.List<string> { t.hitsAir ? "Hits air" : "Ground only" };
-            if (TD_Rules.BouncesOffShields(TD_Elites.Damage(kind, level, path) * damageScale)) parts.Add($"{Warn}Bounces off shields</color>");
+            if (TD_Rules.BouncesOffShields(TD_Elites.Damage(kind, level, path) * damageScale)) parts.Add($"{Warn}Can't break shields</color>");
             if (t.splash > 0f) parts.Add("Splash");
-            if (elite.airBurst > 0f) parts.Add("Air bursts");
-            if (elite.stunSeconds > 0f) parts.Add("Stuns");
+            if (elite.airBurst > 0f) parts.Add("Air burst");
+            if (elite.stunSeconds > 0f) parts.Add("Stun");
             if (elite.brittle) parts.Add("Brittle");
-            if (t.slow > 0f) parts.Add($"Slows {TD_Elites.SlowPercent(kind, level, path)}%"); // the server slows by TD_Elites.SlowFactor too
-            if (TD_Rules.Pierces(kind)) parts.Add("Pierces armour");
-            if (t.chain > 0) parts.Add($"Chains to {TD_Elites.ChainTargets(kind, level, path)}");
-            if (t.minRange > 0f) parts.Add($"Min range {t.minRange:0}m");
+            if (t.slow > 0f) parts.Add($"Slow {TD_Elites.SlowPercent(kind, level, path)}%"); // the server slows by TD_Elites.SlowFactor too
+            if (TD_Rules.Pierces(kind)) parts.Add("Pierce");
+            if (t.chain > 0) parts.Add($"Chain {TD_Elites.ChainTargets(kind, level, path)}");
+            if (t.minRange > 0f) parts.Add($"Min {t.minRange:0}m");
             return string.Join("  ·  ", parts);
         }
     }

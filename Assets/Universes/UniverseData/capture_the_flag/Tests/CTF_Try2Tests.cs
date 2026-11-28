@@ -63,7 +63,7 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             Assert.That(rows.Select(r => r.name), Is.EqualTo(new[] { "Bolt", "Gear", "Rivet", "Sam" }), "captures, then eliminations, then fewest deaths");
             string text = CTF_Board.Lines(rows, 10, 3, "#FFD84D", new StringBuilder());
             Console.WriteLine(text);
-            Assert.That(text, Does.Contain("Flags").And.Contain("Elims").And.Contain("Deaths"));
+            Assert.That(text, Does.Contain("Flags").And.Contain(">K<").And.Contain(">D<"));
             Assert.That(text, Does.Contain("+1 more"), "rows past the cap fold into a count");
             Assert.That(text, Does.Contain("<color=#8A93A3>Gear"), "a downed bot is dimmed");
             CTF_Board.Rows(bots, players, CTF_Team.Red, rows);
@@ -81,10 +81,9 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
 
         // ---------------------------------------------------------------- kill feed and notices (M2, S2)
         [Test]
-        public void AGunKillNamesTheGun() {
-            Assert.That(CTF_Rules.KillVerb(CTF_KillCause.Gun, "Scattergun"), Is.EqualTo("[Scattergun]"));
-            Assert.That(CTF_Rules.KillVerb(CTF_KillCause.Melee, "Scattergun"), Is.EqualTo("eliminated"));
-            Assert.That(CTF_Rules.KillVerb(CTF_KillCause.Gun, null), Is.EqualTo("eliminated"));
+        public void TheKillFeedMarkIsOneGlyph() {
+            // The row's icon names the gun; the text between the names stays a single arrow.
+            Assert.That(CTF_Rules.KillArrow, Has.Length.EqualTo(1));
         }
 
         [Test]
@@ -92,7 +91,7 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             var gun = CTF_Loadouts.Get(CTF_Weapon.Marksman);
             string now = CTF_Loadouts.PickNotice(gun.title, gun.description, false, 0.5f);
             Assert.That(now, Is.EqualTo($"Marksman Rifle\n<size=50%>{gun.description}</size>"));
-            Assert.That(CTF_Loadouts.PickNotice("Sidearm", "", true, 0.5f), Is.EqualTo("Sidearm  (next life)"));
+            Assert.That(CTF_Loadouts.PickNotice("Sidearm", "", true, 0.5f), Is.EqualTo("Sidearm  <size=70%>next life</size>"));
         }
 
         // ---------------------------------------------------------------- sudden death (S7)
@@ -113,7 +112,7 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
         public void TheSummaryLeadsWithTheResultAndNamesTheNextGoalAtTheCap() {
             var pay = CTF_SummaryPay.Defaults;
             var lines = new List<RewardLine>();
-            var input = new CTF_SummaryInput { outcome = CTF_Outcome.Won, redScore = 3, blueScore = 1, mvp = true, captures = 2, kills = 6, deaths = 3 };
+            var input = new CTF_SummaryInput { outcome = CTF_Outcome.Won, ourScore = 3, theirScore = 1, mvp = true, captures = 2, kills = 6, deaths = 3 };
             CTF_Summary.Lines(input, pay, lines);
             Assert.That(lines[0].Label, Is.EqualTo("Victory"));
             Assert.That(lines[1].Label, Is.EqualTo("MVP"));

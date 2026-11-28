@@ -82,24 +82,21 @@ namespace Universes.UniverseData.capture_the_flag {
             _ => "",
         };
 
-        /// <summary>What the twist does, as a short clause for a chip ("grabs and captures pay 2x XP").</summary>
+        /// <summary>What the twist does, in a few words for a chip ("2x flag XP").</summary>
         public static string Effect(CTF_DailyTwist twist, int multiplier, float bonusShare) {
             int m = Math.Max(1, multiplier);
             return twist switch {
-                CTF_DailyTwist.FlagFrenzy => $"grabs and captures pay {m}x XP",
-                CTF_DailyTwist.PowerSurge => "power-ups come back twice as fast",
-                CTF_DailyTwist.ToughBots => $"sharper bots, +{(int)Math.Round(bonusShare * 100f)}% match XP",
-                CTF_DailyTwist.BurstRifleDay or CTF_DailyTwist.ScattergunDay or CTF_DailyTwist.MarksmanDay =>
-                    $"everyone gets the {GunTitle(twist)} (G), its kills pay {m}x XP",
+                CTF_DailyTwist.FlagFrenzy => $"{m}x flag XP",
+                CTF_DailyTwist.PowerSurge => "2x power-ups",
+                CTF_DailyTwist.ToughBots => $"+{(int)Math.Round(bonusShare * 100f)}% XP",
+                CTF_DailyTwist.BurstRifleDay or CTF_DailyTwist.ScattergunDay or CTF_DailyTwist.MarksmanDay => $"{m}x kill XP",
                 _ => "",
             };
         }
 
-        /// <summary>"Today: Flag Frenzy - grabs and captures pay 2x XP", or "" when there is no twist.</summary>
+        /// <summary>"Flag Frenzy · 2x flag XP", or "" when there is no twist.</summary>
         public static string Describe(CTF_DailyTwist twist, int multiplier, float bonusShare) =>
-            twist == CTF_DailyTwist.None ? "" : $"Today: {Title(twist)} - {Effect(twist, multiplier, bonusShare)}";
-
-        static string GunTitle(CTF_DailyTwist twist) => LoanedWeapon(twist, out var weapon) ? CTF_Loadouts.Get(weapon).title : "";
+            twist == CTF_DailyTwist.None ? "" : $"{Title(twist)} · {Effect(twist, multiplier, bonusShare)}";
 
         static int FloorDiv(int a, int b) => a >= 0 ? a / b : -((-a + b - 1) / b);
 

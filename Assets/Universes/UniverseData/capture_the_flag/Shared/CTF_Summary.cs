@@ -9,11 +9,10 @@ namespace Universes.UniverseData.capture_the_flag {
     /// <summary>What one player's summary card is built from (the server fills it in).</summary>
     public struct CTF_SummaryInput {
         public CTF_Outcome outcome;
-        public int redScore, blueScore;
+        /// <summary>The player's own team's score first, so a win always reads "3-0".</summary>
+        public int ourScore, theirScore;
         public bool mvp;
         public int captures, kills, deaths;
-        /// <summary>Share of the match gone when the player joined (for the late-join line).</summary>
-        public float joinedAtShare;
         /// <summary>Today's twist bonus on the result (Tough Bots), in XP; 0 for none.</summary>
         public int twistBonusXp;
         public string twistTitle;
@@ -58,7 +57,7 @@ namespace Universes.UniverseData.capture_the_flag {
 
         public static void Lines(in CTF_SummaryInput input, in CTF_SummaryPay pay, List<RewardLine> into) {
             into.Clear();
-            string score = $"{input.redScore}-{input.blueScore}";
+            string score = $"{input.ourScore}-{input.theirScore}";
             // The result is the headline: it shows first and never folds.
             switch (input.outcome) {
                 case CTF_Outcome.Won:
@@ -66,8 +65,7 @@ namespace Universes.UniverseData.capture_the_flag {
                     break;
                 case CTF_Outcome.LateWin:
                     // Joined after the cut-off and made no flag play: paid as taking part, not as a win.
-                    into.Add(RewardLine.Headline("Joined late", pay.lossXp, pay.lossGold, $"{input.joinedAtShare:P0} gone"));
-                    into.Add(RewardLine.Info("Win not counted", "grab a flag next time"));
+                    into.Add(RewardLine.Headline("Joined late", pay.lossXp, pay.lossGold, score));
                     break;
                 case CTF_Outcome.Draw:
                     into.Add(RewardLine.Headline("Draw", pay.drawXp, pay.drawGold, score));
@@ -77,11 +75,11 @@ namespace Universes.UniverseData.capture_the_flag {
                     break;
             }
             // The MVP medal's line (paid when it was given) is pinned beside the result.
-            if (input.mvp) into.Add(RewardLine.Headline(string.IsNullOrEmpty(pay.mvpTitle) ? "MVP" : pay.mvpTitle, 0, 0, "best on the field"));
+            if (input.mvp) into.Add(RewardLine.Headline(string.IsNullOrEmpty(pay.mvpTitle) ? "MVP" : pay.mvpTitle, 0, 0, ""));
             if (input.twistBonusXp > 0) into.Add(new RewardLine($"{input.twistTitle} bonus", input.twistBonusXp));
             if (input.captures > 0) into.Add(new RewardLine("Flag bonus", 0, input.captures * Math.Max(0, pay.captureGold), input.captures));
             // One info line: every medal and flag play already has its own XP line, and the twist has its chip.
-            into.Add(RewardLine.Info("Eliminations / deaths", $"{input.kills} / {input.deaths}"));
+            into.Add(RewardLine.Info("K / D", $"{input.kills} / {input.deaths}"));
             if (!string.IsNullOrEmpty(input.nextGoal)) into.Add(RewardLine.Info("Next goal", input.nextGoal));
         }
     }

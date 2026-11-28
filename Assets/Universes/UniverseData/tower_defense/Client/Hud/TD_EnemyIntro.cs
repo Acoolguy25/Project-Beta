@@ -43,7 +43,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                 r.counter.text = stats.counter;
             }
             for (int i = row; i < rows.Length; i++) rows[i].root.SetActive(false);
-            if (heading != null) heading.text = row > 1 ? $"NEW ENEMIES IN WAVE {wave}" : $"NEW ENEMY IN WAVE {wave}";
+            if (heading != null) heading.text = row > 1 ? "NEW ENEMIES" : "NEW ENEMY";
             fader.Set(row > 0);
             return row > 0;
         }

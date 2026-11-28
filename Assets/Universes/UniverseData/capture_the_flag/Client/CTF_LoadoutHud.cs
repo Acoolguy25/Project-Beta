@@ -42,6 +42,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         CTF_LoadoutBroadcast shown;
         bool hasLoadout;
 
+        /// <summary>Whether a loadout has arrived (the card has something to show).</summary>
+        public bool HasLoadout => hasLoadout;
+        /// <summary>Set while the result screen owns the HUD: updates still apply, the card stays hidden.</summary>
+        [System.NonSerialized] public bool suppressed;
+
         void OnEnable() {
             cycleGunInput.Enable();
             cyclePerkInput.Enable();
@@ -84,7 +89,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 string[] ids = weapon ? CTF_Loadouts.WeaponUnlockIds() : CTF_Loadouts.PerkUnlockIds();
                 if (CTF_Retention.NextLocked(owned, ids, out int index, out int level)) {
                     string next = weapon ? CTF_Loadouts.Get((CTF_Weapon)index).title : CTF_Loadouts.Get((CTF_Perk)index).title;
-                    ScreenFx.ShowText($"{next} unlocks at level {level}", lockedNoteColor, noticeSeconds, noticeSize);
+                    ScreenFx.ShowText($"{next}  <size=70%>Lv {level}</size>", lockedNoteColor, noticeSeconds, noticeSize);
                 }
                 GameSfx.Play(SfxCue.Error);
                 Punch.Scale(card.transform, changePunch, noticeSeconds * 0.2f);
@@ -102,16 +107,15 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             perkIcon.sprite = Pick(perkIcons, (int)message.perk);
             gunName.text = gun.title;
             perkName.text = perk.title;
-            int guns = CTF_Loadouts.CountOwned(message.ownedWeapons, CTF_Loadouts.Weapons.Length);
-            // "No perk" is always there and is not an unlock: count the real perks only.
-            int perks = CTF_Loadouts.CountOwned(message.ownedPerks, CTF_Loadouts.Perks.Length) - 1;
-            // Today's twist may lend a locked gun: say so, so nobody thinks it stays.
-            gunNote.text = message.weaponLoaned ? $"{CTF_Daily.Title(message.twist)} loan" : $"{guns}/{CTF_Loadouts.Weapons.Length} unlocked";
-            perkNote.text = $"{perks}/{CTF_Loadouts.Perks.Length - 1} unlocked";
-            gunNote.color = perkNote.color = lockedNoteColor;
+            // Only a loaned gun gets a note (today's twist lends it), so nobody thinks it stays;
+            // what is unlocked shows when you press G or H.
+            gunNote.text = message.weaponLoaned ? "Loan" : "";
+            gunNote.gameObject.SetActive(message.weaponLoaned);
+            perkNote.gameObject.SetActive(false);
+            gunNote.color = lockedNoteColor;
             bool pending = message.weapon != message.liveWeapon || message.perk != message.livePerk;
             nextLife.SetVisible(pending);
-            card.Show();
+            if (!suppressed) card.Show();
             if (!message.changed) return;
             Punch.Scale((message.changedSlot == CTF_LoadoutSlot.Weapon ? gunIcon : perkIcon).transform, changePunch * 2f, noticeSeconds * 0.2f);
             GameSfx.Play(SfxCue.UiClick);

@@ -26,6 +26,8 @@ namespace Universes.UniverseData.obby {
         public static readonly Color Ink = Hex(0x1E2A4A);
         public static readonly Color InkSoft = Hex(0x33416B);
         public static readonly Color Paper = Hex(0xF7F9FF);
+        /// <summary>Dimmed marks on the HUD, such as the stage pips not yet reached.</summary>
+        public static readonly Color PaperDim = new(0.97f, 0.98f, 1f, 0.33f);
         public static readonly Color Gold = Hex(0xFFC940);
         public static readonly Color Lava = Hex(0xFF4D2E);
         public static readonly Color Gravity = Hex(0x43E0FF);

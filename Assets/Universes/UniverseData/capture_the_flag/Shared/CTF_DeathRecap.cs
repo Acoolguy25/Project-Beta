@@ -38,19 +38,15 @@ namespace Universes.UniverseData.capture_the_flag {
         public CTF_Duel Get(int opponentId) => duels.TryGetValue(opponentId, out var duel) ? duel : default;
 
         /// <summary>
-        /// The card's fight line: "They hit you 2× (200) · You hit them 1× (100)", or "You never landed
-        /// a hit" when it was one-sided. Empty when no hits were seen (a fall, or a join mid-fight).
+        /// The card's fight line, numbers only: damage taken in red, dealt in green ("-200  +35").
+        /// Empty when no hits were seen (a fall, or a join mid-fight).
         /// </summary>
+        public const string TakenHex = "#FF6B5E", DealtHex = "#7BE08A";
+
         public static string FightLine(CTF_Duel duel) {
             if (!duel.Any) return "";
-            string dealt = duel.hitsDealt > 0 ? $"You hit them {duel.hitsDealt}× ({duel.damageDealt})" : "you never landed a hit";
-            if (duel.hitsTaken == 0) return dealt.Substring(0, 1).ToUpperInvariant() + dealt.Substring(1);
-            return $"They hit you {duel.hitsTaken}× ({duel.damageTaken}) · {dealt}";
+            return $"<color={TakenHex}>-{duel.damageTaken}</color>   <color={DealtHex}>+{duel.damageDealt}</color>";
         }
-
-        /// <summary>"from 34 m" for a kill at range, nothing up close (under <paramref name="closeMetres"/>).</summary>
-        public static string RangeText(float metres, float closeMetres) =>
-            metres >= closeMetres ? $"from {UnityEngine.Mathf.RoundToInt(metres)} m" : "up close";
 
         /// <summary>
         /// The nudge under it: get even for the Payback medal's XP, sharper when you had them nearly
@@ -58,8 +54,7 @@ namespace Universes.UniverseData.capture_the_flag {
         /// </summary>
         public static string PaybackLine(CTF_Duel duel, long maxHealth, float nearlyShare, int paybackXp) {
             bool nearly = maxHealth > 0 && duel.damageDealt >= maxHealth * nearlyShare;
-            string lead = nearly ? "So close!" : "Get even:";
-            return $"{lead} eliminate them for <b>Payback</b> +{paybackXp} XP";
+            return nearly ? $"So close! <b>Payback</b> +{paybackXp}" : $"<b>Payback</b> +{paybackXp}";
         }
     }
 }

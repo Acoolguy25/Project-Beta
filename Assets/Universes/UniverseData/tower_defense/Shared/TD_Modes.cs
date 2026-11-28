@@ -37,9 +37,9 @@ namespace Universes.UniverseData.tower_defense {
         public const int Count = 3;
 
         static readonly TD_ModeStats[] Modes = {
-            new("Normal", "20 waves. Learn the enemies.", 1f, 1f, 1f, TD_Rules.StartCash, TD_Rules.WaveCount, 1f, ""),
-            new("Hard", "20 waves. Tougher armies, less cash.", 1.25f, 0.9f, 0.85f, TD_Rules.StartCash + 50, TD_Rules.WaveCount, 1.6f, "Win on Normal to unlock"),
-            new("Endless", "No last wave. How far can you hold?", 1f, 1f, 1f, TD_Rules.StartCash, 0, 1.2f, $"Reach level {TD_Retention.EndlessLevel} to unlock"),
+            new("Normal", "20 waves", 1f, 1f, 1f, TD_Rules.StartCash, TD_Rules.WaveCount, 1f, ""),
+            new("Hard", "20 tough waves", 1.25f, 0.9f, 0.85f, TD_Rules.StartCash + 50, TD_Rules.WaveCount, 1.6f, "Win Normal"),
+            new("Endless", "No last wave", 1f, 1f, 1f, TD_Rules.StartCash, 0, 1.2f, $"Level {TD_Retention.EndlessLevel}"),
         };
 
         public static TD_ModeStats Get(TD_Difficulty mode) => Modes[(int)mode < Modes.Length ? (int)mode : 0];

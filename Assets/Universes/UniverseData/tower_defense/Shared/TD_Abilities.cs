@@ -31,8 +31,8 @@ namespace Universes.UniverseData.tower_defense {
         public const int Count = 2;
 
         static readonly TD_AbilityStats[] Abilities = {
-            new("Airstrike", TD_Retention.AirstrikeUnlock, 1, 260f, 11f, 0f, "Bombs the enemies nearest the base"),
-            new("EMP Blast", TD_Retention.EmpUnlock, 3, 0f, 0f, 3f, "Stuns every enemy, strips all shields"),
+            new("Airstrike", TD_Retention.AirstrikeUnlock, 1, 260f, 11f, 0f, "Bombs the lead enemies"),
+            new("EMP Blast", TD_Retention.EmpUnlock, 3, 0f, 0f, 3f, "Stuns all, strips shields"),
         };
 
         public static TD_AbilityStats Get(TD_Ability ability) => Abilities[(int)ability];

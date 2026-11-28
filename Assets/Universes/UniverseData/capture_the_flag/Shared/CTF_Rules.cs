@@ -79,9 +79,8 @@ namespace Universes.UniverseData.capture_the_flag {
             return Mathf.Clamp01(progress + speed * deltaSeconds);
         }
 
-        /// <summary>The kill feed's middle word: the gun's name for a gun kill, "eliminated" otherwise.</summary>
-        public static string KillVerb(CTF_KillCause cause, string gunTitle) =>
-            cause == CTF_KillCause.Gun && !string.IsNullOrEmpty(gunTitle) ? $"[{gunTitle}]" : "eliminated";
+        /// <summary>The kill feed's middle mark: an arrow (the row's icon already shows the gun or blade).</summary>
+        public const string KillArrow = "\u203A";
 
         /// <summary>Joiners go to the smaller team; ties go to whichever team is losing, then <paramref name="tie"/> (the server passes a random side).</summary>
         public static CTF_Team PickTeam(int red, int blue, int redScore, int blueScore, CTF_Team tie = CTF_Team.Red) {

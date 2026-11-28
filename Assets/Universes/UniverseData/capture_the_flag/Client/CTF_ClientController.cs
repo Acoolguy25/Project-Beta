@@ -6,6 +6,7 @@ using FishNet.Transporting;
 using RyanAssets.Characters.Client;
 using RyanAssets.Characters.Shared;
 using RyanAssets.Client.ClientUI.NameTag;
+using RyanAssets.Client.ClientUI.Topbar;
 using RyanAssets.GameFeel;
 using RyanAssets.Retention.Client;
 using RyanAssets.Rounds;
@@ -24,7 +25,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
     public sealed class CTF_ClientController : MonoBehaviour {
         [Header("Scoreboard")]
         public TMP_Text redScoreLabel;
-        public TMP_Text blueScoreLabel, timerLabel, phaseLabel;
+        public TMP_Text blueScoreLabel, timerLabel;
         public HudChip redFlagStatus, blueFlagStatus;
         [Tooltip("Under the scoreboard: the team size and the bots' tier (\"4v4 · Regular bots\"), hidden without bots.")]
         public HudChip botsChip;
@@ -34,11 +35,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Header("Team and objective")]
         public HudPopup teamCard;
         public Image teamDisc;
-        public TMP_Text teamLabel;
         public HudPopup objective;
         public Image objectiveDisc, objectiveIcon;
         public TMP_Text objectiveLabel;
-        public HudChip objectiveDistance;
 
         [Header("Events")]
         public HudToastFeed toasts;
@@ -51,8 +50,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         [Header("Icons")]
         public Sprite flagIcon;
-        public Sprite homeIcon, carriedIcon, droppedIcon, attackIcon, defendIcon, victoryIcon, defeatIcon;
-        public Sprite healthIcon, speedIcon, radarIcon;
+        public Sprite homeIcon, carriedIcon, droppedIcon, defendIcon, victoryIcon, defeatIcon;
+        public Sprite speedIcon, radarIcon;
 
         [Header("Look")]
         [Tooltip("Post-processing mood applied while this game is loaded.")]
@@ -91,9 +90,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public Color speedColor = new(1f, 0.85f, 0.25f);
         [Tooltip("The side-lane radar (matches CTF_Authoring.PowerUpColor).")]
         public Color radarColor = new(0.4f, 0.88f, 1f);
-        [Tooltip("Today's twist: the toast shown as each match counts down, and the chip's colour.")]
+        [Tooltip("Today's twist chip colour.")]
         public Color twistColor = new(0.55f, 0.85f, 1f);
-        [Min(0.5f)] public float twistToastSeconds = 6f;
         [Tooltip("Perk effects (Adrenaline's burst, the healing perks): centre text size and the ring/heal effect size on the player.")]
         [Range(0.1f, 1f)] public float perkTextSize = 0.35f;
         [Min(0.1f)] public float perkFxScale = 1.2f;
@@ -116,9 +114,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                  "over the score (try 1: a bot tag across it). At the result every tag is hidden.")]
         [Range(0.5f, 1f)] public float nameTagTopBand = 0.76f;
         [Range(0f, 0.5f)] public float scoreboardHalfWidth = 0.24f;
-        [Tooltip("Tags fade between these distances and never cover more than this share of the screen (the shared defaults, 60-95 m and 0.07, kept far tags at full size).")]
-        [Min(0f)] public float tagFadeStart = 35f;
-        [Min(0f)] public float tagFadeEnd = 60f;
+        [Tooltip("Tags fade between these distances and never cover more than this share of the screen (the shared defaults, 60-95 m and 0.07, kept far tags at full size; names past 30 m are clutter).")]
+        [Min(0f)] public float tagFadeStart = 18f;
+        [Min(0f)] public float tagFadeEnd = 30f;
         [Range(0.01f, 0.2f)] public float tagMaxScreen = 0.045f;
         [Tooltip("While the roster board is open, no tag draws over it.")]
         public CTF_RosterBoard rosterBoard;
@@ -161,7 +159,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         // What the HUD shows now, so text is rebuilt only when it changes (not every frame).
         readonly int[] chipKeys = { -1, -1 };
         readonly int[] labelKeys = { -1, -1 };
-        int shownLeft = -1, shownPhase = -1, objectiveKey = -1, shownDistance = -1, shownRed = -1, shownBlue = -1;
+        bool infoChipsShown = true, resultsLayout;
+        Color timerColor;
+        CTF_LoadoutHud loadout;
+        CTF_CombatFeedback combat;
+        int shownLeft = -1, shownPhase = -1, objectiveKey = -1, shownRed = -1, shownBlue = -1;
         bool dangerOn, shownSuddenDeath;
 
         public bool HasTeam => hasTeam;
@@ -215,6 +217,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         void OnEnable() {
             NameTagManager.CharacterTagFilter = ShowTag;
             tagView = NameTagManager.OverrideView(tagFadeStart, tagFadeEnd, tagMaxScreen);
+            // The bar says how hurt someone is; "150/200" over every robot is noise.
+            tagView.HideHealthNumbers = true;
         }
 
         void OnDisable() {
@@ -235,9 +239,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         void Awake() {
             map = GetComponentInParent<CTF_Map>();
+            loadout = GetComponent<CTF_LoadoutHud>();
+            combat = GetComponent<CTF_CombatFeedback>();
             redScoreLabel.text = blueScoreLabel.text = "0";
             timerLabel.text = "--:--";
-            phaseLabel.text = "Waiting";
+            timerColor = timerLabel.color;
         }
 
         void Start() {
@@ -248,11 +254,13 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 shown[i] = map.flagStands[i].position;
             }
             MoodVolume.Apply(mood, moodFadeSeconds);
+            ClientTopbar.HideGameName = true;
         }
 
         void OnDestroy() {
             beacons.StopAll();
             MoodVolume.Clear(moodFadeSeconds);
+            ClientTopbar.HideGameName = false;
             ScreenFx.SetSpeedLines(0f);
             ScreenFx.CancelCountdown();
             ScreenFx.ClearDanger();
@@ -308,13 +316,15 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             int left = !clock ? -2 : state.phase == CTF_Phase.Playing ? Mathf.Max(0, state.secondsLeft - (int)(Time.unscaledTime - stateAt)) : state.secondsLeft;
             if (left != shownLeft) {
                 shownLeft = left;
-                timerLabel.text = clock ? RoundFormat.Clock(left) : "--:--";
+                // Between matches the clock is blank: the top bar counts to the next one.
+                timerLabel.text = clock ? RoundFormat.Clock(left) : "";
             }
             if (state.suddenDeath != shownSuddenDeath) {
                 shownSuddenDeath = state.suddenDeath;
+                // Sudden death is said once, big, then the clock stays in its colour.
+                timerLabel.color = shownSuddenDeath ? suddenDeathColor : timerColor;
                 if (shownSuddenDeath) {
-                    phaseLabel.text = "Sudden death";
-                    ScreenFx.ShowText("SUDDEN DEATH\n<size=45%>next capture wins</size>", suddenDeathColor, 2.4f, 0.6f);
+                    ScreenFx.ShowText("SUDDEN DEATH", suddenDeathColor, 2.4f, 0.6f);
                     GameSfx.Play(SfxCue.Horn);
                 }
             }
@@ -322,19 +332,14 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 shownPhase = (int)state.phase;
                 if (state.phase == CTF_Phase.Countdown) {
                     hasResultNote = false;
-                    // Every match starts by naming the day's twist, so nobody misses it.
-                    // Short enough for one toast line; the chip under the scoreboard says what it does.
-                    if (twist != CTF_DailyTwist.None) toasts.Push(speedIcon, twistColor, $"Today's twist: <b>{CTF_Daily.Title(twist)}</b>", twistToastSeconds);
                 }
-                if (state.phase == CTF_Phase.Playing && state.suddenDeath) phaseLabel.text = "Sudden death";
-                else if (state.phase == CTF_Phase.Playing) phaseLabel.SetText("First to {0}", state.capturesToWin);
-                else phaseLabel.text = state.phase switch {
-                    CTF_Phase.Countdown => "Get ready",
-                    CTF_Phase.Results => "Match over",
-                    _ => "Waiting"
-                };
-                // The title and base signs are for the lobby and countdown; in play they would sit behind the HUD.
-                bool labels = state.phase is CTF_Phase.Waiting or CTF_Phase.Countdown;
+                ShowResultsLayout(state.phase == CTF_Phase.Results);
+                // The bots/twist chip is a briefing: up during the countdown only.
+                infoChipsShown = state.phase == CTF_Phase.Countdown;
+                ShowBotsChip();
+                ShowTwistChip();
+                // The title and base signs are for the lobby; from the countdown on, the big 3-2-1 has the centre.
+                bool labels = state.phase == CTF_Phase.Waiting;
                 if (labels != labelsShown) {
                     labelsShown = labels;
                     foreach (var label in map.lobbyLabels) label.SetActive(labels);
@@ -368,16 +373,18 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             int key = FlagKey(snap);
             if (key == chipKeys[i]) return;
             chipKeys[i] = key;
+            // Icons say the state; words only for who carries it and how far a return has got.
             (Sprite icon, string text) = snap.state switch {
-                CTF_FlagState.Carried => (carriedIcon, snap.carrierId == MyId ? "You have it" : $"Taken by {CarrierName(snap.carrierId)}"),
-                CTF_FlagState.Dropped => (droppedIcon, ReturnPercent(snap) > 0 ? $"Returning {ReturnPercent(snap)}%" : "Dropped"),
-                _ => (homeIcon, "Home"),
+                CTF_FlagState.Carried => (carriedIcon, snap.carrierId == MyId ? "You" : CarrierName(snap.carrierId)),
+                CTF_FlagState.Dropped => (droppedIcon, ReturnPercent(snap) > 0 ? $"{ReturnPercent(snap)}%" : ""),
+                _ => (homeIcon, ""),
             };
             chip.SetIcon(icon);
             chip.Text = text;
+            if (chip.label != null) chip.label.gameObject.SetActive(text.Length > 0);
         }
 
-        string CarrierName(int clientId) => carrierNames.TryGetValue(clientId, out string name) ? name : "an enemy";
+        string CarrierName(int clientId) => carrierNames.TryGetValue(clientId, out string name) ? name : "Enemy";
 
         /// <summary>A player's or bot's name from the roster (or flag events), empty when unknown.</summary>
         public string ActorName(int actorId) {
@@ -426,9 +433,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 labelKeys[i] = labelKey;
                 view.Show(snap.state switch {
                     CTF_FlagState.Carried => "",
-                    CTF_FlagState.Dropped => $"<color={CTF_Rules.Hex(team)}>{CTF_Rules.Name(team)} FLAG</color>\n<size=70%>" +
-                                             (ReturnPercent(snap) > 0 ? $"returning {ReturnPercent(snap)}%" : "dropped") + "</size>",
-                    _ => $"<color={CTF_Rules.Hex(team)}>{CTF_Rules.Name(team)} FLAG</color>"
+                    CTF_FlagState.Dropped => ReturnPercent(snap) > 0 ? $"<color={CTF_Rules.Hex(team)}>{ReturnPercent(snap)}%</color>" : "",
+                    _ => ""
                 }, snap.state == CTF_FlagState.Home);
             }
             // No beacons over the results: the flags are home and the banner has the stage.
@@ -474,7 +480,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         void RefreshWaypoints() {
             if (waypoints == null) return;
-            bool live = hasTeam && state.phase is CTF_Phase.Playing or CTF_Phase.Countdown;
+            // In play only: during the countdown the big 3-2-1 has the centre.
+            bool live = hasTeam && state.phase == CTF_Phase.Playing;
             bool carrying = false;
             for (int i = 0; i < 2; i++) {
                 var team = (CTF_Team)i;
@@ -494,7 +501,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         }
 
         void RefreshObjective() {
-            bool show = hasTeam && state.phase is CTF_Phase.Playing or CTF_Phase.Countdown;
+            // In play only: during the countdown the loadout card's G/H keys say what to do.
+            bool show = hasTeam && state.phase == CTF_Phase.Playing;
             objective.SetVisible(show);
             if (!show) {
                 objectiveKey = -1;
@@ -504,49 +512,31 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             var mine = Snap(myTeam);
             var theirs = Snap(enemy);
             bool carrying = theirs.state == CTF_FlagState.Carried && theirs.carrierId == MyId;
-            Vector3? target = state.phase == CTF_Phase.Countdown ? null
-                : carrying ? map.Stand(myTeam)
-                : mine.state == CTF_FlagState.Carried ? null
-                : mine.state == CTF_FlagState.Dropped ? mine.position
-                : theirs.state == CTF_FlagState.Carried ? null
-                : theirs.position;
             int key = ((((int)state.phase * 2 + (carrying ? 1 : 0)) * 3 + (int)mine.state) * 3 + (int)theirs.state) * 2 + (int)myTeam;
             if (key != objectiveKey) {
                 objectiveKey = key;
-                ShowObjective(state.phase, carrying, mine.state, theirs.state, enemy);
+                ShowObjective(carrying, mine.state, theirs.state, enemy);
             }
-            bool distance = target.HasValue && LocalPlayer.Character != null;
-            objectiveDistance.SetVisible(distance);
-            if (!distance) {
-                shownDistance = -1;
-                return;
-            }
-            int metres = Mathf.RoundToInt(Vector3.Distance(LocalPlayer.Character.transform.position, target.Value));
-            if (metres == shownDistance) return;
-            shownDistance = metres;
-            objectiveDistance.Text = $"{metres} m";
         }
 
-        void ShowObjective(CTF_Phase phase, bool carrying, CTF_FlagState mine, CTF_FlagState theirs, CTF_Team enemy) {
+        void ShowObjective(bool carrying, CTF_FlagState mine, CTF_FlagState theirs, CTF_Team enemy) {
             string text;
             Sprite icon;
             Color color;
-            if (phase == CTF_Phase.Countdown) {
-                (text, icon, color) = ("Get ready! Change gun <b>G</b>, perk <b>H</b>", attackIcon, CTF_Rules.Color(myTeam));
-            } else if (carrying) {
+            if (carrying) {
                 (text, icon, color) = mine == CTF_FlagState.Home
-                    ? ("You have the flag! Run it home!", carriedIcon, CTF_Rules.Color(enemy))
-                    : ("You have the flag! Yours must be home to score", carriedIcon, CTF_Rules.Color(enemy));
+                    ? ("Run home!", carriedIcon, CTF_Rules.Color(enemy))
+                    : ("Need your flag home", carriedIcon, CTF_Rules.Color(enemy));
             } else if (mine == CTF_FlagState.Carried) {
-                (text, icon, color) = ("Your flag was taken! Stop the carrier!", defendIcon, CTF_Rules.Color(myTeam));
+                (text, icon, color) = ("Stop the carrier!", defendIcon, CTF_Rules.Color(myTeam));
             } else if (mine == CTF_FlagState.Dropped) {
-                (text, icon, color) = ("Your flag is down. Stand on it to return it!", droppedIcon, CTF_Rules.Color(myTeam));
+                (text, icon, color) = ("Return your flag", droppedIcon, CTF_Rules.Color(myTeam));
             } else if (theirs == CTF_FlagState.Carried) {
-                (text, icon, color) = ("A teammate has their flag. Cover them!", defendIcon, CTF_Rules.Color(myTeam));
+                (text, icon, color) = ("Cover your carrier", defendIcon, CTF_Rules.Color(myTeam));
             } else if (theirs == CTF_FlagState.Dropped) {
-                (text, icon, color) = ($"The <color={CTF_Rules.Hex(enemy)}>{CTF_Rules.Name(enemy)}</color> flag is down. Grab it before they return it!", droppedIcon, CTF_Rules.Color(enemy));
+                (text, icon, color) = ("Grab it!", droppedIcon, CTF_Rules.Color(enemy));
             } else {
-                (text, icon, color) = ($"Grab the <color={CTF_Rules.Hex(enemy)}>{CTF_Rules.Name(enemy)}</color> flag from their base!", flagIcon, CTF_Rules.Color(enemy));
+                (text, icon, color) = ("Grab their flag", flagIcon, CTF_Rules.Color(enemy));
             }
             objectiveLabel.text = text;
             objectiveIcon.sprite = icon;
@@ -574,15 +564,12 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             myTeam = message.team;
             hasTeam = true;
             objectiveKey = -1;
-            teamLabel.text = myTeam == CTF_Team.Red ? "Red" : "Blue";
-            teamLabel.color = Color.Lerp(CTF_Rules.Color(myTeam), Color.white, 0.25f);
             teamDisc.color = CTF_Rules.Color(myTeam);
-            teamCard.Show();
+            if (!resultsLayout) teamCard.Show();
             ShowBotsChip();
         }
 
         void OnEvent(CTF_EventBroadcast message, Channel channel) {
-            string flag = $"<color={CTF_Rules.Hex(message.flag)}>{CTF_Rules.Name(message.flag)}</color> flag";
             bool ours = hasTeam && message.flag == myTeam;
             bool teammate = hasTeam && CTF_Rules.ActorTeam(message.kind, message.flag) == myTeam;
             string who = CTF_Rules.PlayerLabel(message.playerName, message.playerId == MyId, teammate);
@@ -593,37 +580,35 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             }
             switch (message.kind) {
                 case CTF_EventKind.Taken:
-                    Toast(carriedIcon, flagColor, $"{who} took the {flag}!", ours ? SfxCue.Alarm : SfxCue.Pickup);
+                    Toast(carriedIcon, flagColor, $"{who} took it", ours ? SfxCue.Alarm : SfxCue.Pickup);
                     if (ours) ScreenFx.DangerFlash(dangerColor, dangerFlashSeconds);
                     GameFx.Play(FxKind.ShockwaveRing, map.Stand(message.flag), flagColor, takenRingScale);
                     break;
                 case CTF_EventKind.Dropped:
-                    Toast(droppedIcon, flagColor, $"{who} dropped the {flag}.", SfxCue.Whoosh);
+                    Toast(droppedIcon, flagColor, $"{who} dropped it", SfxCue.Whoosh);
                     break;
                 case CTF_EventKind.Returned:
                     // No player: the flag lay on the ground long enough to go home by itself.
                     bool byItself = message.playerId < 0;
-                    Toast(homeIcon, flagColor, byItself ? $"The {flag} went home." : $"{who} returned the {flag}.", SfxCue.Coin);
+                    Toast(homeIcon, flagColor, byItself ? "Home" : $"{who} returned it", SfxCue.Coin);
                     GameFx.Play(FxKind.ShockwaveRing, map.Stand(message.flag), flagColor, takenRingScale);
                     break;
                 case CTF_EventKind.Captured:
-                    OnCaptured(message, ours, who, flag);
+                    OnCaptured(message, ours, who);
                     break;
                 case CTF_EventKind.Won: {
                     bool won = hasTeam && message.flag == myTeam;
                     if (won && hasResultNote && !resultNote.winCounts) {
                         // Joined late with no flag play: the team won, this player did not.
                         banner.Show(flagIcon, drawColor, "JOINED LATE",
-                            $"<color={CTF_Rules.Hex(message.flag)}>{CTF_Rules.Name(message.flag)}</color> team wins {message.redScore}-{message.blueScore}. No win for you this match: grab a flag to count.{MvpLine(message)}",
-                            winBannerSeconds);
+                            $"{ScoreLine(message)}\n<size=85%>Grab a flag to count</size>", winBannerSeconds);
                         GameSfx.Play(SfxCue.Horn);
                         Celebrate(message.flag);
                         break;
                     }
-                    string team = $"<color={CTF_Rules.Hex(message.flag)}>{CTF_Rules.Name(message.flag)}</color>";
                     banner.Show(won || !hasTeam ? victoryIcon : defeatIcon, CTF_Rules.Color(message.flag),
                         !hasTeam ? $"{CTF_Rules.Name(message.flag)} WINS" : won ? "VICTORY!" : "DEFEAT",
-                        $"{team} team wins the match {message.redScore}-{message.blueScore}.{MvpLine(message)}", winBannerSeconds);
+                        $"{ScoreLine(message)}{MvpLine(message)}", winBannerSeconds);
                     GameSfx.Play(won || !hasTeam ? SfxCue.Win : SfxCue.Lose);
                     // The losers see the winners' confetti at their stand, but no flash or shake of their own.
                     Celebrate(message.flag, won || !hasTeam);
@@ -631,17 +616,17 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                     break;
                 }
                 case CTF_EventKind.Draw:
-                    banner.Show(flagIcon, drawColor, "DRAW", $"Time is up at {message.redScore}-{message.blueScore}.{MvpLine(message)}", winBannerSeconds);
+                    banner.Show(flagIcon, drawColor, "DRAW", $"{ScoreLine(message)}{MvpLine(message)}", winBannerSeconds);
                     GameSfx.Play(SfxCue.Horn);
                     break;
             }
         }
 
-        void OnCaptured(CTF_EventBroadcast message, bool ours, string who, string flag) {
+        void OnCaptured(CTF_EventBroadcast message, bool ours, string who) {
             // The flag captured is the loser's; the capturing team is the other one.
             var scorer = CTF_Rules.Other(message.flag);
             Color scorerColor = CTF_Rules.Color(scorer);
-            string subtitle = ours ? $"{who} captured your flag." : $"{who} captured the {flag}!";
+            string subtitle = $"{who} scored";
             // The winning capture: the Won banner and celebration follow at once, so this one is a toast only.
             int target = state.capturesToWin > 0 ? state.capturesToWin : CTF_Rules.CapturesToWin;
             if (Mathf.Max(message.redScore, message.blueScore) >= target) {
@@ -653,16 +638,19 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             Celebrate(scorer);
         }
 
-        /// <summary>"MVP: name, 2 flags · 7 eliminations" on its own line, or nothing when nobody earned it.</summary>
+        /// <summary>The final score in team colours, the winners (or, at a draw, your team) first: "3 - 1".</summary>
+        string ScoreLine(CTF_EventBroadcast message) {
+            CTF_Team first = message.kind == CTF_EventKind.Draw ? (hasTeam ? myTeam : CTF_Team.Red) : message.flag;
+            CTF_Team second = CTF_Rules.Other(first);
+            int Score(CTF_Team team) => team == CTF_Team.Red ? message.redScore : message.blueScore;
+            return $"<size=140%><b><color={CTF_Rules.Hex(first)}>{Score(first)}</color> - <color={CTF_Rules.Hex(second)}>{Score(second)}</color></b></size>";
+        }
+
+        /// <summary>"MVP name" on its own line (the board below has their numbers), or nothing when nobody earned it.</summary>
         string MvpLine(CTF_EventBroadcast message) {
             if (!message.hasMvp) return "";
             string name = CTF_Rules.PlayerLabel(message.mvpName, message.mvpId == MyId, hasTeam && message.mvpTeam == myTeam);
-            var parts = new List<string>(3);
-            if (message.mvpCaptures > 0) parts.Add(message.mvpCaptures == 1 ? "1 flag" : $"{message.mvpCaptures} flags");
-            if (message.mvpKills > 0) parts.Add(message.mvpKills == 1 ? "1 elimination" : $"{message.mvpKills} eliminations");
-            if (message.mvpReturns > 0) parts.Add(message.mvpReturns == 1 ? "1 return" : $"{message.mvpReturns} returns");
-            string stats = parts.Count > 0 ? $"  <size=85%>{string.Join(" · ", parts)}</size>" : "";
-            return $"\n<b>MVP</b> <color={CTF_Rules.Hex(message.mvpTeam)}>{name}</color>{stats}";
+            return $"\n<b>MVP</b> <color={CTF_Rules.Hex(message.mvpTeam)}>{name}</color>";
         }
 
         void OnRoster(CTF_RosterBroadcast message, Channel channel) {
@@ -676,14 +664,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (message.hasTwist) {
                 twist = message.twist;
                 twistText = message.twistText ?? "";
-                if (twistChip != null) {
-                    bool twistShown = twist != CTF_DailyTwist.None && twistText.Length > 0;
-                    twistChip.SetVisible(twistShown);
-                    if (twistShown) twistChip.Text = twistText;
-                }
             }
             lastRoster = message;
             ShowBotsChip();
+            ShowTwistChip();
         }
 
         CTF_RosterBroadcast lastRoster;
@@ -692,15 +676,50 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         void ShowBotsChip() {
             if (botsChip == null) return;
             var message = lastRoster;
-            bool show = message.teamSize > 0 && bots.Count > 0;
+            bool show = infoChipsShown && message.teamSize > 0 && bots.Count > 0;
             botsChip.SetVisible(show);
             if (!show) return;
             var mine = hasTeam ? myTeam : CTF_Team.Red;
             var theirs = CTF_Rules.Other(mine);
-            botsChip.Text = hasTeam
+            string text = hasTeam
                 ? CTF_BotRules.ChipText(message.teamSize, Pick(message.redSkill, message.blueSkill, mine), Pick(message.redSkill, message.blueSkill, theirs),
                     Pick(message.redShort, message.blueShort, mine), Pick(message.redShort, message.blueShort, theirs))
-                : $"{message.teamSize}v{message.teamSize} · {message.skill} bots";
+                : $"{message.teamSize}v{message.teamSize} · {message.skill}";
+            // One briefing chip: the day's twist rides on it ("4v4 · Regular · 2x kill XP").
+            botsChip.Text = HasTwist ? $"{text} · <color=#{ColorUtility.ToHtmlStringRGB(twistColor)}>{twistText}</color>" : text;
+        }
+
+        bool HasTwist => twist != CTF_DailyTwist.None && twistText.Length > 0;
+        bool BotsChipShown => botsChip != null && botsChip.gameObject.activeSelf;
+
+        void ShowTwistChip() {
+            if (twistChip == null) return;
+            // Alone only without bots; otherwise it rides on the bots chip.
+            bool show = infoChipsShown && HasTwist && !BotsChipShown;
+            twistChip.SetVisible(show);
+            if (show) twistChip.Text = twistText;
+        }
+
+        /// <summary>
+        /// At the result the banner, summary card and roster board have the screen: the team and loadout
+        /// cards and both feeds step aside, and come back for the next match.
+        /// </summary>
+        void ShowResultsLayout(bool results) {
+            if (results == resultsLayout) return;
+            resultsLayout = results;
+            if (loadout != null) loadout.suppressed = results;
+            if (results) {
+                teamCard.Hide();
+                if (loadout != null) loadout.card.Hide();
+                toasts.Clear();
+                if (combat != null) {
+                    combat.killFeed.Clear();
+                    combat.HideRespawn();
+                }
+                return;
+            }
+            if (hasTeam) teamCard.Show();
+            if (loadout != null && loadout.HasLoadout) loadout.card.Show();
         }
 
         static T Pick<T>(T red, T blue, CTF_Team team) => team == CTF_Team.Red ? red : blue;
@@ -748,8 +767,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             }
             if (message.playerId != MyId) return;
             bool health = message.kind == CTF_PowerUpKind.Health;
-            ScreenFx.ShowText(health ? "+HEALTH" : "SPEED BOOST", color, powerUpTextSeconds, powerUpTextSize);
-            toasts.Push(health ? healthIcon : speedIcon, color, health ? "You patched up." : $"Speed boost for {Mathf.RoundToInt(message.seconds)} s!", powerUpToastSeconds);
+            ScreenFx.ShowText(health ? "+HEALTH" : "SPEED", color, powerUpTextSeconds, powerUpTextSize);
             if (!health) {
                 ScreenFx.SetSpeedLines(speedLines);
                 speedLinesUntil = Time.time + message.seconds;
@@ -765,11 +783,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             bool ours = team == myTeam;
             int seconds = Mathf.RoundToInt(message.seconds);
             if (minimap != null) minimap.Sweep(team, message.seconds);
-            if (message.playerId == MyId) ScreenFx.ShowText("RADAR SWEEP", color, powerUpTextSeconds, powerUpTextSize);
+            if (message.playerId == MyId) ScreenFx.ShowText("RADAR", color, powerUpTextSeconds, powerUpTextSize);
             string who = CTF_Rules.PlayerLabel(ActorName(message.playerId), message.playerId == MyId, ours);
             toasts.Push(radarIcon, ours ? color : dangerColor,
-                ours ? $"{who} swept the radar: enemies shown for {seconds} s"
-                     : $"<b>Spotted!</b> {who} swept the radar ({seconds} s)", powerUpToastSeconds + 1f);
+                ours ? $"{who}: radar {seconds} s" : $"<b>Spotted!</b> {seconds} s", powerUpToastSeconds + 1f);
             if (!ours) GameSfx.Play(SfxCue.Alarm);
         }
 

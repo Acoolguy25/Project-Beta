@@ -81,8 +81,8 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
 
         [Test]
         public void ChipSaysWhenTheSidesDiffer() {
-            Assert.That(CTF_BotRules.ChipText(4, CTF_BotSkill.Regular, CTF_BotSkill.Regular, 0, 0), Is.EqualTo("4v4 · Regular bots"));
-            Assert.That(CTF_BotRules.ChipText(4, CTF_BotSkill.Regular, CTF_BotSkill.Recruit, 0, 1), Is.EqualTo("4v3 · Recruit bots · Regular with you"));
+            Assert.That(CTF_BotRules.ChipText(4, CTF_BotSkill.Regular, CTF_BotSkill.Regular, 0, 0), Is.EqualTo("4v4 · Regular"));
+            Assert.That(CTF_BotRules.ChipText(4, CTF_BotSkill.Regular, CTF_BotSkill.Recruit, 0, 1), Is.EqualTo("4v3 · Recruit"));
         }
     }
 }

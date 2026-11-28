@@ -27,6 +27,11 @@ namespace Universes.UniverseData.obby.Client {
         public Image timerFillImage;
         [Tooltip("HUD icons per power: shield, boots, rush.")]
         public Sprite shieldIcon, bootsIcon, rushIcon;
+        // Appended fields.
+        [Tooltip("Small shield shown at the pill's end while a shield is held under a timed power (the pill leads with the timed one).")]
+        public Image shieldBadge;
+        [Tooltip("Width of the pill while it only holds a shield (just its icon: a shield has no timer to show).")]
+        [Min(0f)] public float shieldOnlyWidth = 64f;
         [Min(0.01f)] public float pillFadeSeconds = 0.2f;
 
         [Header("Racer visuals")]
@@ -83,6 +88,11 @@ namespace Universes.UniverseData.obby.Client {
         }
 
         OB_ClientController controller;
+        // Seconds the pill's label shows (-1: none), so its text is only rebuilt when they change.
+        int shownSeconds = int.MinValue;
+        // The pill's authored width, and whether it is shrunk to a lone shield icon right now.
+        float pillWidth;
+        bool shownShieldOnly;
         OB_Course course;
         ClientManager manager;
         readonly Dictionary<int, Powers> powers = new();
@@ -169,7 +179,7 @@ namespace Universes.UniverseData.obby.Client {
                         GameSfx.Play(SfxCue.Whoosh, 0.7f, GameSfx.Semitones(4f));
                         CameraShake.Kick(0.25f, 0.2f);
                         ScreenFx.Flash(OB_PowerUpInfo.Colour(OB_PowerUp.Shield).WithAlpha(0.25f));
-                        if (controller != null) controller.Toast("BUBBLE POPPED!  <size=75%><alpha=#CC>THE SHIELD SAVED YOU</size>", OB_PowerUpInfo.Colour(OB_PowerUp.Shield), 2f);
+                        if (controller != null) controller.Toast("POP!  <size=75%><alpha=#CC>SAVED</size>", OB_PowerUpInfo.Colour(OB_PowerUp.Shield), 2f);
                         if (pillRect != null) Punch.Pop(pillRect, 1.3f, 0.3f);
                     }
                     break;
@@ -191,7 +201,7 @@ namespace Universes.UniverseData.obby.Client {
             GameSfx.Play(SfxCue.LevelUp, 0.7f, GameSfx.Semitones(2f));
             CameraShake.Kick(0.15f, 0.15f);
             if (controller != null)
-                controller.Toast($"{OB_PowerUpInfo.Name(power).ToUpperInvariant()}!  <size=75%><alpha=#CC>{OB_PowerUpInfo.Hint(power).ToUpperInvariant()}</size>", colour, 3f);
+                controller.Toast(ToastText(power), colour, 2.5f);
             if (pillRect != null) Punch.Pop(pillRect, 1.35f, 0.35f);
         }
 
@@ -230,6 +240,13 @@ namespace Universes.UniverseData.obby.Client {
             return false;
         }
 
+        /// <summary>The power's name, and its few-word hint when it has one (the bubble and the rainbow tint show the rest).</summary>
+        static string ToastText(OB_PowerUp power) {
+            string name = OB_PowerUpInfo.Name(power).ToUpperInvariant() + "!";
+            string hint = OB_PowerUpInfo.Hint(power);
+            return hint.Length > 0 ? $"{name}  <size=75%><alpha=#CC>{hint.ToUpperInvariant()}</size>" : name;
+        }
+
         // ---------------------------------------------------------------- HUD
         void RefreshPill() {
             if (pill == null) return;
@@ -237,7 +254,9 @@ namespace Universes.UniverseData.obby.Client {
             Powers mine = LocalPowers;
             bool rush = now < mine.rushUntil, boots = now < mine.bootsUntil;
             bool any = mine.shield || rush || boots;
-            pillAlpha = Mathf.MoveTowards(pillAlpha, any ? 1f : 0f, Time.unscaledDeltaTime / pillFadeSeconds);
+            // The end-of-race summary card covers the pill's corner: the pill steps out of its way.
+            bool covered = controller != null && controller.retentionHud != null && controller.retentionHud.SummaryVisible;
+            pillAlpha = Mathf.MoveTowards(pillAlpha, any && !covered ? 1f : 0f, Time.unscaledDeltaTime / pillFadeSeconds);
             pill.alpha = pillAlpha;
             if (!any) return;
 
@@ -250,11 +269,25 @@ namespace Universes.UniverseData.obby.Client {
                 icon.sprite = lead switch { OB_PowerUp.Rush => rushIcon, OB_PowerUp.Boots => bootsIcon, _ => shieldIcon };
                 icon.color = colour;
             }
-            if (label != null) {
-                string text = OB_PowerUpInfo.Name(lead).ToUpperInvariant();
-                if (lead != OB_PowerUp.Shield) text += $"  <size=80%><alpha=#CC>{Mathf.CeilToInt(left)}s</size>";
-                if (lead != OB_PowerUp.Shield && mine.shield) text += "  <size=70%><alpha=#CC>+ SHIELD</size>";
-                label.text = text;
+            // Icon, bar and seconds only: the pickup toast already named the power.
+            int seconds = lead == OB_PowerUp.Shield ? -1 : Mathf.CeilToInt(left);
+            if (label != null && seconds != shownSeconds) {
+                shownSeconds = seconds;
+                label.text = seconds < 0 ? "" : $"{seconds}s";
+            }
+            // A held shield has no timer: the pill shrinks to its icon and the bar goes, so it never reads as a stalled timer.
+            bool shieldOnly = lead == OB_PowerUp.Shield;
+            if (shieldOnly != shownShieldOnly) {
+                shownShieldOnly = shieldOnly;
+                if (timerFill != null && timerFill.parent != null) timerFill.parent.gameObject.SetActive(!shieldOnly);
+                if (pillRect != null) {
+                    if (pillWidth <= 0f) pillWidth = pillRect.sizeDelta.x;
+                    pillRect.sizeDelta = new Vector2(shieldOnly ? shieldOnlyWidth : pillWidth, pillRect.sizeDelta.y);
+                }
+            }
+            if (shieldBadge != null) {
+                bool badge = mine.shield && lead != OB_PowerUp.Shield;
+                if (shieldBadge.enabled != badge) shieldBadge.enabled = badge;
             }
             if (timerFill != null) {
                 float fraction = lead == OB_PowerUp.Shield ? 1f : Mathf.Clamp01(left / Mathf.Max(0.01f, total));

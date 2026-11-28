@@ -219,8 +219,8 @@ namespace Universes.UniverseData.capture_the_flag {
         /// </summary>
         public static string ChipText(int teamSize, CTF_BotSkill mine, CTF_BotSkill theirs, int myShort, int theirShort) {
             int us = Math.Max(1, teamSize - Math.Max(0, myShort)), them = Math.Max(1, teamSize - Math.Max(0, theirShort));
-            string text = $"{us}v{them} · {theirs} bots";
-            return mine != theirs ? $"{text} · {mine} with you" : text;
+            // Size and the enemy tier only; your own bots' tier is on the roster board (Tab).
+            return $"{us}v{them} · {theirs}";
         }
 
         /// <summary>
