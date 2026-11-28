@@ -42,11 +42,11 @@ namespace Universes.UniverseData.hide_and_seek {
         public static string Refusal(HS_Phase phase, HS_Role role, bool open) {
             switch (phase) {
                 case HS_Phase.Hiding:
-                    return role == HS_Role.Hider ? null : "Wait for the countdown.";
+                    return role == HS_Role.Hider ? null : "Wait";
                 case HS_Phase.Seeking:
                     if (role == HS_Role.Hider) return null;
-                    if (role is HS_Role.Seeker or HS_Role.Caught) return open ? null : "Seekers can only open doors.";
-                    return "Wait for the next round.";
+                    if (role is HS_Role.Seeker or HS_Role.Caught) return open ? null : "Can't shut";
+                    return "Next round";
                 default:
                     return null;
             }

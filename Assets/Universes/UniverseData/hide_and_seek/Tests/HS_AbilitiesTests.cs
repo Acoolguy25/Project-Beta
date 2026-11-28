@@ -51,8 +51,8 @@ namespace Universes.UniverseData.hide_and_seek.Tests {
             Assert.That(HS_Abilities.Refusal(HS_Phase.Seeking, HS_Role.Hider, HS_Ability.Rush, true, 0f), Is.Not.Null);
             Assert.That(HS_Abilities.Refusal(HS_Phase.Seeking, HS_Role.None, HS_Ability.Dash, true, 0f), Is.Not.Null);
             Assert.That(HS_Abilities.Refusal(HS_Phase.Results, HS_Role.Hider, HS_Ability.Dash, true, 0f), Is.Not.Null);
-            Assert.That(HS_Abilities.Refusal(HS_Phase.Seeking, HS_Role.Hider, HS_Ability.Blend, false, 0f), Does.Contain("locked"));
-            Assert.That(HS_Abilities.Refusal(HS_Phase.Seeking, HS_Role.Hider, HS_Ability.Blend, true, 0.5f), Does.Contain("recharging"));
+            Assert.That(HS_Abilities.Refusal(HS_Phase.Seeking, HS_Role.Hider, HS_Ability.Blend, false, 0f), Is.EqualTo($"Lv {HS_Retention.UnlockLevel(HS_Retention.UnlockIds.Blend)}"));
+            Assert.That(HS_Abilities.Refusal(HS_Phase.Seeking, HS_Role.Hider, HS_Ability.Blend, true, 0.5f), Does.Contain("recharging").IgnoreCase);
         }
 
         [Test]

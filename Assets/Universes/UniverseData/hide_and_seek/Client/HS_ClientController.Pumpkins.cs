@@ -70,8 +70,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             HS_Role me = MyRole;
             if (me == HS_Role.None) return;
             Toast(me == HS_Role.Hider
-                    ? "Glowing pumpkins lit up! Grab them for points, but the seekers hear it."
-                    : "Glowing pumpkins lit up! Snuff them out, and listen for hiders grabbing them.",
+                    ? "Grab pumpkins!"
+                    : "Snuff pumpkins!",
                 pumpkinIcon, null, ToastLong);
         }
 

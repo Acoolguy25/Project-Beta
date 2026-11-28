@@ -38,17 +38,17 @@ namespace Universes.UniverseData.hide_and_seek {
             _ => "",
         };
 
-        /// <summary>What the twist pays double for, as a short clause ("tags in the dark pay double").</summary>
+        /// <summary>What the twist pays double for, in a few words ("dark tags x2").</summary>
         public static string Bonus(HS_RoundEvent kind) => kind switch {
-            HS_RoundEvent.Blackout => "tags in the dark pay double",
-            HS_RoundEvent.Frenzy => "close calls in a frenzy pay double",
-            HS_RoundEvent.Shuffle => "changing rooms pays double",
+            HS_RoundEvent.Blackout => "dark tags x2",
+            HS_RoundEvent.Frenzy => "close calls x2",
+            HS_RoundEvent.Shuffle => "room swaps x2",
             _ => "",
         };
 
-        /// <summary>"Blackout Night: a blackout most rounds, tags in the dark pay double."</summary>
+        /// <summary>"Blackout Night: dark tags x2".</summary>
         public static string Describe(HS_RoundEvent kind) =>
-            kind == HS_RoundEvent.None ? "" : $"{Title(kind)}: a {kind.ToString().ToLowerInvariant()} most rounds, {Bonus(kind)}.";
+            kind == HS_RoundEvent.None ? "" : $"{Title(kind)}: {Bonus(kind)}";
 
         /// <summary>
         /// Points for a play that belongs to <paramref name="play"/>'s event: multiplied while that event runs

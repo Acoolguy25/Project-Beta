@@ -56,7 +56,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
 
         /// <summary>
         /// The E prompt: a seeker's nearest hider in reach comes first ("Tag Bramble"), then the nearest door you
-        /// may work ("Shut yourself in", "Search the Coat Closet").
+        /// may work ("Shut in", "Search").
         /// </summary>
         void RefreshPrompt() {
             bool seeking = state.phase == HS_Phase.Seeking && Seeks(MyRole);
@@ -102,7 +102,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             int key = left <= 0 ? 0 : charge < 1f ? -1 : left;
             if (key == shownTaunt) return;
             shownTaunt = key;
-            tauntLabel.text = key == 0 ? "No taunts left" : key < 0 ? "Taunt recharging" : $"Taunt <size=75%>({left} left)</size>";
+            tauntLabel.text = key == 0 ? "No taunts" : key < 0 ? "Taunt" : $"Taunt <size=75%>x{left}</size>";
         }
 
         void RefreshLocation() {

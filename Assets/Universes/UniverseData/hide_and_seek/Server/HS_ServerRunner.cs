@@ -227,7 +227,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             ServerPlayerCharacter.Instance.SpawnAllPlayerCharacters();
 
             while (GetActivePlayersCount() < minPlayers) {
-                headline = $"Waiting for players ({GetActivePlayersCount()}/{minPlayers})";
+                headline = $"Waiting {GetActivePlayersCount()}/{minPlayers}";
                 SetTopMessage(headline);
                 BroadcastState();
                 await AwaitTime(1000, token);
@@ -237,7 +237,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             phaseSeconds = intermissionSeconds;
             for (int i = intermissionSeconds; i > 0; i--) {
                 secondsLeft = i;
-                headline = $"Round {round + 1} starts in {i}";
+                headline = $"Round {round + 1} in {i}";
                 SetTopMessage(headline);
                 BroadcastState();
                 await AwaitTime(1000, token);
@@ -272,10 +272,10 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             ApplyAll();
             ServerPlayerCharacter.Instance.SpawnAllPlayerCharacters();
             string seekerNames = string.Join(", ", roles.Where(r => r.Value == HS_Role.Seeker).Select(r => NameOf(r.Key)));
-            ServerChat.SendSystemMessage(new($"Round {round}: {seekerNames} {(seekers == 1 ? "is" : "are")} seeking. Hide!", SystemMessageSource.CustomMessage));
+            ServerChat.SendSystemMessage(new($"Round {round}: {seekerNames} {(seekers == 1 ? "seeks" : "seek")}", SystemMessageSource.CustomMessage));
             for (int i = hideSeconds; i > 0; i--) {
                 secondsLeft = i;
-                headline = $"HIDE! Seekers are released in {i}";
+                headline = $"HIDE! {i}";
                 BroadcastState();
                 await AwaitTime(1000, token);
             }
@@ -298,7 +298,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 TickScoring(Time.time - lastTick);
                 TickEvent(Time.time - start);
                 lastTick = Time.time;
-                headline = $"SEEK! {HidersLeft}/{hidersAtStart} hiders left";
+                headline = $"SEEK! {HidersLeft}/{hidersAtStart} left";
                 BroadcastState();
                 await AwaitTime(seekTickMs, token);
             }
@@ -311,12 +311,12 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             phaseSeconds = resultsSeconds;
             int survivors = HidersLeft;
             bool hidersWin = survivors > 0;
-            headline = hidersWin ? $"HIDERS WIN! {survivors} stayed hidden." : "SEEKERS WIN! Everyone was found.";
+            headline = hidersWin ? "HIDERS WIN!" : "SEEKERS WIN!";
             ApplyAll();
             RevealHidingSpots();
             SetMusic(MusicSelection.VictoryMusic);
             FinishRound(hidersWin);
-            ServerChat.SendSystemMessage(new(headline, SystemMessageSource.CustomMessage));
+            // No chat line: the results card and the round card already say who won.
             for (int i = resultsSeconds; i > 0; i--) {
                 secondsLeft = i;
                 BroadcastState();
@@ -345,7 +345,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 bestDistance = d;
             }
             if (best == null) {
-                InstanceFinder.ServerManager.Broadcast(connection, new HS_ResultBroadcast { accepted = false, message = "Nobody in reach." });
+                InstanceFinder.ServerManager.Broadcast(connection, new HS_ResultBroadcast { accepted = false, message = "Too far" });
                 return;
             }
             roles[best] = HS_Role.Caught;
@@ -361,7 +361,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             InstanceFinder.ServerManager.Broadcast(new HS_TagBroadcast {
                 seekerId = connection.ClientId, hiderId = best.ClientId, seekerName = seekerName, hiderName = hiderName, hidersLeft = HidersLeft
             });
-            ServerChat.SendSystemMessage(new($"{seekerName} found {hiderName}! {HidersLeft} left.", SystemMessageSource.CustomMessage));
+            // No chat line: the tag feed (HS_TagBroadcast) already shows who found whom.
             OnTagScored(connection, best, assister);
             MarkDirty();
         }
@@ -427,7 +427,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 if (pair.Value == HS_Role.Hider && !IsBlended(pair.Key) && LocalCharacter.Characters.TryGetValue(pair.Key, out var hider) && hider != null)
                     positions.Add(HS_Rules.Blur(hider.transform.position, random));
             AddDecoyPositions(positions, null, 0f, HS_Rules.PingScatter);
-            SendPing(positions, "PING! The seekers know roughly where you are. Move!", pair => pair.Value == HS_Role.Hider);
+            SendPing(positions, "PINGED! Move!", pair => pair.Value == HS_Role.Hider);
         }
 
         /// <summary>Sends <paramref name="positions"/> to the seekers and a warning to the hiders <paramref name="warn"/> picks.</summary>

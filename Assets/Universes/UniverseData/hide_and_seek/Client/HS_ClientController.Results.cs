@@ -33,8 +33,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             if (winDenied) mySideWon = false;
             bannerTitle.text = hidersWin ? "HIDERS WIN" : "SEEKERS WIN";
             bannerSubtitle.text = hidersWin
-                ? Seeks(me) ? $"They got away: {state.hidersLeft} of {state.hidersAtStart} stayed hidden" : $"{state.hidersLeft} of {state.hidersAtStart} stayed hidden"
-                : winDenied ? "Everyone was found. You joined late: no win this round" : "Everyone was found";
+                ? $"{state.hidersLeft}/{state.hidersAtStart} hidden"
+                : winDenied ? "All found (joined late)" : "All found";
             Color accent = mySideWon ? Theme.success : winDenied ? Theme.textSecondary : Theme.danger;
             bannerAccent.color = accent;
             bannerIcon.sprite = hidersWin ? hiderIcon : seekerIcon;
@@ -79,7 +79,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             for (int i = 0; i < shown; i++) {
                 string area = SpotName(spots[i].position);
                 if (i > 0) text.Append('\n');
-                text.Append("<color=#").Append(hex).Append('>').Append(spots[i].name).Append("</color> hid in ").Append(area.Length > 0 ? $"the {area}" : "a secret spot");
+                text.Append("<color=#").Append(hex).Append('>').Append(spots[i].name).Append("</color>  ").Append(area.Length > 0 ? area : "?");
             }
             if (spots.Length > shown) text.Append($"\n+{spots.Length - shown} more");
             bannerSpots.text = text.ToString();
@@ -114,28 +114,19 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             if (message.newBest && me != null) GameFx.Play(FxKind.Confetti, me.transform.position + Vector3.up * pointsPopupHeight, Theme.warning);
         }
 
-        /// <summary>Fills the results card's MVP line and your own line from the latest recap.</summary>
+        /// <summary>
+        /// Fills the results card's MVP line from the latest recap. Your own points, record and streak are on the
+        /// match summary card beside it, so the results card does not repeat them.
+        /// </summary>
         void RefreshRecap() {
-            if (bannerMvp == null || bannerYou == null) return;
-            if (recapRound != state.round) {
-                bannerMvp.text = bannerYou.text = "";
+            if (bannerMvp == null) return;
+            // Your own MVP is the summary card's title already; the line names someone else's.
+            if (recapRound != state.round || recap.mvpClientId < 0 || recap.mvpClientId == MyId || string.IsNullOrEmpty(recap.mvpName)) {
+                bannerMvp.text = "";
                 return;
             }
             string gold = UITheme.ToRichTextHex(Theme.warning), muted = UITheme.ToRichTextHex(Theme.textMuted);
-            bool mvpIsMe = recap.mvpClientId == MyId;
-            bannerMvp.text = recap.mvpClientId < 0 || string.IsNullOrEmpty(recap.mvpName) ? ""
-                : $"<color=#{gold}>MVP</color>  {(mvpIsMe ? "You" : recap.mvpName)} <color=#{muted}>with {recap.mvpPoints} pts</color>";
-            if (!recap.played) {
-                bannerYou.text = "";
-                return;
-            }
-            var text = new StringBuilder();
-            text.Append("You: <b>").Append(recap.points).Append(" pts</b>");
-            if (recap.newBest) text.Append("  <color=#").Append(gold).Append(">NEW BEST!</color>");
-            else text.Append(" <color=#").Append(muted).Append(">(best ").Append(recap.bestPoints).Append(")</color>");
-            if (recap.winStreak >= 2) text.Append("  <color=#").Append(gold).Append('>').Append(recap.winStreak).Append(" wins in a row</color>");
-            else if (!recap.won && recap.bestWinStreak >= 2) text.Append("  <color=#").Append(muted).Append(">streak ended</color>");
-            bannerYou.text = text.ToString();
+            bannerMvp.text = $"<color=#{gold}>MVP</color>  {recap.mvpName} <color=#{muted}>{recap.mvpPoints}</color>";
         }
     }
 }

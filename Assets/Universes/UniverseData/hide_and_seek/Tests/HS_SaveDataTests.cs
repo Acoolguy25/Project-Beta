@@ -42,7 +42,7 @@ namespace Universes.UniverseData.hide_and_seek.Tests {
             Assert.That(HS_Rules.TauntRefusal(HS_Phase.Hiding, HS_Role.Hider, 99f, 0), Does.Contain("Only hiders"));
             Assert.That(HS_Rules.TauntRefusal(HS_Phase.Seeking, HS_Role.Seeker, 99f, 0), Does.Contain("Only hiders"));
             Assert.That(HS_Rules.TauntRefusal(HS_Phase.Seeking, HS_Role.Hider, 99f, HS_Rules.TauntsPerRound), Does.Contain("No taunts"));
-            Assert.That(HS_Rules.TauntRefusal(HS_Phase.Seeking, HS_Role.Hider, 1f, 0), Does.Contain("recharging"));
+            Assert.That(HS_Rules.TauntRefusal(HS_Phase.Seeking, HS_Role.Hider, 1f, 0), Does.Contain("recharging").IgnoreCase);
             // Refusal and CanTaunt never disagree.
             foreach (HS_Phase phase in System.Enum.GetValues(typeof(HS_Phase)))
             foreach (HS_Role role in System.Enum.GetValues(typeof(HS_Role)))

@@ -54,7 +54,7 @@ namespace Universes.UniverseData.hide_and_seek {
 
         /// <summary>The summary card's title.</summary>
         public static string Title(bool survived, bool won, bool mvp) =>
-            mvp ? "Round MVP!" : survived ? "You stayed hidden!" : won ? "Everyone found!" : "Round over";
+            mvp ? "MVP!" : survived ? "Survived!" : won ? "Everyone found!" : "Round over";
 
         /// <summary>
         /// What the summary card adds at the end (points earned during the round are already on it): the
@@ -64,17 +64,17 @@ namespace Universes.UniverseData.hide_and_seek {
         public static List<RewardLine> Lines(bool survived, bool won, bool mvp, int winStreak, int points, bool newBest, int bestPoints, HS_ScoreTuning scoring) {
             var lines = new List<RewardLine> {
                 // A line that pays nothing: the round's points against the player's record, so the card shows the goal.
-                RewardLine.Info("Round points", newBest ? $"{points} (new best!)" : $"{points} (best {bestPoints})"),
+                RewardLine.Info("Points", newBest ? $"{points} new best!" : $"{points} / best {bestPoints}"),
             };
             // Everyone who played gets something, so a seeker who found nobody does not end on "+0 XP".
-            if (scoring.playedXp > 0) lines.Add(new RewardLine("Round played", scoring.playedXp));
+            if (scoring.playedXp > 0) lines.Add(new RewardLine("Played", scoring.playedXp));
             // The round result and the MVP are pinned first on the card, so the many small point lines of a long round fold before them.
             if (survived) lines.Add(RewardLine.Headline("Survived", scoring.Xp(scoring.survivedPoints), scoring.survivedGold));
             else if (won) lines.Add(RewardLine.Headline("Everyone found", scoring.Xp(scoring.seekerWinPoints)));
-            if (mvp) lines.Add(RewardLine.Headline("Round MVP", scoring.mvpXp, scoring.mvpGold));
+            if (mvp) lines.Add(RewardLine.Headline("MVP", scoring.mvpXp, scoring.mvpGold));
             if (won) {
                 int streakXp = scoring.WinStreakXp(winStreak);
-                if (streakXp > 0) lines.Add(new RewardLine("Win streak", streakXp).WithDetail($"{winStreak} wins in a row"));
+                if (streakXp > 0) lines.Add(new RewardLine("Win streak", streakXp).WithDetail($"{winStreak}x"));
             }
             return lines;
         }
