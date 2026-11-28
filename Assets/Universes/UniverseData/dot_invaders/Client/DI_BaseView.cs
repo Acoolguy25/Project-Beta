@@ -80,14 +80,16 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Min(0f)] float bountyPulseSpeed = 1.6f;
         [Tooltip("Degrees per second the diamonds circle the base.")]
         [SerializeField] float bountySpin = 40f;
-        [Tooltip("Shown above the base in the role label's place (bounties only go on plain bases). {0} bonus troops, {1} time left.")]
-        [SerializeField] string bountyLabelFormat = "+{0}  {1}";
+        [Tooltip("Shown above the base in the role label's place (bounties only go on plain bases); the gold diamonds say it is a bounty. {0} bonus troops, {1} time left.")]
+        [SerializeField] string bountyLabelFormat = "{1}";
+        [Tooltip("The bounty countdown is drawn this much larger than a role label, so it reads at board zoom.")]
+        [SerializeField, Min(1f)] float bountyLabelScale = 1.7f;
 
         [Header("Labels")]
         [Tooltip("Font size of the role label (SPEED, FACTORY, FORTRESS); readable at the board's zoom.")]
         [SerializeField, Min(1f)] float roleLabelFontSize = 14f;
         [Tooltip("Font size of the super base's charge meter.")]
-        [SerializeField, Min(1f)] float superLabelFontSize = 16f;
+        [SerializeField, Min(1f)] float superLabelFontSize = 26f;
         [Tooltip("Role label box size in board units (width, height).")]
         [SerializeField] Vector2 labelBoxSize = new(16f, 3f);
         [Tooltip("Super meter box size in board units; two lines (meter, rate) must fit.")]
@@ -95,7 +97,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [Tooltip("Pips in the super meter.")]
         [SerializeField, Range(1, 10)] int superMeterSegments = 5;
         [Tooltip("Rich-text tag that dims the pips not yet charged.")]
-        [SerializeField] string superPipDimTag = "<color=#FFFFFF38>";
+        [SerializeField] string superPipDimTag = "<color=#FFFFFF60>";
         [Tooltip("Meter colour while charging; it whitens as the charge fills.")]
         [SerializeField] Color superChargingColor = new(1f, 0.72f, 0.22f);
         [Tooltip("Super meter colour while it is paused (the base is sending or under attack): a dim grey instead of a PAUSED word, which ran into neighbouring bases.")]
@@ -117,7 +119,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Min(0f)] float superGlowSpeed = 0.5f;
 
         [Header("Arrivals and captures")]
-        [Tooltip("The count punches this much harder than the body, so a landing reads on the number.")]
+        [Tooltip("How much the count swells with the body on a landing; 0 keeps the number steady so it never smears.")]
         [SerializeField, Min(0f)] float labelPunchFactor = 0f;
         [Tooltip("Extra ring brightness at the top of a punch, as a share of the punch amount.")]
         [SerializeField, Min(0f)] float punchGlowBoost = 0.6f;
@@ -298,6 +300,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (!active) {
                 bounty = false;
                 bountyShownSeconds = -1;
+                if (roleLabel != null)
+                    roleLabel.fontSize = roleLabelFontSize;
                 // Let the next SetState put the role label back (or hide it on a plain base).
                 shownRole = (DI_BaseRole)(-1);
                 if (roleLabel != null && Style(role) == null)
@@ -309,6 +313,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 return;
             roleLabel.gameObject.SetActive(true);
             roleLabel.color = bountyColor;
+            roleLabel.fontSize = roleLabelFontSize * bountyLabelScale;
             int whole = Mathf.CeilToInt(Mathf.Max(0f, secondsLeft));
             if (whole != bountyShownSeconds) {
                 bountyShownSeconds = whole;

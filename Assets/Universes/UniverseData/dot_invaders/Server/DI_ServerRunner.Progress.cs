@@ -174,7 +174,8 @@ namespace Universes.UniverseData.dot_invaders {
                 return RewardLine.Info("Rating", $"Unrated: {rating.unratedReason}");
             int delta = rating.after - rating.before;
             string sign = delta < 0 ? "-" : "+";
-            return RewardLine.Info($"Rating {rating.after}", $"{sign}{Mathf.Abs(delta)}  {DI_Ranks.Of(rating.after).Name}");
+            // The rank is on its own line when it changes and on the rank chip, so this line is the number only.
+            return RewardLine.Info($"Rating {rating.after}", $"{sign}{Mathf.Abs(delta)}");
         }
 
         /// <summary>A player leaving mid-match keeps the bases they took; the match itself is not counted.</summary>

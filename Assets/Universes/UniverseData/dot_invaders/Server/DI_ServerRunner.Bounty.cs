@@ -29,7 +29,7 @@ namespace Universes.UniverseData.dot_invaders {
             if (bountyBaseId >= 0) {
                 bountySecondsLeft -= deltaTime;
                 if (bountySecondsLeft <= 0f)
-                    EndBounty(BountyMessage("Bounty expired", false));
+                    EndBounty();
                 return;
             }
             if (matchElapsed >= nextBountyAt && secondsRemaining >= bounty.minSecondsLeft)
@@ -56,8 +56,6 @@ namespace Universes.UniverseData.dot_invaders {
             }
             bountyBaseId = picked;
             bountySecondsLeft = bounty.durationSeconds;
-            AnnounceBounty(BountyMessage(
-                $"Bounty! +{bounty.bonusTroops} troops, {Mathf.RoundToInt(bounty.durationSeconds)}s", true));
             BroadcastState();
             return true;
         }
@@ -76,21 +74,15 @@ namespace Universes.UniverseData.dot_invaders {
                 matchRecords[ownerClientId] = record;
                 CountStat(ownerClientId, DI_Retention.Stats.Bounties);
             }
-            string team = ColoredTeamName(teamId);
-            EndBounty($"{team} <color={BountyHex}>+{bounty.bonusTroops} bounty</color>");
+            EndBounty();
         }
 
-        void EndBounty(string announcement) {
+        // Bounties are not announced in chat: the gold mark and countdown on the base, and the claim
+        // caption and floating "+15", already tell every player.
+        void EndBounty() {
             bountyBaseId = -1;
             bountySecondsLeft = 0f;
             nextBountyAt = matchElapsed + bounty.intervalSeconds;
-            AnnounceBounty(announcement);
-        }
-
-        /// <summary>A chat line to everyone; skipped while no server runs (EditMode tests drive the rules directly).</summary>
-        static void AnnounceBounty(string text) {
-            if (InstanceFinder.IsServerStarted)
-                ServerChat.SendSystemMessage(new SystemMessageBroadcast(text, SystemMessageSource.CustomMessage));
         }
 
         int TeamBaseCount(int teamId) {
@@ -100,12 +92,6 @@ namespace Universes.UniverseData.dot_invaders {
                     count++;
             return count;
         }
-
-        /// <summary>Gold, like the bounty mark on the board.</summary>
-        const string BountyHex = "#FFC94A";
-
-        static string BountyMessage(string text, bool highlight) =>
-            $"<color={(highlight ? BountyHex : DI_Rules.ChatMutedHex)}>{text}</color>";
 
         /// <summary>Admin test hook (Bounty command): posts a bounty now, replacing any that is up.</summary>
         internal bool PostBountyNow() {
