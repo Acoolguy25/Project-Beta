@@ -118,7 +118,7 @@ namespace Universes.UniverseData.dot_invaders {
             new(SupplyLines, "Supply Lines", $"+{Percent(SupplyLinesProduction)} training", "barracks", 5,
                 With(e => { e.production = SupplyLinesProduction; return e; })),
             new(Overdrive, "Overdrive",
-                $"X: {DI_OverdriveTuning.DefaultProductionMultiplier:0.#}x training for {DI_OverdriveTuning.DefaultSeconds:0}s", "bolt", 7,
+                $"x{DI_OverdriveTuning.DefaultProductionMultiplier:0.#} training {DI_OverdriveTuning.DefaultSeconds:0}s (X)", "bolt", 7,
                 With(e => { e.overdrive = true; return e; })),
             new(IronWalls, "Iron Walls", $"+{Percent(IronWallsDefence)} defence", "templar_shield", 9,
                 With(e => { e.defence = IronWallsDefence; return e; })),

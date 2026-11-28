@@ -94,25 +94,20 @@ namespace Universes.UniverseData.dot_invaders {
             SendProfile(connection);
         }
 
-        /// <summary>A newly unlocked perk goes straight into a free slot, and the player is told how to change it.</summary>
+        /// <summary>
+        /// A newly unlocked perk goes straight into a free slot. No chat line: the summary card's "Unlocked" panel
+        /// and the perk chip (which appears with the first perk) already tell the player.
+        /// </summary>
         void OnUnlocked(NetworkConnection connection, UnlockDefinition unlock) {
-            string note;
             if (DI_Perks.Find(unlock.id) is { } perk) {
                 List<string> loadout = LoadoutOf(connection);
                 if (!loadout.Contains(perk.Id) && loadout.Count < DI_Perks.SlotsAt(retention.LevelOf(connection))) {
                     loadout.Add(perk.Id);
                     PlayerProgress.Modify<DI_SaveData>(connection, save => save.perks = new List<string>(loadout));
-                    note = $"{perk.Title} equipped (P)";
-                } else {
-                    note = $"{perk.Title} unlocked (P)";
                 }
-            } else if (unlock.id == DI_Perks.SecondSlot) {
-                note = "2nd perk slot (P)";
-            } else {
+            } else if (unlock.id != DI_Perks.SecondSlot) {
                 return;
             }
-            ServerChat.SendSystemMessage(connection, new SystemMessageBroadcast(
-                $"<color={DI_Rules.ChatAccentHex}>{note}</color>", SystemMessageSource.CustomMessage));
             SendProfile(connection);
         }
 
@@ -123,7 +118,7 @@ namespace Universes.UniverseData.dot_invaders {
             OverdriveState state = overdrives[team];
             state.used = true;
             state.endsAt = matchElapsed + overdrive.seconds;
-            SendTeamChatMessage(team, "activated OVERDRIVE!");
+            // No chat line: the rings on the team's bases and the OVERDRIVE caption show it.
             BroadcastState();
         }
 

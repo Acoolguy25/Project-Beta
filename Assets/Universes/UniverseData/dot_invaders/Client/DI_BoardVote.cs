@@ -39,8 +39,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] string oneVoteText = "1 vote";
         [Tooltip("{0} = votes.")]
         [SerializeField] string votesFormat = "{0} votes";
-        [SerializeField] string hint = "Click to vote";
-        [SerializeField] string votedHint = "Voted";
+        [SerializeField] string hint = string.Empty;
+        [SerializeField] string votedHint = string.Empty;
         [SerializeField] string spectatorHint = "Spectating";
 
         readonly List<DI_BoardVoteTile> tiles = new();
@@ -144,7 +144,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
 
         void UpdateHint() {
             if (hintText == null) return;
-            hintText.text = !canVote ? spectatorHint : selected >= 0 ? votedHint : hint;
+            string text = !canVote ? spectatorHint : selected >= 0 ? votedHint : hint;
+            hintText.text = text;
+            // Tiles that light up on hover say "click me"; the line only shows when it has something to add.
+            hintText.gameObject.SetActive(!string.IsNullOrEmpty(text));
         }
     }
 }

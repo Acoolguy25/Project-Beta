@@ -495,9 +495,6 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             HudPopup controlsPopup = HudKit.Popup(controls, true);
 
             HudBanner banner = HudKit.Banner(root, "MatchEnd", new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), 560f, "laurels_trophy", Color.cyan, 88f);  // no kicker line: the icon and VICTORY/DEFEAT say it all
-            // The result line colours the rating change.
-            if (banner.subtitle != null)
-                banner.subtitle.richText = true;
 
             BuildCommander(root, hud);
             Set(hud, "perkPanel", BuildPerkPanel(root));

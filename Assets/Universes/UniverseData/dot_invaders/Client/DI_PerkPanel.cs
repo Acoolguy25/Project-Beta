@@ -36,13 +36,13 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Min(0.01f)] float equipPunchSeconds = 0.2f;
 
         [Header("Text")]
-        [SerializeField] string equippedText = "Equipped";
-        [SerializeField] string equipText = "Equip";
-        [SerializeField] string swapText = "Swap";
+        [SerializeField] string equippedText = string.Empty;
+        [SerializeField] string equipText = string.Empty;
+        [SerializeField] string swapText = string.Empty;
         [Tooltip("{0} is the unlock level.")]
         [SerializeField] string lockedFormat = "Lv {0}";
         [Tooltip("{0} used slots, {1} slots, {2} the level the next slot unlocks at.")]
-        [SerializeField] string slotsFormat = "{0}/{1}  ·  2nd slot Lv {2}";
+        [SerializeField] string slotsFormat = "{0}/{1}  ·  +1 at Lv {2}";
         [Tooltip("{0} used slots, {1} slots.")]
         [SerializeField] string fullSlotsFormat = "{0}/{1}";
         [SerializeField] string noSlotsText = "Unlocks at Lv {0}";

@@ -452,7 +452,7 @@ MonoBehaviour:
   overdriveFlash: {r: 1, g: 0.75, b: 0.2, a: 0.18}
   overdriveFlashSeconds: 0.35
   overdriveText: OVERDRIVE!
-  overdriveTextSize: 0.3
+  overdriveTextSize: 0.2
   overdriveTextSeconds: 1.4
   overdriveTextColor: {r: 1, g: 0.82, b: 0.3, a: 1}
   bountyColor: {r: 1, g: 0.79, b: 0.29, a: 1}
@@ -463,7 +463,7 @@ MonoBehaviour:
   bountyTextSize: 1.6
   bountyClaimedFormat: +{0}
   bountyYoursFormat: BOUNTY  +{0}
-  bountyCaptionSize: 0.3
+  bountyCaptionSize: 0.2
   bountyCaptionSeconds: 1.4
   otherBountyVolume: 0.35
   effectHeight: 0.6
