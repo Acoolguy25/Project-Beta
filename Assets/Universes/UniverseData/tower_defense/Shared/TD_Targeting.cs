@@ -36,14 +36,6 @@ namespace Universes.UniverseData.tower_defense {
             _ => "First",
         };
 
-        /// <summary>One line on what the mode does, for the toast when a player switches to it.</summary>
-        public static string Blurb(TD_TargetMode mode) => mode switch {
-            TD_TargetMode.Last => "shoots the newest enemy in range",
-            TD_TargetMode.Strong => "shoots the toughest enemy in range",
-            TD_TargetMode.Close => "shoots the nearest enemy",
-            _ => "shoots the enemy closest to the base",
-        };
-
         /// <summary>
         /// Whether a tower in <paramref name="mode"/> prefers <paramref name="candidate"/> over <paramref name="current"/>.
         /// Ties fall back to the one further along the road, so every mode still protects the base.

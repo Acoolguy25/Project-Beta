@@ -33,7 +33,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         public void Set(TD_Difficulty mode, bool unlocked, int bestStars, int bestEndlessWave, int voteCount, bool mine, bool isLeading) {
             var stats = TD_Modes.Get(mode);
             Color accent = TD_Palette.Mode(mode);
-            leading = isLeading && unlocked;
+            leading = isLeading && unlocked && voteCount > 0; // only a card someone voted for lifts
             title.text = stats.name.ToUpperInvariant();
             blurb.text = stats.blurb;
             icon.color = Faded(accent, unlocked ? 1f : lockedTitleAlpha);
@@ -53,9 +53,8 @@ namespace Universes.UniverseData.tower_defense.Client {
                 stars[i].color = unlocked ? i < bestStars ? starOn : starOff : Color.clear;
             }
             best.text = !unlocked ? ""
-                : endless ? bestEndlessWave > 0 ? $"Best: wave {bestEndlessWave}" : "No record yet"
-                : bestStars > 0 ? $"Best: {bestStars} / {TD_Rules.MaxStars}" : "Not won yet";
-            votes.text = !unlocked ? "" : voteCount == 1 ? "1 vote" : $"{voteCount} votes";
+                : endless && bestEndlessWave > 0 ? $"Best {bestEndlessWave}" : "";
+            votes.text = !unlocked || voteCount == 0 ? "" : voteCount == 1 ? "1 vote" : $"{voteCount} votes";
         }
 
         static Color Faded(Color color, float alpha) {

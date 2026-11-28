@@ -76,7 +76,6 @@ namespace Universes.UniverseData.tower_defense {
         public int cash;
         public int baseHealth;
         public int enemiesLeft;
-        public string headline;
         /// <summary>Players who voted to skip the build countdown, out of <see cref="activePlayers"/>.</summary>
         public byte readyPlayers;
         public byte activePlayers;
@@ -162,8 +161,8 @@ namespace Universes.UniverseData.tower_defense {
         public bool newBestEndless;
     }
 
+    /// <summary>Why a request was refused (the server sends nothing for an accepted one).</summary>
     public struct TD_ResultBroadcast : IBroadcast {
-        public bool accepted;
         public string message;
     }
 }

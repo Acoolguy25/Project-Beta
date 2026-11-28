@@ -98,7 +98,6 @@ namespace Universes.UniverseData.tower_defense.Server {
         /// <summary>The modifier the next game plays (today's), shown on the vote.</summary>
         TD_Modifier modifier;
         float snapshotTimer, speed = 1f;
-        string headline = "";
         bool stateDirty, waveLeaked;
 
         public TD_Phase Phase => phase;
@@ -198,10 +197,11 @@ namespace Universes.UniverseData.tower_defense.Server {
             speed = 1f;
             wave = 0;
             earlyBonus = 0;
-            headline = "";
             ServerPlayerCharacter.Instance.SpawnAllPlayerCharacters();
             MarkDirty();
             await WaitForPlayersAsync(1, token);
+            // The TD HUD shows the timer, wave and enemies itself, so the shared status pill just names the game.
+            SetTopMessage("");
 
             var mode = await VoteAsync(token);
             StartGame(mode);
@@ -217,7 +217,6 @@ namespace Universes.UniverseData.tower_defense.Server {
             FinishGame(!sim.Defeated && !sim.Endless);
             for (int i = resultsSeconds; i > 0; i--) {
                 secondsLeft = i;
-                SetTopMessage($"{headline}  New game in {i}");
                 MarkDirty();
                 await AwaitTime(1000, token);
             }
@@ -234,12 +233,10 @@ namespace Universes.UniverseData.tower_defense.Server {
                 pair.Value.vote = -1;
                 pair.Value.abstains = !ModeUnlocked(pair.Key, TD_Difficulty.Hard) && !ModeUnlocked(pair.Key, TD_Difficulty.Endless);
             }
-            headline = "Vote for a mode!";
             MarkDirty();
             for (float left = voteSeconds, shown = 0f; left > 0f; left -= 0.25f, shown += 0.25f) {
                 token.ThrowIfCancellationRequested();
                 secondsLeft = Mathf.CeilToInt(left);
-                SetTopMessage($"Vote for a mode: {secondsLeft}s");
                 if (shown >= voteMinSeconds && AllVoted()) break;
                 BroadcastStateThrottled();
                 await AwaitTime(250, token);
@@ -275,11 +272,6 @@ namespace Universes.UniverseData.tower_defense.Server {
                 }
             }
             sim.Cash += bonus;
-            string chest = bonus > 0 ? $"  Unlocks +${bonus}" : "";
-            var day = sim.ModifierStats;
-            string twist = day.name.Length > 0 ? $"  Today: {day.name}." : "";
-            headline = $"{sim.ModeStats.name}: build towers on the pads beside the road!{chest}";
-            ServerChat.SendSystemMessage(new($"Tower Defense: {sim.ModeStats.name} mode.{twist}{chest}", SystemMessageSource.CustomMessage));
             MarkDirty();
         }
 
@@ -296,12 +288,10 @@ namespace Universes.UniverseData.tower_defense.Server {
             phase = TD_Phase.Build;
             ready.Clear();
             earlyBonus = 0;
-            if (wave > 1) headline = $"Wave {wave - 1} cleared! +${TD_Daily.WaveBonus(wave - 1, sim.Mode, sim.Modifier)}";
             foreach (var player in GetActivePlayers()) SendAbilities(player.Owner);
             int seconds = wave == 1 ? firstBuildSeconds : buildSeconds;
             for (float left = seconds; left > 0f; left -= 0.25f) {
                 secondsLeft = Mathf.CeilToInt(left);
-                SetTopMessage($"Build phase: wave {wave} in {secondsLeft}s");
                 if (AllReady()) {
                     // Calling the wave early pays for the build time the team gave up.
                     earlyBonus = TD_Rules.EarlyStartBonus(wave, secondsLeft); // the same whole seconds the HUD promised
@@ -319,13 +309,11 @@ namespace Universes.UniverseData.tower_defense.Server {
             secondsLeft = 0;
             waveLeaked = false;
             sim.StartWave(wave);
-            headline = earlyBonus > 0 ? $"Wave {wave} called early! +${earlyBonus}" : $"Wave {wave}: {DescribeWave(wave)}";
             RecordWave(wave);
             foreach (var player in GetActivePlayers()) SendAbilities(player.Owner);
             MarkDirty();
             while (!sim.WaveCleared && !sim.Defeated) {
                 token.ThrowIfCancellationRequested();
-                SetTopMessage(sim.Endless ? $"Endless wave {wave} in progress" : $"Wave {wave}/{lastWave} in progress");
                 BroadcastStateThrottled();
                 await AwaitTime(250, token);
             }
@@ -336,7 +324,7 @@ namespace Universes.UniverseData.tower_defense.Server {
             int xp = Xp(waveXp);
             foreach (var player in GetActivePlayers()) {
                 if (!runs.TryGetValue(player.Owner, out var run) || !run.playing) continue;
-                retention.AddXp(player.Owner, xp, "Waves held");
+                retention.AddXp(player.Owner, xp, "Waves cleared");
                 if (!waveLeaked) retention.Count(player.Owner, TD_Retention.CleanWaveStat);
             }
             MarkDirty();
@@ -349,15 +337,11 @@ namespace Universes.UniverseData.tower_defense.Server {
             ProcessTallies(); // the last kills of the game count too
             int reached = sim.Endless ? wave : Mathf.Min(wave, lastWave);
             int stars = won ? TD_Rules.Stars(sim.BaseHealth) : 0;
-            int waveHeld = won ? lastWave : Mathf.Max(0, reached - 1);
             var mode = sim.Mode;
             phase = won ? TD_Phase.Victory : TD_Phase.Defeat;
-            headline = won ? $"VICTORY! The base held all {lastWave} waves on {sim.ModeStats.name}."
-                : sim.Endless ? $"Endless: the base fell on wave {reached}." : $"The base fell on wave {reached}.";
-            // The title names the mode, so the card needs no "Mode" line.
-            string title = won ? $"Victory on {sim.ModeStats.name}!" : sim.Endless ? $"Endless: wave {reached}" : $"{sim.ModeStats.name}: the base fell on wave {reached}";
+            // One word: the result card in the centre names the mode and the wave.
+            string title = won ? "Victory" : sim.Endless ? $"Endless · wave {reached}" : "Defeat";
             SetMusic(won ? MusicSelection.VictoryMusic : MusicSelection.GameMusic);
-            string today = sim.ModifierStats.name.Length > 0 ? $"  ·  {sim.ModifierStats.name}" : "";
             foreach (var player in GetActivePlayers()) {
                 var owner = player.Owner;
                 if (!runs.TryGetValue(owner, out var run)) continue;
@@ -379,30 +363,25 @@ namespace Universes.UniverseData.tower_defense.Server {
                 // what this game was, so the card reads as a result as well as a payout. "Waves" is its own
                 // line: merged into the per-wave XP line ("Waves held x7  7 / 7") the label ran out of room.
                 // Endless counts the wave reached, as its record does ("2 (best 3)" read as a contradiction).
-                lines.Add(sim.Endless ? RewardLine.Info("Reached", $"wave {reached} (best {BestEndless(player)}){today}") : RewardLine.Info("Waves", $"{waveHeld} / {lastWave}{today}"));
-                if (won && !credited) lines.Add(RewardLine.Info("Joined", $"wave {run.startWave}: a win needs waves 1-{TD_Rules.LastWinJoinWave(lastWave)}"));
-                if (credited) lines.Add(RewardLine.Info("Rating", $"{stars} / {TD_Rules.MaxStars} stars (base {sim.BaseHealth}%)"));
-                if (credited) lines.Add(new RewardLine($"Victory ({sim.ModeStats.name})", Xp(victoryXp), Mathf.RoundToInt(victoryGold * sim.ModeStats.xpScale)));
-                if (credited && stars > 0) lines.Add(new RewardLine($"{stars}-star defence", Xp(starXp * stars)));
-                if (record) lines.Add(new RewardLine(run.newEndlessRecord ? "New best Endless wave" : "New best wave", Xp(recordXp)));
-                if (run.bosses > 0) lines.Add(new RewardLine("Heavy Tanks destroyed", Xp(bossXp * run.bosses), 0, run.bosses));
-                if (run.kills > 0) lines.Add(new RewardLine("Enemies destroyed", Xp(run.kills / killsPerXp), 0, run.kills));
+                // Normal and Hard need no "Waves" line (the result card in the centre says how far it got).
+                if (sim.Endless) lines.Add(RewardLine.Info("Reached", $"wave {reached} (best {BestEndless(player)})"));
+                if (won && !credited) lines.Add(RewardLine.Info("Joined", $"wave {run.startWave} (too late)"));
+                if (credited) lines.Add(RewardLine.Info("Stars", $"{stars} / {TD_Rules.MaxStars}"));
+                if (credited) lines.Add(new RewardLine("Victory", Xp(victoryXp), Mathf.RoundToInt(victoryGold * sim.ModeStats.xpScale)));
+                if (credited && stars > 0) lines.Add(new RewardLine("Stars", Xp(starXp * stars)));
+                if (record) lines.Add(new RewardLine("New best", Xp(recordXp)));
+                if (run.bosses > 0) lines.Add(new RewardLine("Bosses", Xp(bossXp * run.bosses), 0, run.bosses));
+                if (run.kills > 0) lines.Add(new RewardLine("Kills", Xp(run.kills / killsPerXp), 0, run.kills));
                 retention.FinishMatch(owner, title, lines);
                 run.playing = false;
             }
             fastVotes.Clear();
             speed = 1f;
-            ServerChat.SendSystemMessage(new(headline, SystemMessageSource.CustomMessage));
             MarkDirty();
         }
 
         static int BestEndless(PlayerData player) =>
             PlayerProgress.TryGet<TD_SaveData>(player.Owner, out var save) ? save.bestEndlessWave : 0;
-
-        static string DescribeWave(int number) {
-            var counts = TD_Rules.Wave(number).GroupBy(g => g.kind).Select(g => $"{g.Sum(x => x.count)} {TD_Rules.Enemy(g.Key).name}");
-            return string.Join(", ", counts);
-        }
 
         bool AllReady() {
             var active = GetActivePlayers();
@@ -497,30 +476,30 @@ namespace Universes.UniverseData.tower_defense.Server {
             string message = TD_Elites.IsElite(request.path) && TD_Simulation.IsSlot(request.slot) && sim.Towers[request.slot] != null
                 ? TrySpecialise(connection, request.slot, request.path, out bool accepted)
                 : TryBuild(connection, request.slot, request.kind, out accepted);
-            Reply(connection, accepted, message);
+            if (!accepted) Refuse(connection, message);
         }
 
         string TryBuild(NetworkConnection connection, int slot, TD_TowerKind kind, out bool accepted) {
             accepted = false;
-            if (phase is TD_Phase.Victory or TD_Phase.Defeat) return "The game is over. New game soon!";
-            if (phase is TD_Phase.Vote or TD_Phase.Waiting) return "Vote for a mode first: the game starts in a moment.";
-            if (!TD_Simulation.IsSlot(slot) || (int)kind >= TD_Rules.Towers.Length) return "That is not a tower pad.";
-            if (!LocalCharacter.Characters.TryGetValue(connection, out var character) || character == null || character.IsDead) return "Respawn first.";
-            if (!FocusPicker.InReach(character.transform.position, TD_Rules.Slots[slot], TD_Rules.PlaceReach, 2.5f)) return "Walk closer to that spot.";
+            if (phase is TD_Phase.Victory or TD_Phase.Defeat) return "Game over";
+            if (phase is TD_Phase.Vote or TD_Phase.Waiting) return "Vote first";
+            if (!TD_Simulation.IsSlot(slot) || (int)kind >= TD_Rules.Towers.Length) return "Can't build there";
+            if (!LocalCharacter.Characters.TryGetValue(connection, out var character) || character == null || character.IsDead) return "Respawn first";
+            if (!FocusPicker.InReach(character.transform.position, TD_Rules.Slots[slot], TD_Rules.PlaceReach, 2.5f)) return "Too far";
             var existing = sim.Towers[slot];
             var stats = TD_Rules.Tower(existing != null ? existing.kind : kind);
             if (existing == null && stats.unlockId.Length > 0 && !retention.IsUnlocked(connection, stats.unlockId))
-                return $"Reach level {TD_Retention.LevelOf(stats.unlockId)} to unlock the {stats.name}.";
+                return $"{stats.name}: Lv {TD_Retention.LevelOf(stats.unlockId)}";
             var perks = TD_Retention.PerksFor(id => retention.IsUnlocked(connection, id));
             switch (sim.Build(slot, kind, connection.ClientId, perks, out int cost)) {
                 case TD_BuildResult.MaxLevel:
-                    return $"{TD_Elites.Name(existing.kind, existing.path)} is fully upgraded.";
+                    return "Max level";
                 case TD_BuildResult.NeedsPath:
                     return retention.IsUnlocked(connection, TD_Retention.EliteUnlock)
-                        ? $"Pick an elite form for the {stats.name} on its card."
-                        : $"Reach level {TD_Retention.EliteLevel} to specialise level 3 towers.";
+                        ? "Pick an elite"
+                        : $"Elite: Lv {TD_Retention.EliteLevel}";
                 case TD_BuildResult.NoCash:
-                    return existing != null ? $"Upgrade costs ${cost}. Team has ${sim.Cash}." : $"{stats.name} costs ${cost}. Team has ${sim.Cash}.";
+                    return $"Need ${cost - sim.Cash}";
                 case TD_BuildResult.Upgraded: {
                     accepted = true;
                     var tower = sim.Towers[slot];
@@ -529,7 +508,7 @@ namespace Universes.UniverseData.tower_defense.Server {
                     if (tower.level >= TD_Rules.MaxLevel) retention.Count(connection, TD_Retention.MaxedStat);
                     BroadcastTowerEvent(TD_TowerEvent.Upgraded, tower, cost);
                     MarkDirty();
-                    return $"{stats.name} upgraded to level {tower.level}!";
+                    return ""; // accepted: the world shows it
                 }
                 case TD_BuildResult.Built: {
                     accepted = true;
@@ -539,26 +518,24 @@ namespace Universes.UniverseData.tower_defense.Server {
                     retention.Count(connection, TD_Retention.BuildsStat);
                     BroadcastTowerEvent(TD_TowerEvent.Built, sim.Towers[slot], cost);
                     MarkDirty();
-                    return $"Built a {stats.name}!";
+                    return "";
                 }
                 default:
-                    return "That is not a tower pad.";
+                    return "Can't build there";
             }
         }
 
         /// <summary>Turns a level 3 tower into an elite form: same reach, phase and owner rules as an upgrade, and the buyer needs the unlock.</summary>
         string TrySpecialise(NetworkConnection connection, int slot, TD_TowerPath path, out bool accepted) {
             accepted = false;
-            if (phase is TD_Phase.Victory or TD_Phase.Defeat) return "The game is over. New game soon!";
-            if (phase is TD_Phase.Vote or TD_Phase.Waiting) return "Vote for a mode first: the game starts in a moment.";
+            if (phase is TD_Phase.Victory or TD_Phase.Defeat) return "Game over";
+            if (phase is TD_Phase.Vote or TD_Phase.Waiting) return "Vote first";
             var tower = sim.Towers[slot];
-            var stats = TD_Rules.Tower(tower.kind);
-            if (!LocalCharacter.Characters.TryGetValue(connection, out var character) || character == null || character.IsDead) return "Respawn first.";
-            if (!FocusPicker.InReach(character.transform.position, TD_Rules.Slots[slot], TD_Rules.PlaceReach, 2.5f)) return "Walk closer to that tower.";
-            if (!retention.IsUnlocked(connection, TD_Retention.EliteUnlock)) return $"Reach level {TD_Retention.EliteLevel} to specialise towers.";
-            if (tower.level < TD_Elites.Level) return $"Upgrade the {stats.name} to level {TD_Elites.Level} first.";
+            if (!LocalCharacter.Characters.TryGetValue(connection, out var character) || character == null || character.IsDead) return "Respawn first";
+            if (!FocusPicker.InReach(character.transform.position, TD_Rules.Slots[slot], TD_Rules.PlaceReach, 2.5f)) return "Too far";
+            if (!retention.IsUnlocked(connection, TD_Retention.EliteUnlock)) return $"Elite: Lv {TD_Retention.EliteLevel}";
+            if (tower.level < TD_Elites.Level) return $"Needs Lv {TD_Elites.Level}";
             var perks = TD_Retention.PerksFor(id => retention.IsUnlocked(connection, id));
-            var elite = TD_Elites.Get(tower.kind, path);
             switch (sim.Specialise(slot, path, perks, out int cost)) {
                 case TD_BuildResult.Specialised: {
                     accepted = true;
@@ -567,61 +544,60 @@ namespace Universes.UniverseData.tower_defense.Server {
                     PlayerProgress.Modify<TD_SaveData>(connection, save => save.elitesMade++);
                     BroadcastTowerEvent(TD_TowerEvent.Specialised, tower, cost, player);
                     MarkDirty();
-                    return $"{stats.name} specialised: {elite.name}!";
+                    return "";
                 }
                 case TD_BuildResult.MaxLevel:
-                    return $"That {stats.name} is already a {TD_Elites.Name(tower.kind, tower.path)}.";
+                    return "Already elite";
                 case TD_BuildResult.NoCash:
-                    return $"{elite.name} costs ${cost}. Team has ${sim.Cash}.";
+                    return $"Need ${cost - sim.Cash}";
                 default:
-                    return "That is not a tower pad.";
+                    return "Can't build there";
             }
         }
 
         void OnSellRequest(NetworkConnection connection, TD_SellRequest request, Channel channel) {
             if (!connection.IsAuthenticated || map == null) return;
             string message = TrySell(connection, request.slot, out bool accepted);
-            Reply(connection, accepted, message);
+            if (!accepted) Refuse(connection, message);
         }
 
         string TrySell(NetworkConnection connection, int slot, out bool accepted) {
             accepted = false;
-            if (phase is TD_Phase.Victory or TD_Phase.Defeat) return "The game is over. New game soon!";
+            if (phase is TD_Phase.Victory or TD_Phase.Defeat) return "Game over";
             var tower = TD_Simulation.IsSlot(slot) ? sim.Towers[slot] : null;
-            if (tower == null) return "There is no tower to sell there.";
-            if (!LocalCharacter.Characters.TryGetValue(connection, out var character) || character == null || character.IsDead) return "Respawn first.";
-            if (!FocusPicker.InReach(character.transform.position, TD_Rules.Slots[slot], TD_Rules.PlaceReach, 2.5f)) return "Walk closer to the tower.";
+            if (tower == null) return "No tower";
+            if (!LocalCharacter.Characters.TryGetValue(connection, out var character) || character == null || character.IsDead) return "Respawn first";
+            if (!FocusPicker.InReach(character.transform.position, TD_Rules.Slots[slot], TD_Rules.PlaceReach, 2.5f)) return "Too far";
             if (tower.owner >= 0 && tower.owner != connection.ClientId && TryOwner(tower.owner, out _, out _))
-                return $"Only {ownerNames[slot]} can sell this {TD_Rules.Tower(tower.kind).name}.";
+                return $"{ownerNames[slot]}'s tower";
             sim.Sell(slot, out var sold);
             accepted = true;
             BroadcastTowerEvent(TD_TowerEvent.Sold, sold, sold.Refund);
             ownerNames[slot] = null;
             MarkDirty();
-            return $"Sold the {TD_Rules.Tower(sold.kind).name} for ${sold.Refund}.";
+            return "";
         }
 
         void OnTargetRequest(NetworkConnection connection, TD_TargetRequest request, Channel channel) {
             if (!connection.IsAuthenticated || map == null) return;
             string message = TrySetTarget(connection, request.slot, request.mode, out bool accepted);
-            if (message != null) Reply(connection, accepted, message);
+            if (!accepted && message != null) Refuse(connection, message);
         }
 
         /// <summary>Same ownership rule as selling: the builder, or anyone once the builder has left. Null = say nothing (spam guard).</summary>
         string TrySetTarget(NetworkConnection connection, int slot, TD_TargetMode mode, out bool accepted) {
             accepted = false;
-            if (phase is TD_Phase.Victory or TD_Phase.Defeat) return "The game is over. New game soon!";
+            if (phase is TD_Phase.Victory or TD_Phase.Defeat) return "Game over";
             var tower = TD_Simulation.IsSlot(slot) ? sim.Towers[slot] : null;
-            if (tower == null) return "There is no tower there.";
-            if (!TD_Targeting.IsValid(mode)) return "Unknown targeting mode.";
-            string name = TD_Rules.Tower(tower.kind).name;
+            if (tower == null) return "No tower";
+            if (!TD_Targeting.IsValid(mode)) return "Bad target";
             if (tower.owner >= 0 && tower.owner != connection.ClientId && TryOwner(tower.owner, out _, out _))
-                return $"Only {ownerNames[slot]} can retarget this {name}.";
+                return $"{ownerNames[slot]}'s tower";
             if (!VoteAllowed(connection)) return null;
             sim.SetTarget(slot, mode);
             accepted = true;
             MarkDirty();
-            return $"{name} targets {TD_Targeting.Name(mode)}: {TD_Targeting.Blurb(mode)}.";
+            return "";
         }
 
         /// <summary>False when <paramref name="connection"/> voted or called an ability less than voteInterval ago (spam guard).</summary>
@@ -649,7 +625,7 @@ namespace Universes.UniverseData.tower_defense.Server {
             if (!runs.TryGetValue(connection, out var run)) return;
             var mode = TD_Modes.Get(request.mode);
             if (!ModeUnlocked(connection, request.mode)) {
-                Reply(connection, false, $"{mode.name} is locked: {mode.lockedHint}.");
+                Refuse(connection, $"{mode.name}: {mode.lockedHint}");
                 return;
             }
             run.vote = (int)request.mode;
@@ -670,17 +646,17 @@ namespace Universes.UniverseData.tower_defense.Server {
             if (!runs.TryGetValue(connection, out var run)) return;
             var stats = TD_Abilities.Get(request.ability);
             if (!retention.IsUnlocked(connection, stats.unlockId)) {
-                Reply(connection, false, $"Reach level {TD_Retention.LevelOf(stats.unlockId)} to unlock {stats.name}.");
+                Refuse(connection, $"{stats.name}: Lv {TD_Retention.LevelOf(stats.unlockId)}");
                 return;
             }
             if (phase != TD_Phase.Wave) {
-                Reply(connection, false, $"{stats.name} works during a wave.");
+                Refuse(connection, "Waves only");
                 return;
             }
             int index = (int)request.ability;
             int left = TD_Abilities.WavesLeft(request.ability, run.lastUsed[index], wave);
             if (left > 0) {
-                Reply(connection, false, left == 1 ? $"{stats.name} is ready again next wave." : $"{stats.name} is ready again in {left} waves.");
+                Refuse(connection, left == 1 ? "Ready next wave" : $"Ready in {left} waves");
                 return;
             }
             float distance = 0f, delay = 0f;
@@ -689,14 +665,14 @@ namespace Universes.UniverseData.tower_defense.Server {
             float power = TD_Abilities.RepeatScale(request.ability == TD_Ability.Airstrike ? sim.StrikesThisWave : sim.EmpsThisWave);
             if (request.ability == TD_Ability.Airstrike) {
                 if (!sim.CallAirstrike(connection.ClientId, airstrikeDelay, out distance, out hits)) {
-                    Reply(connection, false, "No enemies on the road to strike.");
+                    Refuse(connection, "No targets");
                     return;
                 }
                 delay = airstrikeDelay;
             } else {
                 hits = sim.Emp(connection.ClientId);
                 if (hits == 0) {
-                    Reply(connection, false, "No enemies on the road.");
+                    Refuse(connection, "No targets");
                     return;
                 }
             }
@@ -752,7 +728,7 @@ namespace Universes.UniverseData.tower_defense.Server {
             var votes = ModeVotes();
             return new TD_StateBroadcast {
                 phase = phase, wave = Mathf.Max(1, wave), secondsLeft = secondsLeft, cash = sim.Cash, baseHealth = sim.BaseHealth,
-                enemiesLeft = sim.EnemiesLeft, headline = headline,
+                enemiesLeft = sim.EnemiesLeft,
                 readyPlayers = (byte)Mathf.Min(255, ReadyCount()), activePlayers = (byte)Mathf.Min(255, GetActivePlayers().Length),
                 towers = towers.ToArray(),
                 earlyBonus = earlyBonus, speed = speed, fastPlayers = (byte)Mathf.Min(255, FastCount()), fastForwardAllowed = allowFastForward,
@@ -799,8 +775,11 @@ namespace Universes.UniverseData.tower_defense.Server {
                 kind = kind, slot = tower.slot, tower = tower.kind, level = (byte)tower.level, amount = amount, path = tower.path, player = player ?? "",
             });
 
-        static void Reply(NetworkConnection connection, bool accepted, string message) =>
-            InstanceFinder.ServerManager.Broadcast(connection, new TD_ResultBroadcast { accepted = accepted, message = message });
+        /// <summary>Tells the player why a request was refused (accepted requests show in the world: fx, the card).</summary>
+        static void Refuse(NetworkConnection connection, string message) {
+            if (string.IsNullOrEmpty(message)) return;
+            InstanceFinder.ServerManager.Broadcast(connection, new TD_ResultBroadcast { message = message });
+        }
 
         void SendProfile(NetworkConnection connection, TD_SaveData save, bool newBestWave = false, bool newBestEndless = false) {
             if (connection == null || !connection.IsActive) return;

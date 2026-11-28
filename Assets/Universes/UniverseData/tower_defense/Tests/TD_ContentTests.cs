@@ -40,7 +40,7 @@ namespace Universes.UniverseData.tower_defense.Tests {
             Assert.GreaterOrEqual(TD_Rules.Damage(TD_TowerKind.Gunner, 3) * TD_Retention.VeteranDamage, TD_Rules.ShieldBlockBelow, "Veteran Crews lets level-3 Gunners break shields");
             foreach (var breaker in new[] { TD_TowerKind.Cannon, TD_TowerKind.Sniper, TD_TowerKind.Tesla, TD_TowerKind.Mortar })
                 Assert.GreaterOrEqual(TD_Rules.Damage(breaker, 1), TD_Rules.ShieldBlockBelow, $"{breaker} breaks shields from level 1");
-            StringAssert.Contains("Gunners to break shields", TD_Retention.Find(TD_Retention.VeteranUnlock).description, "the unlock says what it crosses");
+            StringAssert.Contains("Gunners break shields", TD_Retention.Find(TD_Retention.VeteranUnlock).description, "the unlock says what it crosses");
         }
 
         [Test]
@@ -487,6 +487,36 @@ namespace Universes.UniverseData.tower_defense.Tests {
             Assert.IsTrue(TD_Modes.Open(new[] { true, true, false }, TD_Difficulty.Hard));
             Assert.IsFalse(TD_Modes.Open(new[] { true, true, false }, TD_Difficulty.Endless));
             Assert.IsFalse(TD_Modes.Open(new[] { true }, TD_Difficulty.Endless), "a short array from an older server");
+        }
+
+        // ---------------------------------------------------------------- text economy
+
+        /// <summary>Longest data line the HUD shows (blurbs, traits, counters, hints, unlock lines): the game keeps text short.</summary>
+        const int MaxLine = 40;
+
+        [Test]
+        public void PlayerFacingLinesStayShort() {
+            var lines = new List<(string what, string text)>();
+            foreach (var t in TD_Rules.Towers) lines.Add(($"{t.name} blurb", t.blurb));
+            foreach (var e in TD_Rules.Enemies) {
+                lines.Add(($"{e.name} trait", e.trait));
+                lines.Add(($"{e.name} counter", e.counter));
+            }
+            for (int i = 0; i < TD_Modes.Count; i++) {
+                var mode = TD_Modes.Get((TD_Difficulty)i);
+                lines.Add(($"{mode.name} blurb", mode.blurb));
+                lines.Add(($"{mode.name} lock", mode.lockedHint));
+            }
+            for (int i = 0; i < TD_Daily.Count; i++) lines.Add(($"modifier {i}", TD_Daily.Get((TD_Modifier)i).blurb));
+            for (int i = 0; i < TD_Abilities.Count; i++) lines.Add(($"ability {i}", TD_Abilities.Get((TD_Ability)i).blurb));
+            for (int k = 0; k < TD_Rules.Towers.Length; k++)
+                for (int p = 1; p <= TD_Elites.PathCount; p++) {
+                    var elite = TD_Elites.Get((TD_TowerKind)k, (TD_TowerPath)p);
+                    lines.Add(($"{elite.name} blurb", elite.blurb));
+                }
+            foreach (var unlock in TD_Retention.Unlocks) lines.Add(($"{unlock.id} unlock", unlock.description));
+            foreach (var (what, text) in lines)
+                Assert.LessOrEqual((text ?? "").Length, MaxLine, $"{what}: \"{text}\" is too long");
         }
     }
 }

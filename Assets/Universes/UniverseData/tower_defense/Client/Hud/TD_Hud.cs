@@ -62,6 +62,8 @@ namespace Universes.UniverseData.tower_defense.Client {
         public Sprite[] towerPortraits;
 
         [Header("Mode vote")]
+        [Tooltip("The shop dims to this while the mode vote is up (nothing can be built yet).")]
+        [Range(0f, 1f)] public float voteShopAlpha = 0.35f;
         public TD_Fader votePanel;
         [Tooltip("Index-aligned with TD_Difficulty.")]
         public TD_ModeCard[] modeCards;
@@ -122,7 +124,7 @@ namespace Universes.UniverseData.tower_defense.Client {
 
         int shownCash = -1, shownBase = -1, shownBosses = -1, shownChipWave = -1, shownTitleWave = -1, myVote = -1;
         // ShowVote rebuilds its texts only when these change.
-        int shownVoteSeconds = -1, shownVoteLocks = -1, shownVoteChoice = -2;
+        int shownVoteLocks = -1, shownVoteChoice = -2;
         TD_Modifier shownVoteModifier = (TD_Modifier)byte.MaxValue;
         float toastUntil, bannerUntil, cashKick, baseKick, starsShownAt;
         bool baseCritical, speedBesideBoss, resultShown;
@@ -152,7 +154,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             prompt.Set(false, true);
             info.fader.Set(false, true);
             waveTitle.text = "TOWER DEFENSE";
-            waveStatus.text = "Connecting...";
+            waveStatus.text = "";
             Bar(waveProgress, 0f);
             cashLabel.text = "$0";
             baseLabel.text = "";
@@ -260,7 +262,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                     : $"WAVE {state.wave}<size=65%><color=#B4BCC8> / {state.waveCount}</color></size>";
             }
             if (modeLabel != null) {
-                bool showMode = state.phase != TD_Phase.Waiting;
+                bool showMode = state.phase is not (TD_Phase.Waiting or TD_Phase.Vote); // the vote cards show the modes
                 string day = TD_Daily.Get(state.modifier).name;
                 modeLabel.text = !showMode ? "" : TD_Modes.Get(state.mode).name.ToUpperInvariant() + (day.Length > 0 ? $"  ·  {day.ToUpperInvariant()}" : "");
                 modeLabel.color = TD_Palette.Mode(state.mode);
@@ -268,21 +270,20 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (info != null) info.modifier = state.modifier;
             int total = Mathf.Max(1, TD_Rules.EnemyCount(state.wave));
             switch (state.phase) {
+                // Icon + number only: the timer and skull icons say what the number is.
                 case TD_Phase.Waiting:
-                    Status("Waiting for players", timerIcon, 0f);
+                    Status("", timerIcon, 0f);
                     break;
                 case TD_Phase.Vote:
-                    Status($"Mode vote  ·  {state.secondsLeft}s", timerIcon, 1f);
-                    break;
                 case TD_Phase.Build:
-                    Status($"Build phase  ·  {state.secondsLeft}s", timerIcon, 1f);
+                    Status($"{state.secondsLeft}s", timerIcon, 1f);
                     break;
                 case TD_Phase.Wave:
                     string fast = state.speed > 1f ? $"  ·  {state.speed:0.#}x" : "";
-                    Status($"{state.enemiesLeft} {(state.enemiesLeft == 1 ? "enemy" : "enemies")} left{fast}", enemiesIcon, state.enemiesLeft / (float)total);
+                    Status($"{state.enemiesLeft}{fast}", enemiesIcon, state.enemiesLeft / (float)total);
                     break;
                 default:
-                    Status(state.phase == TD_Phase.Victory ? "Victory!" : "Base destroyed", state.phase == TD_Phase.Victory ? trophyIcon : defeatIcon, 0f);
+                    Status("", state.phase == TD_Phase.Victory ? trophyIcon : defeatIcon, 0f);
                     break;
             }
 
@@ -319,16 +320,17 @@ namespace Universes.UniverseData.tower_defense.Client {
                     bool isNew = TD_Rules.IsNew((TD_EnemyKind)i, state.wave);
                     if (chip.trait != null) {
                         chip.trait.gameObject.SetActive(isNew);
-                        if (isNew) chip.trait.text = $"NEW  <color=#{ColorUtility.ToHtmlStringRGB(TD_Palette.Enemy((TD_EnemyKind)i))}>{TD_Rules.Enemy((TD_EnemyKind)i).trait}</color>";
+                        if (isNew) chip.trait.text = $"<color=#{ColorUtility.ToHtmlStringRGB(TD_Palette.Enemy((TD_EnemyKind)i))}>NEW</color>";
                     }
                 }
             }
             int players = Mathf.Max(1, (int)state.activePlayers);
             int bonus = TD_Rules.EarlyStartBonus(state.wave, state.secondsLeft);
             string reward = bonus > 0 ? $"  <color=#{ColorUtility.ToHtmlStringRGB(theme.currency)}>+${bonus}</color>" : "";
+            string count = players > 1 ? $"  <color=#B4BCC8>{state.readyPlayers}/{players}</color>" : "";
             readyLabel.text = ready
-                ? $"Ready{reward}  <color=#B4BCC8>{state.readyPlayers}/{players}</color>"
-                : $"<color=#B4BCC8>[{readyKey}]</color>  Start now{reward}  <color=#B4BCC8>{state.readyPlayers}/{players}</color>";
+                ? $"Ready{reward}{count}"
+                : $"<b>{readyKey}</b>  Start{reward}{count}";
             readyBack.color = ready ? theme.success : theme.surfaceHover;
         }
 
@@ -338,7 +340,9 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (!show) return;
             bool fast = state.speed > 1f;
             int players = Mathf.Max(1, (int)state.activePlayers);
-            speedLabel.text = $"<color=#B4BCC8>[{fastForwardKey}]</color>  {(fast ? $"Fast forward {TD_Rules.FastSpeed:0.#}x" : "Fast forward")}  <color=#B4BCC8>{state.fastPlayers}/{players}</color>";
+            string count = players > 1 ? $"  <color=#B4BCC8>{state.fastPlayers}/{players}</color>" : "";
+            // Always offers the fast speed: dim while off, lit (accent back) while on, so it reads as a toggle.
+            speedLabel.text = fast ? $"<b>{fastForwardKey}</b>  {TD_Rules.FastSpeed:0.#}x{count}" : $"<b>{fastForwardKey}</b>  <color=#B4BCC8>{TD_Rules.FastSpeed:0.#}x</color>{count}";
             speedBack.color = fast ? theme.accent : fastVote ? theme.success : theme.surfaceHover;
         }
 
@@ -351,7 +355,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                 shownBosses = count;
                 bossPanel.Set(count > 0);
                 if (count > 0) {
-                    string name = TD_Rules.Enemy(TD_EnemyKind.Boss).name.ToUpperInvariant();
+                    const string name = "BOSS";
                     bossLabel.text = count > 1 ? $"{name}  <color=#B4BCC8>×{count}</color>" : name;
                 }
                 PlaceSpeedPill(count > 0);
@@ -371,11 +375,10 @@ namespace Universes.UniverseData.tower_defense.Client {
             profile = record;
             hasProfile = true;
             string gold = ColorUtility.ToHtmlStringRGB(theme.currency);
-            string best = record.newBestWave || record.newBestEndless ? $"<color=#{gold}><b>New best!</b></color>  " : "";
-            string endless = record.bestEndlessWave > 0 ? $"  ·  Endless best: wave {record.bestEndlessWave}" : "";
-            resultRecord.text = record.bestWave > 0
-                ? $"{best}Personal best: wave {record.bestWave}{endless}  ·  {record.gamesWon} {(record.gamesWon == 1 ? "win" : "wins")}  ·  {record.totalKills:N0} kills"
-                : "";
+            bool newBest = record.newBestWave || record.newBestEndless;
+            resultRecord.text = record.bestWave <= 0 ? ""
+                : newBest ? $"<color=#{gold}><b>New best: wave {(record.newBestEndless ? record.bestEndlessWave : record.bestWave)}</b></color>"
+                : $"Best: wave {record.bestWave}";
         }
 
         int BestStars(TD_Difficulty mode) => hasProfile && profile.bestStars != null && (int)mode < profile.bestStars.Length ? profile.bestStars[(int)mode] : 0;
@@ -383,7 +386,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         void ShowResult(in TD_StateBroadcast state) {
             bool over = state.phase is TD_Phase.Victory or TD_Phase.Defeat;
             result.Set(over);
-            if (shopGroup != null) shopGroup.alpha = over ? 0f : 1f;
+            if (shopGroup != null) shopGroup.alpha = over ? 0f : state.phase == TD_Phase.Vote ? voteShopAlpha : 1f;
             if (!over) {
                 resultShown = false;
                 return;
@@ -405,13 +408,13 @@ namespace Universes.UniverseData.tower_defense.Client {
                 resultMode.text = mode.name.ToUpperInvariant();
                 resultMode.color = TD_Palette.Mode(state.mode);
             }
-            int best = BestStars(state.mode);
-            resultSubtitle.text = won
-                ? $"The base held all {state.waveCount} waves with {state.baseHealth} health left." + (best > stars ? $"  Your best here: {best} / {TD_Rules.MaxStars}." : "")
-                : mode.Endless
-                    ? $"The defence held {Mathf.Max(0, state.wave - 1)} endless waves."
-                    : $"The defence fell on wave {state.wave} of {state.waveCount}.";
-            resultCountdown.text = $"New game in {state.secondsLeft}";
+            resultSubtitle.text = won ? $"{state.waveCount} waves held"
+                : mode.Endless ? $"{Mathf.Max(0, state.wave - 1)} waves held"
+                : $"Fell on wave {state.wave}";
+            resultCountdown.text = $"Next game {state.secondsLeft}s";
+            // The subtitle already says how far it went: the record line shows only when it is news, or on a loss that fell short of it.
+            bool newBest = hasProfile && (profile.newBestWave || profile.newBestEndless);
+            resultRecord.gameObject.SetActive(newBest || (!won && hasProfile && profile.bestWave > state.wave));
         }
 
         // ---------------------------------------------------------------- mode vote
@@ -429,39 +432,24 @@ namespace Universes.UniverseData.tower_defense.Client {
                 modeCards[i].Set(mode, unlocked, BestStars(mode), hasProfile ? profile.bestEndlessWave : 0, votes, i == myVote, mode == state.mode);
             }
             // The texts change a few times a vote; rebuild them only then (this runs on every state update).
-            if (state.secondsLeft != shownVoteSeconds || state.modifier != shownVoteModifier) {
-                shownVoteSeconds = state.secondsLeft;
+            if (state.modifier != shownVoteModifier) {
                 shownVoteModifier = state.modifier;
                 var day = TD_Daily.Get(state.modifier);
-                string today = day.name.Length > 0 ? $"  <color=#{ColorUtility.ToHtmlStringRGB(theme.warning)}>TODAY: {day.name.ToUpperInvariant()}</color>" : "";
-                voteTitle.text = $"CHOOSE A MODE{today}  <color=#B4BCC8>{state.secondsLeft}s</color>";
-                if (voteToday != null) voteToday.text = day.blurb;
+                voteTitle.text = "PICK A MODE"; // the status bar counts down
+                if (voteToday != null)
+                    voteToday.text = day.name.Length > 0 ? $"<color=#{ColorUtility.ToHtmlStringRGB(theme.warning)}>{day.name.ToUpperInvariant()}</color>  {day.blurb}" : "";
             }
             if (lockMask != shownVoteLocks || myVote != shownVoteChoice) {
                 shownVoteLocks = lockMask;
                 shownVoteChoice = myVote;
-                voteHint.text = myVote >= 0
-                    ? $"You voted {TD_Modes.Get((TD_Difficulty)myVote).name}. Most votes wins; a tie goes to the easier mode."
-                    : lockMask != 0 ? $"Press 1-3 to vote.  {LockedHints(lockMask)}." : "Press 1-3 to vote. Most votes wins.";
+                // Locked cards show their own unlock hint, so the hint line only names the keys or the vote.
+                voteHint.text = myVote >= 0 ? $"Voted {TD_Modes.Get((TD_Difficulty)myVote).name}" : "Press 1-3";
             }
         }
 
-        /// <summary>"Hard: win Normal once  ·  Endless: ..." for the locked modes in <paramref name="lockMask"/>.</summary>
-        static string LockedHints(int lockMask) {
-            var text = new System.Text.StringBuilder();
-            for (int i = 0; i < TD_Modes.Count; i++) {
-                if ((lockMask & (1 << i)) == 0) continue;
-                var stats = TD_Modes.Get((TD_Difficulty)i);
-                if (text.Length > 0) text.Append("  ·  ");
-                text.Append(stats.name).Append(": ").Append(LowerFirst(stats.lockedHint));
-            }
-            return text.ToString();
-        }
 
         /// <summary>Whether the local player may vote for <paramref name="mode"/> (from their profile; Normal always).</summary>
         public bool ModeOpen(TD_Difficulty mode) => TD_Modes.Open(hasProfile ? profile.modeUnlocked : null, mode);
-
-        static string LowerFirst(string text) => string.IsNullOrEmpty(text) ? text : char.ToLowerInvariant(text[0]) + text.Substring(1);
 
         /// <summary>The local player's vote (-1 = none), outlined on its card.</summary>
         public void SetMyVote(int mode) => myVote = mode;
@@ -488,9 +476,9 @@ namespace Universes.UniverseData.tower_defense.Client {
                 // Never see-through while shown: "2 waves" or "Level 11" has to read over grass and towers.
                 pill.group.alpha = !any || !playing ? 0f : 1f;
                 pill.nameLabel.text = stats.name;
-                pill.stateLabel.text = !unlocked ? $"Level {TD_Retention.LevelOf(stats.unlockId)}"
-                    : left > 0 ? (left == 1 ? "Next wave" : $"{left} waves")
-                    : phase == TD_Phase.Wave ? "Ready!" : "Ready next wave";
+                pill.stateLabel.text = !unlocked ? $"Lv {TD_Retention.LevelOf(stats.unlockId)}"
+                    : left > 0 ? (left == 1 ? "1 wave" : $"{left} waves")
+                    : "Ready";
                 Color accent = TD_Palette.Ability(ability);
                 Color icon = unlocked ? accent : theme.textMuted;
                 if (!usable) icon.a *= abilityIdleIconAlpha;
@@ -537,15 +525,15 @@ namespace Universes.UniverseData.tower_defense.Client {
         public void ShowFocusPad(TD_TowerKind selected, int cash, int unlockLevel) {
             info.ShowBuild(selected, Portrait(selected), cash, unlockLevel);
             var t = TD_Rules.Tower(selected);
-            string action = unlockLevel > 0 ? $"<color=#B4BCC8>The {t.name} unlocks at level {unlockLevel}</color>"
-                : cash >= t.cost ? $"<b>Click</b> / <b>{interactKey}</b>  Build {t.name}"
-                : $"<color=#{ColorUtility.ToHtmlStringRGB(theme.danger)}>Need ${t.cost - cash} more for a {t.name}</color>";
-            Prompt($"{action}     <color=#B4BCC8><b>{dropKey}</b>  Put away     <b>1-{TD_Rules.Towers.Length}</b>  Change tower</color>");
+            string action = unlockLevel > 0 ? $"<color=#B4BCC8>Lv {unlockLevel}</color>"
+                : cash >= t.cost ? $"<b>Click</b>  Build"
+                : $"<color=#{ColorUtility.ToHtmlStringRGB(theme.danger)}>Need ${t.cost - cash}</color>";
+            Prompt($"{action}     <color=#B4BCC8><b>{dropKey}</b>  Cancel</color>");
         }
 
         /// <summary>A tower is in hand but the aim is off the grid.</summary>
         public void ShowPlaceHint(TD_TowerKind kind) =>
-            Prompt($"<color=#B4BCC8>Aim at the ground beside the road to place the {TD_Rules.Tower(kind).name}     <b>{dropKey}</b>  Put away</color>");
+            Prompt($"<color=#B4BCC8>Aim at the grass     <b>{dropKey}</b>  Cancel</color>");
 
         /// <param name="canSell">False for another player's tower: no sell offer, the card says who can sell it.</param>
         /// <param name="upgradeDiscount">The viewer's upgrade discount (Field Engineers): they pay the upgrade.</param>
@@ -553,11 +541,11 @@ namespace Universes.UniverseData.tower_defense.Client {
         public void ShowFocusTower(in TD_TowerSnap tower, int cash, string sellKey, string targetKey, bool canSell, float upgradeDiscount, bool eliteUnlocked = false) {
             int cost = TD_Rules.UpgradeCost(tower.kind, tower.level, upgradeDiscount);
             info.ShowTower(tower, Portrait(tower.kind), cash, sellKey, targetKey, canSell, cost, eliteUnlocked, upgradeDiscount, interactKey, eliteKey);
-            string sell = canSell ? $"<b>{sellKey}</b>  Sell +${TD_InfoPanel.RefundOf(tower)}" : "";
+            string sell = canSell ? $"<b>{sellKey}</b>  Sell" : "";
             if (TD_Elites.CanSpecialise(tower.level, tower.path)) {
                 string pick = eliteUnlocked
-                    ? $"<b>{interactKey}</b> / <b>{eliteKey}</b>  Choose an elite form"
-                    : $"<color=#B4BCC8>Elite forms unlock at level {TD_Retention.EliteLevel}</color>";
+                    ? $"<b>{interactKey}</b> / <b>{eliteKey}</b>  Elite"
+                    : $"<color=#B4BCC8>Elite: Lv {TD_Retention.EliteLevel}</color>";
                 Prompt(canSell ? $"{pick}     <color=#B4BCC8>{sell}</color>" : pick);
                 return;
             }
@@ -566,8 +554,8 @@ namespace Universes.UniverseData.tower_defense.Client {
                 return;
             }
             string upgrade = cash >= cost
-                ? $"<b>{interactKey}</b>  Upgrade {TD_Rules.Tower(tower.kind).name}"
-                : $"<color=#{ColorUtility.ToHtmlStringRGB(theme.danger)}>Need ${cost - cash} more for Lv {tower.level + 1}</color>";
+                ? $"<b>{interactKey}</b>  Upgrade"
+                : $"<color=#{ColorUtility.ToHtmlStringRGB(theme.danger)}>Need ${cost - cash}</color>";
             Prompt(canSell ? $"{upgrade}     <color=#B4BCC8>{sell}</color>" : upgrade);
         }
 

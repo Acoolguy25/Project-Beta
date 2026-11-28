@@ -199,31 +199,31 @@ namespace Universes.UniverseData.tower_defense {
         public static readonly TD_EnemyStats[] Enemies = {
             new("Scout", 70, 7.5f, 6, 2, false, 0f),
             new("APC", 190, 4.6f, 10, 4, false, 3f, trait: "Light armour",
-                counter: "Armour takes a little off every hit. Upgraded Gunners still work; Cannons do better."),
+                counter: "Beat with Cannons"),
             new("Tank", 650, 2.9f, 28, 10, false, 10f, trait: "Heavy armour",
-                counter: "Heavy armour shrugs off light shots. Use Cannons, Snipers (they pierce it) or Artillery."),
+                counter: "Beat with Cannons, Snipers"),
             new("Chopper", 260, 5.6f, 18, 6, true, 0f, trait: "Flies",
-                counter: "Flies over the road: Cannons and Artillery cannot hit it. Use Gunners, Snipers, Frost or Tesla."),
+                counter: "Needs air towers"),
             new("Heavy Tank", 5200, 2.1f, 250, 40, false, 18f, trait: "Boss",
-                counter: "Huge health and armour. Snipers pierce it, Frost slows it; save an Airstrike for it."),
+                counter: "Snipers, Frost, Airstrike"),
             new("Shield Tank", 300, 3.4f, 24, 4, false, 6f, shield: 1.1f, trait: "Shielded",
-                counter: $"Weak hits (under {ShieldBlockBelow:0}) and Frost bounce off its shield. Use Cannons, Snipers or Tesla."),
+                counter: "Beat with Cannons, Snipers, Tesla"),
             new("Medic", 260, 4.2f, 20, 5, false, 2f, heal: 0.1f, trait: "Heals others",
-                counter: "Repairs the enemies around it. Kill it first: splash and chains reach it in the pack."),
+                counter: "Kill it first"),
             new("Carrier", 520, 3.6f, 24, 8, false, 4f, splits: 4, trait: "Drops drones",
-                counter: "Bursts into 4 flying drones. Kill it early, and keep towers that hit air near the base."),
+                counter: "Kill it before it splits"),
             new("Drone", 40, 9f, 3, 1, true, 0f, trait: "Fast swarm",
-                counter: "A fast flying swarm. Gunners and Tesla chains shred it; ground-only towers cannot touch it."),
+                counter: "Beat with Gunners, Tesla"),
         };
 
         public static readonly TD_TowerStats[] Towers = {
-            new("Gunner", 120, 15f, 11f, 5f, 0f, 0f, true, "Fast shots, hits air"),
-            new("Cannon", 220, 17f, 70f, 0.8f, 4f, 0f, false, "Splash damage, ground only"),
-            new("Frost", 160, 13f, 5f, 2f, 0f, 0.45f, true, "Slows everything it hits"),
-            new("Sniper", 320, 34f, 190f, 0.45f, 0f, 0f, true, "Huge range, pierces armour"),
-            new("Tesla", 280, 15f, 34f, 1.1f, 0f, 0f, true, "Lightning chains, breaks shields", chain: 2, unlockId: TD_Retention.TeslaUnlock),
+            new("Gunner", 120, 15f, 11f, 5f, 0f, 0f, true, "Fast shots"),
+            new("Cannon", 220, 17f, 70f, 0.8f, 4f, 0f, false, "Heavy shells"),
+            new("Frost", 160, 13f, 5f, 2f, 0f, 0.45f, true, "Ice beam"),
+            new("Sniper", 320, 34f, 190f, 0.45f, 0f, 0f, true, "Long range"),
+            new("Tesla", 280, 15f, 34f, 1.1f, 0f, 0f, true, "Chain lightning", chain: 2, unlockId: TD_Retention.TeslaUnlock),
             // The Mortar kind (and its unlock id) shipped first; the tower shows as Artillery to fit its models.
-            new("Artillery", 360, 44f, 150f, 0.3f, 7f, 0f, false, "Long-range shells, big blasts", minRange: 12f, unlockId: TD_Retention.MortarUnlock),
+            new("Artillery", 360, 44f, 150f, 0.3f, 7f, 0f, false, "Long-range shells", minRange: 12f, unlockId: TD_Retention.MortarUnlock),
         };
 
         static PathTrack lane;
