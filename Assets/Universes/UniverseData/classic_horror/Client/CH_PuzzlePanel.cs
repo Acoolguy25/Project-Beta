@@ -235,9 +235,10 @@ namespace Universes.UniverseData.classic_horror.Client {
         void Layout(CH_PuzzleBroadcast message) {
             title.text = CH_Story.StationTitle(message.kind, StationSingerOf(message));
             for (int i = 0; i < controlRows.Length; i++) if (controlRows[i] != null) controlRows[i].SetActive(i == (int)message.kind);
-            // The card's column hugs what this game shows: no controls row for the hymn (its tiles carry their keys), no readout either.
+            // The card's column hugs what this game shows: no controls row for the hymn (its tiles carry their keys), and the
+            // readout only for the locks (the engine's needle in the green says "now" by itself).
             if (controlRows.Length > 0 && controlRows[0] != null) controlRows[0].transform.parent.gameObject.SetActive(CH_Story.StationControls(message.kind).Length > 0);
-            readout.gameObject.SetActive(message.kind != CH_PuzzleKind.Hymn);
+            readout.gameObject.SetActive(message.kind == CH_PuzzleKind.BellLock);
             gaugeRoot.SetActive(message.kind == CH_PuzzleKind.Engine);
             dialRoot.SetActive(message.kind == CH_PuzzleKind.BellLock);
             tilesRoot.SetActive(message.kind == CH_PuzzleKind.Hymn);

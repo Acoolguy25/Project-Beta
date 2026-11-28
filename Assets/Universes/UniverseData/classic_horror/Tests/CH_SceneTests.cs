@@ -13,8 +13,8 @@ namespace Universes.UniverseData.classic_horror.Tests {
     /// </summary>
     public sealed class CH_SceneTests {
         const string ScenePath = "Assets/Universes/UniverseData/classic_horror/Scenes/classic_horror_start.unity";
-        /// <summary>CH_StorySetAuthoring.FerryDraught: how deep the outboard's skeg, the ferry's lowest point, sits.</summary>
-        const float FerryDraught = 1.5f;
+        /// <summary>CH_StorySetAuthoring.FerryFreeboard: how far the floorboards sit above the lake.</summary>
+        const float FerryFreeboard = 0.1f;
 
         Scene scene;
         bool opened;
@@ -37,13 +37,33 @@ namespace Universes.UniverseData.classic_horror.Tests {
 
         [Test] public void TheFerrySitsInTheLakeMooredAndOnEveryDepartureMark() {
             Transform ferry = Named("Ferry").Single(t => t.name == "Ferry");
-            float lowest = ferry.GetComponentsInChildren<MeshRenderer>().Min(r => r.bounds.min.y);
             float surface = Named("WaterPlane").Single().GetComponent<Renderer>().bounds.max.y;
-            Assert.AreEqual(surface - FerryDraught, lowest, 0.05f, "Moored, the hull settles to its draught in the lake's surface.");
+            Bounds hull = ferry.GetComponentsInChildren<MeshRenderer>().Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; });
+            Assert.Less(hull.min.y, surface - 0.5f, "The hull sits down in the lake, not on it.");
+            Assert.AreEqual(surface + FerryFreeboard, Floorboards(ferry, hull), 0.05f, "The floorboards stay just above the water: the lake never shows inside the boat.");
             Transform[] marks = Named("Departure: ").Where(t => t.name.EndsWith(" ferry")).ToArray();
             Assert.GreaterOrEqual(marks.Length, 2, "The sail-away has its ferry marks.");
             foreach (Transform mark in marks)
                 Assert.AreEqual(ferry.position.y, mark.position.y, 0.01f, $"{mark.name} would lift or sink the boat.");
+        }
+
+        /// <summary>The lowest surface a ray from above meets inside the hull's middle: the floorboards (seats are higher).</summary>
+        static float Floorboards(Transform ferry, Bounds hull) {
+            MeshFilter detail = ferry.GetComponentsInChildren<MeshFilter>().OrderByDescending(f => f.sharedMesh.vertexCount).First();
+            var probe = detail.gameObject.AddComponent<MeshCollider>();
+            try {
+                probe.sharedMesh = detail.sharedMesh;
+                Physics.SyncTransforms();
+                Vector3 along = hull.size.x > hull.size.z ? Vector3.right : Vector3.forward;
+                float length = Mathf.Max(hull.size.x, hull.size.z), floor = float.MaxValue;
+                for (float t = -0.3f; t <= 0.301f; t += 0.1f) {
+                    var ray = new Ray(hull.center + along * (length * t) + Vector3.up * (hull.extents.y + 1f), Vector3.down);
+                    if (probe.Raycast(ray, out RaycastHit hit, hull.size.y + 2f)) floor = Mathf.Min(floor, hit.point.y);
+                }
+                return floor;
+            } finally {
+                Object.DestroyImmediate(probe);
+            }
         }
 
         [Test] public void EveryBoatSlotAndStationCanBeReachedFromNavMesh() {

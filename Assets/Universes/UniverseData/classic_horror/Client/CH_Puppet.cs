@@ -28,7 +28,9 @@ namespace Universes.UniverseData.classic_horror.Client {
         [Tooltip("Where the elbow points when a hand reaches for something (in the puppet's own frame): down and out.")]
         [SerializeField] Vector3 elbowPole = new(0.6f, -1f, -0.4f);
         [Tooltip("At the helm she bends from the waist to the low tiller, legs straight: how far forward and toward her right hand (degrees).")]
-        [SerializeField, Range(0f, 70f)] float helmLean = 50f, helmSideLean = 25f;
+        [SerializeField, Range(0f, 70f)] float helmLean = 60f, helmSideLean = 5f;
+        [Tooltip("How much of that bend her neck takes back, so she still looks ahead over the bow (0 to 1).")]
+        [SerializeField, Range(0f, 1f)] float helmHeadUp = 0.8f;
         [Tooltip("How far (degrees) the right hand's fingers curl round the tiller at the helm.")]
         [SerializeField, Range(0f, 120f)] float gripCurl = 80f;
 
@@ -99,24 +101,30 @@ namespace Universes.UniverseData.classic_horror.Client {
             if (atHelm) Grip(handTarget.position);
         }
 
-        /// <summary>Curls each finger from its knuckle toward <paramref name="grip"/>, so the hand closes round the tiller.</summary>
+        /// <summary>
+        /// Closes the hand round <paramref name="grip"/>: the tiller runs fore and aft beside her, so every finger curls about
+        /// her forward axis, from its knuckle, round the side of the tiller the grip is on (under it, toward her, if level).
+        /// </summary>
         void Grip(Vector3 grip) {
-            foreach (Transform finger in fingers) {
-                // A finger is a capsule along its own up, as long as twice its y scale.
-                Vector3 along = finger.up;
-                Vector3 knuckle = finger.position - along * (finger.lossyScale.y - finger.lossyScale.x * 0.5f);
-                Vector3 axis = Vector3.Cross(along, grip - knuckle);
-                if (axis.sqrMagnitude > 1e-8f) finger.RotateAround(knuckle, axis.normalized, gripCurl);
-            }
+            if (fingers.Length == 0) return;
+            Vector3 knuckles = Vector3.zero;
+            foreach (Transform finger in fingers) knuckles += Knuckle(finger);
+            knuckles /= fingers.Length;
+            float angle = Vector3.Dot(grip - knuckles, transform.right) > 0f ? gripCurl : -gripCurl;
+            foreach (Transform finger in fingers) finger.RotateAround(Knuckle(finger), transform.forward, angle);
         }
+
+        /// <summary>A finger is a capsule along its own up, as long as twice its y scale: its knuckle is the top end.</summary>
+        static Vector3 Knuckle(Transform finger) => finger.position - finger.up * (finger.lossyScale.y - finger.lossyScale.x * 0.5f);
 
         /// <summary>
         /// Bends her forward from the waist and toward her right hand by <see cref="helmLean"/> and <see cref="helmSideLean"/>,
-        /// legs straight under the coat: low enough for the right hand to reach a tiller at knee height.
+        /// legs straight under the coat, her neck taking back <see cref="helmHeadUp"/> of it so she looks ahead: low enough for the right hand to reach a tiller at knee height.
         /// </summary>
         void Bend() {
-            Transform spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            Transform spine = animator.GetBoneTransform(HumanBodyBones.Spine), neck = animator.GetBoneTransform(HumanBodyBones.Neck);
             if (spine != null) spine.rotation = Quaternion.AngleAxis(helmLean, transform.right) * Quaternion.AngleAxis(-helmSideLean, transform.forward) * spine.rotation;
+            if (neck != null) neck.rotation = Quaternion.AngleAxis(-helmLean * helmHeadUp, transform.right) * neck.rotation;
         }
 
         /// <summary>The right hand's finger pieces are named with this (built by CH_Authoring.BuildMaraActor).</summary>

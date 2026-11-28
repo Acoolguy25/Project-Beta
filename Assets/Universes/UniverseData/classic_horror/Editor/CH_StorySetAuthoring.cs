@@ -183,11 +183,19 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Vector2 boatSize = AlignLongAxis(boat, outward, out Bounds boatBounds);
             float boatLength = boatSize.x, boatWidth = boatSize.y;
             Vector3 boatCentre = shore + outward * Mathf.Max(jettySize.x * 0.55f, boatLength * 0.6f) + side * (jettySize.y * 0.5f + boatWidth * 0.5f + 0.15f);
-            // Down to its draught: the pack's bounds reach from the outboard's skeg to its cowl, so the hull itself only
-            // settles into the lake when the skeg sits this far under the surface.
-            PlaceBounds(boat, boatBounds, boatCentre, water - FerryDraught + boatBounds.size.y);
+            // Settled by its floorboards, not its bounds (which run from the outboard's skeg to its cowl): low enough that
+            // the hull sits in the lake, high enough that the lake stays outside it.
+            PlaceBounds(boat, boatBounds, boatCentre, water + boatBounds.size.y * 0.65f);
             Physics.SyncTransforms();
             Bounds hull = WorldBounds(boat);
+            float floor = float.MaxValue;
+            for (float t = -FloorSampleSpan; t <= FloorSampleSpan + 1e-3f; t += FloorSampleSpan / 3f)
+                floor = Mathf.Min(floor, HullFloor(boat, boatCentre + outward * (boatLength * t), hull, float.MaxValue));
+            if (floor < float.MaxValue) {
+                boat.transform.position += Vector3.up * (water + FerryFreeboard - floor);
+                Physics.SyncTransforms();
+                hull = WorldBounds(boat);
+            } else Debug.LogWarning("Classic Horror: no floorboards found in the ferry; left at its rough draught.");
             if (TerrainHeight(boatCentre) > hull.min.y + 0.2f) Debug.LogWarning($"Classic Horror: the lake bed comes up through the ferry's hull at {boatCentre}; check the harbour.");
 
             // The places on the boat, nearest the jetty: the stern (engine) out on the lake, the bow towards the shore.
@@ -231,8 +239,10 @@ namespace Universes.UniverseData.classic_horror.Editor {
         const float MaxShoreDistance = 30f;
         /// <summary>Height of the jetty's planks above the map's drowning line (<see cref="CH_Map.waterLevel"/>).</summary>
         const float JettyFreeboard = 0.15f;
-        /// <summary>How far (m) the ferry's lowest point (the outboard's skeg) sits under the lake surface. CH_SceneTests checks it.</summary>
-        internal const float FerryDraught = 1.5f;
+        /// <summary>How far (m) the ferry's floorboards sit above the lake surface. CH_SceneTests checks it.</summary>
+        internal const float FerryFreeboard = 0.1f;
+        /// <summary>The floorboards are found by looking down into the hull this far either side of its middle (fraction of its length).</summary>
+        const float FloorSampleSpan = 0.3f;
 
         /// <summary>The closest dry, open point to <paramref name="from"/> with deep water starting just beyond it.</summary>
         static bool FindShore(Vector3 from, out Vector3 shore, out Vector3 outward) {
@@ -780,7 +790,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>Mara's stance at the helm: how far to the left of the tiller's grip she stands, and how far behind it (metres).</summary>
-        const float HelmBeside = 0.6f, HelmBehind = 0.1f;
+        const float HelmBeside = 0.3f, HelmBehind = 0.22f;
 
         /// <summary>
         /// The ferry turns her bow to the open lake and sails, Mara at the tiller; from the bow we look back past her at
@@ -1051,12 +1061,14 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// the two arms of the V drift outward from the hull (metres per second).
         /// </summary>
         const float WakePerMetre = 18f, WakeSeconds = 9f, WakeStartSize = 1.5f, WakeSpreadSize = 2.4f, WakeAlpha = 0.035f, WakeArmSpeed = 2.4f;
+        /// <summary>Puffs a second the propeller churns up at the stern whatever the speed, so the slow turn out from the jetty foams too.</summary>
+        const float WakeChurnPerSecond = 14f;
         /// <summary>Enough foam for the longest run at <see cref="WakePerMetre"/> over <see cref="WakeSeconds"/>.</summary>
         const int WakeMaxParticles = 1500;
 
         /// <summary>
         /// Foam that the ferry leaves behind when a scene sails it: emitted at the stern by distance travelled (so a moored
-        /// boat leaves none), in world space so the trail stays on the water, widening and fading as it falls behind. A
+        /// boat leaves none; the propeller's churn adds a steady trickle while a scene runs the engine), in world space so the trail stays on the water, widening and fading as it falls behind. A
         /// centre trail and two arms drifting out to either side make a V that lasts several boat lengths.
         /// </summary>
         static ParticleSystem BuildFerryWake(Harbour harbour) {
@@ -1065,6 +1077,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Vector3 stern = harbour.stern.position;
             wake.transform.position = new Vector3(stern.x, lakeSurface + 0.04f, stern.z) + harbour.outward * 0.4f;
             ParticleSystem centre = ConfigureWake(wake, 0f, 0.35f);
+            var churn = centre.emission;
+            churn.rateOverTime = WakeChurnPerSecond;
             foreach (float side in new[] { -1f, 1f }) {
                 var arm = new GameObject(side < 0f ? "Wake port arm" : "Wake starboard arm");
                 arm.transform.SetParent(wake.transform, false);
