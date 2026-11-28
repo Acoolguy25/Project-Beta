@@ -8,6 +8,7 @@
         "RyanAssets.Characters.Shared",
         "RyanAssets.Shared.Component",
         "RyanAssets.Shared.Declarations",
+        "RyanAssets.Shared.Global",
         "FishNet.Runtime",
         "GameKit.Dependencies",
         "Unity.TextMeshPro",

@@ -463,7 +463,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 Ball("Button", chest, hips.position + up * (above * height) + forward * (depth * height), Vector3.one * SkipperCut.ButtonSize, rubber);
             }
             float skirt = (hips.position.y - knee.position.y) / height + SkipperCut.SkirtBelowKnee;
-            Lathe("Coat skirt", hips, hips.position + up * (0.03f * height), new[] {
+            Lathe(CH_Puppet.SkirtName, hips, hips.position + up * (0.03f * height), new[] {
                 Ring(0f, SkipperCut.CoatHip * 1.02f), Flare(-skirt * 0.4f, (SkipperCut.CoatHip + SkipperCut.SkirtHem) * 0.5f * 1.04f, 0.5f), Round(-skirt, SkipperCut.SkirtHem),
             });
 

@@ -9,8 +9,10 @@ namespace Universes.UniverseData.classic_horror {
     /// Built by <b>Ryan > Classic Horror > Build Story Set</b>.
     /// </summary>
     public sealed class CH_CutsceneSet : MonoBehaviour {
-        /// <summary>How a puppet moves over a shot. Stand faces its mark's forward; Sink is pulled toward its target and under.</summary>
-        /// <summary>How a puppet is posed in a shot. <see cref="Helm"/>: standing, her right hand on the target (the tiller).</summary>
+        /// <summary>
+        /// How a puppet moves over a shot. Stand faces its mark's forward; Sink is pulled toward its target and under;
+        /// <see cref="Helm"/> stands with the right hand on the target (the tiller).
+        /// </summary>
         public enum ActorPose : byte { Hidden = 0, Stand = 1, Walk = 2, Rise = 3, Lunge = 4, Sink = 5, Helm = 6 }
 
         [Serializable]

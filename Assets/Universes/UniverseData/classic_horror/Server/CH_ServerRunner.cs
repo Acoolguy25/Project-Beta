@@ -1292,30 +1292,13 @@ namespace Universes.UniverseData.classic_horror.Server {
         void Objective(out string objective, out string detail, out int progress, out int total) {
             progress = total = 0;
             detail = "";
+            objective = night.ObjectiveText(BellTaken());
             switch (night.Phase) {
                 case CH_Phase.Stranded:
-                    bool fitted = night.PartsFixed == CH_Story.BoatParts.Length;
-                    objective = fitted ? "Start the engine" : "Fix the boat";
                     progress = night.PartsFixed + (night.EngineStarted ? 1 : 0); total = CH_Story.BoatParts.Length + 1;
                     break;
                 case CH_Phase.Choir:
-                    objective = night.RelicsLaid > night.SingersFreed ? "Sing at the grave" : "Free the choir";
                     progress = night.SingersFreed; total = CH_Story.SingersPerNight;
-                    break;
-                case CH_Phase.Sermon:
-                    objective = BellTaken() ? "Bell to the boat" : night.BellUnchained ? "Take the bell" : "Pick the locks";
-                    break;
-                case CH_Phase.Boarding:
-                    objective = "Board the boat";
-                    break;
-                case CH_Phase.Complete:
-                    objective = "Escaped";
-                    break;
-                case CH_Phase.Failed:
-                    objective = "Lost";
-                    break;
-                default:
-                    objective = CH_Story.Title;
                     break;
             }
         }

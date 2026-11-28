@@ -56,15 +56,15 @@ namespace Universes.UniverseData.classic_horror {
             _ => "Pick locks"
         };
 
-        /// <summary>The panel's controls line: key caps only (the gauge, tiles and dial say the rest).</summary>
-        public static string StationHint(CH_PuzzleKind kind) => kind switch {
-            CH_PuzzleKind.Engine => $"{Key("E")} pull on green",
-            CH_PuzzleKind.Hymn => $"{Key(HymnKeys[0])}{Key(HymnKeys[1])}{Key(HymnKeys[2])}{Key(HymnKeys[3])} sing it back",
-            _ => $"{Key("A")}{Key("D")} turn    {Key("E")} set when hot"
+        /// <summary>
+        /// The panel's controls: each a key and the word beside its cap (empty for a key that shares the next one's word).
+        /// The hymn has none: its four tiles carry their own keys.
+        /// </summary>
+        public static (string key, string label)[] StationControls(CH_PuzzleKind kind) => kind switch {
+            CH_PuzzleKind.Engine => new[] { ("E", "Pull") },
+            CH_PuzzleKind.Hymn => System.Array.Empty<(string, string)>(),
+            _ => new[] { ("A", ""), ("D", "Turn"), ("E", "Set") }
         };
-
-        /// <summary>A key cap in rich text (a bracketed, bold letter), so hints read as keys, not sentences.</summary>
-        public static string Key(string key) => $"<b><mark=#FFFFFF33 padding=6,6,2,2> {key} </mark></b> ";
 
         /// <summary>Carried by a mistake's message: whether Crane was in earshot of it.</summary>
         public const string MistakeHeard = "heard", MistakeUnheard = "quiet";
@@ -74,6 +74,11 @@ namespace Universes.UniverseData.classic_horror {
         public const string LineLockTip = "lock_tip", LineLockOpen = "lock_open";
         public const string LineCraneHears = "crane_hears";
         public static readonly string[] HushLines = { "hush_1", "hush_2" };
+
+        /// <summary>Items as the take/swap prompt names them, short and in sentence case ("Take fuel", "Take Lily's music box").</summary>
+        public static readonly string[] ItemsInPrompt = { "fuel", "toolbox", "lantern", "hymnal", "photo", "candle", "Lily's music box", "Crane's bell" };
+
+        public static string ItemInPrompt(CH_ItemKind kind) => ItemsInPrompt[(int)kind];
 
         public static string ItemName(CH_ItemKind kind) => ItemNames[(int)kind];
 

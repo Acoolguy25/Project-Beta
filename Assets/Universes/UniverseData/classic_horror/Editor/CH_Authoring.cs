@@ -216,6 +216,10 @@ namespace Universes.UniverseData.classic_horror.Editor {
             EditorUtility.SetDirty(map);
         }
 
+        /// <summary>A grave lantern: the glass's height on its post, its warm colour, and its reach against a search lamp's.</summary>
+        const float LanternGlassHeight = 2.4f, GraveLampReach = 0.7f;
+        static readonly Color GraveLampColour = new(1f, 0.72f, 0.42f);
+
         /// <summary>
         /// A lantern post standing at <paramref name="ground"/> with its arm along <paramref name="arm"/>, and a dim warm
         /// light in its glass. Used by the story set to light the singers' graves for the Act II shot and for searchers.
@@ -226,15 +230,15 @@ namespace Universes.UniverseData.classic_horror.Editor {
             var post = ((GameObject)PrefabUtility.InstantiatePrefab(prefab, parent)).transform;
             post.name = name;
             post.SetPositionAndRotation(ground, Quaternion.LookRotation(arm));
-            Vector3 glass = ground + Vector3.up * 2.4f;
+            Vector3 glass = ground + Vector3.up * LanternGlassHeight; // until the glass mesh is found
             foreach (var renderer in post.GetComponentsInChildren<Renderer>())
                 if (renderer.name.EndsWith("_lantern")) glass = renderer.bounds.center;
             var lamp = new GameObject("Light").AddComponent<Light>();
             lamp.transform.SetParent(post, false);
             lamp.transform.position = glass;
             lamp.type = LightType.Point;
-            lamp.color = new Color(1f, 0.72f, 0.42f);
-            lamp.range = LanternRange * 0.7f;
+            lamp.color = GraveLampColour;
+            lamp.range = LanternRange * GraveLampReach;
             lamp.intensity = AuthoredLampIntensity() * brightness;
             lamp.shadows = LightShadows.None;
             lamp.renderMode = LightRenderMode.ForcePixel;
@@ -727,6 +731,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>Hiding: the room through the crack of a wardrobe door, and a line that says how to get out.</summary>
+        const float HidingKeyCapHeight = 30f, HidingLabelWidth = 90f;
+
         static void BuildHiding(RectTransform canvas, CH_ClientController client) {
             RectTransform view = UIKit.Fill(canvas, "Hiding");
             client.hidingOverlay = view.gameObject.AddComponent<CanvasGroup>();
@@ -745,11 +751,15 @@ namespace Universes.UniverseData.classic_horror.Editor {
             // The crack's own shadow falls off towards its edges.
             Panel("Crack shadow left", view, new Vector2(CrackLeft, SlatBottom), new Vector2(CrackLeft + 0.014f, SlatTop), new Color(0f, 0f, 0f, 0.55f));
             Panel("Crack shadow right", view, new Vector2(CrackRight - 0.014f, SlatBottom), new Vector2(CrackRight, SlatTop), new Color(0f, 0f, 0f, 0.55f));
-            client.hidingLabel = UIKit.Text(view, "Hint", CH_Story.Key("E") + "Leave", UIText.Strong, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
-            var hint = client.hidingLabel.rectTransform;
-            // Above the shared hotbar, which keeps the bottom of the screen.
+            // "E Leave" as the shared key cap and a word, above the shared hotbar (which keeps the bottom of the screen).
+            RectTransform hint = UIKit.Node(view, "Hint");
             hint.anchorMin = new Vector2(0f, 0.2f); hint.anchorMax = new Vector2(1f, 0.26f); hint.offsetMin = hint.offsetMax = Vector2.zero;
-            client.hidingLabel.overflowMode = TextOverflowModes.Overflow; // the theme's font has no ellipsis glyph
+            UIKit.Row(hint.gameObject, 8f, null, TextAnchor.MiddleCenter);
+            client.hidingKey = KeyCap(hint, "E", HidingKeyCapHeight).gameObject;
+            client.hidingLabel = UIKit.Text(hint, "Label", "Leave", UIText.Strong, UIColorRole.TextSecondary, TextAlignmentOptions.Left);
+            client.hidingLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            client.hidingLabel.overflowMode = TextOverflowModes.Overflow;
+            UIKit.Size(client.hidingLabel, HidingLabelWidth, HidingKeyCapHeight);
         }
 
         /// <summary>The boarding countdown: big, centred above the prompt, impossible to miss.</summary>
@@ -1120,7 +1130,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>The night's ending: which one, the epilogue, the night in numbers and when the next night starts.</summary>
-        const float EndingSummarySize = 18f;
+        const float EndingSummarySize = 16f, EndingChipHeight = 34f;
 
         static void BuildEnding(RectTransform canvas, CH_ClientController client) {
             RectTransform card = HudKit.Card(canvas, "CaseEnding", new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(860f, 420f));
@@ -1134,15 +1144,16 @@ namespace Universes.UniverseData.classic_horror.Editor {
             client.endingLabel.fontSize = 20f;
             client.endingLabel.lineSpacing = 8f;
             client.endingLabel.textWrappingMode = TextWrappingModes.Normal;
-            // The night in numbers: readable body text, not muted small print.
-            client.endingSummary = UIKit.Text(card, "Summary", string.Empty, UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
-            client.endingSummary.fontSize = EndingSummarySize;
-            client.endingSummary.textWrappingMode = TextWrappingModes.Normal;
-            client.endingSummary.lineSpacing = 6f;
+            // The night in numbers as icon chips (singers freed, lives lost, time, next night), then the record in one quiet line.
             RectTransform chips = UIKit.Node(card, "Chips");
-            UIKit.Row(chips.gameObject, 10f, new RectOffset(0, 0, 10, 0), TextAnchor.MiddleCenter);
-            client.endingNextCase = HudKit.Chip(chips, "NextNight", "hourglass_bottom", "20s", Amber, 32f, UIText.Small);
-            client.endingSolved = HudKit.Chip(chips, "Escapes", "star_medal", "0", Amber, 32f, UIText.Small);
+            UIKit.Row(chips.gameObject, 10f, new RectOffset(0, 0, 6, 0), TextAnchor.MiddleCenter);
+            client.endingFreed = HudKit.Chip(chips, "Freed", "groups", "3/3", Amber, EndingChipHeight, UIText.Small);
+            client.endingLivesLost = HudKit.Chip(chips, "LivesLost", "skull", "0", Amber, EndingChipHeight, UIText.Small);
+            client.endingTime = HudKit.Chip(chips, "Time", "timer", "00:00", Amber, EndingChipHeight, UIText.Small);
+            client.endingNextCase = HudKit.Chip(chips, "NextNight", "replay", "20s", Amber, EndingChipHeight, UIText.Small);
+            client.endingSummary = UIKit.Text(card, "Record", string.Empty, UIText.Small, UIColorRole.TextMuted, TextAlignmentOptions.Center);
+            client.endingSummary.fontSize = EndingSummarySize;
+            client.endingSummary.textWrappingMode = TextWrappingModes.NoWrap;
             client.endingPopup = card.GetComponent<RyanAssets.UI.GameHud.HudPopup>();
         }
     }

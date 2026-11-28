@@ -206,7 +206,9 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Vector3 sternSpot = Along(0.4f);
             Transform stern = Mark(group, "Engine", new Vector3(sternSpot.x, slots[0].position.y, sternSpot.z) + Vector3.up * 0.2f, outward);
             // The outboard's tiller grip, on the boat so it sails with her: Mara's hand at the helm.
-            Transform tillerGrip = Mark(group, "Tiller grip", boat.transform.TransformPoint(CH_Authoring.TillerGrip), outward);
+            MeshFilter hullMesh = System.Array.Find(boat.GetComponentsInChildren<MeshFilter>(), filter => filter.sharedMesh != null && filter.name.EndsWith("LOD0"));
+            if (hullMesh == null) throw new System.InvalidOperationException("The ferry has no LOD0 hull mesh to find the tiller on.");
+            Transform tillerGrip = Mark(group, "Tiller grip", hullMesh.transform.TransformPoint(CH_Authoring.TillerGrip(hullMesh.sharedMesh)), outward);
             tillerGrip.SetParent(boat.transform, true);
             // The survivors of the wreck start at the foot of the jetty, facing the village.
             Vector3 arrivalSpot = shore - outward * 2.5f;
@@ -350,7 +352,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         const float ReadingDistance = 2.4f, ReadingHalfWidth = 0.45f;
 
         /// <summary>How far beside a singer's stone its lantern post stands, and how bright it is against a search lamp.</summary>
-        const float GraveLanternSide = 1.1f, GraveLanternBrightness = 1f;
+        const float GraveLanternSide = 1.1f, GraveLanternForward = 0.3f, GraveLanternBrightness = 1f;
 
         /// <summary>Five gravestones spread across the chapel graveyard, one per singer, each engraved with their name.</summary>
         static Transform[] BuildGraves(Transform set) {
@@ -376,7 +378,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 Engrave(group, $"{name.ToUpperInvariant()}\n{SingerDates[singer]}", stone, front);
                 graves[singer] = Mark(group, $"{name}'s grave", foot, -front);
                 Vector3 side = Vector3.Cross(Vector3.up, front).normalized;
-                Vector3 post = stone.position + side * GraveLanternSide + front * 0.3f;
+                Vector3 post = stone.position + side * GraveLanternSide + front * GraveLanternForward;
                 post.y = GroundHeight(post);
                 CH_Authoring.PlaceLanternPost(group, $"{name}'s lantern", post, -side, GraveLanternBrightness);
             }
@@ -581,11 +583,13 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 if ((grave.position - centre).sqrMagnitude < (subject.position - centre).sqrMagnitude) subject = grave;
             Vector3 facing = Vector3.ProjectOnPlane(subject.forward, Vector3.up).normalized;
             eye = subject.position - facing * GravesShotBack + Vector3.up * GravesShotRise;
-            look = subject.position + facing * 0.75f + Vector3.up * 0.7f;
+            look = subject.position + facing * GravesShotStone + Vector3.up * GravesShotLookUp;
         }
 
         /// <summary>Where the graves shot ends (back from and up over the grave's foot) and how far further back it starts.</summary>
         const float GravesShotBack = 4.5f, GravesShotRise = 1.5f, GravesShotPull = 3f;
+        /// <summary>The graves shot looks at the stone (this far past the grave's foot mark) at this height.</summary>
+        const float GravesShotStone = 0.75f, GravesShotLookUp = 0.7f;
 
         /// <summary>
         /// Stands <paramref name="count"/> cabinets in the open ground between <see cref="CoverMinimumDistance"/> and
@@ -766,7 +770,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>Mara's stance at the helm: how far to the left of the tiller's grip she stands, and how far behind it (metres).</summary>
-        const float HelmBeside = 0.5f, HelmBehind = 0.15f;
+        const float HelmBeside = 0.6f, HelmBehind = 0.1f;
 
         /// <summary>
         /// The ferry turns her bow to the open lake and sails, Mara at the tiller; from the bow we look back past her at
@@ -1035,7 +1039,9 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// The ferry's wake: foam puffs per metre sailed, how long each lasts, how wide it starts and spreads, and how fast
         /// the two arms of the V drift outward from the hull (metres per second).
         /// </summary>
-        const float WakePerMetre = 10f, WakeSeconds = 9f, WakeStartSize = 0.9f, WakeSpreadSize = 1.7f, WakeAlpha = 0.07f, WakeArmSpeed = 2.4f;
+        const float WakePerMetre = 18f, WakeSeconds = 9f, WakeStartSize = 1.5f, WakeSpreadSize = 2.4f, WakeAlpha = 0.035f, WakeArmSpeed = 2.4f;
+        /// <summary>Enough foam for the longest run at <see cref="WakePerMetre"/> over <see cref="WakeSeconds"/>.</summary>
+        const int WakeMaxParticles = 1500;
 
         /// <summary>
         /// Foam that the ferry leaves behind when a scene sails it: emitted at the stern by distance travelled (so a moored
@@ -1069,7 +1075,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             main.startSize = new ParticleSystem.MinMaxCurve(WakeStartSize * 0.7f, WakeStartSize * 1.3f);
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             main.startColor = new Color(0.55f, 0.66f, 0.72f, WakeAlpha * alphaScale * 2f);
-            main.maxParticles = 600;
+            main.maxParticles = WakeMaxParticles;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var emission = particles.emission;
             emission.rateOverTime = 0f;

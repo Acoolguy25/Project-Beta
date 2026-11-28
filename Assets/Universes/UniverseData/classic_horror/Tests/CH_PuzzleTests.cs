@@ -169,18 +169,38 @@ namespace Universes.UniverseData.classic_horror.Tests {
             Assert.AreEqual(1, night.SingersFreed);
         }
 
-        [Test] public void MistakesStayWithTheStationWhenItIsClosedAndReopened() {
-            var night = Night(CH_Phase.Choir);
-            var station = Station(night, CH_PuzzleKind.BellLock);
-            var first = new CH_PuzzleRun(station, Seed, Tuning, 0f);
-            float wrong = Mathf.Repeat(CH_PuzzleRun.LockAngles(Seed, Tuning.lockRings, Tuning.lockMinimumSeparation)[0] + 150f, 360f);
-            first.Set(wrong);
-            first.Set(wrong);
-            Assert.AreEqual(2, first.Mistakes);
-            var reopened = new CH_PuzzleRun(station, Seed, Tuning, 10f); // stepped back with R, then opened again
-            Assert.AreEqual(2, reopened.Mistakes, "The noise growth and Crane's line are not reset by stepping back.");
-            reopened.Set(wrong);
-            Assert.AreEqual(3, station.Mistakes);
+        // ---- Two investigators ----------------------------------------------------------------------------------------
+
+        [Test] public void ASecondInvestigatorIsRefusedAStationATeammateIsWorking() {
+            CH_Night night = Night(CH_Phase.Sermon);
+            var locks = Station(night, CH_PuzzleKind.BellLock);
+            Assert.IsNull(night.StationRefusal(locks, false, true, null, takenByAnother: false), "Ana gets the locks.");
+            Assert.AreEqual("Taken.", night.StationRefusal(locks, false, true, null, takenByAnother: true), "Ben is turned away while Ana works them.");
+            Assert.AreEqual("Leave first.", night.StationRefusal(locks, true, true, null, false), "Nobody works a station from a hiding place.");
+            Assert.AreEqual("Move closer.", night.StationRefusal(locks, false, false, null, false));
+            Assert.IsNull(night.StationRefusal(locks, false, true, CH_ItemKind.Bell, false), "The locks can be worked with the bell in hand.");
+        }
+
+        [Test] public void ATeammateCarriesOnAStationWhereTheFirstLeftOff() {
+            CH_Night night = Night(CH_Phase.Sermon);
+            var locks = Station(night, CH_PuzzleKind.BellLock);
+            float[] angles = CH_PuzzleRun.LockAngles(Seed, Tuning.lockRings, Tuning.lockMinimumSeparation);
+            var ana = new CH_PuzzleRun(locks, Seed, Tuning, 0f);
+            ana.Set(angles[0]);
+            ana.Set(Mathf.Repeat(angles[1] + 150f, 360f));
+            var ben = new CH_PuzzleRun(locks, Seed, Tuning, 20f); // Ana ran; Ben opens the same locks
+            Assert.AreEqual(1, ben.Progress, "Ben starts at the second lock.");
+            Assert.AreEqual(1, ben.Mistakes, "and the chain remembers Ana's clank.");
+            ben.Set(angles[1]);
+            ben.Set(angles[2]);
+            Assert.IsTrue(locks.Done);
+        }
+
+        [Test] public void TheFerryWaitsForEveryoneStillAshoreUntilTheCountdownEnds() {
+            Assert.IsFalse(CH_Night.FerryLeaves(aboard: 1, ashore: 1, countdownOver: false), "One aboard, one on the jetty: it waits.");
+            Assert.IsTrue(CH_Night.FerryLeaves(aboard: 2, ashore: 0, countdownOver: false), "Both aboard: it leaves at once.");
+            Assert.IsTrue(CH_Night.FerryLeaves(aboard: 1, ashore: 1, countdownOver: true), "Time is up: it leaves the straggler.");
+            Assert.IsFalse(CH_Night.FerryLeaves(aboard: 0, ashore: 2, countdownOver: false), "Nobody aboard: nothing to sail.");
         }
 
         [Test] public void AHymnCanOnlyBeSungOnceTheRelicLiesOnTheGraveAndOnlyForTonightsSingers() {
@@ -337,12 +357,14 @@ namespace Universes.UniverseData.classic_horror.Tests {
             Assert.Greater(Tuning.HushHearing(3f, 1.5f, 6f), monster.HearingRange(3f, false), "A walker is heard further in a Hush.");
         }
 
-        [Test] public void EveryStationKindHasATitleAPromptAndAHint() {
+        [Test] public void EveryStationKindHasATitleAPromptAndKeys() {
             foreach (CH_PuzzleKind kind in System.Enum.GetValues(typeof(CH_PuzzleKind))) {
                 Assert.IsNotEmpty(CH_Story.StationTitle(kind, 2), kind.ToString());
                 Assert.IsNotEmpty(CH_Story.StationPrompt(kind, 2), kind.ToString());
-                Assert.IsNotEmpty(CH_Story.StationHint(kind), kind.ToString());
             }
+            Assert.IsEmpty(CH_Story.StationControls(CH_PuzzleKind.Hymn), "The hymn's tiles carry their own keys.");
+            Assert.IsNotEmpty(CH_Story.StationControls(CH_PuzzleKind.Engine));
+            Assert.IsNotEmpty(CH_Story.StationControls(CH_PuzzleKind.BellLock));
             StringAssert.Contains(CH_Story.SingerName(2), CH_Story.StationTitle(CH_PuzzleKind.Hymn, 2));
         }
 
@@ -358,6 +380,22 @@ namespace Universes.UniverseData.classic_horror.Tests {
                 Assert.LessOrEqual(parts[1].Length, 40, CH_Story.Endings[i]);
             }
             foreach (CH_Phase phase in System.Enum.GetValues(typeof(CH_Phase))) Assert.LessOrEqual(CH_Story.ActName(phase).Length, 18, phase.ToString());
+            foreach (CH_PuzzleKind kind in System.Enum.GetValues(typeof(CH_PuzzleKind)))
+                foreach ((string key, string label) in CH_Story.StationControls(kind)) {
+                    Assert.AreEqual(1, key.Length, "A control is one key.");
+                    Assert.LessOrEqual(label.Split(' ').Length, 1, "and at most one word: " + label);
+                }
+            foreach (CH_Phase phase in new[] { CH_Phase.Stranded, CH_Phase.Choir, CH_Phase.Sermon, CH_Phase.Boarding, CH_Phase.Complete, CH_Phase.Failed }) {
+                CH_Night night = Night(CH_Phase.Stranded);
+                if (phase != CH_Phase.Stranded) night.Enter(phase);
+                foreach (bool bell in new[] { false, true })
+                    Assert.LessOrEqual(night.ObjectiveText(bell).Split(' ').Length, 4, $"{phase}: {night.ObjectiveText(bell)}");
+            }
+            foreach (CH_ItemKind kind in System.Enum.GetValues(typeof(CH_ItemKind))) {
+                string name = CH_Story.ItemInPrompt(kind);
+                Assert.LessOrEqual(name.Split(' ').Length, 3, name);
+                if (name.Contains("'")) Assert.IsTrue(char.IsUpper(name[0]), "Names keep their capital: " + name);
+            }
         }
 
         /// <summary>Every subtitle (the short caption when a line has one) fits on one line of the subtitle card.</summary>

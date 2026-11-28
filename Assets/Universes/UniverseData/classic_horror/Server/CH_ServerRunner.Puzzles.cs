@@ -95,13 +95,11 @@ namespace Universes.UniverseData.classic_horror.Server {
         }
 
         void TryOpenStation(NetworkConnection connection, LocalCharacter character, CH_Night.Station station) {
-            string refusal = null;
             if (openStations.ContainsKey(connection)) return;
-            if (station == null || !night.IsAvailable(station)) refusal = "Not now.";
-            else if (hidden.ContainsKey(character)) refusal = "Leave first.";
-            else if (!CanReach(character, CH_Night.StationReachPoint(station.Kind, station.Position), puzzleTuning.reach)) refusal = "Move closer.";
-            else if (station.Kind != CH_PuzzleKind.BellLock && night.CarriedBy(CarrierKey(connection)) is { } held && held.Kind == CH_ItemKind.Bell) refusal = "The bell rings.";
-            else foreach (OpenStation other in openStations.Values) if (other.station == station) { refusal = "Taken."; break; }
+            bool taken = false;
+            foreach (OpenStation other in openStations.Values) if (other.station == station) { taken = true; break; }
+            bool inReach = station != null && CanReach(character, CH_Night.StationReachPoint(station.Kind, station.Position), puzzleTuning.reach);
+            string refusal = night.StationRefusal(station, hidden.ContainsKey(character), inReach, night.CarriedBy(CarrierKey(connection))?.Kind, taken);
             if (refusal != null) {
                 InstanceFinder.ServerManager.Broadcast(connection, new CH_PuzzleBroadcast { seed = night.Seed, stationId = station?.Id ?? -1, evt = CH_PuzzleEvent.Closed, message = refusal });
                 return;

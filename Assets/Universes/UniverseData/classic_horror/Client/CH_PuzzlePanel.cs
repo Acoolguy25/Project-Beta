@@ -14,7 +14,9 @@ namespace Universes.UniverseData.classic_horror.Client {
     public sealed class CH_PuzzlePanel : MonoBehaviour {
         [Header("Layout (built by Rebuild Investigation HUD)")]
         public CanvasGroup group;
-        public TMP_Text title, hint, status, readout;
+        public TMP_Text title, status, readout;
+        [Tooltip("The controls row for each minigame (indexed by CH_PuzzleKind): key caps and a word.")]
+        public GameObject[] controlRows = new GameObject[3];
         [Tooltip("Gauge: the needle and green zone of the engine, the dial marker of the locks.")]
         public GameObject gaugeRoot;
         public RectTransform gauge, zone, needle;
@@ -232,7 +234,7 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         void Layout(CH_PuzzleBroadcast message) {
             title.text = CH_Story.StationTitle(message.kind, StationSingerOf(message));
-            hint.text = CH_Story.StationHint(message.kind);
+            for (int i = 0; i < controlRows.Length; i++) if (controlRows[i] != null) controlRows[i].SetActive(i == (int)message.kind);
             gaugeRoot.SetActive(message.kind == CH_PuzzleKind.Engine);
             dialRoot.SetActive(message.kind == CH_PuzzleKind.BellLock);
             tilesRoot.SetActive(message.kind == CH_PuzzleKind.Hymn);

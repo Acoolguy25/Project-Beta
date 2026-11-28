@@ -27,22 +27,32 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         [Tooltip("Where the elbow points when a hand reaches for something (in the puppet's own frame): down and out.")]
         [SerializeField] Vector3 elbowPole = new(0.6f, -1f, -0.4f);
+        [Tooltip("At the helm she crouches to the low tiller: how far her knees bend forward (degrees), and how far she leans forward and toward her right hand.")]
+        [SerializeField, Range(0f, 70f)] float helmCrouch = 28f, helmLean = 28f, helmSideLean = 14f;
+        [Tooltip("How much of the knee bend the coat's skirt follows, so the knees stay inside it.")]
+        [SerializeField, Range(0f, 1f)] float skirtSwing = 0.8f;
 
         static readonly int SpeedId = Animator.StringToHash("Speed");
         static readonly int MotionSpeedId = Animator.StringToHash("MotionSpeed");
         static readonly int GroundedId = Animator.StringToHash("Grounded");
         Renderer[] renderers;
         Transform handTarget;
+        bool atHelm;
+        // The coat's skirt hangs from the hips; crouching swings it forward over the knees, and it is put back after.
+        Transform skirt;
+        Quaternion skirtRest;
 
         public bool Visible { get; private set; }
 
         void Awake() {
             renderers = GetComponentsInChildren<Renderer>(true);
+            foreach (Transform part in GetComponentsInChildren<Transform>(true)) if (part.name == SkirtName) { skirt = part; skirtRest = part.localRotation; }
             Hide();
         }
 
         public void Hide() {
             handTarget = null;
+            atHelm = false;
             if (renderers == null) renderers = GetComponentsInChildren<Renderer>(true);
             foreach (Renderer part in renderers) part.enabled = false;
             if (faceLight != null) faceLight.enabled = false;
@@ -73,10 +83,44 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         // After the animator: the right arm reaches for the hand target (a two-bone reach, elbow down and out).
         void LateUpdate() {
+            if (skirt != null) skirt.localRotation = skirtRest;
             if (!Visible || handTarget == null || animator == null || !animator.isHuman) return;
+            if (atHelm) Crouch();
             Reach(animator.GetBoneTransform(HumanBodyBones.RightUpperArm), animator.GetBoneTransform(HumanBodyBones.RightLowerArm),
                 animator.GetBoneTransform(HumanBodyBones.RightHand), handTarget.position, transform.TransformDirection(elbowPole));
         }
+
+        /// <summary>
+        /// Bends both knees by <see cref="helmCrouch"/> and lowers the hips to match, so the feet stay on the boards, then leans
+        /// the spine forward and to the right: low enough for the right hand to reach a tiller at knee height.
+        /// </summary>
+        void Crouch() {
+            Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips), spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            Vector3 right = transform.right;
+            float drop = 0f;
+            foreach ((HumanBodyBones thigh, HumanBodyBones shin, HumanBodyBones foot) in Legs) {
+                Transform upper = animator.GetBoneTransform(thigh), lower = animator.GetBoneTransform(shin), ankle = animator.GetBoneTransform(foot);
+                if (upper == null || lower == null || ankle == null) return;
+                drop = Mathf.Max(drop, (Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, ankle.position)) * (1f - Mathf.Cos(helmCrouch * Mathf.Deg2Rad)));
+            }
+            if (hips != null) hips.position += Vector3.down * drop;
+            foreach ((HumanBodyBones thigh, HumanBodyBones shin, HumanBodyBones foot) in Legs) {
+                Transform upper = animator.GetBoneTransform(thigh), lower = animator.GetBoneTransform(shin), ankle = animator.GetBoneTransform(foot);
+                upper.rotation = Quaternion.AngleAxis(-helmCrouch, right) * upper.rotation;     // knee forward
+                lower.rotation = Quaternion.AngleAxis(2f * helmCrouch, right) * lower.rotation; // shin back to the foot
+                ankle.rotation = Quaternion.AngleAxis(-helmCrouch, right) * ankle.rotation;     // sole flat
+            }
+            if (skirt != null) skirt.rotation = Quaternion.AngleAxis(-helmCrouch * skirtSwing, right) * skirt.rotation;
+            if (spine != null) spine.rotation = Quaternion.AngleAxis(helmLean, right) * Quaternion.AngleAxis(-helmSideLean, transform.forward) * spine.rotation;
+        }
+
+        /// <summary>The name of the coat's skirt (built by CH_Authoring.BuildMaraActor), swung forward over bent knees.</summary>
+        public const string SkirtName = "Coat skirt";
+
+        static readonly (HumanBodyBones, HumanBodyBones, HumanBodyBones)[] Legs = {
+            (HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot),
+            (HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot)
+        };
 
         /// <summary>Bends <paramref name="upper"/> and <paramref name="lower"/> so <paramref name="hand"/> ends on <paramref name="goal"/>, or as near as the arm reaches.</summary>
         static void Reach(Transform upper, Transform lower, Transform hand, Vector3 goal, Vector3 pole) {
@@ -100,6 +144,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             Vector3 end = target != null ? target.position : start;
             Vector3 facing = target != null && (end - start).sqrMagnitude > 0.01f ? end - start : mark.forward;
             handTarget = null;
+            atHelm = pose == CH_CutsceneSet.ActorPose.Helm;
             switch (pose) {
                 case CH_CutsceneSet.ActorPose.Stand:
                     Place(start, mark.forward);

@@ -11,9 +11,10 @@ namespace Universes.UniverseData.classic_horror.Editor {
         static readonly Vector2 PuzzleTitleBand = new(0.89f, 0.99f), PuzzleHintBand = new(0.72f, 0.89f), PuzzleStageBand = new(0.34f, 0.72f),
             PuzzleHeatBand = new(0.295f, 0.335f), PuzzleReadoutBand = new(0.22f, 0.295f), PuzzlePipBand = new(0.145f, 0.22f), PuzzleStatusBand = new(0.02f, 0.14f);
         // The card sits in the lower third (the world above it stays clear: you can look up and see him coming); the dial is round.
-        static readonly Vector2 PuzzleCardAnchor = new(0.5f, 0.24f), PuzzleCardSize = new(780f, 460f);
-        const float PuzzleDialSize = 168f, PuzzleDialTickRadius = 72f, PuzzleDialNeedleLength = 68f;
+        static readonly Vector2 PuzzleCardAnchor = new(0.5f, 0.24f), PuzzleCardSize = new(700f, 400f);
+        const float PuzzleDialSize = 148f, PuzzleDialTickRadius = 63f, PuzzleDialNeedleLength = 60f;
         const int PuzzleDialTicks = 12;
+        const float PuzzleKeyCapHeight = 30f, PuzzleControlSpacing = 8f, PuzzleControlGap = 10f, KeyCapCorner = 7f, KeyCapLetter = 0.6f;
         const int PuzzleTiles = 4, PuzzlePips = 5;
         static readonly Color PuzzleTrack = new(0.07f, 0.065f, 0.06f, 0.96f), PuzzleZone = new(0.5f, 0.85f, 0.5f, 0.75f), PuzzleNeedle = new(0.98f, 0.8f, 0.45f);
 
@@ -32,7 +33,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             client.puzzle = panel;
 
             panel.title = PuzzleText(card, "Title", PuzzleTitleBand, UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
-            panel.hint = PuzzleText(card, "Hint", PuzzleHintBand, UIText.Body, UIColorRole.TextMuted, TextAlignmentOptions.Center);
+            BuildPuzzleControls(card, panel);
             panel.readout = PuzzleText(card, "Readout", PuzzleReadoutBand, UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             panel.readout.color = Amber;
             panel.status = PuzzleText(card, "Status", PuzzleStatusBand, UIText.Strong, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
@@ -103,6 +104,41 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 Image pip = Panel($"Pip {i + 1}", pips, new Vector2(centre, 0.5f), new Vector2(centre, 0.5f), Amber);
                 pip.rectTransform.sizeDelta = new Vector2(34f, 14f);
                 panel.pips[i] = pip;
+            }
+        }
+
+        /// <summary>An amber key cap with a dark letter, the same as the world prompt's (<c>HudKit.KeyPrompt</c>).</summary>
+        static RectTransform KeyCap(Transform parent, string key, float size) {
+            RectTransform cap = UIKit.Node(parent, "Key " + key);
+            HudKit.Fixed(cap, size, size);
+            Image face = UIKit.Rounded(cap, UIColorRole.Accent, KeyCapCorner, raycast: false);
+            Object.DestroyImmediate(face.GetComponent<UIThemeColor>());
+            face.color = Amber;
+            TextMeshProUGUI letter = UIKit.Text(cap, "Letter", key, UIText.Title, UIColorRole.OnAccent, TextAlignmentOptions.Center);
+            letter.fontSize = size * KeyCapLetter;
+            UIKit.Stretch(letter.rectTransform);
+            return cap;
+        }
+
+        /// <summary>One row of key caps per minigame (the shared HudKit cap, as the world prompt uses), shown by the panel for its kind.</summary>
+        static void BuildPuzzleControls(RectTransform card, CH_PuzzlePanel panel) {
+            RectTransform band = Rect("Controls", card, new Vector2(0.04f, PuzzleHintBand.x), new Vector2(0.96f, PuzzleHintBand.y), Vector2.zero, Vector2.zero);
+            var kinds = (CH_PuzzleKind[])System.Enum.GetValues(typeof(CH_PuzzleKind));
+            panel.controlRows = new GameObject[kinds.Length];
+            foreach (CH_PuzzleKind kind in kinds) {
+                RectTransform row = UIKit.Node(band, kind.ToString());
+                UIKit.Stretch(row);
+                UIKit.Row(row.gameObject, PuzzleControlSpacing, null, TextAnchor.MiddleCenter);
+                foreach ((string key, string label) in CH_Story.StationControls(kind)) {
+                    KeyCap(row, key, PuzzleKeyCapHeight);
+                    if (string.IsNullOrEmpty(label)) continue;
+                    TMP_Text word = UIKit.Text(row, label, label, UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.Left);
+                    word.fontSize = PuzzleKeyCapHeight * KeyCapLetter;
+                    word.textWrappingMode = TextWrappingModes.NoWrap;
+                    UIKit.Size(word, word.preferredWidth + PuzzleControlGap, PuzzleKeyCapHeight);
+                }
+                row.gameObject.SetActive(false);
+                panel.controlRows[(int)kind] = row.gameObject;
             }
         }
 

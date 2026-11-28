@@ -192,6 +192,30 @@ namespace Universes.UniverseData.classic_horror {
             }
         }
 
+        /// <summary>
+        /// Why an investigator may not start working <paramref name="station"/>, or null if they may. Checked in this order:
+        /// the station is not open yet, they are hiding, out of reach, carrying the bell (only the locks can be worked with
+        /// it in hand), or a teammate is already at it.
+        /// </summary>
+        public string StationRefusal(Station station, bool hiding, bool inReach, CH_ItemKind? carrying, bool takenByAnother) {
+            if (station == null || !IsAvailable(station)) return "Not now.";
+            if (hiding) return "Leave first.";
+            if (!inReach) return "Move closer.";
+            if (station.Kind != CH_PuzzleKind.BellLock && carrying == CH_ItemKind.Bell) return "The bell rings.";
+            return takenByAnother ? "Taken." : null;
+        }
+
+        /// <summary>The act card's objective: two to four words, never a sentence (the progress chip and radio say the rest).</summary>
+        public string ObjectiveText(bool bellTaken) => Phase switch {
+            CH_Phase.Stranded => PartsFixed == CH_Story.BoatParts.Length ? "Start the engine" : "Fix the boat",
+            CH_Phase.Choir => RelicsLaid > SingersFreed ? "Sing at the grave" : "Free the choir",
+            CH_Phase.Sermon => bellTaken ? "Bell to the boat" : BellUnchained ? "Take the bell" : "Pick the locks",
+            CH_Phase.Boarding => "Board the boat",
+            CH_Phase.Complete => "Escaped",
+            CH_Phase.Failed => "Lost",
+            _ => CH_Story.Title
+        };
+
         /// <summary>The point an investigator reaches for (and the client focuses) at a station.</summary>
         public static Vector3 StationReachPoint(CH_PuzzleKind kind, Vector3 position) =>
             position + Vector3.up * (kind == CH_PuzzleKind.Engine ? ReachLiftAboard : kind == CH_PuzzleKind.Hymn ? ReachLiftAshore : BellLockLift);

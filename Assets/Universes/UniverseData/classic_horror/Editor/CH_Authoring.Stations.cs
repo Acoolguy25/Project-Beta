@@ -17,8 +17,14 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// motor's side): where the starter cord leaves the cowling, and where on the tiller arm a hand at the helm holds it.
         /// </summary>
         static class Outboard {
-            public static readonly Vector3 CordAnchor = new(0.05f, 2.22f, -0.75f), TillerGrip = new(-0.62f, 2.1f, -0.3f);
-            public const float CordLength = 0.3f, CordRadius = 0.009f, CordLean = -35f, UpperRun = 0.35f, LowerRun = 0.8f, GripLength = 0.11f, GripRadius = 0.02f;
+            public static readonly Vector3 CordAnchor = new(0.05f, 2.22f, -0.75f);
+            /// <summary>Where the grip hangs, from the fairlead: below it and a little further out.</summary>
+            public static readonly Vector3 CordDrop = new(0f, -0.26f, -0.1f);
+            public const float CordLength = 0.3f, CordRadius = 0.009f, CordStandOff = 0.1f, GripLength = 0.11f, GripRadius = 0.02f;
+            public const float FairleadRadius = 0.028f, FairleadDepth = 0.02f;
+            public const int CordSegments = 6;
+            /// <summary>The tiller arm: the part of the mesh above this height and aft of <see cref="TillerSearchFrom"/>; its forward-most vertices are the grip.</summary>
+            public const float TillerAbove = 1.6f, TillerSearchFrom = -2f, TillerGripSpan = 0.18f;
         }
 
         /// <summary>Sizes of the chains and padlocks on the bell.</summary>
@@ -111,30 +117,57 @@ namespace Universes.UniverseData.classic_horror.Editor {
             root.localPosition = Outboard.CordAnchor;
             Material rubber = Metal("EngineRubber", EngineRubber, 0f, 0.3f), grip = Metal("EngineCord", CordGrip, 0f, 0.4f);
             Mesh run = Turned("CHEngineCord", new Vector3(0f, Outboard.CordRadius, Outboard.CordRadius), new Vector3(Outboard.CordLength, Outboard.CordRadius, Outboard.CordRadius));
-            // Out of the cowling, then hanging: the first run leans out from the cowl (-z is outboard), the second drops to the grip.
-            Piece("Cord upper", root, run, rubber, Vector3.zero, new Vector3(Outboard.CordLean, 0f, 0f), new Vector3(1f, Outboard.UpperRun, 1f));
-            Vector3 elbow = Quaternion.Euler(Outboard.CordLean, 0f, 0f) * (Vector3.up * Outboard.CordLength * Outboard.UpperRun);
-            Piece("Cord lower", root, run, rubber, elbow, new Vector3(180f, 0f, 0f), new Vector3(1f, Outboard.LowerRun, 1f));
-            Vector3 handle = elbow + Vector3.down * Outboard.CordLength * Outboard.LowerRun;
+            // A round fairlead on the cowl's face (-z is outboard), where the cord comes out.
+            Piece("Cord fairlead", root, Turned("CHEngineFairlead", new Vector3(-0.012f, Outboard.FairleadRadius, Outboard.FairleadRadius),
+                new Vector3(0.008f, Outboard.FairleadRadius, Outboard.FairleadRadius), new Vector3(Outboard.FairleadDepth, Outboard.FairleadRadius * 0.6f, Outboard.FairleadRadius * 0.6f)),
+                rubber, Vector3.zero, new Vector3(-90f, 0f, 0f));
+            // The cord: straight out of the fairlead, then sagging down to the grip, as short runs along a curve.
+            Vector3 start = Vector3.forward * -Outboard.FairleadDepth, handle = Outboard.CordDrop;
+            Vector3 outOfCowl = start + Vector3.back * Outboard.CordStandOff, intoGrip = handle + Vector3.up * Outboard.CordStandOff;
+            Vector3 previous = start;
+            for (int i = 1; i <= Outboard.CordSegments; i++) {
+                Vector3 next = Bezier(start, outOfCowl, intoGrip, handle, i / (float)Outboard.CordSegments);
+                Vector3 span = next - previous;
+                Piece($"Cord {i}", root, run, rubber, previous, Quaternion.FromToRotation(Vector3.up, span).eulerAngles, new Vector3(1f, span.magnitude / Outboard.CordLength, 1f));
+                previous = next;
+            }
             Piece("Cord grip", root, Turned("CHEngineGrip", new Vector3(0f, 0.006f, 0.006f), new Vector3(0.008f, Outboard.GripRadius * 0.9f, Outboard.GripRadius * 0.9f),
                 new Vector3(Outboard.GripLength * 0.5f, Outboard.GripRadius, Outboard.GripRadius), new Vector3(Outboard.GripLength - 0.008f, Outboard.GripRadius * 0.9f, Outboard.GripRadius * 0.9f),
                 new Vector3(Outboard.GripLength, 0.006f, 0.006f)), grip, handle + Vector3.left * (Outboard.GripLength * 0.5f), new Vector3(0f, 0f, -90f));
             return root.gameObject;
         }
 
-        /// <summary>Where the pack outboard's tiller grip is, in the boat mesh's own frame: Mara's right hand goes here at the helm.</summary>
-        internal static Vector3 TillerGrip => Outboard.TillerGrip;
+        static Vector3 Bezier(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float t) {
+            float u = 1f - t;
+            return u * u * u * a + 3f * u * u * t * b + 3f * u * t * t * c + t * t * t * d;
+        }
 
         /// <summary>
-        /// The chains and three padlocks holding the bell to the altar: two straps of links crossed over where the bell
-        /// stands, one lock at each end and one where they cross. The client hides them when the third lock is picked.
+        /// Where the pack outboard's tiller grip is, in the boat mesh's own frame (Mara's right hand goes here at the helm):
+        /// the middle of the tiller arm's free end, found from the mesh as its forward-most vertices above the gunwale.
         /// </summary>
+        internal static Vector3 TillerGrip(Mesh hull) {
+            Vector3[] vertices = hull.vertices;
+            float tip = float.MaxValue;
+            foreach (Vector3 v in vertices) if (v.y > Outboard.TillerAbove && v.x > Outboard.TillerSearchFrom) tip = Mathf.Min(tip, v.x);
+            if (tip == float.MaxValue) throw new System.InvalidOperationException($"{hull.name} has no tiller above {Outboard.TillerAbove} m.");
+            Vector3 sum = Vector3.zero;
+            int count = 0;
+            foreach (Vector3 v in vertices)
+                if (v.y > Outboard.TillerAbove && v.x > Outboard.TillerSearchFrom && v.x < tip + Outboard.TillerGripSpan) { sum += v; count++; }
+            return sum / count;
+        }
+
         /// <summary>Link <paramref name="index"/> of a strap: a half ellipse over the bell, its feet on the altar's top.</summary>
         static Vector3 StrapPoint(int index, float reach, float rise) {
             float t = (index + 0.5f) / BellLocks.Links * Mathf.PI;
             return new Vector3(Mathf.Cos(t) * reach, BellLocks.LinkTube + Mathf.Sin(t) * rise, 0f);
         }
 
+        /// <summary>
+        /// The chains and three padlocks holding the bell to the altar: two straps of links crossed over where the bell
+        /// stands, one lock at each end and one where they cross. The client hides them when the third lock is picked.
+        /// </summary>
         internal static GameObject BuildBellChains(Transform parent, Vector3 altarTop, Vector3 nave) {
             var root = new GameObject("Bell chains").transform;
             root.SetParent(parent, false);

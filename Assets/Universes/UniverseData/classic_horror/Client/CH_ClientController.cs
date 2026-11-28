@@ -42,6 +42,8 @@ namespace Universes.UniverseData.classic_horror.Client {
         [SerializeField, Min(0.02f)] float focusInterval = 0.08f;
         [Tooltip("Seconds the wardrobe crack takes to fade in or out as you hide or leave.")]
         [SerializeField, Min(0.01f)] float hidingFadeSeconds = 0.25f;
+        [Tooltip("Above this fear, the hiding label tells you to keep quiet instead of how to leave.")]
+        [SerializeField, Range(0f, 1f)] float quietFear = 0.4f;
         [SerializeField, Min(0.5f)] float feedbackSeconds = 2.5f;
         [SerializeField, Min(0.1f)] float pendingInteractionSeconds = 1.5f;
 
@@ -49,6 +51,8 @@ namespace Universes.UniverseData.classic_horror.Client {
         [Tooltip("The view through the gaps of a wardrobe door while you hide.")]
         public CanvasGroup hidingOverlay;
         public TMP_Text hidingLabel;
+        [Tooltip("The E key cap beside the hiding label; hidden while the label says to keep quiet.")]
+        public GameObject hidingKey;
 
         [Header("Minigames")]
         public CH_PuzzlePanel puzzle;
@@ -73,7 +77,8 @@ namespace Universes.UniverseData.classic_horror.Client {
         public HudPopup endingPopup;
         public UnityEngine.UI.Image endingDisc, endingIcon, endingStripe;
         public TMP_Text endingTitle, endingLabel, endingSummary;
-        public HudChip endingNextCase, endingSolved;
+        [Tooltip("The ending card's chips: singers freed, lives lost, the night's time, and when the next night starts.")]
+        public HudChip endingFreed, endingLivesLost, endingTime, endingNextCase;
         [SerializeField] Color solvedAccent = new(0.94f, 0.68f, 0.32f);
         [SerializeField] Color failedAccent = new(0.86f, 0.24f, 0.2f);
 
@@ -312,7 +317,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             progress = record;
             hasProgress = true;
             // The card may already be up when the record arrives (it is sent once the night's ending is saved).
-            if (endingShown && endingSummary != null) endingSummary.text = Summary(state);
+            if (endingShown) ShowTonight(state);
         }
 
         void OnScare(CH_ScareBroadcast scare, Channel channel) {
@@ -474,7 +479,11 @@ namespace Universes.UniverseData.classic_horror.Client {
             float target = LocalHidden ? 1f : 0f;
             cutscenes.HideGameplayHud = LocalHidden;
             hidingOverlay.alpha = Mathf.MoveTowards(hidingOverlay.alpha, target, Time.unscaledDeltaTime / hidingFadeSeconds);
-            if (hidingLabel != null && LocalHidden) hidingLabel.text = fearLoop.Fear > 0.4f ? "Shh..." : CH_Story.Key("E") + "Leave";
+            if (hidingLabel != null && LocalHidden) {
+                bool hush = fearLoop.Fear > quietFear;
+                hidingLabel.text = hush ? "Shh" : "Leave";
+                if (hidingKey != null) hidingKey.SetActive(!hush);
+            }
         }
 
         /// <summary>The ending card: its title, the epilogue, the night in numbers and when the next night starts.</summary>
@@ -485,7 +494,6 @@ namespace Universes.UniverseData.classic_horror.Client {
             ClientSpectate.SetBarHidden(over);
             if (!over) { endingShown = false; return; }
             endingNextCase.Text = $"{next.nextNightSeconds}s";
-            endingSolved.Text = next.escapes.ToString();
             if (endingShown) return;
             endingShown = true;
             string text = CH_Story.Endings[Mathf.Clamp(next.ending, 0, CH_Story.Endings.Length - 1)];
@@ -495,29 +503,27 @@ namespace Universes.UniverseData.classic_horror.Client {
             endingTitle.text = split >= 0 ? text.Substring(0, split) : text;
             endingTitle.color = Color.Lerp(accent, Color.white, 0.3f);
             endingLabel.text = split >= 0 ? text.Substring(split + 1) : string.Empty;
-            if (endingSummary != null) endingSummary.text = Summary(next);
+            ShowTonight(next);
             endingDisc.color = endingStripe.color = accent;
             endingIcon.sprite = escaped ? solvedIcon : failedIcon;
         }
 
-        string Summary(CH_StateBroadcast next) {
-            int freed = 0, total = 0;
+        /// <summary>The night in numbers on the ending card's chips, and the investigator's record under them.</summary>
+        void ShowTonight(CH_StateBroadcast next) {
+            int freed = 0;
             if (next.stations != null) foreach (CH_StationView station in next.stations) if (station.kind == CH_PuzzleKind.Hymn && station.done) freed++;
-            foreach (CH_ItemView item in next.items) if (item.kind is CH_ItemKind.Hymnal or CH_ItemKind.Photograph or CH_ItemKind.Candle) total++;
-            bool musicBox = System.Array.Exists(next.slots, slot => slot.kind == CH_SlotKind.LilyMarker && slot.filled);
-            string secret = musicBox ? "  ·  Music box home" : "";
-            string tonight = $"Freed {freed}/{total}   ·   Lives lost {next.livesLost}   ·   {FormatTime(next.nightSeconds)}{secret}";
-            return hasProgress ? tonight + "\n" + Record(progress) : tonight;
+            if (endingFreed != null) endingFreed.Text = $"{freed}/{CH_Story.SingersPerNight}";
+            if (endingLivesLost != null) endingLivesLost.Text = next.livesLost.ToString();
+            if (endingTime != null) endingTime.Text = FormatTime(next.nightSeconds);
+            if (endingSummary != null) endingSummary.text = hasProgress ? Record(progress, next.nightSeconds) : string.Empty;
         }
 
-        /// <summary>The investigator's own record across nights: what there is still to find.</summary>
-        static string Record(CH_ProgressBroadcast record) {
+        /// <summary>The investigator's record across nights; the best time only when tonight did not set it.</summary>
+        static string Record(CH_ProgressBroadcast record, int tonightSeconds) {
             int endings = 0;
             foreach (byte ending in RealEndings) if ((record.endingsSeen & (1 << ending)) != 0) endings++;
-            int singers = 0;
-            for (int i = 0; i < CH_Story.SingerCount; i++) if ((record.singersMet & (1 << i)) != 0) singers++;
-            string best = record.bestSeconds > 0 ? FormatTime(record.bestSeconds) : "--:--";
-            return $"Endings {endings}/{RealEndings.Length}   ·   Best {best}   ·   Nights {record.nightsPlayed}";
+            string best = record.bestSeconds > 0 && record.bestSeconds != tonightSeconds ? $"   ·   Best {FormatTime(record.bestSeconds)}" : "";
+            return $"Endings {endings}/{RealEndings.Length}{best}   ·   Nights {record.nightsPlayed}";
         }
 
         static readonly byte[] RealEndings = { CH_Story.EndingTrue, CH_Story.EndingEscaped, CH_Story.EndingDrowned };
@@ -609,7 +615,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         string PromptFor(FocusKind kind, int index, CH_ItemKind? carried) {
             switch (kind) {
                 case FocusKind.Item:
-                    return (carried.HasValue ? "Swap for " : "Take ") + CarryText(state.items[index].kind).ToLowerInvariant();
+                    return (carried.HasValue ? "Swap for " : "Take ") + CH_Story.ItemInPrompt(state.items[index].kind);
                 case FocusKind.Slot:
                     return SlotPrompt(state.slots[index], carried ?? CH_ItemKind.Fuel);
                 case FocusKind.Station:

@@ -5,7 +5,9 @@
     "Universes.UniverseData.classic_horror.Client",
     "RyanAssets.Client.ClientUI.Topbar",
     "UnityEngine.TestRunner",
-    "UnityEditor.TestRunner"
+    "UnityEditor.TestRunner",
+    "Unity.InputSystem",
+    "Unity.InputSystem.TestFramework"
   ],
   "includePlatforms": [
     "Editor"
