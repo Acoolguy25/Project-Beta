@@ -80,8 +80,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Min(0f)] float bountyPulseSpeed = 1.6f;
         [Tooltip("Degrees per second the diamonds circle the base.")]
         [SerializeField] float bountySpin = 40f;
-        [Tooltip("Shown above the base in the role label's place (bounties only go on plain bases). {0} bonus troops, {1} time left.")]
-        [SerializeField] string bountyLabelFormat = "+{0}  {1}";
+        [Tooltip("Shown above the base in the role label's place (bounties only go on plain bases); the gold diamonds say it is a bounty. {0} bonus troops, {1} time left.")]
+        [SerializeField] string bountyLabelFormat = "{1}";
+        [Tooltip("The bounty countdown is drawn this much larger than a role label, so it reads at board zoom.")]
+        [SerializeField, Min(1f)] float bountyLabelScale = 1.7f;
 
         [Header("Labels")]
         [Tooltip("Font size of the role label (SPEED, FACTORY, FORTRESS); readable at the board's zoom.")]
@@ -298,6 +300,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (!active) {
                 bounty = false;
                 bountyShownSeconds = -1;
+                if (roleLabel != null)
+                    roleLabel.fontSize = roleLabelFontSize;
                 // Let the next SetState put the role label back (or hide it on a plain base).
                 shownRole = (DI_BaseRole)(-1);
                 if (roleLabel != null && Style(role) == null)
@@ -309,6 +313,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 return;
             roleLabel.gameObject.SetActive(true);
             roleLabel.color = bountyColor;
+            roleLabel.fontSize = roleLabelFontSize * bountyLabelScale;
             int whole = Mathf.CeilToInt(Mathf.Max(0f, secondsLeft));
             if (whole != bountyShownSeconds) {
                 bountyShownSeconds = whole;

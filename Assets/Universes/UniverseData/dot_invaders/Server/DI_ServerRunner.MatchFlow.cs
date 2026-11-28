@@ -108,12 +108,6 @@ namespace Universes.UniverseData.dot_invaders {
             BroadcastState();
         }
 
-        /// <summary>Marks the start of a board in chat, so the previous match's eliminations cannot be read as this one's.</summary>
-        void AnnounceNewMatch() {
-            string message = $"<color={DI_Rules.ChatMutedHex}>New match: </color><color={DI_Rules.ChatAccentHex}>{layout.title}</color>";
-            ServerChat.SendSystemMessage(new SystemMessageBroadcast(message, SystemMessageSource.CustomMessage));
-        }
-
         static void SendTeamChatMessage(int teamId, string message) {
             ServerChat.SendSystemMessage(new SystemMessageBroadcast(
                 $"{ColoredTeamName(teamId)} {message}",
@@ -132,17 +126,9 @@ namespace Universes.UniverseData.dot_invaders {
 
         void UpdateTopMessage() => SetTopMessage(TopMessageText());
 
-        string TopMessageText() {
-            // The clock lives in the HUD strip; the top bar only names the board.
-            if (matchInProgress)
-                return layout.title;
-
-            if (winningTeamId < 0)
-                return "Draw";
-            if (winningTeamId >= NpcTeamIdStart)
-                return $"{GetDotInvadersTeamName(winningTeamId, true)} wins!";
-            return $"{GetDotInvadersTeamName(winningTeamId, false)} wins!";
-        }
+        // The top bar only names the board: the clock is in the HUD strip, and the result is on the
+        // banner and the summary card.
+        string TopMessageText() => layout.title;
 
         // Leaderboard hook: each player's team standing (bases held and troops stationed in them).
         void UpdateLeaderboard() {

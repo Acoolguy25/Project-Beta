@@ -57,7 +57,6 @@ namespace Universes.UniverseData.dot_invaders {
                 AssignPlayer(player);
 
             SpawnNpcTeams(layout.npcTeams);
-            AnnounceNewMatch();
             matchInProgress = true;
             BeginMatchForPlayers();
             UpdateTopMessage();
@@ -120,9 +119,7 @@ namespace Universes.UniverseData.dot_invaders {
             VoteResult result = await ServerVote.StartDynamicVote(DI_BoardLayouts.VoteTitle, DI_BoardLayouts.VoteDescription, titles, descriptions,
                 boardVoteSeconds, token);
             nextLayoutIndex = options[PickVotedOption(result)];
-            DI_BoardLayout chosen = DI_BoardLayouts.All[nextLayoutIndex];
-            ServerChat.SendSystemMessage(new SystemMessageBroadcast(
-                $"<color={DI_Rules.ChatMutedHex}>Next: </color><color={DI_Rules.ChatAccentHex}>{chosen.title}</color>", SystemMessageSource.CustomMessage));
+            // No chat line: the next board's name is in the top bar as soon as it starts.
         }
 
         /// <summary>The winning option, a random one among tied leaders, or the first when nobody voted.</summary>

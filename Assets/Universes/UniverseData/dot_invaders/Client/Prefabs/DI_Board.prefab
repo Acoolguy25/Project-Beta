@@ -462,9 +462,6 @@ MonoBehaviour:
   bountyClaimRingScale: 11
   bountyTextSize: 1.6
   bountyClaimedFormat: +{0}
-  bountyYoursFormat: BOUNTY  +{0}
-  bountyCaptionSize: 0.2
-  bountyCaptionSeconds: 1.4
   otherBountyVolume: 0.35
   effectHeight: 0.6
 --- !u!1 &5060468652190620228

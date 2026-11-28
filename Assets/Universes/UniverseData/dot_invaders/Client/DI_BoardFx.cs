@@ -133,13 +133,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [Tooltip("Size of the floating +troops number over a claimed bounty.")]
         [SerializeField, Min(0.1f)] float bountyTextSize = 1.6f;
         [Tooltip("Board units the floating +troops number starts above the base (toward the top of the screen), so it never sits on the count.")]
-        [SerializeField, Min(0f)] float bountyTextLift = 9f;
+        [SerializeField, Min(0f)] float bountyTextLift = 4.5f;
         [Tooltip("{0} the bonus troops.")]
         [SerializeField] string bountyClaimedFormat = "+{0}";
-        [Tooltip("Caption when your team claims a bounty. {0} the bonus troops.")]
-        [SerializeField] string bountyYoursFormat = "BOUNTY  +{0}";
-        [SerializeField, Range(0.1f, 1f)] float bountyCaptionSize = 0.2f;
-        [SerializeField, Min(0.1f)] float bountyCaptionSeconds = 1.4f;
         [SerializeField, Range(0f, 1f)] float otherBountyVolume = 0.35f;
 
         [Header("Placement")]
@@ -348,9 +344,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
             FloatingText.Spawn(position + Vector3.forward * bountyTextLift, string.Format(bountyClaimedFormat, troops), bountyColor, bountyTextSize);
             if (baseId < views.Count)
                 views[baseId].PlayPunch(capturePunch * 1.6f, capturePunchSeconds);
+            // The floating "+15" over the base is the caption: no screen-centre text on top of the board.
             if (next.yourTeamId >= 0 && next.baseTeams[baseId] == next.yourTeamId) {
                 GameSfx.Play(SfxCue.Coin);
-                ScreenFx.ShowText(string.Format(bountyYoursFormat, troops), bountyColor, bountyCaptionSeconds, bountyCaptionSize);
             } else {
                 GameSfx.Play(SfxCue.Coin, otherBountyVolume);
             }

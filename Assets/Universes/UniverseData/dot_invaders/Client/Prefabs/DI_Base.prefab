@@ -699,7 +699,7 @@ MonoBehaviour:
   bountyPulseAmount: 0.45
   bountyPulseSpeed: 1.6
   bountySpin: 40
-  bountyLabelFormat: +{0}  {1}
+  bountyLabelFormat: '{1}'
   roleLabelFontSize: 14
   superLabelFontSize: 26
   labelBoxSize: {x: 16, y: 3}

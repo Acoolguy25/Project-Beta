@@ -87,6 +87,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [Header("Match end")]
         [SerializeField] HudBanner banner;
         [SerializeField] Sprite victoryIcon, defeatIcon, drawIcon;
+        [Tooltip("Seconds the result banner stays up; it leaves before the summary card says the same thing.")]
+        [SerializeField, Min(0.5f)] float bannerSeconds = 3.5f;
         [Tooltip("Seconds after the match ends before a rank-up is celebrated, so it follows the win or loss cue.")]
         [SerializeField, Min(0f)] float rankUpDelay = 2.5f;
         [SerializeField, Min(0.1f)] float rankUpTextSeconds = 2.4f;
@@ -256,7 +258,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 bool won = !draw && state.winningTeamId == state.yourTeamId;
                 Color color = draw ? new Color(0.6f, 0.64f, 0.7f) : teamColor(state.winningTeamId);
                 banner.Show(draw ? drawIcon : won ? victoryIcon : defeatIcon, color,
-                    draw ? "DRAW" : won ? "VICTORY!" : "DEFEAT", null, 0f);
+                    draw ? "DRAW" : won ? "VICTORY!" : "DEFEAT", null, bannerSeconds);
                 QueueRankUp(state.yourSummary);
             } else if (!state.matchEnded && matchEnded) {
                 banner.Hide();
