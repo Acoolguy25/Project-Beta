@@ -62,7 +62,7 @@ namespace Universes.UniverseData.war_valley.Shared {
         public string difficultyName;
         /// <summary>Added in retention try 1 phase B: the day's <see cref="WV_Front"/>.</summary>
         public byte front;
-        /// <summary>The day's front in words ("Today: Iron Storm - enemies +15% health, +25% XP").</summary>
+        /// <summary>The day's front by name ("Iron Storm"); the briefing banner carries its rules.</summary>
         public string frontText;
     }
 

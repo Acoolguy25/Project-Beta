@@ -168,10 +168,11 @@ namespace Universes.UniverseData.war_valley.Client {
             if (statusText == null)
                 return;
             statusText.text = armed switch {
-                WV_OrderType.Move => "Click a destination",
-                WV_OrderType.AttackMove => "Click where to advance",
+                WV_OrderType.Move => "Click ground",
+                WV_OrderType.AttackMove => "Click ground",
                 WV_OrderType.Attack => "Click an enemy",
-                _ => GameHelp.Enabled ? "Click ground to advance. Click an enemy to attack." : string.Empty
+                // Idle, the line stays empty: the hint pill already carries the one-line controls reminder.
+                _ => string.Empty
             };
         }
 

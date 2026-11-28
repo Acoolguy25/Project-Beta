@@ -34,14 +34,34 @@ namespace Universes.UniverseData.war_valley.Client {
         [Tooltip("Fades the card out while the challenges panel or the round summary uses the same edge.")]
         [SerializeField] CanvasGroup group;
         [SerializeField, Min(0.01f)] float fadeSeconds = 0.15f;
-        [SerializeField] string goalFormat = "Next: {0}";
-        [SerializeField] string recordFormat = "Best wave {0}  -  {1} wins";
-        [SerializeField] string recordFormatOneWin = "Best wave {0}  -  1 win";
-        [SerializeField] string endlessRecordFormat = "Best Endless wave {0}";
+        [Tooltip("The card's root; its height follows the content (the doctrine row shows only once a doctrine is held).")]
+        [SerializeField] RectTransform frame;
+        [Tooltip("Card height without the doctrine row.")]
+        [SerializeField, Min(0f)] float compactHeight = 120f;
+        [Tooltip("Card height with the doctrine row.")]
+        [SerializeField, Min(0f)] float fullHeight = 166f;
+        [Tooltip("The rows under the record line; lifted by recordRowHeight while there is no record.")]
+        [SerializeField] RectTransform rows;
+        [SerializeField, Min(0f)] float recordRowHeight = 23f;
+        [SerializeField] string goalFormat = "{0}";
+        [SerializeField] string recordFormat = "Best wave {0}  ·  {1} wins";
+        [SerializeField] string recordFormatOneWin = "Best wave {0}  ·  1 win";
+        [Tooltip("The record line before the first win: no \"0 wins\".")]
+        [SerializeField] string recordFormatNoWins = "Best wave {0}";
+        [SerializeField] string endlessRecordFormat = "Best wave {0}";
 
         /// <summary>Doctrines in the order they were first picked, so a new pick joins the end of the strip.</summary>
         readonly List<WV_DoctrineId> order = new();
         bool covered;
+        bool showingRecord = true;
+
+        /// <summary>Fits the card to its rows: the doctrine row only once one is held, the record row only once there is one.</summary>
+        void ApplyHeight() {
+            if (frame == null)
+                return;
+            float height = (order.Count == 0 ? compactHeight : fullHeight) - (showingRecord ? 0f : recordRowHeight);
+            frame.sizeDelta = new Vector2(frame.sizeDelta.x, height);
+        }
 
         /// <summary>Steps the card aside (fades it out) while another panel uses the left edge.</summary>
         public void SetCovered(bool value) => covered = value;
@@ -67,10 +87,17 @@ namespace Universes.UniverseData.war_valley.Client {
                 stars[i].gameObject.SetActive(starred);
                 stars[i].color = i < best ? starOn : starOff;
             }
+            // A commander with no record yet gets no record line.
+            bool hasRecord = starred ? status.bestWave > 0 || status.victories > 0 : status.bestEndlessWave > 0;
             if (recordLabel != null)
-                recordLabel.text = starred
-                    ? string.Format(status.victories == 1 ? recordFormatOneWin : recordFormat, status.bestWave, status.victories)
+                recordLabel.text = !hasRecord ? string.Empty : starred
+                    ? string.Format(status.victories switch { 0 => recordFormatNoWins, 1 => recordFormatOneWin, _ => recordFormat },
+                        status.bestWave, status.victories)
                     : string.Format(endlessRecordFormat, status.bestEndlessWave);
+            showingRecord = hasRecord;
+            if (rows != null)
+                rows.anchoredPosition = new Vector2(rows.anchoredPosition.x, hasRecord ? 0f : recordRowHeight);
+            ApplyHeight();
             if (goalLabel != null)
                 goalLabel.text = string.IsNullOrEmpty(status.nextGoal) ? string.Empty : string.Format(goalFormat, status.nextGoal);
             bool hasFront = !string.IsNullOrEmpty(status.frontText);
@@ -132,6 +159,7 @@ namespace Universes.UniverseData.war_valley.Client {
             }
             if (doctrinesEmptyLabel != null)
                 doctrinesEmptyLabel.gameObject.SetActive(order.Count == 0);
+            ApplyHeight();
         }
 
         static int Sum(byte[] values) {

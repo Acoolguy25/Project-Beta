@@ -47,9 +47,12 @@ namespace Universes.UniverseData.war_valley.Client {
         /// <summary>Pixels of travel before a click becomes a box drag.</summary>
         const float DragThresholdPixels = 8f;
 
-        /// <summary>The standing controls reminder on the hint line. It is game help, and the player can turn it off.</summary>
+        /// <summary>
+        /// The controls reminder shown on the hint line when the commander arrives, until their first
+        /// action replaces it. It is game help, and the player can turn it off.
+        /// </summary>
         const string ControlsHint =
-            "Drag to select  ·  Click ground to advance, an enemy to attack  ·  Hover a button for its key";
+            "Drag to select  ·  Click to move or attack";
 
         /// <summary>Seconds within which a second click on the same unit means "select all of these".</summary>
         const float DoubleClickSeconds = 0.3f;
@@ -152,11 +155,11 @@ namespace Universes.UniverseData.war_valley.Client {
             hud.SellClicked += RequestSell;
             hud.ResearchClicked += ToggleResearch;
             GameHelp.Changed += HandleGameHelpChanged;
-            hud.SetHint(GameHelp.Enabled ? ControlsHint : string.Empty);
+            hud.SetRestingHint(GameHelp.Enabled ? ControlsHint : string.Empty);
         }
 
         /// <summary>The controls reminder comes and goes with the player's Game Help setting.</summary>
-        void HandleGameHelpChanged(bool enabled) => hud.SetHint(enabled ? ControlsHint : string.Empty);
+        void HandleGameHelpChanged(bool enabled) => hud.SetRestingHint(enabled ? ControlsHint : string.Empty);
 
         /// <summary>
         /// The HUD's Research button: research has a menu of its own, reachable without first finding
@@ -186,14 +189,14 @@ namespace Universes.UniverseData.war_valley.Client {
         }
 
         /// <summary>
-        /// Connects the HUD's health bars to the selection and its wave staging to the hint line. A HUD
+        /// Connects the HUD's health bars to the selection and folds the doctrine hand on a flag alarm. A HUD
         /// authored before they existed is reported rather than silently left without them.
         /// </summary>
         void BindBattlefieldHud() {
             if (hud.HealthBars != null)
                 hud.HealthBars.Bind(IsSelected, IsOwnEntity, () => selection.Count, IsPointerOverHud);
             if (hud.WaveDrama != null)
-                hud.WaveDrama.Bind(hud.SetHint);
+                hud.WaveDrama.FlagAlarmRaised += ClearViewForAlarm;
             if (hud.HealthBars == null || hud.WaveDrama == null)
                 Debug.LogWarning(
                     $"{nameof(WV_ClientController)}: the HUD prefab predates the health bars and wave " +
@@ -203,6 +206,7 @@ namespace Universes.UniverseData.war_valley.Client {
         bool IsSelected(EntityBase entity) => entity switch {
             GameCharacter troop => selection.Contains(troop),
             WV_Unit unit => selection.Contains(unit),
+            StructureComponent structure => inspector != null && inspector.Contains(structure),
             _ => false
         };
 
@@ -277,6 +281,8 @@ namespace Universes.UniverseData.war_valley.Client {
             donations?.Dispose();
             doctrines?.Dispose();
             GameHelp.Changed -= HandleGameHelpChanged;
+            if (hud != null && hud.WaveDrama != null)
+                hud.WaveDrama.FlagAlarmRaised -= ClearViewForAlarm;
             if (hud != null) {
                 hud.SellClicked -= RequestSell;
                 hud.ResearchClicked -= ToggleResearch;
@@ -311,7 +317,7 @@ namespace Universes.UniverseData.war_valley.Client {
         void HandleProductionResult(WV_ProductionResult result, Channel channel) {
             WV_ProductionItem item = WV_ProductionItem.Decode(result.item);
             hud.SetHint(result.queued
-                ? $"{item.DisplayName} queued"
+                ? $"+1 {item.DisplayName}"
                 : WV_Rules.GetProductionRefusalMessage((WV_TroopRefusal)result.refusal, item));
         }
 
@@ -322,7 +328,7 @@ namespace Universes.UniverseData.war_valley.Client {
             if (refusal != WV_ResearchRefusal.None)
                 hud.SetHint(WV_Rules.GetResearchRefusalMessage(refusal, tech));
             else
-                hud.SetHint(result.cancel ? $"{name} research cancelled and refunded" : $"Researching {name}");
+                hud.SetHint(result.cancel ? $"{name} cancelled" : $"Researching {name}");
         }
 
         /// <summary>Server-side outcomes the player would otherwise never see: refusals, refunds, penalties.</summary>
@@ -334,9 +340,23 @@ namespace Universes.UniverseData.war_valley.Client {
                 hud.WaveDrama.ShowWave(wave);
         }
 
+        /// <summary>
+        /// The flag is under attack: an open doctrine hand folds to its pill and an open train or build
+        /// menu closes (the building stays selected, one key away), so the fight is in view.
+        /// </summary>
+        void ClearViewForAlarm() {
+            if (hud.DoctrinePanel != null && hud.DoctrinePanel.Visible && !hud.DoctrinePanel.Folded)
+                hud.DoctrinePanel.SetFolded(true);
+            if (inspector != null && inspector.IsMenuOpen)
+                inspector.CloseMenu();
+        }
+
         void HandleRoundEnded(WV_RoundEnded result, Channel channel) {
             // A base knocked about under the result banner is not news.
             alerts.Muted = true;
+            // The round is decided: an open doctrine hand has nothing left to buy.
+            if (hud.DoctrinePanel != null)
+                hud.DoctrinePanel.Hide();
             if (hud.WaveDrama != null)
                 hud.WaveDrama.ShowRoundEnd(result);
             if (hud.CampaignReveal != null)
@@ -420,7 +440,7 @@ namespace Universes.UniverseData.war_valley.Client {
             WV_Research ledger = WV_Research.Instance;
             return ledger != null && ledger.IsResearched(LocalClientId, required)
                 ? StructureAvailability.Available
-                : StructureAvailability.Locked($"Research {WV_TechTree.GetDisplayName(required)} at a research station");
+                : StructureAvailability.Locked($"Needs {WV_TechTree.GetDisplayName(required)}");
         }
 
         bool CanAffordStructure(StructureComponent structure) {
@@ -572,7 +592,7 @@ namespace Universes.UniverseData.war_valley.Client {
             // selected building.
             if (keyboard.escapeKey.wasPressedThisFrame) {
                 if (armedOrder.HasValue)
-                    DisarmOrder("Order cancelled");
+                    DisarmOrder("Cancelled");
                 else if (sellConfirmUntil > 0f)
                     CancelSellConfirm();
                 else if (donations.IsOpen)
@@ -645,7 +665,7 @@ namespace Universes.UniverseData.war_valley.Client {
             if (SelectionCount > 0)
                 SelectBuilding(null);
             RefreshSelectionUI();
-            hud.SetHint(SelectionCount > 0 ? $"{SelectionCount} selected" : "Nothing to select");
+            hud.SetHint(SelectionCount > 0 ? $"{SelectionCount} selected" : "Nothing here");
         }
 
         void ClearArmySelection() {
@@ -653,7 +673,7 @@ namespace Universes.UniverseData.war_valley.Client {
             selection.Clear();
             DisarmOrder(null);
             RefreshSelectionUI();
-            hud.SetHint("Selection cleared");
+            hud.SetHint(string.Empty);
         }
 
         /// <summary>
@@ -667,13 +687,13 @@ namespace Universes.UniverseData.war_valley.Client {
                 && structure.TryGetComponent(out WV_Owned owned) && owned.IsOwnedBy(clientId)
                 && (!structure.TryGetComponent(out WV_Constructable site) || site.IsOperational));
             if (structureScratch.Count == 0) {
-                hud.SetHint("You have no finished production buildings");
+                hud.SetHint("No production buildings");
                 return;
             }
             selection.Clear();
             inspector.SetSelection(structureScratch);
             RefreshSelectionUI();
-            hud.SetHint($"{structureScratch.Count} production buildings selected");
+            hud.SetHint($"{structureScratch.Count} selected");
         }
 
         // --- Selection --------------------------------------------------------
@@ -702,7 +722,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 else
                     inspector.SetSelection(structureScratch);
                 if (inspector.Count > 1)
-                    hud.SetHint($"{inspector.Count} buildings selected");
+                    hud.SetHint($"{inspector.Count} selected");
             } else if (!additive) {
                 SelectBuilding(null);
             }
@@ -788,7 +808,7 @@ namespace Universes.UniverseData.war_valley.Client {
             }
 
             if (structure != null) {
-                hud.SetHint($"You cannot use that {structure.DisplayName}");
+                hud.SetHint("Not yours");
                 return;
             }
 
@@ -839,7 +859,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 && WV_ScreenPicking.IsOnScreen(camera, candidate.transform.position));
             structureScratch.Insert(0, clicked);
             inspector.SetSelection(structureScratch);
-            hud.SetHint($"{inspector.Count} x {clicked.DisplayName} selected");
+            hud.SetHint($"{inspector.Count} x {clicked.DisplayName}");
         }
 
         void RefreshSelectionUI() {
@@ -849,7 +869,7 @@ namespace Universes.UniverseData.war_valley.Client {
             // An order in hand with nothing left to give it to would sit primed forever and then
             // swallow the click that was meant to start a new selection.
             if (armedOrder.HasValue && SelectionCount == 0 && inspector.RallyTargets.Count == 0)
-                DisarmOrder("Selection lost - order cancelled");
+                DisarmOrder("Cancelled");
             hud.RefreshSelection(selection.Units, selection.Troops);
         }
 
@@ -877,7 +897,7 @@ namespace Universes.UniverseData.war_valley.Client {
         /// </summary>
         void RequestSell() {
             if (SelectionCount == 0) {
-                hud.SetHint("Select units or troops to sell");
+                hud.SetHint("Select units first");
                 return;
             }
 
@@ -886,7 +906,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 sellConfirmUntil = Time.unscaledTime + SellConfirmSeconds;
                 sellConfirmSelection = selection.Signature();
                 hud.SetSellConfirming(true, refund);
-                hud.SetHint($"Sell {SelectionCount} for {refund:N0}? Click Sell or press Delete again to confirm");
+                hud.SetHint($"Sell {SelectionCount} for {refund:N0}?  Del to confirm");
                 return;
             }
 
@@ -918,7 +938,7 @@ namespace Universes.UniverseData.war_valley.Client {
             }
 
             if (SelectionCount == 0 && inspector.RallyTargets.Count == 0) {
-                hud.SetHint("Select something first");
+                hud.SetHint("Select units first");
                 return;
             }
 
@@ -926,8 +946,8 @@ namespace Universes.UniverseData.war_valley.Client {
             hud.SetArmedOrder(orderType);
             hud.SetHint(orderType switch {
                 WV_OrderType.Attack => "Attack: click a target",
-                WV_OrderType.AttackMove => "Attack-move: click a destination",
-                _ => SelectionCount == 0 ? "Rally: click a gather point" : "Move: click a destination"
+                WV_OrderType.AttackMove => "Advance: click ground",
+                _ => SelectionCount == 0 ? "Rally: click ground" : "Move: click ground"
             });
         }
 
@@ -960,13 +980,13 @@ namespace Universes.UniverseData.war_valley.Client {
             if (orderType == WV_OrderType.Attack) {
                 if (!Physics.Raycast(ray, out RaycastHit entityHit, float.MaxValue, WV_Combat.TargetMask,
                         QueryTriggerInteraction.Ignore)) {
-                    hud.SetHint("No target there - click an enemy");
+                    hud.SetHint("Click an enemy");
                     return;
                 }
 
                 IEntity target = entityHit.collider.GetComponentInParent<IEntity>();
                 if (target == null || !IsHostileToSelection(target)) {
-                    hud.SetHint("Not a valid target - click a living, hostile enemy");
+                    hud.SetHint("Not an enemy");
                     return;
                 }
 
@@ -977,7 +997,7 @@ namespace Universes.UniverseData.war_valley.Client {
 
             if (!Physics.Raycast(ray, out RaycastHit groundHit, float.MaxValue, WV_Rules.OrderGroundMask,
                     QueryTriggerInteraction.Ignore)) {
-                hud.SetHint("No ground there - click the map");
+                hud.SetHint("Click the ground");
                 return;
             }
 
@@ -992,7 +1012,7 @@ namespace Universes.UniverseData.war_valley.Client {
                         position = groundHit.point
                     });
                 }
-                hud.SetHint(rallyBuildings.Count > 1 ? $"Rally point set for {rallyBuildings.Count} buildings" : "Rally point set");
+                hud.SetHint("Rally set");
                 orders.RallySet(groundHit.point);
                 return;
             }
@@ -1037,10 +1057,10 @@ namespace Universes.UniverseData.war_valley.Client {
 
             hud.SetHint(orderType switch {
                 WV_OrderType.Attack => "Attacking",
-                WV_OrderType.AttackMove => "Advancing under fire",
+                WV_OrderType.AttackMove => "Advancing",
                 WV_OrderType.Stop => "Holding here",
-                WV_OrderType.HoldPosition => "Holding position",
-                WV_OrderType.Freeze => "Frozen - choose Advance or Hold & Fight to resume",
+                WV_OrderType.HoldPosition => "Holding",
+                WV_OrderType.Freeze => "Frozen",
                 _ => "Moving out"
             });
         }

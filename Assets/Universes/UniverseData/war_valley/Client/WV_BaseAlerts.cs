@@ -112,7 +112,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 Tracked entry = pair.Value;
                 bool died = entry.Entity == null || entry.Entity.IsDead || entry.LastHealth <= 0;
                 if (announce && died && entry.WasOperational && !Muted)
-                    show($"<color={LossColor}>{entry.Name} destroyed!</color>");
+                    show($"<color={LossColor}>{entry.Name} lost</color>");
             }
             foreach (WV_Owned owned in lost)
                 tracked.Remove(owned);
@@ -147,7 +147,7 @@ namespace Universes.UniverseData.war_valley.Client {
 
             bool operational = entry.Constructable == null || entry.Constructable.IsOperational;
             if (operational && !entry.WasOperational)
-                show($"<color={CompleteColor}>{entry.Name} complete</color>");
+                show($"<color={CompleteColor}>{entry.Name} ready</color>");
             entry.WasOperational = operational;
 
             long health = entry.Entity.Health.Value;
@@ -162,7 +162,7 @@ namespace Universes.UniverseData.war_valley.Client {
             nextGlobalAttackAlert = now + GlobalAttackCooldown;
             long max = entry.Entity.MaxHealth.Value;
             int percent = max > 0 ? Mathf.CeilToInt(100f * health / max) : 0;
-            show($"<color={AttackColor}>Your {entry.Name} is under attack! ({percent}%)</color>");
+            show($"<color={AttackColor}>{entry.Name} under attack  {percent}%</color>");
         }
     }
 }

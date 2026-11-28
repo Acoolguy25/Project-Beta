@@ -68,8 +68,6 @@ namespace Universes.UniverseData.war_valley.Server {
         private WV_FrontEffect frontEffect;
 
         private bool IsEndless => difficulty == WV_DifficultyTier.Endless;
-        /// <summary>" - Veteran" on the top bar from Veteran up (Endless says so in its wave line), so the tier is always on screen.</summary>
-        private string TierBadge => difficulty is WV_DifficultyTier.Recruit or WV_DifficultyTier.Endless ? string.Empty : $" - {Profile.DisplayName}";
         private WV_DifficultyProfile Profile => DifficultyTuning.Get(difficulty);
         /// <summary>The wave count clients are told: 0 for an Endless round, which has no last wave.</summary>
         private int AnnouncedWaveCount => IsEndless ? 0 : WaveTuning.WaveCount;
@@ -353,33 +351,23 @@ namespace Universes.UniverseData.war_valley.Server {
                 return;
 
             long funds = (long)Mathf.Round(WV_Rules.StartingFunds * Mathf.Max(0f, Profile.StartingFundsMultiplier - 1f));
-            var reasons = new List<string>();
-            if (funds > 0)
-                reasons.Add(Profile.DisplayName);
-            if (frontEffect.StartingFunds > 0) {
-                funds += frontEffect.StartingFunds;
-                reasons.Add(WV_DailyFront.Title(front));
-            }
-            if (retention.IsUnlocked(connection, WV_Retention.SupplyCache)) {
+            funds += frontEffect.StartingFunds;
+            if (retention.IsUnlocked(connection, WV_Retention.SupplyCache))
                 funds += WV_Retention.SupplyCacheFunds;
-                reasons.Add("Supply Cache");
-            }
             if (funds > 0)
-                serverEconomy.Grant(clientId, funds, $"{string.Join(" + ", reasons)}: +{funds:N0} funds");
+                serverEconomy.Grant(clientId, funds, $"+{funds:N0} bonus funds");
 
             Vector3 muster = spawnedFlag != null ? spawnedFlag.MusterPoint : FlagSpawnPosition;
             if (frontEffect.FreeGunners > 0) {
                 int reinforced = serverTroops.DeployFreeTroops(clientId, WV_TroopKind.Gunner, frontEffect.FreeGunners, muster);
                 if (reinforced > 0)
-                    WV_ServerCommand.Notify(connection,
-                        $"{WV_DailyFront.Title(front)}: {reinforced} {WV_Rules.GetTroopDisplayName(WV_TroopKind.Gunner)}{(reinforced == 1 ? "" : "s")} report for duty");
+                    WV_ServerCommand.Notify(connection, $"+{reinforced} {WV_Rules.GetTroopDisplayName(WV_TroopKind.Gunner)}");
             }
             if (retention.IsUnlocked(connection, WV_Retention.VeteranSquad)) {
                 int deployed = serverTroops.DeployFreeTroops(clientId, WV_Retention.VeteranSquadKind,
                     WV_Retention.VeteranSquadSize, muster);
                 if (deployed > 0)
-                    WV_ServerCommand.Notify(connection,
-                        $"Veteran Squad reports for duty: {deployed} {WV_Rules.GetTroopDisplayName(WV_Retention.VeteranSquadKind)}s");
+                    WV_ServerCommand.Notify(connection, $"+{deployed} {WV_Rules.GetTroopDisplayName(WV_Retention.VeteranSquadKind)}");
             }
 
             if (preparing && retention.IsUnlocked(connection, WV_Retention.OpeningOrders) && !serverDoctrines.HasBeenDealt(clientId))
@@ -597,7 +585,7 @@ namespace Universes.UniverseData.war_valley.Server {
                 nextGoal = WV_Campaign.DescribeNextGoal(save.tierStars, save.bestEndlessWave, DifficultyTuning),
                 difficultyName = Profile.DisplayName,
                 front = (byte)front,
-                frontText = WV_DailyFront.Describe(front, FrontTuning)
+                frontText = WV_DailyFront.Title(front)
             });
         }
     }

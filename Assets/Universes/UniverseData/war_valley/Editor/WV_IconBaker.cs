@@ -38,7 +38,13 @@ namespace Universes.UniverseData.war_valley.Editor {
         /// Returns null if the model has nothing to render, so a caller can leave the icon unset
         /// rather than assigning a blank square.
         /// </summary>
-        public static Sprite Bake(GameObject model, string iconName) {
+        /// <param name="proportions">Stretches the model before framing, so troops that share one
+        /// rig still bake with their own silhouette (a squat shrimp, a lanky sniper).</param>
+        /// <param name="tint">Multiplies every material's colour, so each troop reads at a glance.</param>
+        /// <param name="topFraction">Frames only this top share of the model (0.55 for a head-and-chest
+        /// portrait), so a tall thin figure fills a small card tile instead of standing in it as a sliver.</param>
+        public static Sprite Bake(GameObject model, string iconName, Vector3? proportions = null, Color? tint = null,
+            float topFraction = 1f) {
             if (model == null)
                 return null;
 
@@ -49,12 +55,17 @@ namespace Universes.UniverseData.war_valley.Editor {
             GameObject instance = null;
             GameObject rig = null;
             RenderTexture target = null;
+            var tintedMaterials = new System.Collections.Generic.List<Material>();
             RenderTexture previousActive = RenderTexture.active;
 
             try {
                 instance = Object.Instantiate(model);
                 SceneManager.MoveGameObjectToScene(instance, stage);
                 instance.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                if (proportions.HasValue)
+                    instance.transform.localScale = Vector3.Scale(instance.transform.localScale, proportions.Value);
+                if (tint.HasValue)
+                    TintMaterials(instance, tint.Value, tintedMaterials);
 
                 // A skinned rig outside Play Mode never updates its bones, so its renderer reports
                 // stale bounds and Unity culls it - which is why the infantry icon baked empty.
@@ -63,6 +74,12 @@ namespace Universes.UniverseData.war_valley.Editor {
 
                 if (!TryGetRenderBounds(instance, out Bounds bounds))
                     return null;
+                if (topFraction < 1f) {
+                    float height = bounds.size.y * Mathf.Clamp(topFraction, 0.1f, 1f);
+                    bounds = new Bounds(
+                        new Vector3(bounds.center.x, bounds.max.y - height * 0.5f, bounds.center.z),
+                        new Vector3(bounds.size.x, height, bounds.size.z));
+                }
 
                 rig = new GameObject("IconRig");
                 SceneManager.MoveGameObjectToScene(rig, stage);
@@ -124,6 +141,8 @@ namespace Universes.UniverseData.war_valley.Editor {
                 }
                 if (rig != null)
                     Object.DestroyImmediate(rig);
+                foreach (Material material in tintedMaterials)
+                    Object.DestroyImmediate(material);
                 if (instance != null)
                     Object.DestroyImmediate(instance);
                 EditorSceneManager.CloseScene(stage, true);
@@ -132,6 +151,25 @@ namespace Universes.UniverseData.war_valley.Editor {
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
             ApplySpriteImportSettings(path);
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        /// <summary>Gives every renderer tinted copies of its materials; the copies are collected for cleanup.</summary>
+        static void TintMaterials(GameObject instance, Color tint, System.Collections.Generic.List<Material> copies) {
+            foreach (Renderer renderer in instance.GetComponentsInChildren<Renderer>(true)) {
+                Material[] materials = renderer.sharedMaterials;
+                for (int i = 0; i < materials.Length; i++) {
+                    if (materials[i] == null)
+                        continue;
+                    var copy = new Material(materials[i]);
+                    foreach (string property in new[] { "_BaseColor", "_Color" }) {
+                        if (copy.HasProperty(property))
+                            copy.SetColor(property, copy.GetColor(property) * tint);
+                    }
+                    copies.Add(copy);
+                    materials[i] = copy;
+                }
+                renderer.sharedMaterials = materials;
+            }
         }
 
         /// <summary>

@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 using RyanAssets.Client.ClientCore;
 using RyanAssets.DataService;
@@ -30,16 +31,31 @@ namespace RyanAssets.Client.ClientUI.Topbar {
 
         PlayerData observedPlayerData;
 
+        static bool statusHidden;
+        static event Action StatusHiddenChanged;
+
+        /// <summary>
+        /// Hides the status pill while a game's own banner says the same thing just under it (a wave
+        /// banner over "Wave 2/20"). Games clear it when the banner closes.
+        /// </summary>
+        public static void SetStatusHidden(bool hidden) {
+            if (statusHidden == hidden)
+                return;
+            statusHidden = hidden;
+            StatusHiddenChanged?.Invoke();
+        }
+
         void OnEnable() {
             TopbarControls.menuToggledEvent += OnMenuShortcut;
             TopbarControls.playerListEvent += OnPlayerListShortcut;
             SharedGlobalEvents.TopMessageChanged += OnTopMessageChanged;
+            StatusHiddenChanged += RefreshStatus;
             PlayerData.OnMyPlayerAdded.Subscribe(OnMyPlayerAdded);
             PlayerData.OnMyPlayerRemoved += OnMyPlayerRemoved;
             PlayerData.OnPlayerAdded += OnPlayerCountChanged;
             PlayerData.OnPlayerRemoved += OnPlayerCountChanged;
 
-            OnTopMessageChanged(SharedGlobalEvents.Instance != null ? SharedGlobalEvents.Instance.TopMessage : null);
+            RefreshStatus();
             RefreshCoins(PlayerData.localData != null ? PlayerData.localData.gold.Value : 0);
             RefreshPlayerCount();
         }
@@ -48,6 +64,7 @@ namespace RyanAssets.Client.ClientUI.Topbar {
             TopbarControls.menuToggledEvent -= OnMenuShortcut;
             TopbarControls.playerListEvent -= OnPlayerListShortcut;
             SharedGlobalEvents.TopMessageChanged -= OnTopMessageChanged;
+            StatusHiddenChanged -= RefreshStatus;
             PlayerData.OnMyPlayerAdded.Unsubscribe(OnMyPlayerAdded);
             PlayerData.OnMyPlayerRemoved -= OnMyPlayerRemoved;
             PlayerData.OnPlayerAdded -= OnPlayerCountChanged;
@@ -63,6 +80,9 @@ namespace RyanAssets.Client.ClientUI.Topbar {
 
         // --- Status ---------------------------------------------------------------
 
+        void RefreshStatus() =>
+            OnTopMessageChanged(SharedGlobalEvents.Instance != null ? SharedGlobalEvents.Instance.TopMessage : null);
+
         void OnTopMessageChanged(string message) {
             string text = string.IsNullOrEmpty(message) && showGameNameWhenIdle
                 ? FormatGameName(ClientConnector.joinUniverseId)
@@ -70,7 +90,7 @@ namespace RyanAssets.Client.ClientUI.Topbar {
             if (statusText != null)
                 statusText.text = text ?? string.Empty;
             if (statusPill != null)
-                statusPill.SetActive(!string.IsNullOrEmpty(text));
+                statusPill.SetActive(!statusHidden && !string.IsNullOrEmpty(text));
         }
 
         /// <summary>The game's registered title ("The Drowned Choir"), or its id spaced and capitalised ("war_valley" -> "War Valley").</summary>

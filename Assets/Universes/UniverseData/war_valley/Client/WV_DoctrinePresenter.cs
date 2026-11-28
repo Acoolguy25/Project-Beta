@@ -67,7 +67,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 hud.CampaignCard.SetDoctrines(ranks, state.picked);
             if (picked != null) {
                 GameSfx.Play(picked.Rarity == WV_DoctrineRarity.Elite ? SfxCue.LevelUp : SfxCue.Purchase);
-                hud.SetHint($"Doctrine: {picked.Title} - {picked.Description}");
+                hud.SetHint($"{picked.Title}: {picked.Description}");
             }
         }
 

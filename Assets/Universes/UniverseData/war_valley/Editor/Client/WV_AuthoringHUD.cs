@@ -37,8 +37,10 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         const string Root = "Assets/Universes/UniverseData/war_valley";
         const string HudPath = Root + "/Client/WV_HUD.prefab";
         const string StartScenePath = Root + "/war_valley_start.unity";
-        /// <summary>Foot soldiers have no model of their own; the infantry icon baked from the robot rig they use stands in.</summary>
-        const string TroopIconPath = Root + "/Presentation/Icons/Infantry.png";
+        /// <summary>Per-troop icons baked by Rebake Icons (robot rig, troop proportions, class tint).</summary>
+        const string TroopIconFolder = Root + "/Presentation/Icons";
+        /// <summary>Stand-in when a troop's own icon has not been baked yet.</summary>
+        const string TroopIconPath = TroopIconFolder + "/Infantry.png";
         const string AutoRebuildSessionKey = "WV_AuthoringHUD.AutoRebuildAttempted";
 
         static readonly Color BoxFill = new(0.35f, 1f, 0.55f, 0.12f);
@@ -56,13 +58,14 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         static readonly Color WaveArrowColor = new(1f, 0.72f, 0.3f, 1f);
         static readonly Color FlagArrowColor = new(1f, 0.32f, 0.26f, 1f);
         static readonly Color WaveAccent = new(1f, 0.72f, 0.3f, 1f);
+        static readonly Color AlarmFill = new(0.86f, 0.16f, 0.12f, 0.96f);
 
         const float Margin = 16f;
         const float CardWidth = 300f;
         const float EconomyCardHeight = 124f;
         const float SelectionPanelHeight = 124f;
-        const float BarHeight = 84f;
-        const float ButtonSize = 64f;
+        const float BarHeight = 68f;
+        const float ButtonSize = 52f;
         const float GroupWidth = 46f;
         const float Gap = 6f;
         const float Pad = 10f;
@@ -76,6 +79,11 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         const float BannerStarSize = 40f;
         /// <summary>The banner hangs this far below the top edge, under the shared top bar's message pill.</summary>
         const float BannerTopOffset = 58f;
+        const float AlarmTopOffset = 64f;
+        const float HealthFigureSize = 14f;
+        const float KeyBadgeSize = 12f;
+        const float AlarmWidth = 200f;
+        const float AlarmHeight = 46f;
         /// <summary>Space above the funds card: its research line, then the retention level chip.</summary>
         const float AboveEconomyGap = 28f;
         const float HintPillHeight = 36f;
@@ -202,6 +210,8 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             Anchor(structurePanel, Vector2.right, Vector2.right, Vector2.right, new Vector2(-Margin, Margin),
                 new Vector2(CommandUIAuthoring.SelectionPanelWidth, 300f));
             structurePanel.gameObject.SetActive(false);
+            EnlargeLabels(structurePanel.transform, "HealthLabel", HealthFigureSize);
+            EnlargeLabels(root.transform, "Key", KeyBadgeSize);
 
             CommandOptionGrid optionMenu = Nest(
                 AssetDatabase.LoadAssetAtPath<CommandOptionGrid>(CommandUIAuthoring.OptionPanelPath),
@@ -243,12 +253,40 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
                 ("troopRangeIndicator", AssetDatabase.LoadAssetAtPath<WV_RangeIndicator>(
                     Root + "/Presentation/WV_AttackRange.prefab")));
             WireTroopIcons(hud);
+            WireArrowOccluders(root.transform);
         });
 
+        /// <summary>The panels the wave drama's approach arrows hide under rather than draw across.</summary>
+        static readonly string[] ArrowOccluderPaths = { "DoctrinePanel/Hand", "StructurePanel", "BuildMenu", "CampaignCard" };
+
+        static void WireArrowOccluders(Transform root) {
+            var drama = root.GetComponentInChildren<WV_WaveDrama>(true);
+            var occluders = new System.Collections.Generic.List<Object>();
+            foreach (string path in ArrowOccluderPaths) {
+                Transform panel = FindDeep(root, path);
+                if (panel != null)
+                    occluders.Add(panel);
+                else
+                    Debug.LogWarning($"WV_AuthoringHUD: arrow occluder '{path}' not found.");
+            }
+            WireArray(drama, "arrowOccluders", occluders.ToArray());
+        }
+
+        /// <summary>Finds <paramref name="path"/> under <paramref name="root"/>, its first part at any depth.</summary>
+        static Transform FindDeep(Transform root, string path) {
+            string first = path.Split('/')[0];
+            foreach (Transform child in root.GetComponentsInChildren<Transform>(true)) {
+                if (child.name != first)
+                    continue;
+                Transform found = path.Length == first.Length ? child : child.Find(path.Substring(first.Length + 1));
+                if (found != null)
+                    return found;
+            }
+            return null;
+        }
+
         static void WireTroopIcons(WV_HUD hud) {
-            var icon = AssetDatabase.LoadAssetAtPath<Sprite>(TroopIconPath);
-            if (icon == null)
-                Debug.LogWarning($"War Valley: no troop icon at {TroopIconPath}; troop cards will draw an empty frame.");
+            var fallback = AssetDatabase.LoadAssetAtPath<Sprite>(TroopIconPath);
 
             var serialized = new SerializedObject(hud);
             SerializedProperty icons = serialized.FindProperty("troopIcons");
@@ -257,7 +295,11 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             for (int i = 0; i < kinds.Length; i++) {
                 SerializedProperty entry = icons.GetArrayElementAtIndex(i);
                 entry.FindPropertyRelative("kind").intValue = (int)kinds[i];
-                entry.FindPropertyRelative("icon").objectReferenceValue = icon;
+                string path = $"{TroopIconFolder}/{WV_TroopCatalog.Get(kinds[i]).IconName}.png";
+                var icon = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                if (icon == null)
+                    Debug.LogWarning($"War Valley: no troop icon at {path} (run Rebake Icons); using the infantry icon.");
+                entry.FindPropertyRelative("icon").objectReferenceValue = icon != null ? icon : fallback;
             }
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
@@ -319,6 +361,19 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             }
             RectTransform flagArrow = BuildArrow(layerObject.transform, "FlagArrow", "FLAG", FlagArrowColor);
 
+            // The flag alarm: a solid red pill under the top bar, a siren and the flag's health.
+            Image alarm = Panel(layerObject.transform, "FlagAlarm", AlarmFill);
+            alarm.raycastTarget = false;
+            Anchor(alarm, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -AlarmTopOffset), new Vector2(AlarmWidth, AlarmHeight));
+            Image alarmIcon = HudKit.Icon(alarm.transform, "siren", 26f, Color.white);
+            alarmIcon.raycastTarget = false;
+            PlaceTopLeft(alarmIcon, 14f, (AlarmHeight - 26f) * 0.5f, 26f, 26f);
+            TextMeshProUGUI alarmLabel = Label(alarm.transform, "Label", "Flag 100%", 20f, Color.white,
+                TextAlignmentOptions.MidlineLeft, bold: true);
+            PlaceTopLeft(alarmLabel, 50f, 0f, AlarmWidth - 62f, AlarmHeight);
+            alarm.gameObject.SetActive(false);
+
             // Hung from the top, under the top bar, so the middle of the field - and the flag - stays in
             // view while it shows. WV_WaveDrama keeps the arrows below it.
             // The kicker carries the round ("VETERAN · IRON STORM"); WV_WaveDrama writes and colours it.
@@ -344,11 +399,35 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             WireArray(drama, "approachArrows", arrows);
             WireArray(drama, "bannerStars", bannerStars);
             Wire(drama, ("starRow", starRow.gameObject));
+            Wire(drama, ("flagAlarm", alarm.gameObject), ("flagAlarmLabel", alarmLabel),
+                ("flagRingMaterial", LoadRangeOutlineMaterial()));
             Wire(drama, ("banner", banner), ("flagArrow", flagArrow),
                 ("waveIcon", HudKit.Icon("crossed_swords")), ("bossIcon", HudKit.Icon("warlord")),
                 ("victoryIcon", HudKit.Icon("laurels_trophy")), ("defeatIcon", HudKit.Icon("tombstone")));
 
             Wire(hud, ("waveDrama", drama));
+        }
+
+        /// <summary>
+        /// Raises the shared kit's smallest labels to a size that reads at the commander's distance:
+        /// the health figure on the building panel and the hotkey badges on the command bar.
+        /// </summary>
+        static void EnlargeLabels(Transform root, string labelName, float size) {
+            foreach (TextMeshProUGUI label in root.GetComponentsInChildren<TextMeshProUGUI>(true)) {
+                if (label.name != labelName)
+                    continue;
+                label.fontSize = size;
+                label.color = new Color(label.color.r, label.color.g, label.color.b, 1f);
+            }
+        }
+
+        /// <summary>The attack-range outline's line material: unlit and tinted by vertex colour, as the ring needs.</summary>
+        static Material LoadRangeOutlineMaterial() {
+            var indicator = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/Presentation/WV_AttackRange.prefab");
+            LineRenderer line = indicator != null ? indicator.GetComponentInChildren<LineRenderer>(true) : null;
+            if (line == null)
+                Debug.LogWarning("War Valley: no attack-range outline to borrow a material from; the flag alarm ring is off.");
+            return line != null ? line.sharedMaterial : null;
         }
 
         /// <summary>
@@ -409,15 +488,15 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
 
             Image trend = Icon(panel.transform, "IncomeIcon", "trending_up", Muted);
             PlaceTopLeft(trend, 16f, 50f, 16f, 16f);
-            TextMeshProUGUI income = Label(panel.transform, "IncomeLabel", "No income", 14f, Muted);
+            TextMeshProUGUI income = Label(panel.transform, "IncomeLabel", "0/min", 14f, Muted);
             PlaceTopLeft(income, 38f, 48f, 160f, 20f);
 
             Button donate = IconButton(panel.transform, "DonateButton", "volunteer_activism", null, null, ButtonFill, out _);
             PlaceTopLeft(donate, CardWidth - 84f, 12f, 34f, 34f);
-            Hover(donate, "Donate funds to an ally");
+            Hover(donate, "Donate");
             Button research = IconButton(panel.transform, "ResearchButton", "science", null, null, ButtonFill, out _);
             PlaceTopLeft(research, CardWidth - 46f, 12f, 34f, 34f);
-            Hover(research, "Research  ·  needs a Research Station");
+            Hover(research, "Research");
 
             Image divider = Panel(panel.transform, "Divider", Divider, rounded: false);
             divider.raycastTarget = false;
@@ -474,7 +553,7 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             Image sellIcon = Icon(sell.transform, "Icon", "sell", Ink);
             Anchor(sellIcon, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(10f, 0f), new Vector2(16f, 16f));
-            Hover(sell, "Sell the selection  ·  Delete  ·  click twice to confirm");
+            Hover(sell, "Sell  ·  Del");
 
             panel.gameObject.SetActive(false);
             Wire(hud, ("selectionLabel", label), ("selectionHealthFill", health), ("selectionPanel", panel.gameObject),
@@ -488,21 +567,22 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
 
         /// <summary>
         /// One bar of icon buttons along the bottom: orders, then whole-army selection, then the four
-        /// control groups. Every button shows its key, and the order prompt sits just above the bar.
+        /// control groups. Icons and key badges only; the name lives in the hover tooltip, so the bar
+        /// carries no words. The order prompt sits just above the bar.
         /// </summary>
         static void BuildCommandBar(Transform parent, WV_HUD hud) {
-            (string icon, string caption, string key, string tip)[] orders = {
-                ("near_me", "Advance", "V", "Advance  ·  move and fight on the way"),
-                ("gps_fixed", "Attack", "T", "Attack one target"),
-                ("shield", "Hold", "H", "Hold position and fight anything in range"),
-                ("block", "Stop", "X", "Stop where you are"),
-                ("ac_unit", "Freeze", "F", "Freeze  ·  stop moving and shooting")
+            (string icon, string key, string tip)[] orders = {
+                ("near_me", "V", "Advance"),
+                ("gps_fixed", "T", "Attack"),
+                ("shield", "H", "Hold"),
+                ("block", "X", "Stop"),
+                ("ac_unit", "F", "Freeze")
             };
-            (string icon, string caption, string key, string tip)[] selects = {
-                ("groups", "Army", "Z", "Select your whole army"),
-                ("local_shipping", "Vehicles", "U", "Select every vehicle and aircraft"),
-                ("person", "Troops", "I", "Select every foot soldier"),
-                ("deselect", "Clear", "C", "Clear the selection")
+            (string icon, string key, string tip)[] selects = {
+                ("groups", "Z", "All units"),
+                ("local_shipping", "U", "Vehicles"),
+                ("person", "I", "Troops"),
+                ("deselect", "C", "Deselect")
             };
             const int groupCount = 4;
 
@@ -520,7 +600,7 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             float y = (BarHeight - ButtonSize) * 0.5f;
             var orderButtons = new Button[orders.Length];
             for (int i = 0; i < orders.Length; i++) {
-                orderButtons[i] = IconButton(bar.transform, $"Order{i}", orders[i].icon, orders[i].caption,
+                orderButtons[i] = IconButton(bar.transform, $"Order{i}", orders[i].icon, null,
                     orders[i].key, ButtonFill, out _, i == 4 ? FreezeIcon : (Color?)null);
                 PlaceTopLeft(orderButtons[i], x, y, ButtonSize, ButtonSize);
                 Hover(orderButtons[i], orders[i].tip);
@@ -530,7 +610,7 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
 
             var selectButtons = new Button[selects.Length];
             for (int i = 0; i < selects.Length; i++) {
-                selectButtons[i] = IconButton(bar.transform, $"Select{i}", selects[i].icon, selects[i].caption,
+                selectButtons[i] = IconButton(bar.transform, $"Select{i}", selects[i].icon, null,
                     selects[i].key, ButtonFill, out _);
                 PlaceTopLeft(selectButtons[i], x, y, ButtonSize, ButtonSize);
                 Hover(selectButtons[i], selects[i].tip);
@@ -543,16 +623,16 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             var sets = new Button[groupCount];
             for (int i = 0; i < groupCount; i++) {
                 recalls[i] = Button(bar.transform, $"Group{i + 1}", (i + 1).ToString(), ButtonFill, 18f, out _);
-                PlaceTopLeft(recalls[i], x, y, GroupWidth, ButtonSize - 22f);
+                PlaceTopLeft(recalls[i], x, y, GroupWidth, ButtonSize - 20f);
                 TextMeshProUGUI badge = Label(recalls[i].transform, "Key", $"F{i + 1}", 10f, Muted, TextAlignmentOptions.TopRight);
                 Stretch(badge, 0f, 4f, 2f, 0f);
-                Hover(recalls[i], $"Recall group {i + 1}  ·  F{i + 1}");
-                sets[i] = Button(bar.transform, $"SetGroup{i + 1}", "Set", ButtonFill, 10f, out TextMeshProUGUI setLabel);
+                Hover(recalls[i], $"Group {i + 1}");
+                sets[i] = Button(bar.transform, $"SetGroup{i + 1}", "+", ButtonFill, 14f, out TextMeshProUGUI setLabel);
                 setLabel.fontStyle = FontStyles.Normal;
                 setLabel.color = Muted;
                 Stretch(setLabel, 0f);
-                PlaceTopLeft(sets[i], x, y + ButtonSize - 18f, GroupWidth, 18f);
-                Hover(sets[i], $"Save the selection as group {i + 1}  ·  Ctrl+F{i + 1}  ·  Alt+F{i + 1} adds");
+                PlaceTopLeft(sets[i], x, y + ButtonSize - 16f, GroupWidth, 16f);
+                Hover(sets[i], $"Save group {i + 1}  ·  Ctrl+F{i + 1}");
                 x += GroupWidth + Gap;
             }
 

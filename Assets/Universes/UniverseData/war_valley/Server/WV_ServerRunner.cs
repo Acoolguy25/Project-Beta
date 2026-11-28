@@ -217,21 +217,23 @@ namespace Universes.UniverseData.war_valley.Server
                     // long pill here would repeat the banner hanging just under it.
                     SetTopMessage((currentWave == null
                         ? $"Wave {WaveNumber + 1}"
-                        : WV_WavePlan.DescribeTopBar(currentWave, AnnouncedWaveCount)) + TierBadge);
+                        : WV_WavePlan.DescribeTopBar(currentWave, AnnouncedWaveCount)));
                     break;
                 case WV_ActiveGameState.AdvanceWave:
-                    SetTopMessage((!IsEndless && WaveNumber + 2 > WaveTuning.WaveCount
-                        ? $"Final wave - hold for {durationLeft} seconds"
-                        : $"Next wave in {durationLeft} s") + TierBadge);
+                    // The wave being fought and when the next one lands, in one short pill.
+                    string current = IsEndless ? $"Wave {WaveNumber + 1}" : $"Wave {WaveNumber + 1}/{WaveTuning.WaveCount}";
+                    SetTopMessage(!IsEndless && WaveNumber + 2 > WaveTuning.WaveCount
+                        ? $"{current}  ·  final in {durationLeft}s"
+                        : $"{current}  ·  next in {durationLeft}s");
                     break;
                 case WV_ActiveGameState.FinishEnemiesOff:
                     int npcs = GameCharacter.TeamCount(WV_Alliances.GetWaveSide());
-                    SetTopMessage($"Finish off remaining enemies ({npcs} left)");
+                    SetTopMessage($"{npcs} enemies left");
                     return npcs > 0;
                 case WV_ActiveGameState.GameOver:
                     // Returning false ends whichever countdown is running, so the round stops the
                     // moment the flag falls instead of playing out the rest of the wave timer.
-                    SetTopMessage("The flag has fallen");
+                    SetTopMessage("Flag lost");
                     return false;
                 case WV_ActiveGameState.Victory:
                     return false;
@@ -411,10 +413,8 @@ namespace Universes.UniverseData.war_valley.Server
             if (token.IsCancellationRequested)
                 return;
             ApplyDifficulty();
-            // The preparation pill names the day's front, so the round's rules are on screen from the start.
-            await TimerCountdown(front != WV_Front.None
-                ? $"{WV_DailyFront.Title(front)} - first wave in {{0}}{TierBadge}"
-                : $"First wave in {{0}}{TierBadge}", Math.Max(5, WaveTuning.PreparationSeconds), token);
+            // The front and tier are on the briefing banner and the campaign card; the pill is the timer.
+            await TimerCountdown("First wave in {0}s", Math.Max(5, WaveTuning.PreparationSeconds), token);
             if (token.IsCancellationRequested)
                 return;
             preparing = false;
@@ -480,7 +480,7 @@ namespace Universes.UniverseData.war_valley.Server
             wavesHeld = waveNumber;
             long bounty = WV_WavePlan.GetWaveBounty(waveNumber, WaveTuning);
             if (bounty > 0)
-                serverEconomy.PayBounty(bounty, Profile.BountyMultiplier, $"Wave {waveNumber} held: +{{0:N0}} funds");
+                serverEconomy.PayBounty(bounty, Profile.BountyMultiplier, "+{0:N0} funds");
             HoldWave(waveNumber);
         }
 
@@ -501,7 +501,7 @@ namespace Universes.UniverseData.war_valley.Server
             if (WaveTuning.VictoryBounty > 0)
                 serverEconomy.PayBounty(WaveTuning.VictoryBounty, Profile.BountyMultiplier, "Victory bonus: +{0:N0} funds");
             // The client's result banner carries the summary; the top bar only counts down.
-            await TimerCountdown("Victory - next round in {0}", VictorySeconds, token);
+            await TimerCountdown("Victory  ·  next round {0}s", VictorySeconds, token);
         }
 
         /// <summary>
@@ -546,7 +546,7 @@ namespace Universes.UniverseData.war_valley.Server
             EndRound(victory: false);
             SharedGlobalEvents.Instance.CanBuild.Value = false;
             // The client's result banner carries the summary; the top bar only counts down.
-            await TimerCountdown("Defeat - next round in {0}", GameOverSeconds, token);
+            await TimerCountdown("Defeat  ·  next round {0}s", GameOverSeconds, token);
         }
 
         /// <summary>

@@ -40,7 +40,7 @@ namespace Universes.UniverseData.war_valley.Client {
 
             foreach (WV_TroopKind kind in production.ProducibleTroops) {
                 WV_ProductionItem item = WV_ProductionItem.Troop(kind);
-                FillProductionOption(NextOption(count++), item, "Infantry", WV_Rules.GetTroopDescription(kind),
+                FillProductionOption(NextOption(count++), item, WV_Rules.GetTroopDescription(kind),
                     GetItemIcon(production, item), economy, research, anyOperational);
             }
 
@@ -48,15 +48,14 @@ namespace Universes.UniverseData.war_valley.Client {
                 if (unit == null)
                     continue;
                 WV_ProductionItem item = WV_ProductionItem.Unit(unit.Kind);
-                FillProductionOption(NextOption(count++), item, unit.IsAircraft ? "Air" : "Ground",
-                    DescribeUnit(unit), unit.Icon, economy, research, anyOperational);
+                FillProductionOption(NextOption(count++), item, DescribeUnit(unit), unit.Icon, economy, research, anyOperational);
             }
 
             TrimOptions(count);
         }
 
         void FillProductionOption(
-            CommandOption option, WV_ProductionItem item, string role, string description, Sprite icon,
+            CommandOption option, WV_ProductionItem item, string description, Sprite icon,
             WV_Economy economy, WV_Research research, bool operational) {
             int cost = production.GetCost(item);
             WV_Tech required = WV_TechTree.GetRequirement(item);
@@ -69,7 +68,7 @@ namespace Universes.UniverseData.war_valley.Client {
 
             option.Id = item.Encoded;
             option.Title = item.DisplayName;
-            option.Subtitle = role;
+            option.Subtitle = null;
             option.Description = description;
             option.Icon = icon;
             option.Cost = cost;
@@ -81,13 +80,13 @@ namespace Universes.UniverseData.war_valley.Client {
             int limit = WV_Limits.GetLimit(category);
             if (!operational) {
                 option.State = CommandOptionState.Locked;
-                option.StateText = "Building not finished";
+                option.StateText = "Not built";
             } else if (!unlocked) {
                 option.State = CommandOptionState.Locked;
-                option.StateText = $"Requires {WV_TechTree.GetDisplayName(required)}";
+                option.StateText = $"Needs {WV_TechTree.GetDisplayName(required)}";
             } else if (!WV_Limits.HasRoom(LocalClientId, category, localTroopCount())) {
                 option.State = CommandOptionState.Locked;
-                option.StateText = $"{WV_Limits.GetDisplayName(category)} limit {limit}/{limit}";
+                option.StateText = $"Max {limit}";
             } else if (economy != null && !economy.CanAfford(LocalClientId, cost)) {
                 option.State = CommandOptionState.Unaffordable;
                 option.StateText = null;
@@ -98,7 +97,7 @@ namespace Universes.UniverseData.war_valley.Client {
         }
 
         static string DescribeUnit(WV_Unit unit) =>
-            $"{unit.UnitMaxHealth} health, {unit.AttackDamage} damage, {unit.AttackRange:0}m range.";
+            $"{unit.UnitMaxHealth} HP  ·  {unit.AttackDamage} dmg  ·  {unit.AttackRange:0}m";
 
         void BuildResearchOptions() {
             WV_Research research = WV_Research.Instance;
@@ -114,7 +113,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 CommandOption option = NextOption(count++);
                 option.Id = (int)definition.Tech;
                 option.Title = definition.DisplayName;
-                option.Subtitle = definition.Category;
+                option.Subtitle = null;
                 option.Description = DescribeTech(definition);
                 option.Icon = GetTechIcon(definition);
                 option.Cost = definition.Cost;
@@ -132,16 +131,14 @@ namespace Universes.UniverseData.war_valley.Client {
                     option.State = CommandOptionState.InProgress;
                     option.Progress = progress;
                     option.StateText = remaining < 0f
-                        ? $"Stalled at {progress:P0} - no working station"
-                        : $"{progress:P0} - {WV_Rules.FormatCountdown(remaining)}";
+                        ? $"Stalled {progress:P0}"
+                        : $"{progress:P0}  {WV_Rules.FormatCountdown(remaining)}";
                 } else if (research == null || !research.ArePrerequisitesMet(clientId, definition)) {
                     option.State = CommandOptionState.Locked;
-                    option.StateText = "Needs earlier research";
+                    option.StateText = "Locked";
                 } else if (rate <= 0f) {
                     option.State = CommandOptionState.Locked;
-                    option.StateText = OwnsResearchStation(clientId)
-                        ? "Requires a Research Station - yours is still being built"
-                        : "Requires a Research Station";
+                    option.StateText = "Needs a station";
                 } else if (economy != null && !economy.CanAfford(clientId, definition.Cost)) {
                     option.State = CommandOptionState.Unaffordable;
                     option.StateText = null;
@@ -157,8 +154,7 @@ namespace Universes.UniverseData.war_valley.Client {
         string DescribeTech(WV_TechDefinition definition) {
             builder.Clear();
             builder.Append(definition.Description);
-            builder.Append("\nTakes ").Append(WV_Rules.FormatCountdown(definition.ResearchSeconds))
-                .Append(" with one station. Each station you own adds speed; your projects running together share it.");
+            builder.Append("\n").Append(WV_Rules.FormatCountdown(definition.ResearchSeconds)).Append(" per station");
             return builder.ToString();
         }
 
@@ -179,9 +175,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 // from its own menu without first finding and selecting one.
                 WV_ResearchBuilding station = ResolveResearchStation();
                 if (station == null) {
-                    hud.SetHint(OwnsResearchStation(LocalClientId)
-                        ? "Your Research Station is still being built - research starts once it is finished"
-                        : "Build a Research Station first - research needs a finished station of your own");
+                    hud.SetHint(OwnsResearchStation(LocalClientId) ? "Station still building" : "Build a Research Station");
                     return;
                 }
                 InstanceFinder.ClientManager.Broadcast(new WV_ResearchRequest {

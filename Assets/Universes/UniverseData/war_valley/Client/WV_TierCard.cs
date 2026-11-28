@@ -84,11 +84,11 @@ namespace Universes.UniverseData.war_valley.Client {
             if (nameLabel != null)
                 nameLabel.text = tierName.ToUpperInvariant();
             if (statusLabel != null)
-                statusLabel.text = !unlockedForMe ? "Opened by an ally"
-                    : endless ? (bestWave > 0 ? "Your best run" : "Never tried")
+                // The stars row shows a won tier's record, so the line only speaks when it adds something.
+                statusLabel.text = !unlockedForMe ? "Ally's tier"
                     : stars >= WV_Campaign.MaxStars ? "Mastered"
-                    : stars > 0 ? $"Best: {stars}/{WV_Campaign.MaxStars} stars"
-                    : "Not won yet";
+                    : endless && bestWave <= 0 ? "New"
+                    : string.Empty;
 
             for (int i = 0; i < this.stars.Length; i++) {
                 if (this.stars[i] == null)
@@ -100,14 +100,14 @@ namespace Universes.UniverseData.war_valley.Client {
                 // With no run yet the status line already says "Never tried", and the row is left to
                 // the NEW badge that shares it.
                 bestWaveLabel.gameObject.SetActive(endless && bestWave > 0);
-                bestWaveLabel.text = $"Best wave {bestWave}";
+                bestWaveLabel.text = $"Best {bestWave}";
             }
             if (newBadge != null)
                 newBadge.SetActive(isNew);
             if (descriptionLabel != null)
                 descriptionLabel.text = description;
             if (xpLabel != null) {
-                xpLabel.text = xpBonusPercent > 0 ? $"+{xpBonusPercent}% XP" : "Standard XP";
+                xpLabel.text = xpBonusPercent > 0 ? $"+{xpBonusPercent}% XP" : "1x XP";
                 xpLabel.color = xpBonusPercent > 0 ? goldText : mutedText;
             }
             if (goalRibbon != null)
@@ -131,8 +131,8 @@ namespace Universes.UniverseData.war_valley.Client {
             shownVotes = votes;
             shownMine = mine;
             if (votesLabel != null)
-                votesLabel.text = votes <= 0 ? "<alpha=#88>Click to vote" : mine
-                    ? (votes == 1 ? "Your vote" : $"Your vote + {votes - 1}")
+                votesLabel.text = votes <= 0 ? string.Empty : mine
+                    ? (votes == 1 ? "Your vote" : $"You + {votes - 1}")
                     : (votes == 1 ? "1 vote" : $"{votes} votes");
             if (selectedOutline != null)
                 selectedOutline.enabled = mine;

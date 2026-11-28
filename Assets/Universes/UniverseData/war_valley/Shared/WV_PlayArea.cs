@@ -80,7 +80,7 @@ namespace Universes.UniverseData.war_valley.Shared {
         }
 
         string GetBuildAreaProblem(Vector3 groundPoint) =>
-            IsInAlliedArea(groundPoint) ? null : "Too far out - build closer to the base";
+            IsInAlliedArea(groundPoint) ? null : "Too far from base";
 
         void OnDrawGizmosSelected() {
             Rect map = MapArea;

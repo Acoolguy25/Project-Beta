@@ -142,6 +142,9 @@ namespace Universes.UniverseData.war_valley.Client {
 
         public int Count => selection.Count;
 
+        /// <summary>Whether <paramref name="candidate"/> is one of the inspected buildings.</summary>
+        public bool Contains(StructureComponent candidate) => candidate != null && selection.Contains(candidate);
+
         /// <summary>The building the panel describes in detail: the first one selected.</summary>
         public StructureComponent Primary => structure;
 
@@ -279,10 +282,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 menu = MenuKind.Production;
                 standaloneResearch = false;
                 hud.OptionMenu.Open(
-                    $"{(production.TrainsTroops ? "Train" : "Build")} at {GroupName()}",
-                    productionGroup.Count > 1
-                        ? "Each order goes to the building with the shortest queue"
-                        : "Click to queue - units belong to whoever pays");
+                    GroupName(), null);
             } else if (researchStation != null) {
                 menu = MenuKind.Research;
                 standaloneResearch = false;
@@ -323,6 +323,7 @@ namespace Universes.UniverseData.war_valley.Client {
             standaloneResearch = false;
             if (hud.OptionMenu != null)
                 hud.OptionMenu.Close();
+            MarkDirty();
         }
 
         /// <summary>
@@ -332,10 +333,8 @@ namespace Universes.UniverseData.war_valley.Client {
         string ResearchSubtitle() {
             int clientId = LocalClientId;
             if (WV_ResearchBuilding.CountOperational(clientId) > 0)
-                return "Your own research - every Research Station you own speeds it up";
-            return OwnsResearchStation(clientId)
-                ? "Requires a Research Station - yours is still being built"
-                : "Requires a Research Station - build one (Support tab) to research";
+                return null;
+            return OwnsResearchStation(clientId) ? "Station still building" : "Build a Research Station";
         }
 
         /// <summary>Whether the commander owns a research station at all, finished or still going up.</summary>
@@ -388,7 +387,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 bool emptied = selection.Count == 0;
                 OnSelectionChanged(reopenMenu: false);
                 if (emptied)
-                    hud.SetHint($"{lostName} destroyed");
+                    hud.SetHint($"{lostName} lost");
                 return !emptied;
             }
 
@@ -426,17 +425,23 @@ namespace Universes.UniverseData.war_valley.Client {
                     return;
                 }
                 BuildProductionOptions();
-                hud.OptionMenu.SetOptions(options, "This building has nothing to build");
+                hud.OptionMenu.SetOptions(options, "Nothing to build");
                 return;
             }
 
             // Re-titled every redraw: a station finishing or falling changes what research needs.
             hud.OptionMenu.Open("Research", ResearchSubtitle());
             BuildResearchOptions();
-            hud.OptionMenu.SetOptions(options, "Nothing left to research");
+            hud.OptionMenu.SetOptions(options, "All researched");
         }
 
-        string GroupName() =>
-            productionGroup.Count > 1 ? $"{productionGroup.Count} {structure.DisplayName}s" : structure.DisplayName;
+        /// <summary>
+        /// The build menu's title: the verb, since the inspector under it already names the building.
+        /// A selection of several buildings that train together says how many.
+        /// </summary>
+        string GroupName() {
+            string verb = production != null && production.ProducibleTroops.Count == 0 ? "Build" : "Train";
+            return productionGroup.Count > 1 ? $"{verb}  ×{productionGroup.Count}" : verb;
+        }
     }
 }

@@ -48,20 +48,20 @@ namespace Universes.UniverseData.war_valley.Client {
                 // Binding nothing is how a group is cleared, which is worth saying out loud rather
                 // than leaving the player unsure whether the key registered.
                 groups[index] = null;
-                return $"Group F{index + 1} cleared";
+                return $"F{index + 1} cleared";
             }
 
             var group = new Group();
             group.Units.AddRange(selection.Units);
             group.Troops.AddRange(selection.Troops);
             groups[index] = group;
-            return $"Group F{index + 1} set - {selection.Count} selected";
+            return $"F{index + 1}: {selection.Count}";
         }
 
         /// <summary>Alt+F#: adds the current selection to a group, creating it if it was empty.</summary>
         public string Add(int index) {
             if (selection.Count == 0)
-                return "Select something to add to the group";
+                return "Select units first";
 
             Group group = groups[index] ??= new Group();
             foreach (WV_Unit unit in selection.Units) {
@@ -72,7 +72,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 if (!group.Troops.Contains(troop))
                     group.Troops.Add(troop);
             }
-            return $"Added to group F{index + 1} - {group.Units.Count + group.Troops.Count} in group";
+            return $"F{index + 1}: {group.Units.Count + group.Troops.Count}";
         }
 
         /// <summary>
@@ -83,7 +83,7 @@ namespace Universes.UniverseData.war_valley.Client {
             recalled = false;
             Group group = groups[index];
             if (group == null)
-                return $"Group F{index + 1} is empty";
+                return $"F{index + 1} empty";
 
             selection.Clear();
             foreach (WV_Unit unit in group.Units) {
@@ -97,11 +97,11 @@ namespace Universes.UniverseData.war_valley.Client {
 
             if (selection.Count == 0) {
                 groups[index] = null;
-                return $"Group F{index + 1} was wiped out";
+                return $"F{index + 1} lost";
             }
 
             recalled = true;
-            return $"Group F{index + 1} - {selection.Count} selected";
+            return $"F{index + 1}: {selection.Count}";
         }
     }
 }

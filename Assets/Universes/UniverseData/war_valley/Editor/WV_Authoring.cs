@@ -127,9 +127,36 @@ namespace Universes.UniverseData.war_valley.Editor {
                 WV_IconBaker.Bake(Load<GameObject>(def.ModelPath), def.AssetName ?? PrefabName(def.DisplayName));
             foreach (UnitDef def in Units)
                 WV_IconBaker.Bake(Load<GameObject>(def.UsesRobotRig ? RobotModelPath : def.ModelPath), def.Kind.ToString());
+            BakeTroopIcons();
             AssetDatabase.SaveAssets();
-            Debug.Log($"War Valley: rebaked {Structures.Length + Units.Length} icons.");
+            Debug.Log($"War Valley: rebaked {Structures.Length + Units.Length + WV_TroopCatalog.All.Count} icons.");
         }
+
+        /// <summary>
+        /// Every troop shares the robot rig, so one baked figure made all six barracks cards look
+        /// alike. Each troop now bakes with its own build proportions and a class colour.
+        /// </summary>
+        static void BakeTroopIcons() {
+            GameObject robot = Load<GameObject>(RobotModelPath);
+            foreach (WV_TroopProfile profile in WV_TroopCatalog.All)
+                WV_IconBaker.Bake(robot, profile.IconName, profile.Build.OrStandard.Proportions, TroopTint(profile.Kind) * TroopIconBrightness,
+                    TroopIconFraming);
+        }
+
+        /// <summary>The robot's texture is dark; the tint lifts it so the colour reads on a small card.</summary>
+        const float TroopIconBrightness = 1.8f;
+        /// <summary>Troop icons frame the head and upper body, which fills a card tile better than a whole thin figure.</summary>
+        const float TroopIconFraming = 0.6f;
+
+        static Color TroopTint(WV_TroopKind kind) => kind switch {
+            WV_TroopKind.Knife => new Color(1f, 0.62f, 0.3f),
+            WV_TroopKind.Gunner => new Color(0.45f, 0.72f, 1f),
+            WV_TroopKind.Shrimp => new Color(1f, 0.5f, 0.6f),
+            WV_TroopKind.Speedy => new Color(0.4f, 1f, 0.85f),
+            WV_TroopKind.SkinnyLegend => new Color(0.78f, 0.55f, 1f),
+            WV_TroopKind.Punk => new Color(1f, 0.35f, 0.3f),
+            _ => Color.white
+        };
 
         /// <summary>
         /// Rebuilds every structure and unit once per Editor session when any of them is missing or

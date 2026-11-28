@@ -175,25 +175,21 @@ namespace Universes.UniverseData.war_valley.Shared {
         public static string EffectText(WV_Front front, WV_FrontTuning tuning) {
             tuning ??= new WV_FrontTuning();
             return front switch {
-                WV_Front.WarProfiteers => $"wave bounties +{Percent(tuning.ProfiteersBountyBonus)}%, +{tuning.ProfiteersFundsPerKill} funds a kill",
-                WV_Front.IronStorm => $"plated enemies +{Percent(tuning.IronStormEnemyHealth)}% health, {Heavies(tuning.IronStormExtraHeavies)} every wave, +{Percent(tuning.IronStormXpBonus)}% XP",
-                WV_Front.SupplyLines => $"+{tuning.SupplyLinesFunds} starting funds, income +{Percent(tuning.SupplyLinesIncome)}%",
-                WV_Front.EngineerCorps => $"structures +{Percent(tuning.EngineerStructureHealth)}% health, built {Percent(tuning.EngineerConstructionSpeed)}% faster",
-                WV_Front.RapidDeployment => $"production +{Percent(tuning.RapidProductionSpeed)}% faster, {Gunners(tuning.RapidFreeGunners)} at the start",
-                WV_Front.ArmoredFront => $"vehicles +{Percent(tuning.ArmoredVehicleHealth)}% health, {Percent(tuning.ArmoredVehicleRebate)}% of their price back",
+                WV_Front.WarProfiteers => $"+{Percent(tuning.ProfiteersBountyBonus)}% bounties, +{tuning.ProfiteersFundsPerKill} per kill",
+                WV_Front.IronStorm => $"enemies +{Percent(tuning.IronStormEnemyHealth)}% health, +{Percent(tuning.IronStormXpBonus)}% XP",
+                WV_Front.SupplyLines => $"+{tuning.SupplyLinesFunds} funds, +{Percent(tuning.SupplyLinesIncome)}% income",
+                WV_Front.EngineerCorps => $"buildings +{Percent(tuning.EngineerStructureHealth)}% health, +{Percent(tuning.EngineerConstructionSpeed)}% speed",
+                WV_Front.RapidDeployment => $"+{Percent(tuning.RapidProductionSpeed)}% build speed, +{tuning.RapidFreeGunners} Gunners",
+                WV_Front.ArmoredFront => $"vehicles +{Percent(tuning.ArmoredVehicleHealth)}% health, {Percent(tuning.ArmoredVehicleRebate)}% refund",
                 _ => "",
             };
         }
 
-        /// <summary>"Today: Iron Storm - enemies +15% health, +25% XP", or "" when there is no front.</summary>
+        /// <summary>"Iron Storm: enemies +15% health, +25% XP", or "" when there is no front.</summary>
         public static string Describe(WV_Front front, WV_FrontTuning tuning) =>
-            front == WV_Front.None ? "" : $"Today: {Title(front)} - {EffectText(front, tuning)}";
+            front == WV_Front.None ? "" : $"{Title(front)}: {EffectText(front, tuning)}";
 
         static int Percent(float share) => Mathf.RoundToInt(share * 100f);
-
-        static string Heavies(int count) => count == 1 ? "an extra Punk" : $"{count} extra Punks";
-
-        static string Gunners(int count) => count == 1 ? "a free Gunner" : $"{count} free Gunners";
 
         static int FloorDiv(int a, int b) => a >= 0 ? a / b : -((-a + b - 1) / b);
 

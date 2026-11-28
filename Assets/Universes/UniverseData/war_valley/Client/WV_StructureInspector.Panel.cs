@@ -29,28 +29,26 @@ namespace Universes.UniverseData.war_valley.Client {
             };
 
             if (constructable != null && !constructable.IsOperational) {
-                header.Status = $"Under construction - {WV_Rules.FormatCountdown(constructable.SecondsRemaining)}";
+                header.Status = $"Building  {WV_Rules.FormatCountdown(constructable.SecondsRemaining)}";
                 header.StatusProgress = constructable.Progress;
             } else if (production != null && production.QueueLength > 0) {
-                header.Status = $"Training {production.GetQueuedItem(0).DisplayName} - " +
+                header.Status = $"{production.GetQueuedItem(0).DisplayName}  " +
                                 WV_Rules.FormatCountdown(production.CurrentItemSecondsRemaining);
                 header.StatusProgress = production.CurrentItemProgress;
             } else if (researchStation != null) {
-                header.Status = researchStation.Owned.IsOwnedBy(LocalClientId)
-                    ? "Speeding up your research"
-                    : "Speeds up its owner's research";
+                header.Status = "Researching";
             } else if (production != null) {
-                header.Status = "Idle";
+                header.Status = null;
             } else if (income != null) {
-                header.Status = $"Earning +{income.IncomePerMinute}/min";
+                header.Status = $"+{income.IncomePerMinute}/min";
             } else if (turret != null) {
                 header.Status = "Guarding";
             } else if (gate != null) {
-                header.Status = $"{(gate.IsOpen ? "Open" : "Closed")} - {DescribeGateMode(gate.Mode)}";
+                header.Status = $"{(gate.IsOpen ? "Open" : "Closed")}  ·  {DescribeGateMode(gate.Mode)}";
             } else if (shield != null) {
                 header.Status = shield.IsUp
-                    ? $"Shield up - {MathHelper.AddCommas(shield.Health.Value)} / {MathHelper.AddCommas(shield.MaxHealth.Value)}"
-                    : $"Shield down - back in {WV_Rules.FormatCountdown(shield.SecondsUntilRestored)}";
+                    ? $"Shield {MathHelper.AddCommas(shield.Health.Value)}"
+                    : $"Shield back in {WV_Rules.FormatCountdown(shield.SecondsUntilRestored)}";
                 if (shield.IsUp && shield.MaxHealth.Value > 0)
                     header.StatusProgress = shield.Health.Value / (float)shield.MaxHealth.Value;
             }
@@ -72,28 +70,28 @@ namespace Universes.UniverseData.war_valley.Client {
 
             return new SelectionHeader {
                 Title = sameKind ? $"{selection.Count} x {structure.DisplayName}" : $"{selection.Count} buildings",
-                Subtitle = allMine ? "All yours" : "Yours and your allies'",
+                Subtitle = allMine ? "Yours" : "Yours + allies",
                 Icon = sameKind ? structure.Sprite : null,
                 Accent = allMine ? WV_Rules.GetCommanderUIColor(LocalClientId) : new Color(0f, 0f, 0f, 0f),
                 Health = health,
                 MaxHealth = maxHealth,
                 StatusProgress = -1f,
-                Status = productionGroup.Count > 1 ? $"{productionGroup.Count} producing together" : null
+                Status = productionGroup.Count > 1 ? $"{productionGroup.Count} linked" : null
             };
         }
 
         string BuildOwnerLine(int ownerId) {
-            string relation = ownerId == LocalClientId ? "Yours" : "Ally";
-            string name = GetCommanderName(ownerId);
+            // Your own buildings need no owner line; an ally's shows their name in their colour.
+            if (ownerId == LocalClientId)
+                return null;
             string color = ColorUtility.ToHtmlStringRGB(WV_Rules.GetCommanderUIColor(ownerId));
-            string category = string.IsNullOrWhiteSpace(structure.Category) ? string.Empty : $"{structure.Category}  |  ";
-            return $"{category}{relation}: <color=#{color}>{name}</color>";
+            return $"<color=#{color}>{GetCommanderName(ownerId)}</color>";
         }
 
         static string GetCommanderName(int clientId) =>
             PlayerData.TryGetPlayerData(clientId, out PlayerData player) && !string.IsNullOrEmpty(player.GetPlayerName())
                 ? player.GetPlayerName()
-                : "Departed commander";
+                : "Left";
 
         // --- Stats --------------------------------------------------------------
 
@@ -101,44 +99,39 @@ namespace Universes.UniverseData.war_valley.Client {
             stats.Clear();
 
             if (income != null)
-                stats.Add(new CommandStat("Income", income.IsPaying ? $"+{income.IncomePerMinute}/min" : "When finished"));
+                stats.Add(new CommandStat("Income", income.IsPaying ? $"+{income.IncomePerMinute}/min" : "-"));
 
-            if (production != null) {
-                stats.Add(new CommandStat("Trains", BuildProducibleList()));
-                stats.Add(new CommandStat("Queue", $"{production.QueueLength} / {production.MaxQueueLength}"));
-            }
+            // A production building's menu and queue strip already show what it trains and its queue.
 
             if (researchStation != null) {
                 int ownerId = researchStation.Owned.OwnerClientId;
                 float rate = WV_ResearchBuilding.GetResearchRate(ownerId);
                 int stations = WV_ResearchBuilding.CountOperational(ownerId);
-                stats.Add(new CommandStat("Station speed", $"+{researchStation.ResearchRate:0.#}"));
-                stats.Add(new CommandStat(ownerId == LocalClientId ? "Your research" : "Owner's research",
-                    $"{rate:0.#}x from {stations} station{(stations == 1 ? string.Empty : "s")}"));
+                stats.Add(new CommandStat("Speed", $"+{researchStation.ResearchRate:0.#}"));
+                stats.Add(new CommandStat("Research", $"{rate:0.#}x  ({stations})"));
             }
 
             if (turret != null) {
                 stats.Add(new CommandStat("Targets", turret.IsAntiAir ? "Aircraft" : "Ground"));
                 stats.Add(new CommandStat("Range", $"{turret.Range:0}m"));
-                stats.Add(new CommandStat("Damage", $"{turret.Damage} every {turret.Cooldown:0.#}s"));
+                stats.Add(new CommandStat("Damage", $"{turret.Damage} / {turret.Cooldown:0.#}s"));
             }
 
             if (gate != null)
                 stats.Add(new CommandStat("Gate", DescribeGateMode(gate.Mode)));
 
             if (shield != null) {
-                stats.Add(new CommandStat("Shield radius", $"{shield.Radius:0}m"));
-                stats.Add(new CommandStat("Shield strength", MathHelper.AddCommas(shield.MaxHealth.Value)));
-                stats.Add(new CommandStat("Recharge", $"{shield.RegenerationSeconds:0}s after breaking"));
+                stats.Add(new CommandStat("Radius", $"{shield.Radius:0}m"));
+                stats.Add(new CommandStat("Shield", MathHelper.AddCommas(shield.MaxHealth.Value)));
+                stats.Add(new CommandStat("Recharge", $"{shield.RegenerationSeconds:0}s"));
             }
 
-            stats.Add(new CommandStat("Build cost", MathHelper.AddCommas(structure.Cost)));
         }
 
         static string DescribeGateMode(WV_GateMode mode) => mode switch {
-            WV_GateMode.HeldOpen => "Held open for everyone",
+            WV_GateMode.HeldOpen => "Held open",
             WV_GateMode.Locked => "Locked",
-            _ => "Opens for allies"
+            _ => "Auto"
         };
 
         /// <summary>For several buildings: how many of each kind, and what they earn together.</summary>
@@ -156,24 +149,7 @@ namespace Universes.UniverseData.war_valley.Client {
             foreach (KeyValuePair<string, int> entry in kindCounts)
                 stats.Add(new CommandStat(entry.Key, $"x{entry.Value}"));
             if (incomePerMinute > 0)
-                stats.Add(new CommandStat("Combined income", $"+{incomePerMinute}/min"));
-        }
-
-        string BuildProducibleList() {
-            builder.Clear();
-            foreach (WV_TroopKind kind in production.ProducibleTroops)
-                AppendListItem(WV_Rules.GetTroopDisplayName(kind));
-            foreach (WV_Unit unit in production.ProducibleUnits) {
-                if (unit != null)
-                    AppendListItem(WV_Rules.GetUnitDisplayName(unit.Kind));
-            }
-            return builder.Length > 0 ? builder.ToString() : "Nothing";
-        }
-
-        void AppendListItem(string item) {
-            if (builder.Length > 0)
-                builder.Append(", ");
-            builder.Append(item);
+                stats.Add(new CommandStat("Income", $"+{incomePerMinute}/min"));
         }
 
         // --- Actions ------------------------------------------------------------
@@ -181,12 +157,13 @@ namespace Universes.UniverseData.war_valley.Client {
         void BuildActions() {
             actions.Clear();
 
-            if (production != null || researchStation != null) {
+            // The menu button only while the menu is shut: with the menu up it would just repeat it.
+            if ((production != null || researchStation != null) && !IsMenuOpen) {
                 actions.Add(new CommandAction {
                     Id = ActionId.OpenMenu,
                     Label = researchStation != null ? "Research" : production.TrainsTroops ? "Train" : "Build",
                     Interactable = true,
-                    Tooltip = "Reopen the menu. It also opens whenever you select the building."
+                    Tooltip = "Open the menu"
                 });
             }
 
@@ -195,19 +172,17 @@ namespace Universes.UniverseData.war_valley.Client {
                     Id = ActionId.SetRally,
                     Label = "Set Rally",
                     Interactable = true,
-                    Tooltip = productionGroup.Count > 1
-                        ? $"Then click the ground where units from all {productionGroup.Count} should gather."
-                        : "Then click the ground where new units should gather."
+                    Tooltip = "Click ground where new units gather"
                 });
             }
 
             if (gate != null && gate.Owned != null && WV_Permissions.CanManage(LocalClientId, gate.Owned)) {
                 AddGateAction(ActionId.GateAuto, "Auto", WV_GateMode.Auto,
-                    "Opens by itself for allied players, and for your side's troops and vehicles when their route needs it.");
+                    "Opens for allies");
                 AddGateAction(ActionId.GateHoldOpen, "Hold Open", WV_GateMode.HeldOpen,
-                    "Stays open for everyone - the waves included - until you change it.");
+                    "Open for everyone, enemies too");
                 AddGateAction(ActionId.GateLock, "Lock", WV_GateMode.Locked,
-                    "Stays shut, even for allies. Their troops and vehicles go around; with no other way, they wait.");
+                    "Shut for everyone");
             }
 
             int demolishable = 0;
@@ -226,10 +201,8 @@ namespace Universes.UniverseData.war_valley.Client {
                 Destructive = true,
                 ConfirmLabel = "Confirm?",
                 Tooltip = demolishable > 0
-                    ? $"Tear down {(demolishable > 1 ? $"the {demolishable} you own" : "it")} and recover " +
-                      $"{MathHelper.AddCommas(refund)} - half the price, less for damage. Anything " +
-                      "queued is refunded to whoever paid."
-                    : "Only the commander who built a building can demolish it."
+                    ? $"Refund {MathHelper.AddCommas(refund)}"
+                    : "Not yours"
             });
         }
 
@@ -296,7 +269,7 @@ namespace Universes.UniverseData.war_valley.Client {
                         });
                         sent++;
                     }
-                    hud.SetHint(sent > 1 ? $"Demolishing {sent} buildings" : $"Demolishing {structure.DisplayName}");
+                    hud.SetHint(sent > 1 ? $"Demolishing {sent}" : $"Demolishing {structure.DisplayName}");
                     break;
             }
         }

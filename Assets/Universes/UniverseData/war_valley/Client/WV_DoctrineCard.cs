@@ -96,7 +96,7 @@ namespace Universes.UniverseData.war_valley.Client {
             if (titleLabel != null)
                 titleLabel.text = doctrine.Title;
             if (rankLabel != null)
-                rankLabel.text = elite ? "Elite - once a round" : WV_DoctrineCatalog.DescribeRank(doctrine, currentRank);
+                rankLabel.text = elite ? string.Empty : WV_DoctrineCatalog.DescribeRank(doctrine, currentRank);
             if (familyLabel != null) {
                 familyLabel.text = FamilyName(doctrine);
                 familyLabel.color = tint;

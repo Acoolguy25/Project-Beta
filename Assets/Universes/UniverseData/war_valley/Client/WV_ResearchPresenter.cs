@@ -53,7 +53,7 @@ namespace Universes.UniverseData.war_valley.Client {
             foreach (WV_TechDefinition definition in WV_TechTree.All) {
                 if (!research.IsResearched(clientId, definition.Tech) || !knownResearched.Add(definition.Tech) || baseline)
                     continue;
-                hud.SetHint($"Research complete: {definition.DisplayName} - {definition.Description}");
+                hud.SetHint($"{definition.DisplayName} ready");
             }
         }
 
