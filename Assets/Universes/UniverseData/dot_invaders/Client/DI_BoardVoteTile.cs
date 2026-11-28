@@ -6,14 +6,13 @@ using UnityEngine.UI;
 
 namespace Universes.UniverseData.dot_invaders.Client {
     /// <summary>
-    /// One board in the board vote: a picture of the layout, its name, tagline and numbers, and the votes
+    /// One board in the board vote: a picture of the layout, its name and numbers, and the votes
     /// it has. Cloned from the template DI_Authoring builds; presentation only, the vote panel owns the logic.
     /// </summary>
     public sealed class DI_BoardVoteTile : MonoBehaviour {
         [SerializeField] Button button;
         [SerializeField] RawImage preview;
         [SerializeField] TMP_Text title;
-        [SerializeField] TMP_Text tagline;
         [SerializeField] TMP_Text stats;
         [SerializeField] TMP_Text votes;
         [Tooltip("Outline shown round the board the local player voted for.")]
@@ -43,7 +42,6 @@ namespace Universes.UniverseData.dot_invaders.Client {
             clicked = onClick;
             gameObject.name = "Board " + optionTitle;
             title.text = layout != null ? layout.title : optionTitle;
-            if (tagline != null) tagline.text = layout != null ? layout.tagline : string.Empty;
             if (stats != null) stats.text = layout != null ? layout.Stats : string.Empty;
             if (preview != null) {
                 preview.texture = picture;

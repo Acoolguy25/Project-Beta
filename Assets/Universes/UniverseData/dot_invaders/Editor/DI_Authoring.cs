@@ -50,9 +50,8 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         // Above the commander cluster: three chip rows (Overdrive, send amount, perks and rank) and their spacing.
         static readonly Vector2 PerkPanelOffset = new(-16f, 168f);
         const float PerkRowHeight = 60f;
-        // Board vote: tile width (picture plus padding), tagline box and the card's place, a little above centre.
+        // Board vote: tile width (picture plus padding), and the card's place, a little above centre.
         const float BoardVoteTileWidth = 240f;
-        const float BoardVoteTaglineHeight = 34f;
         static readonly Vector2 BoardVoteOffset = new(0f, 20f);
         static readonly Color PerkAccent = new(0.5f, 0.85f, 1f);
         static readonly Color OverdriveColor = new(1f, 0.82f, 0.25f);
@@ -478,7 +477,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             UIKit.Size(teamName, 110f, -1f);
             Divider(strip);
             HudChip clock = Bare(HudKit.Chip(strip, "Clock", "timer", "3:00", Muted, 34f));
-            Divider(strip);
+            GameObject clockDivider = Divider(strip);
             HudChip bases = Bare(HudKit.Chip(strip, "Bases", "castle", "0", Muted, 34f));
             HudChip troops = Bare(HudKit.Chip(strip, "Troops", "meeple_army", "0", Muted, 34f));
             // The board's name is in the shared top bar, so the strip does not repeat it.
@@ -486,17 +485,16 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             DI_PowerBar power = BuildPowerBar(root);
 
             // Controls reminder, bottom centre, quiet.
-            RectTransform controls = UIKit.Pinned(root, "Controls", new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(300f, 36f));
+            RectTransform controls = UIKit.Pinned(root, "Controls", new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(200f, 36f));
             HudKit.Glass(controls, 18f, 0.8f);
             UIKit.Row(controls.gameObject, 14f, new RectOffset(12, 16, 0, 0), TextAnchor.MiddleLeft);
             UIKit.FitContent(controls.gameObject, true, false);
-            // Three keys only: the board's marks explain the bases, and Esc/box select are found by playing.
+            // Two hints only: the board's marks explain the bases, the perk chip shows its own key, and Esc/box select are found by playing.
             Hint(controls, "Drag", "Send");
             Hint(controls, "RMB", "Stop");
-            Hint(controls, "P", "Perks");
             HudPopup controlsPopup = HudKit.Popup(controls, true);
 
-            HudBanner banner = HudKit.Banner(root, "MatchEnd", new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), 560f, "laurels_trophy", Color.cyan, 88f, "Match over");
+            HudBanner banner = HudKit.Banner(root, "MatchEnd", new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), 560f, "laurels_trophy", Color.cyan, 88f);  // no kicker line: the icon and VICTORY/DEFEAT say it all
             // The result line colours the rating change.
             if (banner.subtitle != null)
                 banner.subtitle.richText = true;
@@ -511,6 +509,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             Set(hud, "teamDisc", teamDisc);
             Set(hud, "teamName", teamName);
             Set(hud, "clock", clock);
+            Set(hud, "clockDivider", clockDivider);
             Set(hud, "bases", bases);
             Set(hud, "troops", troops);
             Set(hud, "powerBar", power);
@@ -607,7 +606,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         // --- Board vote -----------------------------------------------------------------------
 
         /// <summary>
-        /// The between-match board vote: a centred card with one tile per board (picture, name, tagline,
+        /// The between-match board vote: a centred card with one tile per board (picture, name,
         /// numbers, votes). DI_BoardVote sits on the HUD root, which stays active while the card is hidden.
         /// </summary>
         static void BuildBoardVote(RectTransform root, HudBanner banner) {
@@ -657,10 +656,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             preview.raycastTarget = false;
 
             TextMeshProUGUI name = UIKit.Text(rect, "Title", "Board", UIText.Strong);
-            TextMeshProUGUI tagline = UIKit.Text(rect, "Tagline", "What the board is like.", UIText.Small, UIColorRole.TextSecondary);
-            tagline.textWrappingMode = TextWrappingModes.Normal;
-            // Two lines for every tagline, so the tiles line up.
-            UIKit.Size(tagline, -1f, BoardVoteTaglineHeight);
+            // No tagline: the picture, the name and the numbers say enough.
             TextMeshProUGUI stats = UIKit.Text(rect, "Stats", "32 bases  ·  8 min  ·  4 bots", UIText.Caption, UIColorRole.TextMuted);
             TextMeshProUGUI votes = UIKit.Text(rect, "Votes", "0 votes", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineRight);
             Object.DestroyImmediate(votes.GetComponent<UIThemeColor>());
@@ -671,7 +667,6 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             Set(tile, "button", button);
             Set(tile, "preview", preview);
             Set(tile, "title", name);
-            Set(tile, "tagline", tagline);
             Set(tile, "stats", stats);
             Set(tile, "votes", votes);
             Set(tile, "selectedFrame", selected);
@@ -810,10 +805,11 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             UIKit.Text(hint, "Action", action, UIText.Small, UIColorRole.TextSecondary);
         }
 
-        static void Divider(Transform parent) {
+        static GameObject Divider(Transform parent) {
             RectTransform line = UIKit.Node(parent, "Divider");
             UIKit.Size(line, 1f, 24f);
             UIKit.Paint(line.gameObject.AddComponent<Image>(), UIColorRole.Stroke).raycastTarget = false;
+            return line.gameObject;
         }
 
         /// <summary>A chip without its own background, for use inside a strip that already has one.</summary>

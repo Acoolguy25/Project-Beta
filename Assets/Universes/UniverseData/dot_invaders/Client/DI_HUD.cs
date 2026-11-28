@@ -22,6 +22,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] Image teamDisc;
         [SerializeField] TMP_Text teamName;
         [SerializeField] HudChip clock, bases, troops;
+        [Tooltip("The line after the clock; hidden with it once the match is over.")]
+        [SerializeField] GameObject clockDivider;
         [SerializeField] DI_PowerBar powerBar;
         [SerializeField] HudPopup controls;
 
@@ -34,8 +36,6 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] InputAction perksInput = new("Perks", InputActionType.Button, "<Keyboard>/p");
         [Tooltip("{0} equipped perks, {1} slots.")]
         [SerializeField] string perksFormat = "{0}/{1}";
-        [Tooltip("{0} the level the first perk unlocks at.")]
-        [SerializeField] string noPerksFormat = "Lv {0}";
         [Tooltip("{0} rank name, {1} rating.")]
         [SerializeField] string rankFormat = "{0}  <color=#C8D0DC>{1}</color>";
         [Tooltip("Appended while a higher rank exists; empty hides it. {0} next rank, {1} its rating.")]
@@ -76,7 +76,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] Color abilityActiveColor = new(1f, 0.55f, 0.2f);
         [SerializeField] string abilityLockedFormat = "{0}s";
         [SerializeField] string abilityReadyText = "Overdrive";
-        [SerializeField] string abilityActiveFormat = "{0}s";
+        [SerializeField] string abilityActiveFormat = "x{1:0.#}  {0}s";
         [SerializeField, Min(0f)] float abilityReadyPunch = 0.18f;
         [SerializeField, Min(0.01f)] float abilityReadyPunchSeconds = 0.35f;
 
@@ -95,8 +95,6 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Min(0.01f)] float rankUpPunchSeconds = 0.45f;
         [Tooltip("{0} is the new rank's name.")]
         [SerializeField] string rankUpFormat = "RANK UP  ·  {0}";
-        [SerializeField] Color ratingGainColor = new(0.5f, 0.95f, 0.55f);
-        [SerializeField] Color ratingLossColor = new(1f, 0.5f, 0.45f);
 
         bool matchEnded;
         bool hasProfile;
@@ -235,7 +233,11 @@ namespace Universes.UniverseData.dot_invaders.Client {
             teamName.color = Color.Lerp(mine, Color.white, 0.3f);
 
             int seconds = Mathf.Max(0, state.secondsRemaining);
-            clock.Text = DI_Rules.FormatClock(state.matchEnded ? 0 : seconds);
+            clock.Text = DI_Rules.FormatClock(seconds);
+            // After the match a frozen 0:00 only repeats the banner.
+            clock.SetVisible(!state.matchEnded);
+            if (clockDivider != null && clockDivider.activeSelf == state.matchEnded)
+                clockDivider.SetActive(!state.matchEnded);
             clock.SetTint(!state.matchEnded && seconds <= 30 ? new Color(1f, 0.45f, 0.4f) : new Color(0.71f, 0.74f, 0.78f));
 
             int baseCount = 0, troopCount = 0;
@@ -254,7 +256,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 bool won = !draw && state.winningTeamId == state.yourTeamId;
                 Color color = draw ? new Color(0.6f, 0.64f, 0.7f) : teamColor(state.winningTeamId);
                 banner.Show(draw ? drawIcon : won ? victoryIcon : defeatIcon, color,
-                    draw ? "DRAW" : won ? "VICTORY!" : "DEFEAT", ResultLine(state.yourSummary), 0f);
+                    draw ? "DRAW" : won ? "VICTORY!" : "DEFEAT", null, 0f);
                 QueueRankUp(state.yourSummary);
             } else if (!state.matchEnded && matchEnded) {
                 banner.Hide();
@@ -295,14 +297,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 return;
             int slots = DI_Perks.SlotsAt(Level);
             int equipped = perkPanel != null ? perkPanel.Equipped.Count : 0;
-            perks.Text = slots == 0 ? string.Format(noPerksFormat, FirstPerkLevel()) : string.Format(perksFormat, equipped, slots);
-        }
-
-        static int FirstPerkLevel() {
-            int first = int.MaxValue;
-            foreach (DI_PerkDefinition perk in DI_Perks.All)
-                first = Mathf.Min(first, perk.UnlockLevel);
-            return first;
+            // Until the first perk unlocks the chip would only be a promise; the level-up note in chat introduces it.
+            perks.SetVisible(slots > 0);
+            perks.Text = string.Format(perksFormat, equipped, slots);
         }
 
         void TogglePerks() {
@@ -337,7 +334,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
             (string text, Color color) = state switch {
                 DI_AbilityState.Locked => (string.Format(abilityLockedFormat, whole), abilityIdleColor),
                 DI_AbilityState.Ready => (abilityReadyText, abilityReadyColor),
-                _ => (string.Format(abilityActiveFormat, whole), abilityActiveColor),
+                _ => (string.Format(abilityActiveFormat, whole, DI_OverdriveTuning.DefaultProductionMultiplier), abilityActiveColor),
             };
             abilityLabel.text = text;
             abilityKey.color = color;
@@ -364,20 +361,6 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 Punch.Scale(rank.transform, rankUpPunch, rankUpPunchSeconds);
         }
 
-        /// <summary>One line under the result: place and rating change. The summary card carries the rest.</summary>
-        string ResultLine(in DI_MatchSummary summary) =>
-            summary.teamCount > 0 && summary.placement > 0
-                ? $"{DI_Rating.Ordinal(summary.placement)} of {summary.teamCount}  ·  {RatingText(summary)}"
-                : string.Empty;
-
-        string RatingText(in DI_MatchSummary summary) {
-            if (!summary.rated)
-                return "Unrated";
-            int delta = summary.ratingAfter - summary.ratingBefore;
-            DI_Rank rankAfter = DI_Ranks.Of(summary.ratingAfter);
-            string color = ColorUtility.ToHtmlStringRGB(delta >= 0 ? ratingGainColor : ratingLossColor);
-            return $"{rankAfter.Name} {summary.ratingAfter} <color=#{color}>{delta:+0;-0;+0}</color>";
-        }
     }
 }
 #endif

@@ -102,8 +102,7 @@ namespace Universes.UniverseData.dot_invaders {
 
             // Rewards (XP and gold) are paid through the retention kit's summary card.
             RecordMatchProgress(winnerTeamId);
-            if (winnerTeamId >= 0)
-                SendTeamChatMessage(winnerTeamId, "wins!");
+            // The winner is named in the top bar and on the banner, so chat stays quiet here.
 
             UpdateTopMessage();
             BroadcastState();

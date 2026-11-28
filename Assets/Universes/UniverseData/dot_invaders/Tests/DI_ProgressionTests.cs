@@ -390,7 +390,7 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             RewardLine captures = lines.Find(l => l.Label == "Captures");
             Assert.That(captures.Xp, Is.EqualTo(rewards.captureXpCap));
             Assert.That(captures.Count, Is.EqualTo(500));
-            Assert.That(lines.Exists(l => l.Label == "3rd of 5" && l.Xp == 2 * rewards.teamBeatenXp), Is.True);
+            Assert.That(lines.Exists(l => l.Label == "Outlasted" && l.Xp == 2 * rewards.teamBeatenXp), Is.True);
             Assert.That(lines.Exists(l => l.Label == "Victory"), Is.False);
             Assert.That(DI_MatchRewards.Title(result, false), Is.EqualTo("3rd of 5"));
         }

@@ -48,9 +48,8 @@ namespace Universes.UniverseData.dot_invaders {
             if (result.won)
                 lines.Add(new RewardLine("Victory", victoryXp, victoryGold));
             int beaten = Mathf.Max(0, result.teamCount - result.placement);
-            if (!result.won && beaten > 0)
-                lines.Add(new RewardLine($"{DI_Rating.Ordinal(result.placement)} of {result.teamCount}", beaten * teamBeatenXp));
-            else if (result.won && beaten > 0)
+            // The card's title already says where you finished, so the line only counts the teams beaten.
+            if (beaten > 0)
                 lines.Add(new RewardLine("Outlasted", beaten * teamBeatenXp, 0, beaten));
             lines.Add(new RewardLine("Played", matchXp));
             if (result.captures > 0)
