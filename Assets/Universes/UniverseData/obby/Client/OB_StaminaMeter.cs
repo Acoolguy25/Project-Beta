@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Universes.UniverseData.obby.Client {
     /// <summary>
     /// The obby's dash meter: a labelled charge bar low in the HUD that shows while the dash is spent or
-    /// recharging, reads "DASH" in gold once a burst can start, drains while one runs, shows "RECHARGING" while
+    /// recharging, reads "DASH" in gold once a burst can start, drains while one runs, turns red while
     /// it refills (only on solid ground, after a short pause), flashes when a dash is refused, and fades out a
     /// moment after it is full again. It reads <see cref="CharacterDash.Local"/>. While it is on screen the
     /// kit's own thin stamina strip is hidden (and shown again when the obby HUD goes away). The class keeps
@@ -19,12 +19,12 @@ namespace Universes.UniverseData.obby.Client {
         public RectTransform fill;
         [Tooltip("Coloured image of the fill.")]
         public Image fillImage;
-        [Tooltip("The caption: DASH when a burst can start, RECHARGING while it cannot.")]
+        [Tooltip("The caption; its colour shows whether a burst can start.")]
         public TMP_Text label;
         public Color readyColor = new(1f, 0.79f, 0.25f);
         [Tooltip("Colour while charging below the level a burst needs, and while a refused dash flashes.")]
         public Color lowColor = new(1f, 0.3f, 0.18f);
-        public string readyText = "DASH", chargingText = "RECHARGING";
+        public string readyText = "DASH", chargingText = "DASH";
         [Tooltip("Seconds a refused dash flashes the meter.")]
         [Min(0f)] public float deniedFlashSeconds = 0.35f;
         [Tooltip("Seconds the meter stays after the dash is fully charged again.")]

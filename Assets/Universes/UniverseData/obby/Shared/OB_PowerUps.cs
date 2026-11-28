@@ -163,9 +163,9 @@ namespace Universes.UniverseData.obby {
         };
 
         public static string Hint(OB_PowerUp power) => power switch {
-            OB_PowerUp.Shield => "Blocks the next hazard",
-            OB_PowerUp.Boots => "Jump again in mid-air",
-            OB_PowerUp.Rush => "Faster, and hazards can't touch you",
+            OB_PowerUp.Shield => "1 free hit",
+            OB_PowerUp.Boots => "Double jump",
+            OB_PowerUp.Rush => "",
             _ => ""
         };
 

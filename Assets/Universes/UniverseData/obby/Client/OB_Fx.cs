@@ -38,9 +38,9 @@ namespace Universes.UniverseData.obby.Client {
         [Min(0.01f)] public float tierFlashSeconds = 0.5f;
         [Tooltip("Size of each confetti burst over the pad that starts a new tier (an ordinary checkpoint only has the pad's own small burst). " +
                  "Keep it near 1 so pieces stay smaller than the character's head; the burst gets bigger from its count instead.")]
-        [Min(0f)] public float tierConfettiScale = 1f;
+        [Min(0f)] public float tierConfettiScale = 0.7f;
         [Tooltip("Confetti bursts spread around the pad on a new tier.")]
-        [Min(1)] public int tierConfettiBursts = 3;
+        [Min(1)] public int tierConfettiBursts = 1;
 
         [Header("Countdown")]
         public OB_Cue countdownSound = new(SfxCue.CountdownBeep, 0.8f);

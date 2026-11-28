@@ -39,11 +39,14 @@ namespace Universes.UniverseData.obby.Editor {
         const string Fx = Root + "/Prefabs/Fx";
         const string Backdrop = Root + "/Prefabs/Backdrop";
         const string Icons = "Packages/com.ryan.ui/Runtime/UI/Icons/Material/";
+        /// <summary>Course-coin icon, a full asset path (a game icon, so it reads apart from the wallet's "$" coin).</summary>
+        const string CoinIcon = "Packages/com.ryan.ui/Runtime/UI/Theme/GameIcons/icon_coins";
+        const float ResultsWidth = 680f;
         const string ThumbnailPath = Root + "/Resources/UniverseDataPub/obby/thumbnail.png";
         const string ThemeIcons = "Packages/com.ryan.ui/Runtime/UI/Theme/Icons/";
         /// <summary>HUD layout (1920x1080 canvas units): the star pill right of the coin pill, the results board right of centre,
         /// and the challenges panel's height above the bottom edge (over the level chip).</summary>
-        const float StarPillX = 235f, ClockShiftX = -30f, ResultsOffsetX = 230f;
+        const float StarPillX = 235f, ClockShiftX = -30f, ResultsOffsetX = 0f;
         // HUD placement (1080-high reference, the canvas scales with the window). Round 2: everything sits higher. The race row
         // hugs the top edge just under the shared topbar; the bottom elements clear the bottom edge by 136 px (12.6% of the screen).
         const float HudTopInset = 100f, HudSideMargin = 24f;
@@ -977,7 +980,8 @@ namespace Universes.UniverseData.obby.Editor {
         static Image Icon(string name, Transform parent, string icon, Vector2 anchor, Vector2 position, float size, Color color) {
             var rect = Box(name, parent, anchor, new Vector2(0.5f, 0.5f), position, Vector2.one * size);
             var image = rect.gameObject.AddComponent<Image>();
-            image.sprite = SpriteAt(Icons + icon + ".png");
+            // A bare name is a Material icon; a full "Packages/..." path names any other icon.
+            image.sprite = SpriteAt((icon.StartsWith("Packages/") ? icon : Icons + icon) + ".png");
             image.color = color;
             image.preserveAspect = true;
             image.raycastTarget = false;
@@ -1043,9 +1047,9 @@ namespace Universes.UniverseData.obby.Editor {
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 0.5f;
             var hud = canvasGo.transform;
-            // Slim and out of the way: translucent panels, small type, and nothing near the middle of the
-            // screen except brief toasts and the countdown.
-            Color panel = OB_Palette.Ink.WithAlpha(0.58f), muted = OB_Palette.Hex(0xC3CEEE);
+            // Slim and out of the way: small type, and nothing near the middle of the screen except brief toasts and
+            // the countdown. Panels are nearly opaque so bright neon worlds never show through the digits.
+            Color panel = OB_Palette.Ink.WithAlpha(0.85f), muted = OB_Palette.Hex(0xC3CEEE);
             Vector2 topLeft = new(0f, 1f), topRight = Vector2.one, top = new(0.5f, 1f), bottomLeft = Vector2.zero, centre = new(0.5f, 0.5f);
             const float shadow = 0.22f;
             // The shared HUD owns the top corners (chat, player list) and the top strip (round topbar),
@@ -1140,7 +1144,8 @@ namespace Universes.UniverseData.obby.Editor {
                 var pill = Card("CoinPill", hud, top, top, new Vector2(105f + ClockShiftX, clockTop), new Vector2(150f, 56f), panel, 28f, shadow);
                 client.coinPill = pill;
                 var body = pill.Find("Body");
-                Icon("Coin", body, "icon_paid", new Vector2(0f, 0.5f), new Vector2(32f, 0f), 34f, OB_Palette.Gold);
+                // A stack of coins, not the wallet's "$" coin: these are this course's pickups, not money.
+                Icon("Coin", body, CoinIcon, new Vector2(0f, 0.5f), new Vector2(32f, 0f), 34f, OB_Palette.Gold);
                 client.coinsLabel = Label(Stretch("Coins", body, Vector2.zero, Vector2.one, new Vector2(56f, 0f), new Vector2(-12f, 0f)), bold, bold.shadow, 30, OB_Palette.Gold, TextAlignmentOptions.MidlineLeft);
                 client.coinsLabel.textWrappingMode = TextWrappingModes.NoWrap;
             }
@@ -1178,16 +1183,17 @@ namespace Universes.UniverseData.obby.Editor {
             {   // Results board.
                 // Opaque so the world (the FINISH arch and its beams) never reads through the rows. The controller sizes
                 // the board's height to its rows at runtime (resultsFrameHeight + the rows' height).
-                // Right of centre, so the retention kit's summary card (left edge) and the board show side by side.
-                var results = Card("Results", hud, top, top, new Vector2(ResultsOffsetX, -ResultsTop), new Vector2(980f, 600f), OB_Palette.Ink, 36f);
+                // Centred and narrow, so the retention kit's summary card (left edge) and its toasts (right edge) both stay clear
+                // of it: it no longer needs to dock aside while the card is up.
+                var results = Card("Results", hud, top, top, new Vector2(ResultsOffsetX, -ResultsTop), new Vector2(ResultsWidth, 600f), OB_Palette.Ink, 36f);
                 client.resultsPanel = results.gameObject;
                 var body = results.Find("Body");
-                var header = Stretch("Header", body, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -104f), Vector2.zero);
-                Panel(header, OB_Palette.Gold, 36f);
-                Icon("Medal", header, "icon_military_tech", new Vector2(0f, 0.5f), new Vector2(64f, 0f), 60f, OB_Palette.Ink);
-                Label(Stretch("Title", header, Vector2.zero, Vector2.one, new Vector2(110f, 0f), new Vector2(-40f, 0f)), bold, bold.asset.material, 52, OB_Palette.Ink, TextAlignmentOptions.MidlineLeft).text = "RACE RESULTS";
+                // A slim gold band with the ribbon: the board needs no title word.
+                var header = Stretch("Header", body, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -64f), Vector2.zero);
+                Panel(header, OB_Palette.Gold, 32f);
+                Icon("Medal", header, "icon_military_tech", new Vector2(0.5f, 0.5f), Vector2.zero, 48f, OB_Palette.Ink);
                 // Rows sit between the header (rowsTop from the top) and the footer (rowsBottom from the bottom).
-                const float rowsTop = 130f, rowsBottom = 84f, rowsSlack = 22f;
+                const float rowsTop = 90f, rowsBottom = 84f, rowsSlack = 22f;
                 client.resultsBody = Label(Stretch("Rows", body, Vector2.zero, Vector2.one, new Vector2(56f, rowsBottom), new Vector2(-48f, -rowsTop)), semi, semi.shadow, 30, OB_Palette.Paper, TextAlignmentOptions.TopLeft);
                 client.resultsBody.lineSpacing = 16f;
                 client.resultsBody.overflowMode = TextOverflowModes.Truncate;

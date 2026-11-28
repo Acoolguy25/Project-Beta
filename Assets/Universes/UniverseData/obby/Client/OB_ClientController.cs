@@ -68,25 +68,25 @@ namespace Universes.UniverseData.obby.Client {
         [Min(0.1f)] public float toastSeconds = 2.2f;
         [Min(0.01f)] public float toastFadeInSeconds = 0.08f;
         [Min(0.01f)] public float toastFadeOutSeconds = 0.25f;
-        [Range(0f, 1f)] public float toastOpacity = 0.9f;
+        [Range(0f, 1f)] public float toastOpacity = 1f;
+        [Tooltip("The toast pill fits its text: the room around the text, and the narrowest and widest the pill gets.")]
+        [Min(0f)] public float toastPadding = 64f;
+        [Min(0f)] public float toastMinWidth = 200f;
+        [Min(0f)] public float toastMaxWidth = 500f;
 
         [Header("Results")]
         public GameObject resultsPanel;
         public TMP_Text resultsBody;
         public TMP_Text resultsFooter;
         [Min(1f)] public float resultsSeconds = 9f;
-        [Tooltip("While the retention summary card is on screen the results board docks smaller toward the bottom right, " +
-                 "so the card and the finish pad stay in view: its scale and its offset from where it normally stands.")]
-        [Range(0.3f, 1f)] public float resultsDockedScale = 0.7f;
-        public Vector2 resultsDockedOffset = new(330f, -170f);
-        [Tooltip("Seconds the board takes to move between docked and normal.")]
-        [Min(0.01f)] public float resultsDockSeconds = 0.25f;
         [Tooltip("Most rows the board lists. With more racers it lists the leaders and always your own row.")]
         [Min(1)] public int resultsMaxRows = 8;
         [Tooltip("Height of the board around its rows (header, margins and footer); the rows add their own height.")]
         [Min(0f)] public float resultsFrameHeight = 236f;
         [Tooltip("Longest racer name shown in full; longer names are cut with \"..\".")]
         [Min(4)] public int resultsNameLength = 16;
+        [Tooltip("Height of the footer line (the next medal's time); the board drops it when there is no footer.")]
+        [Min(0f)] public float resultsFooterHeight = 60f;
 
         [Header("Retention")]
         [Tooltip("The shared levels / challenges / summary HUD (nested in this HUD by OB_Authoring).")]
@@ -150,23 +150,19 @@ namespace Universes.UniverseData.obby.Client {
         readonly char[] clockChars = new char[16];
         string shownStatusKey;
         int shownStatusSeconds = -1;
-        readonly StringBuilder rows = new();
-        // Where the results board normally stands, and how far it has moved toward its docked place (0 to 1).
-        Vector2 resultsHome;
-        Vector3 resultsHomeScale;
-        float resultsDock;
+        readonly StringBuilder rows = new(), segmentDots = new();
+        // Where the result rows end above the board's bottom edge (as authored, with room for the footer).
+        float rowsBottom;
 
         void Awake() {
             course = GetComponentInParent<OB_Course>();
             resultsPanel.SetActive(false);
-            var board = (RectTransform)resultsPanel.transform;
-            resultsHome = board.anchoredPosition;
-            resultsHomeScale = board.localScale;
+            rowsBottom = resultsBody.rectTransform.offsetMin.y;
             toastLabel.text = "";
             toastGroup.alpha = 0f;
             centerLabel.text = "";
             stageLabel.text = "SKY OBBY";
-            stageNameLabel.text = "Connecting...";
+            stageNameLabel.text = "";
             hintLabel.text = "";
             tierLabel.text = "";
             tierChip.enabled = false;
@@ -189,7 +185,7 @@ namespace Universes.UniverseData.obby.Client {
             if (dash != null) dash.SetEnabled(false);
         }
 
-        void OnLavaChase(RisingLava lava) => Toast("THE LAVA IS RISING!  <size=75%><alpha=#CC>CLIMB!</size>", OB_Palette.Lava, 2.5f);
+        void OnLavaChase(RisingLava lava) => Toast("LAVA RISING!", OB_Palette.Lava, 2.5f);
 
         void OnDestroy() {
             if (manager != null) {
@@ -219,7 +215,6 @@ namespace Universes.UniverseData.obby.Client {
                 manager.Broadcast(new OB_ViewClock { time = PlatformerClock.Now }, Channel.Unreliable);
             }
             if (resultsPanel.activeSelf && Time.unscaledTime > resultsUntil) resultsPanel.SetActive(false);
-            DockResults(false);
             RefreshTimer();
             AnimateHud();
             TrackLocalPlayer();
@@ -307,10 +302,11 @@ namespace Universes.UniverseData.obby.Client {
                     bool newTier = tier > tierBefore;
                     Color accent = OB_Themes.Get(tier).accent;
                     if (newTier)
-                        Toast($"{OB_Tiers.Name(tier).ToUpperInvariant()}  <size=75%><alpha=#CC>{OB_Tiers.Theme(tier)}</size>", accent, 3f);
-                    else
-                        // Same numbering as the stage card: reaching checkpoint 3 starts stage 4.
-                        Toast($"CHECKPOINT  <size=75%><alpha=#CC>STAGE {message.checkpoint + 1} / {total}</size>", OB_Palette.Go);
+                        Toast(OB_Tiers.Name(tier).ToUpperInvariant(), accent, 3f);
+                    else if (!HintJustShown)
+                        // Same numbering as the stage card: reaching checkpoint 3 starts stage 4. A new mechanic's
+                        // hint says enough on its own, so the toast stays quiet then (one line in the centre, not two).
+                        Toast($"CHECKPOINT  <size=75%><alpha=#CC>{message.checkpoint + 1}/{total}</size>", OB_Palette.Go);
                     if (fx != null) fx.Checkpoint(newTier, accent, course.Layout.stages[message.checkpoint].spawn);
                     // A flip pad holds until the next one: a flip never carries into the next stage.
                     if (CharacterMovement.Local != null && CharacterMovement.Local.Gravity != null) CharacterMovement.Local.Gravity.Clear();
@@ -324,7 +320,7 @@ namespace Universes.UniverseData.obby.Client {
                     break;
                 case OB_ProgressReason.Star: {
                     int got = OB_Scoring.CountCoins(message.stars);
-                    Toast($"STAR!  <size=75%><alpha=#CC>{got} / {course.Layout.StarCount} ON THIS COURSE</size>", OB_Palette.Star, 2.5f);
+                    Toast($"STAR!  <size=75%><alpha=#CC>{got}/{course.Layout.StarCount}</size>", OB_Palette.Star, 2.5f);
                     if (starPill != null) Punch.Pop(starPill, coinPopFrom, coinPopSeconds);
                     if (cosmetics != null) cosmetics.ShowStars(course.Layout, message.stars);
                     break;
@@ -337,7 +333,7 @@ namespace Universes.UniverseData.obby.Client {
                     if (cosmetics != null) cosmetics.Finish(course.Layout.finishTop);
                     break;
                 case OB_ProgressReason.Hazard:
-                    Toast("Ouch! Back to your checkpoint.", OB_Palette.Lava, 1.5f);
+                    Toast("OUCH!", OB_Palette.Lava, 1.2f);
                     if (fx != null) fx.Hazard();
                     // Yelp off the hazard limp; the server respawns the character a moment later.
                     if (parkour != null && CharacterMovement.Local != null) {
@@ -347,11 +343,10 @@ namespace Universes.UniverseData.obby.Client {
                     }
                     break;
                 case OB_ProgressReason.Fell:
-                    Toast("Back to your checkpoint.", OB_Palette.InkSoft, 1.5f);
+                    // The respawn effect says it all: no words for a fall.
                     if (fx != null) fx.Fell();
                     break;
                 case OB_ProgressReason.OutOfBounds:
-                    Toast("Out of bounds. Back to your checkpoint.", OB_Palette.InkSoft, 1.5f);
                     if (fx != null) fx.Fell();
                     break;
             }
@@ -361,8 +356,6 @@ namespace Universes.UniverseData.obby.Client {
             var text = new StringBuilder();
             text.Append(message.medal != OB_Medal.None ? message.medal.ToString().ToUpperInvariant() : "FINISHED");
             text.Append("  ").Append(OB_Scoring.Clock(message.scoredTime, true));
-            float bonus = message.finishTime - message.scoredTime;
-            if (bonus > 0.05f) text.Append($"  <size=70%>{(message.stars != 0 ? "coins + stars" : "coins")} -{bonus:0.0}s</size>");
             if (message.personalBest) text.Append("  <size=70%>NEW BEST!</size>");
             return text.ToString();
         }
@@ -379,9 +372,10 @@ namespace Universes.UniverseData.obby.Client {
                     OB_Scoring.CountCoins(message.stars), wantedStarBonus);
                 float delta = OB_Scoring.GoldPaceDelta(scored, wantedGoldFactor * course.Layout.ParBefore(message.checkpoint));
                 Color color = delta <= 0f ? OB_Palette.Go : OB_Palette.Lava;
-                splitText = $"{clock}  <color=#{ColorUtility.ToHtmlStringRGB(color)}>{(delta <= 0f ? "-" : "+")}{Mathf.Abs(delta):0.0}</color> <size=80%><alpha=#AA>vs gold</size>";
+                // A gold dot says what the delta is measured against, without the words.
+                splitText = $"{clock}  {Dot(OB_Palette.Gold, 170)}<color=#{ColorUtility.ToHtmlStringRGB(color)}>{(delta <= 0f ? "-" : "+")}{Mathf.Abs(delta):0.0}</color>";
             } else {
-                splitText = $"split {clock}";
+                splitText = clock;
             }
             splitUntil = Time.unscaledTime + splitSeconds;
             shownStatusKey = null;
@@ -391,10 +385,12 @@ namespace Universes.UniverseData.obby.Client {
         void ShowTierSplit(in OB_ProgressBroadcast message) {
             if (message.tierTime <= 0f || splitSeconds <= 0f) return;
             string time = OB_Scoring.Clock(message.tierTime, true);
-            string best = message.tierBest <= 0f ? "<alpha=#AA>first clear"
-                : message.tierTime < message.tierBest ? $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Go)}>NEW BEST</color>"
-                : $"<alpha=#AA>best {OB_Scoring.Clock(message.tierBest, true)}";
-            splitText = $"{OB_Tiers.Name(message.tier)} {time}  <size=80%>{best}</size>";
+            // Against the saved best for the tier, signed like the gold split: green ahead, red behind.
+            float delta = message.tierTime - message.tierBest;
+            string best = message.tierBest <= 0f ? ""
+                : delta < 0f ? $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Go)}>-{-delta:0.0} BEST!</color>"
+                : $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Lava)}>+{delta:0.0}</color>";
+            splitText = $"{time}  {best}";
             splitUntil = Time.unscaledTime + splitSeconds * 1.5f;
             shownStatusKey = null;
         }
@@ -458,37 +454,25 @@ namespace Universes.UniverseData.obby.Client {
             for (int i = 0; i < listed; i++) AppendRow(entries[i], i + 1, i == mine);
             if (appendMine) {
                 int skipped = mine - listed;
-                if (skipped > 0) rows.Append($"<alpha=#88><pos=10%>... {skipped} more<alpha=#FF>\n");
+                if (skipped > 0) rows.Append($"<alpha=#88><pos=13%>+{skipped}<alpha=#FF>\n");
                 AppendRow(entries[mine], mine + 1, true);
             }
             resultsBody.text = rows.Length > 0 ? rows.ToString() : "No racers.";
-            resultsFooter.text = MedalTargets(message);
-            // The board is as tall as its rows, so one racer is not an empty board and eight still fit.
+            resultsFooter.text = NextMedal(message, mine >= 0 && entries[mine].finished ? entries[mine].medal : OB_Medal.None);
+            // The board is as tall as its rows (and its footer when there is one), so one racer is not an empty board and eight still fit.
             var board = (RectTransform)resultsPanel.transform;
-            float height = resultsFrameHeight + resultsBody.GetPreferredValues(resultsBody.text, resultsBody.rectTransform.rect.width, 0f).y;
+            // Without a footer the rows take its room at the bottom, so the board is that much shorter.
+            bool footer = resultsFooter.text.Length > 0;
+            var rowsRect = resultsBody.rectTransform;
+            rowsRect.offsetMin = new Vector2(rowsRect.offsetMin.x, rowsBottom - (footer ? 0f : resultsFooterHeight));
+            float height = resultsFrameHeight + resultsBody.GetPreferredValues(resultsBody.text, rowsRect.rect.width, 0f).y
+                           - (footer ? 0f : resultsFooterHeight);
             board.sizeDelta = new Vector2(board.sizeDelta.x, height);
             resultsPanel.SetActive(true);
-            DockResults(true);
             // The board repeats your finish line, so the finish toast makes way for it.
             toastUntil = Mathf.Min(toastUntil, Time.unscaledTime);
             resultsUntil = Time.unscaledTime + resultsSeconds;
             if (raceStrip != null) raceStrip.Refresh(me, StageCount, true);
-        }
-
-        // The retention summary card and the results board arrive together at the end of a race. While the card
-        // is up the board steps aside (smaller, toward the bottom right) so the two never stack on top of each
-        // other; it grows back to its place once the card closes.
-        void DockResults(bool snap) {
-            if (!resultsPanel.activeSelf) {
-                resultsDock = 0f;
-                return;
-            }
-            float target = retentionHud != null && retentionHud.SummaryVisible ? 1f : 0f;
-            resultsDock = snap ? target : Mathf.MoveTowards(resultsDock, target, Time.unscaledDeltaTime / resultsDockSeconds);
-            float eased = resultsDock * resultsDock * (3f - 2f * resultsDock);
-            var board = (RectTransform)resultsPanel.transform;
-            board.anchoredPosition = resultsHome + resultsDockedOffset * eased;
-            board.localScale = resultsHomeScale * Mathf.Lerp(1f, resultsDockedScale, eased);
         }
 
         void AppendRow(in OB_ResultEntry entry, int place, bool mine) {
@@ -501,33 +485,36 @@ namespace Universes.UniverseData.obby.Client {
             });
             string name = string.IsNullOrEmpty(entry.name) ? "?" : entry.name;
             if (name.Length > resultsNameLength) name = name.Substring(0, resultsNameLength - 2) + "..";
-            rows.Append($"<color=#{rank}><b>{OB_Scoring.Ordinal(place)}</b></color><pos=10%>");
+            rows.Append($"<color=#{rank}><b>{OB_Scoring.Ordinal(place)}</b></color><pos=13%>");
             if (mine) rows.Append($"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Gold)}>{name}</color>");
             else rows.Append(name);
-            rows.Append("<pos=48%>");
+            rows.Append("<pos=60%>");
             if (entry.finished) {
                 rows.Append(OB_Scoring.Clock(entry.scoredTime, true));
-                float bonus = entry.time - entry.scoredTime;
-                if (bonus > 0.05f) rows.Append($" <size=70%><alpha=#99>-{bonus:0.0}s<alpha=#FF></size>");
             } else {
-                rows.Append($"<alpha=#99>stage {Mathf.Min(entry.stage + 1, StageCount)}<alpha=#FF>");
+                rows.Append($"<alpha=#99>{Mathf.Min(entry.stage + 1, StageCount)}/{StageCount}<alpha=#FF>");
             }
-            if (entry.medal != OB_Medal.None)
-                rows.Append($"<pos=70%><color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Medal(entry.medal))}>• {entry.medal.ToString().ToUpperInvariant()}</color>");
-            rows.Append($"<pos=82%><color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Gold)}>{entry.coins}</color> <size=75%>{(entry.coins == 1 ? "coin" : "coins")}</size>");
-            if (entry.stars > 0) rows.Append($"<pos=93%><color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Star)}>{entry.stars}</color> <size=75%>{(entry.stars == 1 ? "star" : "stars")}</size>");
+            // The medal, one small word in its colour at the row's end (colour alone is lost on a silver time).
+            if (entry.medal != OB_Medal.None) rows.Append("<pos=84%><size=70%>").Append(MedalWord(entry.medal)).Append("</size>");
             rows.Append('\n');
         }
 
-        static string MedalTargets(in OB_ResultsBroadcast message) {
-            if (message.goldTime <= 0f) return "";
-            string Medal(OB_Medal medal, float seconds) =>
-                $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Medal(medal))}>• {medal.ToString().ToUpperInvariant()}</color> {OB_Scoring.Clock(seconds)}";
-            string bonus = message.coinBonus <= 0f ? ""
-                : message.starBonus > 0f ? $"     Coins take {message.coinBonus:0.0#} s off your time, stars {message.starBonus:0.0#} s."
-                : $"     Each coin takes {message.coinBonus:0.0#} s off your time.";
-            return $"{Medal(OB_Medal.Gold, message.goldTime)}   {Medal(OB_Medal.Silver, message.silverTime)}   {Medal(OB_Medal.Bronze, message.bronzeTime)}{bonus}";
+        /// <summary>The one medal worth chasing next (the next better one than <paramref name="mine"/>) and its time; empty with gold.</summary>
+        static string NextMedal(in OB_ResultsBroadcast message, OB_Medal mine) {
+            if (message.goldTime <= 0f || mine == OB_Medal.Gold) return "";
+            OB_Medal next = mine switch { OB_Medal.Silver => OB_Medal.Gold, OB_Medal.Bronze => OB_Medal.Silver, _ => OB_Medal.Bronze };
+            float seconds = next switch { OB_Medal.Gold => message.goldTime, OB_Medal.Silver => message.silverTime, _ => message.bronzeTime };
+            return $"{MedalWord(next)}  {OB_Scoring.Clock(seconds)}";
         }
+
+        /// <summary>The medal's name in capitals and its colour.</summary>
+        static string MedalWord(OB_Medal medal) => $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Medal(medal))}>{medal.ToString().ToUpperInvariant()}</color>";
+
+        /// <summary>A coloured dot that stands in for a word (the gold pace on the split).</summary>
+        static string Dot(Color color, int sizePercent = 130) => $"<size={sizePercent}%><color=#{ColorUtility.ToHtmlStringRGB(color)}>•</color></size> ";
+
+        /// <summary>Whether a new mechanic's hint went up this very frame.</summary>
+        bool HintJustShown => hintText.Length > 0 && hintShownAt >= Time.unscaledTime;
 
         // ---------------------------------------------------------------- course markers and HUD
         void ApplyMarkers(bool celebrate, bool coinCollected, bool starCollected) {
@@ -607,7 +594,9 @@ namespace Universes.UniverseData.obby.Client {
             }
             OB_Tier tier = finished ? OB_Tier.Extreme : TierAt(checkpoint);
             Color accent = OB_Themes.Get(tier).accent;
-            tierChip.enabled = true;
+            // After the finish the tier no longer matters: the chip goes.
+            tierChip.enabled = !finished;
+            tierLabel.enabled = !finished;
             tierChip.color = accent;
             tierLabel.text = OB_Tiers.Name(tier).ToUpperInvariant();
             tierLabel.color = accent.grayscale > 0.55f ? OB_Palette.Ink : OB_Palette.Paper;
@@ -615,15 +604,15 @@ namespace Universes.UniverseData.obby.Client {
             if (finished) {
                 // The finish toast gives way to the results board, so a new best also stays on the card.
                 stageLabel.text = progress.personalBest ? $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Go)}>NEW BEST!</color>" : "FINISHED";
-                stageNameLabel.text = progress.medal != OB_Medal.None ? $"{progress.medal} medal!" : "Course complete!";
-                hintLabel.text = "Wait here for the next course, or watch the others.";
+                // The medal's dot and the time it was judged on (the same time the clock now shows).
+                // The clock and the board show the time; the card only names the medal, in its colour.
+                stageNameLabel.text = progress.medal != OB_Medal.None ? MedalWord(progress.medal) : "";
+                hintLabel.text = "";
                 progressTarget = 1f;
             } else {
                 stageLabel.text = $"STAGE {checkpoint + 1}<alpha=#88> / {layout.StageCount}";
                 // Named after the segment the player is on, with its place in the stage when it chains several.
-                stageNameLabel.text = parts > 1
-                    ? $"{OB_StageText.Name(part)}<size=60%><alpha=#99>  {Mathf.Clamp(shownSegment, 0, parts - 1) + 1}/{parts}</size>"
-                    : OB_StageText.Name(part);
+                stageNameLabel.text = parts > 1 ? OB_StageText.Name(part) + SegmentDots(Mathf.Clamp(shownSegment, 0, parts - 1), parts) : OB_StageText.Name(part);
                 hintLabel.text = hintText;
                 progressTarget = layout.StageCount > 0 ? (float)checkpoint / layout.StageCount : 0f;
             }
@@ -631,6 +620,17 @@ namespace Universes.UniverseData.obby.Client {
             coinsLabel.text = $"{coins}<size=70%><alpha=#99> / {layout.StageCount}</size>";
             FitHint();
             RefreshStars(tier);
+        }
+
+        static readonly string SegmentOn = $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Gold)}>";
+        static readonly string SegmentOff = $"<color=#{ColorUtility.ToHtmlStringRGBA(OB_Palette.PaperDim)}>";
+
+        /// <summary>One small dot per part of a chained stage, the current one bright: where you are, without "1/3".</summary>
+        string SegmentDots(int current, int parts) {
+            segmentDots.Clear().Append("<size=90%> ");
+            for (int i = 0; i < parts; i++)
+                segmentDots.Append(i == current ? SegmentOn : SegmentOff).Append(" •</color>");
+            return segmentDots.Append("</size>").ToString();
         }
 
         /// <summary>Sizes the hint's backing to its text, and hides it with no text.</summary>
@@ -718,26 +718,28 @@ namespace Universes.UniverseData.obby.Client {
             ulong stars = hasProgress ? progress.stars : 0;
             for (int s = 0; s < layout.StageCount && s < 64; s++)
                 if (layout.stages[s].hasStar && layout.stages[s].tier == tier && (stars & (1UL << s)) != 0) got++;
-            // Counted per tier (the toast counts the whole course), so the pill says so.
-            starsLabel.text = $"<size=55%><alpha=#99>TIER </size><alpha=#FF>{got}<size=70%><alpha=#99> / {total}</size>";
+            // Counted per tier (the toast counts the whole course).
+            starsLabel.text = $"{got}<size=70%><alpha=#99> / {total}</size>";
         }
 
         /// <summary>Updates the clock and the line under it; strings are only rebuilt when what they show changes.</summary>
         void RefreshTimer() {
             float elapsed = Time.unscaledTime - roundReceivedAt;
-            float clock = hasProgress && progress.finished ? progress.finishTime : Racing ? round.raceTime + elapsed : 0f;
-            int tenths = Mathf.FloorToInt(Mathf.Max(0f, clock) * 10f);
+            // Once finished, the clock holds the scored time (coins and stars off), the time the medal was judged on.
+            float clock = hasProgress && progress.finished ? progress.scoredTime : Racing ? round.raceTime + elapsed : 0f;
+            // A running clock never shows a tenth early; a finished one rounds like every other finish time on screen.
+            bool final = hasProgress && progress.finished;
+            int tenths = final ? Mathf.RoundToInt(Mathf.Max(0f, clock) * 10f) : Mathf.FloorToInt(Mathf.Max(0f, clock) * 10f);
             if (tenths != shownClockTenths) {
                 shownClockTenths = tenths;
                 timerLabel.SetCharArray(clockChars, 0, OB_Scoring.ClockTenths(tenths, clockChars));
             }
             bool split = Racing && Time.unscaledTime < splitUntil;
+            // The clock speaks for itself: the line only shows a split, the closing count, or the wait for racers.
             string key = split ? "split" : round.phase switch {
                 OB_Phase.Closing => "closing",
-                OB_Phase.Racing => hasProgress && progress.finished ? "your time" : "race time",
-                OB_Phase.Countdown => "get ready",
-                OB_Phase.Results => "race over",
-                _ => "waiting for players"
+                OB_Phase.Waiting => "waiting",
+                _ => ""
             };
             int closesIn = key == "closing" ? Mathf.Max(0, round.secondsLeft - (int)elapsed) : -1;
             // The keys are literals, so a reference check is enough (a new split clears the key).
@@ -746,13 +748,14 @@ namespace Universes.UniverseData.obby.Client {
             shownStatusSeconds = closesIn;
             statusLabel.text = key switch {
                 "split" => splitText,
-                "closing" => $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Lava)}>closes in {closesIn}s</color>",
+                "closing" => $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Lava)}>{closesIn}s left</color>",
                 _ => key
             };
-            // Only the split sits on a pill: it is the line read at a glance while running.
-            statusBacking.gameObject.SetActive(split);
-            if (split) {
-                float width = statusLabel.GetPreferredValues(splitText).x + statusBackingPadding;
+            // The split and the closing count sit on a pill: they are the lines read at a glance while running.
+            bool pill = split || key == "closing";
+            statusBacking.gameObject.SetActive(pill);
+            if (pill) {
+                float width = statusLabel.GetPreferredValues(statusLabel.text).x + statusBackingPadding;
                 statusBacking.sizeDelta = new Vector2(width, statusBacking.sizeDelta.y);
             }
         }
@@ -760,6 +763,9 @@ namespace Universes.UniverseData.obby.Client {
         /// <summary>Shows a short message in the toast pill (other obby HUD parts, such as power-ups, announce through it too).</summary>
         public void Toast(string message, Color accent, float seconds = -1f) {
             toastLabel.text = message;
+            // Short words get a short pill: the pill hugs its text instead of spanning the screen.
+            float width = toastLabel.GetPreferredValues(message, toastMaxWidth, 0f).x + toastPadding;
+            toast.sizeDelta = new Vector2(Mathf.Clamp(width, toastMinWidth, Mathf.Max(toastMinWidth, toastMaxWidth)), toast.sizeDelta.y);
             toastBackground.color = accent.WithAlpha(toastOpacity);
             toastLabel.color = accent.grayscale > 0.55f ? OB_Palette.Ink : OB_Palette.Paper;
             toastShownAt = Time.unscaledTime;

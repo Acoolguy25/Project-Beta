@@ -69,8 +69,11 @@ namespace Universes.UniverseData.obby.Editor {
         }
 
 #if !UNITY_SERVER
+        /// <summary>Width of the power pill: an icon, the seconds left and a bar (no name, the toast names it).</summary>
+        const float PowerPillWidth = 170f;
+
         /// <summary>
-        /// The power-up pill under the stage card (icon, name, seconds left and a draining bar), and the
+        /// The power-up pill under the stage card (icon, seconds left, a draining bar and a shield badge), and the
         /// OB_PowerUps component that runs it, the bubbles and the local player's powers.
         /// </summary>
         static void AddPowerUps(GameObject root, Transform hud, FontSet bold, Color panel, float shadow, float top) {
@@ -81,7 +84,7 @@ namespace Universes.UniverseData.obby.Editor {
             powers.rushIcon = SpriteAt(Icons + "icon_bolt.png");
 
             Vector2 topLeft = new(0f, 1f);
-            var pill = Card("PowerPill", hud, topLeft, topLeft, new Vector2(HudSideMargin, -top), new Vector2(330f, 52f), panel, 26f, shadow);
+            var pill = Card("PowerPill", hud, topLeft, topLeft, new Vector2(HudSideMargin, -top), new Vector2(PowerPillWidth, 52f), panel, 26f, shadow);
             powers.pillRect = pill;
             powers.pill = pill.gameObject.AddComponent<CanvasGroup>();
             powers.pill.interactable = powers.pill.blocksRaycasts = false;
@@ -92,6 +95,8 @@ namespace Universes.UniverseData.obby.Editor {
                 bold, bold.shadow, 20, OB_Palette.Paper, TextAlignmentOptions.MidlineLeft);
             powers.label.textWrappingMode = TextWrappingModes.NoWrap;
             powers.label.characterSpacing = 2f;
+            powers.shieldBadge = Icon("ShieldBadge", body, "icon_shield", new Vector2(1f, 0.5f), new Vector2(-24f, 2f), 24f, OB_PowerUpInfo.Colour(OB_PowerUp.Shield));
+            powers.shieldBadge.enabled = false;
             var track = Stretch("Timer", body, Vector2.zero, new Vector2(1f, 0f), new Vector2(56f, 8f), new Vector2(-16f, 14f));
             Panel(track, OB_Palette.InkSoft, 3f);
             var fill = Stretch("Fill", track, Vector2.zero, Vector2.one);
