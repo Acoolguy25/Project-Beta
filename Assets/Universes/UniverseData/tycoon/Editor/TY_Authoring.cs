@@ -278,13 +278,16 @@ namespace Universes.UniverseData.tycoon.Editor {
 
             var claim = Empty("ClaimPad", root.transform, TY_Catalog.ClaimPosition);
             Cube("Pad", claim.transform, new Vector3(0f, 0.1f, 0f), new Vector3(TY_Catalog.PadSize.x, 0.2f, TY_Catalog.PadSize.z), m.claim);
-            WorldText("Label", claim.transform, new Vector3(0f, 2.4f, 0f), "CLAIM\n<size=60%>step here</size>", 5f, new Color(0.6f, 1f, 0.7f), new Vector2(6f, 3f)).gameObject.AddComponent<Billboard>();
+            WorldText("Label", claim.transform, new Vector3(0f, 2.4f, 0f), "CLAIM", 5f, new Color(0.6f, 1f, 0.7f), new Vector2(6f, 3f)).gameObject.AddComponent<Billboard>();
             view.claimPad = claim;
             view.itemRoot = Empty("Items", root.transform).transform;
             return Kit.Save(root, "", "PlotBase");
         }
 
-        /// <summary>A lane's buy pad with its floating sign (picture, name, effect, price).</summary>
+        /// <summary>
+        /// A lane's buy pad with two floating signs: a small price tag seen from afar, and the full card
+        /// (picture, name, effect, price, savings bar) that opens when the owner walks up to it.
+        /// </summary>
         static GameObject Pad(TY_ItemKind kind, Mats m) {
             Color laneColor = TY_Lanes.Color(kind);
             var laneMat = Kit.Mat($"Lane{kind}", laneColor, Kit.Tex("Tile"), 0.6f, smoothness: 0.4f);
@@ -296,21 +299,36 @@ namespace Universes.UniverseData.tycoon.Editor {
             Cube("Rim", root.transform, new Vector3(0f, 0.08f, 0f), new Vector3(TY_Catalog.ButtonSize.x + 0.2f, 0.16f, TY_Catalog.ButtonSize.z + 0.2f), laneMat, false);
             view.affordable = m.padReady; view.expensive = m.padExpensive; view.locked = m.padLocked; view.foreign = m.padForeign;
 
-            var sign = Empty("Sign", root.transform, new Vector3(0f, 2.7f, 0f));
+            // High enough to clear the player standing on the pad and a landmark's preview behind it.
+            var sign = Empty("Sign", root.transform, new Vector3(0f, 3.6f, 0f));
             sign.transform.localScale = Vector3.one * 0.85f;
+            view.fullSign = sign;
             sign.AddComponent<Billboard>();
             var back = SpriteChild("Back", sign.transform, Vector3.zero, TY_HudAuthoring.SignSprite(), new Color(0.06f, 0.08f, 0.12f, 0.94f), 0);
             back.transform.localScale = new Vector3(4.4f, 2.3f, 1f);
             var strip = SpriteChild("LaneStrip", sign.transform, new Vector3(0f, 1.08f, -0.01f), TY_HudAuthoring.WhiteSprite(), laneColor, 1);
             strip.transform.localScale = new Vector3(4.1f, 0.12f, 1f);
             view.picture = SpriteChild("Picture", sign.transform, new Vector3(-1.25f, 0.05f, -0.01f), null, Color.white, 1);
-            view.picture.transform.localScale = Vector3.one * 1.55f;
             SpriteChild("LaneIcon", sign.transform, new Vector3(1.9f, 0.82f, -0.01f), TY_HudAuthoring.IconSprite(TY_Lanes.Icon(kind)), laneColor, 2).transform.localScale = Vector3.one * 0.32f;
             view.title = SignText("Title", sign.transform, new Vector3(0.75f, 0.52f, -0.02f), 2.6f, Color.white, FontStyles.Bold, new Vector2(2.6f, 0.6f));
             view.effect = SignText("Effect", sign.transform, new Vector3(0.75f, 0.02f, -0.02f), 1.9f, laneColor, FontStyles.Normal, new Vector2(2.6f, 0.5f));
             view.price = SignText("Price", sign.transform, new Vector3(0.75f, -0.58f, -0.02f), 3.2f, view.affordablePrice, FontStyles.Bold, new Vector2(2.6f, 0.7f));
             SaveBar(view, sign.transform);
+            sign.SetActive(false);
+            PriceTag(view, root.transform, kind, laneColor);
             return Kit.Save(root, "Pads", $"Pad{kind}");
+        }
+
+        /// <summary>The pad's sign from a distance: the lane icon and the price, nothing else.</summary>
+        static void PriceTag(TY_ButtonView view, Transform pad, TY_ItemKind kind, Color laneColor) {
+            var tag = Empty("PriceTag", pad, new Vector3(0f, 1.9f, 0f));
+            tag.transform.localScale = Vector3.one * 0.75f;
+            tag.AddComponent<Billboard>();
+            SpriteChild("Back", tag.transform, Vector3.zero, TY_HudAuthoring.SignSprite(), new Color(0.06f, 0.08f, 0.12f, 0.94f), 0).transform.localScale = new Vector3(2.7f, 1f, 1f);
+            SpriteChild("LaneStrip", tag.transform, new Vector3(0f, 0.44f, -0.01f), TY_HudAuthoring.WhiteSprite(), laneColor, 1).transform.localScale = new Vector3(2.5f, 0.1f, 1f);
+            SpriteChild("LaneIcon", tag.transform, new Vector3(-0.88f, -0.02f, -0.01f), TY_HudAuthoring.IconSprite(TY_Lanes.Icon(kind)), laneColor, 2).transform.localScale = Vector3.one * 0.36f;
+            view.compactPrice = SignText("Price", tag.transform, new Vector3(0.25f, -0.02f, -0.02f), 3.2f, view.affordablePrice, FontStyles.Bold, new Vector2(1.9f, 0.7f));
+            view.compactSign = tag;
         }
 
         /// <summary>Savings bar: money green, so it never reads as the sign's lane-coloured edge strip.</summary>
@@ -388,7 +406,6 @@ namespace Universes.UniverseData.tycoon.Editor {
             glow.transform.localPosition = new Vector3(0f, 1.4f, 0f);
             var light = glow.GetComponent<Light>();
             light.type = LightType.Point; light.color = new Color(1f, 0.82f, 0.3f); light.range = 5f; light.intensity = 3f;
-            WorldText("Label", root.transform, new Vector3(0f, 3.3f, 0f), "GOLD COIN", 3.2f, new Color(1f, 0.85f, 0.3f), new Vector2(5f, 1f)).gameObject.AddComponent<Billboard>().facing = Billboard.Facing.CameraPlane;
             return Kit.Save(root, "", "GoldCoin");
         }
 
@@ -411,9 +428,8 @@ namespace Universes.UniverseData.tycoon.Editor {
             float top = RendererBounds(frame).max.y;
             var tint = Kit.Mat($"DropperTier{tier}", TierColors[tier % TierColors.Length], p.space.GetTexture("_BaseMap") as Texture2D, tier >= 6 ? 0.3f : 0f, smoothness: 0.45f, metallic: tier >= 6 ? 0.5f : 0f);
             Kay(p, Pack.Space, tier >= 4 ? "cargo_A_stacked" : "cargo_A", root.transform, tier >= 4 ? 1.9f : 1.4f, new Vector3(0f, top - 0.15f, 0f), 0f, tint);
-            var label = WorldText("Label", root.transform, new Vector3(0f, top + (tier >= 4 ? 2.6f : 2f), 0f),
-                $"<size=70%>{item.name}</size>\n${item.value / item.interval:0.#}/s", 3f, Color.white, new Vector2(5f, 1.6f));
-            label.gameObject.AddComponent<Billboard>();
+            PlatedLabel(root.transform, new Vector3(0f, top + (tier >= 4 ? 2.6f : 2f), 0f), $"${item.value / item.interval:0.#}/s",
+                RateLabelColor, TY_Lanes.Color(TY_ItemKind.Dropper));
             return Kit.Save(root, "Items", name);
         }
 
@@ -443,8 +459,8 @@ namespace Universes.UniverseData.tycoon.Editor {
             tunnel.transform.position += Vector3.down * b.min.y;
             var field = Cube("Field", root.transform, new Vector3(0f, 1.3f, 0f), new Vector3(0.12f, 1.9f, 1.9f), m.upgradeFields[tier % m.upgradeFields.Length], false);
             NoShadows(field);
-            WorldText("Label", root.transform, new Vector3(0f, RendererBounds(tunnel).max.y + 1.1f, 0f), $"{item.name.ToUpperInvariant()}\n<size=70%>x{item.value:0.##}</size>", 3f,
-                UpgraderLabelColor(m.upgradeFields[tier % m.upgradeFields.Length].GetColor("_BaseColor")), new Vector2(5f, 1.6f)).gameObject.AddComponent<Billboard>();
+            PlatedLabel(root.transform, new Vector3(0f, RendererBounds(tunnel).max.y + 1.1f, 0f), $"x{item.value:0.##}",
+                UpgraderLabelColor(m.upgradeFields[tier % m.upgradeFields.Length].GetColor("_BaseColor")), TY_Lanes.Color(TY_ItemKind.Upgrader));
             return Kit.Save(root, "Items", name);
         }
 
@@ -636,6 +652,34 @@ namespace Universes.UniverseData.tycoon.Editor {
             return sign.transform;
         }
 
+        /// <summary>Colour of a dropper's "$/s" label.</summary>
+        static readonly Color RateLabelColor = new(0.55f, 1f, 0.6f);
+        /// <summary>Font size of the droppers' and upgraders' plated labels.</summary>
+        const float PlatedLabelSize = 3f;
+        /// <summary>Room (metres) around a plated label's text, across and down.</summary>
+        static readonly Vector2 PlatePadding = new(0.6f, 0.34f);
+
+        /// <summary>
+        /// A short label ("$4/s", "x1.5") on a billboarded dark plate sized to its text: plain text over the pale floor and
+        /// the sky washes out at mid distance, a plate reads from across the plot.
+        /// </summary>
+        static TextMeshPro PlatedLabel(Transform parent, Vector3 position, string text, Color color, Color strip) {
+            var label = WorldText("Label", parent, position, text, PlatedLabelSize, color, new Vector2(8f, 2f));
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            var font = TY_HudAuthoring.Font(true);
+            if (font != null) label.font = font;
+            Vector2 textSize = label.GetPreferredValues(text);
+            if (textSize.x <= 0f || float.IsNaN(textSize.x)) textSize = new Vector2(text.Length * PlatedLabelSize * 0.17f, PlatedLabelSize * 0.3f);
+            Vector2 plate = textSize + PlatePadding;
+            Transform sign = DarkSign(parent, position, plate, strip);
+            label.transform.SetParent(sign, false);
+            label.transform.localPosition = new Vector3(0f, -0.04f, -0.02f);
+            label.rectTransform.sizeDelta = plate;
+            // Drawn over the plate's back (equal orders sort by distance and can hide it).
+            label.sortingOrder = 3;
+            return label;
+        }
+
         /// <summary>Height of a landmark's base slab.</summary>
         const float LandmarkBaseHeight = 0.14f;
 
@@ -663,21 +707,18 @@ namespace Universes.UniverseData.tycoon.Editor {
             light.type = LightType.Point; light.color = new Color(1f, 0.82f, 0.3f); light.range = 5f; light.intensity = 3f;
             light.shadows = LightShadows.None;
             view.readyGlow = glow;
-            // Ready: a large sign naming today's prize. Opened: a small sign (the countdown and the next prize),
-            // so the chest does not fill the plot with a big sign for the 23 hours it is closed.
-            // A little to the plot's side (-x) and low, so from the spawn camera it clears the rebirth pad's sign.
-            Transform readySign = DarkSign(root.transform, new Vector3(-0.4f, 3.0f, 0f), new Vector2(3.6f, 1.6f), view.readyColor);
-            view.readySign = readySign.gameObject;
-            view.label = WorldText("Label", readySign, new Vector3(0f, -0.04f, -0.02f), "DAILY CHEST", 2.6f, view.readyColor, new Vector2(3.4f, 1.5f));
-            Transform waiting = DarkSign(root.transform, new Vector3(-0.4f, 2.55f, 0f), new Vector2(3.4f, 0.95f), new Color(0.6f, 0.63f, 0.7f));
+            // Ready: no sign, the bobbing gold chest and its light are the call. Opened: a small timer tag
+            // counting down to the next chest, a little to the plot's side (-x) so it clears the rebirth pad's sign.
+            Transform waiting = DarkSign(root.transform, new Vector3(-0.4f, 2.4f, 0f), new Vector2(2.1f, 0.62f), new Color(0.6f, 0.63f, 0.7f));
             view.waitingSign = waiting.gameObject;
-            view.waitingLabel = WorldText("Label", waiting, new Vector3(0f, -0.05f, -0.02f), "", 2.2f, view.waitingColor, new Vector2(3.2f, 0.85f));
+            SpriteChild("Timer", waiting, new Vector3(-0.68f, -0.03f, -0.01f), TY_HudAuthoring.ThemeIcon("timer"), view.waitingColor, 2).transform.localScale = Vector3.one * 0.3f;
+            view.waitingLabel = WorldText("Label", waiting, new Vector3(0.18f, -0.03f, -0.02f), "", 1.9f, view.waitingColor, new Vector2(1.5f, 0.55f));
             view.waitingLabel.textWrappingMode = TextWrappingModes.NoWrap;
             // The plates' bold font (and its material): the default font's material does not come along here.
             var font = TY_HudAuthoring.Font(true);
-            if (font != null) { view.label.font = font; view.waitingLabel.font = font; }
+            if (font != null) view.waitingLabel.font = font;
             // Drawn over the sign's back, like the pads' text (equal orders sort by distance and can hide it).
-            ((TextMeshPro)view.label).sortingOrder = ((TextMeshPro)view.waitingLabel).sortingOrder = 3;
+            ((TextMeshPro)view.waitingLabel).sortingOrder = 3;
             waiting.gameObject.SetActive(false);
             return Kit.Save(root, "", "DailyChest");
         }
@@ -724,7 +765,7 @@ namespace Universes.UniverseData.tycoon.Editor {
             var coin = Empty("Coin", sign.transform, new Vector3(0f, 5.6f, 0f));
             coin.AddComponent<Spinner>().degreesPerSecond = new Vector3(0f, 60f, 0f);
             Kay(p, Pack.Proto, "Coin_A", coin.transform, 2.4f, new Vector3(0f, -1.2f, 0f), 0f, Kit.Mat("Gold", new Color(1f, 0.78f, 0.2f), emission: 0.35f, smoothness: 0.85f, metallic: 0.95f));
-            var title = WorldText("Title", sign.transform, new Vector3(0f, 9.2f, 0f), "BRICK TYCOON\n<size=45%>Claim a plot. Build droppers. Get rich. Rebirth.</size>", 7f, new Color(1f, 0.85f, 0.25f), new Vector2(18f, 5f));
+            var title = WorldText("Title", sign.transform, new Vector3(0f, 9.2f, 0f), "BRICK TYCOON", 7f, new Color(1f, 0.85f, 0.25f), new Vector2(18f, 5f));
             title.gameObject.AddComponent<Billboard>();
 
             var mapGo = new GameObject("TycoonMap");

@@ -63,7 +63,7 @@ namespace Universes.UniverseData.tycoon.Server {
             long since = t.offlineSince;
             t.offlineSince = -1;
             if (!PayOfflineEarnings(connection, t, t.offlineBuilt, since))
-                t.welcome.Hold(new TY_EventBroadcast { kind = TY_EventKind.Info, plot = t.plot, item = -1, text = "Welcome back! Your tycoon progress was restored." });
+                t.welcome.Hold(new TY_EventBroadcast { kind = TY_EventKind.Info, plot = t.plot, item = -1, text = "Welcome back!" });
             // The welcome first: the client holds the card's cash back from the wallet that follows.
             SendWelcome(connection, t);
             SendWallet(connection);

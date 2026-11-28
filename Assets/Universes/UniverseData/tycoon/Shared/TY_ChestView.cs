@@ -15,16 +15,16 @@ namespace Universes.UniverseData.tycoon {
         public GameObject openedModel;
         [Tooltip("Light, beam and sparkle shown while the chest is ready.")]
         public GameObject readyGlow;
-        [Tooltip("The large sign over a ready chest, and its text.")]
+        [Tooltip("Optional sign over a ready chest, and its text (the shipped chest has none: its glow is the call).")]
         public GameObject readySign;
         public TMP_Text label;
         [Tooltip("The small sign over an opened chest, and its text.")]
         public GameObject waitingSign;
         public TMP_Text waitingLabel;
         [Tooltip("Ready: {0} = streak day, {1} = prize.")]
-        public string readyFormat = "DAILY CHEST\n<size=62%>Day {0}: step here!</size>\n<size=52%>{1}</size>";
+        public string readyFormat = "DAILY CHEST\n<size=62%>Day {0}</size>";
         [Tooltip("Opened: {0} = the next chest's streak day, {1} = time until it, {2} = its prize.")]
-        public string waitingFormat = "Day {0} chest in {1}\n<size=78%><color=#FFD95A>{2}</color></size>";
+        public string waitingFormat = "{1}";
         public Color readyColor = new(1f, 0.85f, 0.3f), waitingColor = new(0.86f, 0.88f, 0.92f);
 
         bool shownReady;

@@ -13,8 +13,8 @@ namespace Universes.UniverseData.tycoon {
         [Tooltip("Light and sparkle shown while the player can afford a crate.")]
         public GameObject readyGlow;
         public TMP_Text label;
-        [Tooltip("{0} = price, {1} = pets found, {2} = pets in total, {3} = the pity line (may be empty).")]
-        public string format = "PET CRATE  <color={4}>${0}</color>\n<size=58%>Found {1}/{2}{3}</size>";
+        [Tooltip("{0} = price, {1} = pets found, {2} = pets in total, {3} = the pity line (may be empty), {4} = the price colour.")]
+        public string format = "<color={4}>${0}</color>";
         public Color affordableColor = new(0.35f, 1f, 0.5f), expensiveColor = new(1f, 0.55f, 0.5f);
 
         string shown;

@@ -243,16 +243,23 @@ namespace Universes.UniverseData.tycoon.Server {
             }
         }
 
-        /// <summary>The shared top line: the running rush hour, or the countdown to the next one (something to wait for).</summary>
+        /// <summary>
+        /// The shared top line: the running rush hour, or the countdown to the next one (something to wait
+        /// for). The free plots are named only while someone is still looking for one.
+        /// </summary>
         string TopMessage(float now) {
             if (rushHour.IsActive(now))
-                return $"RUSH HOUR: every tycoon earns x{rushHour.multiplier:0.#} for {Mathf.CeilToInt(rushHour.Remaining(now))} s!";
-            int free = plots.Count(p => p.owner == null);
-            string plotsLine = free > 0 ? $"{free} free plot{(free == 1 ? "" : "s")}" : "every plot is taken";
+                return $"RUSH x{rushHour.multiplier:0.#}  ·  {Mathf.CeilToInt(rushHour.Remaining(now))}s";
+            string plotsLine = "";
+            if (players.Values.Any(t => t.plot < 0)) {
+                int free = plots.Count(p => p.owner == null);
+                plotsLine = free > 0 ? $"{free} free plot{(free == 1 ? "" : "s")}" : "No free plots";
+            }
             float untilRush = rushHour.NextAt - now;
-            if (float.IsInfinity(untilRush) || untilRush < 0f) return $"Brick Tycoon: {plotsLine}";
+            if (float.IsInfinity(untilRush) || untilRush < 0f) return plotsLine;
             int seconds = Mathf.CeilToInt(untilRush);
-            return $"Next RUSH HOUR in {seconds / 60}:{seconds % 60:00}  ·  {plotsLine}";
+            string rush = $"Rush in {seconds / 60}:{seconds % 60:00}";
+            return plotsLine.Length > 0 ? $"{rush}  ·  {plotsLine}" : rush;
         }
 
         // ---------------------------------------------------------------- rush hour
@@ -265,12 +272,11 @@ namespace Universes.UniverseData.tycoon.Server {
             }
         }
 
-        /// <summary>Tells the whole server (chat and every player's HUD) that a rush hour started or ended.</summary>
+        /// <summary>Tells every player's HUD that a rush hour started or ended (the banner and the top line; not chat, which would only repeat them).</summary>
         void AnnounceRush(bool started) {
             string text = started
-                ? $"RUSH HOUR! Every tycoon earns x{rushHour.multiplier:0.#} for {rushHour.duration:0} seconds. Keep emptying your collector!"
-                : "Rush hour is over. Income is back to normal.";
-            ServerChat.SendSystemMessage(new(text, SystemMessageSource.CustomMessage));
+                ? $"RUSH HOUR! x{rushHour.multiplier:0.#} income for {rushHour.duration:0}s"
+                : "Rush hour over";
             // Wallets first: the HUD's timer and the banner's multiplier come from the server's tuning.
             foreach (var connection in players.Keys) SendWallet(connection);
             TY_EventKind kind = started ? TY_EventKind.RushHour : TY_EventKind.RushHourOver;
@@ -292,7 +298,7 @@ namespace Universes.UniverseData.tycoon.Server {
                 if (amount > 0) { plot.bank -= amount; Pay(plot.owner, t, amount); }
             } else if (!wasFull && plot.bank >= capacity && now - t.fullRemindedAt > fullReminder) {
                 t.fullRemindedAt = now;
-                Event(plot.owner, TY_EventKind.CollectorFull, t.plot, -1, capacity, "Your collector is full! Step on the blue pad to bank it.");
+                Event(plot.owner, TY_EventKind.CollectorFull, t.plot, -1, capacity, "Collector full!");
             }
 
             if (plot.golden && now > plot.goldenUntil) { plot.golden = false; plotsDirty = true; }
@@ -303,7 +309,7 @@ namespace Universes.UniverseData.tycoon.Server {
                 plot.goldenUntil = now + goldCoins.lifetime;
                 plot.nextGolden = now + GoldenWait(plot.owner);
                 plotsDirty = true;
-                Event(plot.owner, TY_EventKind.Info, t.plot, -1, 0, "A gold coin appeared on your plot! Grab it before it vanishes.");
+                Event(plot.owner, TY_EventKind.Info, t.plot, -1, 0, "Gold coin on your plot!");
             }
         }
 
@@ -355,7 +361,7 @@ namespace Universes.UniverseData.tycoon.Server {
             plotsDirty = true;
             // A tycoon's "match" runs from claiming a plot (or the last rebirth) to the next rebirth.
             retention.BeginMatch(connection);
-            Event(connection, TY_EventKind.Claimed, index, -1, 0, "You claimed a tycoon! Step on the glowing pads to build.");
+            Event(connection, TY_EventKind.Claimed, index, -1, 0, "Plot claimed!");
             ServerChat.SendSystemMessage(new($"{PlayerData.GetPlayerName(connection)} claimed tycoon #{index + 1}.", SystemMessageSource.CustomMessage));
             SendWallet(connection);
         }
@@ -393,7 +399,7 @@ namespace Universes.UniverseData.tycoon.Server {
             t.coins++;
             retention.Count(connection, TY_Retention.StatCoins);
             retention.AddXp(connection, rewards.coinXp, "Gold coins");
-            Event(connection, TY_EventKind.GoldenBrick, t.plot, -1, reward, $"Gold coin! +${TY_Catalog.Money(reward)}" + (lucky > 1f ? " (Lucky Coins)" : ""));
+            Event(connection, TY_EventKind.GoldenBrick, t.plot, -1, reward, $"Gold coin! +${TY_Catalog.Money(reward)}");
             SendWallet(connection);
         }
 
@@ -409,14 +415,14 @@ namespace Universes.UniverseData.tycoon.Server {
             if (!TY_Catalog.Available(plot.purchased, index, t.rebirths)) {
                 if (!Refuse(connection, t, index)) return;
                 string reason = TY_Catalog.LockReason(plot.purchased, index, t.rebirths);
-                if (!string.IsNullOrEmpty(reason)) Event(connection, TY_EventKind.TooPoor, t.plot, index, 0, $"{item.name}: {reason}.");
+                if (!string.IsNullOrEmpty(reason)) Event(connection, TY_EventKind.TooPoor, t.plot, index, 0, reason);
                 return;
             }
             long price = TY_Catalog.Price(index, t.rebirths, t.invested);
             if (t.cash < price) {
                 if (!Refuse(connection, t, index)) return;
                 long missing = (long)Math.Ceiling(price - t.cash);
-                Event(connection, TY_EventKind.TooPoor, t.plot, index, missing, $"You need ${TY_Catalog.Money(missing)} more for {item.name}.");
+                Event(connection, TY_EventKind.TooPoor, t.plot, index, missing, $"Need ${TY_Catalog.Money(missing)} more");
                 return;
             }
             t.cash -= price;
@@ -425,12 +431,12 @@ namespace Universes.UniverseData.tycoon.Server {
             else if (item.kind == TY_ItemKind.Invest) {
                 t.invested++;
                 Event(connection, TY_EventKind.Bought, t.plot, index, price,
-                    $"Invested ${TY_Catalog.Money(price)}! Income x{TY_Catalog.InvestMultiplier(t.invested):0.##} for good.");
+                    $"Invested! Income x{TY_Catalog.InvestMultiplier(t.invested):0.##}");
             } else {
                 plot.purchased |= 1ul << index;
                 string text = item.kind == TY_ItemKind.Landmark
-                    ? $"LANDMARK! {item.name} built: {item.Effect}, through every rebirth."
-                    : $"Built {item.name}! {item.Effect}";
+                    ? $"LANDMARK! {item.name}"
+                    : $"Built {item.name}!";
                 Event(connection, TY_EventKind.Bought, t.plot, index, price, text);
                 retention.Count(connection, TY_Retention.StatBuilds);
             }
@@ -458,10 +464,10 @@ namespace Universes.UniverseData.tycoon.Server {
             plot.purchased = result.kept;
             plot.bank = 0;
             t.statsFrame = -1;
-            string opened = result.landmark >= 0 ? $" The {TY_Catalog.Items[result.landmark].name} landmark is now for sale!" : "";
+            string opened = result.landmark >= 0 ? $"  ·  {TY_Catalog.Items[result.landmark].name} unlocked" : "";
             Event(connection, TY_EventKind.Rebirth, t.plot, TY_Catalog.RebirthIndex, t.rebirths,
-                $"REBIRTH {t.rebirths}! Income x{TY_Catalog.RebirthMultiplier(t.rebirths):0.#} and +{result.tokens} perk token{(result.tokens == 1 ? "" : "s")}.{opened}");
-            ServerChat.SendSystemMessage(new($"{PlayerData.GetPlayerName(connection)} rebirthed! (x{t.rebirths})", SystemMessageSource.CustomMessage));
+                $"REBIRTH {t.rebirths}! x{TY_Catalog.RebirthMultiplier(t.rebirths):0.#} income{opened}");
+            ServerChat.SendSystemMessage(new($"{PlayerData.GetPlayerName(connection)}: rebirth {t.rebirths}!", SystemMessageSource.CustomMessage));
             retention.Count(connection, TY_Retention.StatRebirth);
             // Goals the rebirth meets ("Rebirth 2 times") are paid in this run, so the card counts their XP
             // and ends on the level the chip shows after it; their toasts wait for the card on the client.
@@ -503,13 +509,13 @@ namespace Universes.UniverseData.tycoon.Server {
             if (level >= perk.maxLevel) return;
             int cost = perk.Cost(level);
             if (t.tokens < cost) {
-                Event(connection, TY_EventKind.TooPoor, t.plot, -1, cost - t.tokens, $"{perk.name} needs {cost} tokens. Rebirth to earn more.");
+                Event(connection, TY_EventKind.TooPoor, t.plot, -1, cost - t.tokens, $"Need {cost} tokens");
                 return;
             }
             t.tokens -= cost;
             t.perks = t.perks.WithLevel(request.perk, level + 1);
             if (PlayerData.TryGetPlayerData(connection, out var player)) ApplySpeed(player, t);
-            Event(connection, TY_EventKind.Perk, t.plot, (int)request.perk, level + 1, $"{perk.name} level {level + 1}: {perk.Effect(level + 1)}");
+            Event(connection, TY_EventKind.Perk, t.plot, (int)request.perk, level + 1, $"{perk.name} Lv {level + 1}");
             plotsDirty = true;
             SendWallet(connection);
         }

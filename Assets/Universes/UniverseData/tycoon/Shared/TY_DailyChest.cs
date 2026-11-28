@@ -72,13 +72,13 @@ namespace Universes.UniverseData.tycoon {
         /// <summary>Minutes of income the day-<paramref name="day"/> chest pays (rounded, for reading).</summary>
         public int Minutes(int day) => Mathf.RoundToInt(IncomeSecondsOn(day) / 60f);
 
-        /// <summary>"10 min of income, +1 perk token": the prize, for the chest's sign and the toasts.</summary>
+        /// <summary>"10 min income +1 token": the prize, for the chest's sign and the toasts.</summary>
         public string Prize(int day) => PrizeText(Minutes(day), Tokens(day));
 
         /// <summary>The prize text from its parts (clients get the parts in the wallet).</summary>
         public static string PrizeText(int minutes, int tokens) {
-            string cash = $"{Math.Max(0, minutes)} min of best income";
-            return tokens > 0 ? $"{cash}, +{tokens} perk token{(tokens == 1 ? "" : "s")}" : cash;
+            string cash = $"{Math.Max(0, minutes)} min income";
+            return tokens > 0 ? $"{cash} +{tokens} token{(tokens == 1 ? "" : "s")}" : cash;
         }
 
         /// <summary>The next streak day that pays perk tokens, from <paramref name="day"/> on.</summary>

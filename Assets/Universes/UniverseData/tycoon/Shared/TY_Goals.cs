@@ -97,36 +97,36 @@ namespace Universes.UniverseData.tycoon {
         public const float TailIncomeSeconds = 120f;
 
         static readonly TY_Goal[] Chain = {
-            /* 0*/ new(TY_GoalStat.Collects, 1, "Empty your collector at the blue pad", cash: 25, xp: 15),
+            /* 0*/ new(TY_GoalStat.Collects, 1, "Collect at the blue pad", cash: 25, xp: 15),
             /* 1*/ new(TY_GoalStat.Droppers, 2, "Build {0} droppers", cash: 40, xp: 15),
-            /* 2*/ new(TY_GoalStat.Buildings, 1, "Put up your first building", cash: 60, xp: 15),
-            /* 3*/ new(TY_GoalStat.CollectorUpgrades, 1, "Buy a Vault for your collector", cash: 80, xp: 15),
+            /* 2*/ new(TY_GoalStat.Buildings, 1, "Build a building", cash: 60, xp: 15),
+            /* 3*/ new(TY_GoalStat.CollectorUpgrades, 1, "Buy a Vault", cash: 80, xp: 15),
             /* 4*/ new(TY_GoalStat.Droppers, 3, "Build {0} droppers", cash: 120, xp: 15),
-            /* 5*/ new(TY_GoalStat.Upgraders, 1, "Build an upgrader on the belt", cash: 200, xp: 15),
+            /* 5*/ new(TY_GoalStat.Upgraders, 1, "Build an upgrader", cash: 200, xp: 15),
             /* 6*/ new(TY_GoalStat.Income, 25, "Reach {0} income", cash: 250, xp: 15),
             /* 7*/ new(TY_GoalStat.Coins, 1, "Grab a gold coin", cash: 300, xp: 15),
-            /* 8*/ new(TY_GoalStat.Built, 10, "Own {0} items on your plot", cash: 500, xp: 20),
-            /* 9*/ new(TY_GoalStat.Lifetime, 5_000, "Earn {0} in total", cash: 800, xp: 20),
+            /* 8*/ new(TY_GoalStat.Built, 10, "Own {0} items", cash: 500, xp: 20),
+            /* 9*/ new(TY_GoalStat.Lifetime, 5_000, "Earn {0}", cash: 800, xp: 20),
             /*10*/ new(TY_GoalStat.Upgraders, 2, "Build {0} upgraders", cash: 1_200, xp: 20),
             /*11*/ new(TY_GoalStat.Income, 150, "Reach {0} income", cash: 2_000, xp: 25),
             /*12*/ new(TY_GoalStat.Droppers, 5, "Build {0} droppers", cash: 3_000, xp: 25),
             /*13*/ new(TY_GoalStat.CollectorUpgrades, 4, "Get the Auto-Collector", cash: 4_000, xp: 25),
-            /*14*/ new(TY_GoalStat.Lifetime, 50_000, "Earn {0} in total", cash: 5_000, xp: 30),
-            /*15*/ new(TY_GoalStat.Built, TY_Catalog.BaseCount, "Finish your whole factory", incomeSeconds: 60f, xp: 60),
-            /*16*/ new(TY_GoalStat.Rebirths, 1, "Rebirth for the first time", cash: 500, tokens: 1, xp: 60),
-            /*17*/ new(TY_GoalStat.Landmarks, 1, "Build the Solar Farm landmark", incomeSeconds: 60f, xp: 50),
-            /*18*/ new(TY_GoalStat.PerkLevels, 1, "Buy a rebirth perk (press P)", incomeSeconds: 60f, xp: 40),
+            /*14*/ new(TY_GoalStat.Lifetime, 50_000, "Earn {0}", cash: 5_000, xp: 30),
+            /*15*/ new(TY_GoalStat.Built, TY_Catalog.BaseCount, "Finish the factory", incomeSeconds: 60f, xp: 60),
+            /*16*/ new(TY_GoalStat.Rebirths, 1, "Rebirth once", cash: 500, tokens: 1, xp: 60),
+            /*17*/ new(TY_GoalStat.Landmarks, 1, "Build the Solar Farm", incomeSeconds: 60f, xp: 50),
+            /*18*/ new(TY_GoalStat.PerkLevels, 1, "Buy a perk (P)", incomeSeconds: 60f, xp: 40),
             /*19*/ new(TY_GoalStat.Coins, 10, "Grab {0} gold coins", incomeSeconds: 90f, xp: 40),
             /*20*/ new(TY_GoalStat.Rebirths, 3, "Rebirth {0} times", tokens: 1, xp: 80),
             /*21*/ new(TY_GoalStat.Landmarks, 2, "Build {0} landmarks", incomeSeconds: 90f, xp: 60),
             /*22*/ new(TY_GoalStat.Income, 5_000, "Reach {0} income", incomeSeconds: 30f, xp: 60),
-            /*23*/ new(TY_GoalStat.Lifetime, 1_000_000, "Earn {0} in total", tokens: 1, xp: 80),
+            /*23*/ new(TY_GoalStat.Lifetime, 1_000_000, "Earn {0}", tokens: 1, xp: 80),
             /*24*/ new(TY_GoalStat.Rebirths, 8, "Rebirth {0} times", tokens: 1, xp: 100),
             /*25*/ new(TY_GoalStat.Landmarks, 3, "Build {0} landmarks", incomeSeconds: 120f, xp: 80),
             /*26*/ new(TY_GoalStat.Coins, 25, "Grab {0} gold coins", incomeSeconds: 120f, xp: 60),
             /*27*/ new(TY_GoalStat.Rebirths, 13, "Rebirth {0} times", tokens: 1, xp: 100),
             /*28*/ new(TY_GoalStat.Landmarks, 4, "Build {0} landmarks", incomeSeconds: 120f, xp: 100),
-            /*29*/ new(TY_GoalStat.Lifetime, 100_000_000, "Earn {0} in total", tokens: 1, xp: 100),
+            /*29*/ new(TY_GoalStat.Lifetime, 100_000_000, "Earn {0}", tokens: 1, xp: 100),
             /*30*/ new(TY_GoalStat.Rebirths, 18, "Rebirth {0} times", tokens: 2, xp: 150),
             /*31*/ new(TY_GoalStat.Landmarks, TY_Catalog.LandmarkCount, "Launch the Brick Rocket: own all {0} landmarks", incomeSeconds: 180f, xp: 200),
         };
@@ -145,7 +145,7 @@ namespace Universes.UniverseData.tycoon {
             }
             double lifetime = LastTarget(TY_GoalStat.Lifetime) * Math.Pow(TailLifetimeGrowth, step);
             long target = lifetime >= long.MaxValue / 4d ? long.MaxValue / 4 : (long)lifetime;
-            return new TY_Goal(TY_GoalStat.Lifetime, TY_Catalog.RoundPrice(target), "Earn {0} in total", incomeSeconds: TailIncomeSeconds, xp: TailLifetimeXp);
+            return new TY_Goal(TY_GoalStat.Lifetime, TY_Catalog.RoundPrice(target), "Earn {0}", incomeSeconds: TailIncomeSeconds, xp: TailLifetimeXp);
         }
 
         static long LastTarget(TY_GoalStat stat) {

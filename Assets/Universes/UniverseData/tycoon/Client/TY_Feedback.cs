@@ -220,7 +220,8 @@ namespace Universes.UniverseData.tycoon.Client {
             if (autoPopups++ % autoRegisterEvery == 0) register.PlayAt(collector, autoRegisterVolume);
         }
 
-        void MoneyPopup(Vector3 at, long amount, float size) => FloatingText.Money(at + Vector3.up * popupHeight, amount, size);
+        // In the wallet's format ("+$2,959", "+$12.5K"), so the popup and the HUD read the same.
+        void MoneyPopup(Vector3 at, long amount, float size) => FloatingText.Money(at + Vector3.up * popupHeight, amount, TY_Catalog.Money, size);
 
         IEnumerator RegisterRun(Vector3 at, int coins) {
             var wait = new WaitForSeconds(registerCoinSpacing);
@@ -625,8 +626,9 @@ namespace Universes.UniverseData.tycoon.Client {
                     CameraShake.Explosion(top, landingShakeRadius, 0.35f);
                     break;
             }
+            string bonus = $"<size=75%><color=#7CFF8A>+{TY_Pets.Bonus(pet, Mathf.Max(1, level)) * 100d:0}%</color></size>";
             string callout = TY_Hatch.MaxedFlag(flags) ? $"{data.name} MAX"
-                : TY_Hatch.IsNewFlag(flags) ? $"NEW! {data.name}" : $"{data.name} Lv {level}";
+                : TY_Hatch.IsNewFlag(flags) ? $"NEW! {data.name}\n{bonus}" : $"{data.name} Lv {level}\n{bonus}";
             // Rare and better get the screen banner (which names the pet); the others a callout over the crate.
             if (data.rarity >= TY_Rarity.Rare) {
                 ScreenFx.Flash(new Color(colour.r, colour.g, colour.b, 0.12f + 0.06f * (int)data.rarity));

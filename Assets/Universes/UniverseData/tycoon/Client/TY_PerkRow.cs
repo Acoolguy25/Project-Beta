@@ -27,14 +27,14 @@ namespace Universes.UniverseData.tycoon.Client {
             var data = TY_Perks.Get(perk);
             title.text = data.name;
             bool maxed = level >= data.maxLevel;
-            effect.text = level > 0 ? data.Effect(level) : $"Next: {data.Effect(1)}";
+            effect.text = data.Effect(System.Math.Max(1, level));
             for (int i = 0; i < pips.Length; i++) {
                 pips[i].gameObject.SetActive(i < data.maxLevel);
                 pips[i].color = i < level ? pipOn : pipOff;
             }
             int price = data.Cost(level);
             cost.text = maxed ? "" : $"{price}";
-            upgradeLabel.text = maxed ? "MAX" : "Upgrade";
+            upgradeLabel.text = maxed ? "MAX" : "Buy";
             upgrade.interactable = !maxed && tokens >= price;
             upgradeGroup.alpha = upgrade.interactable ? 1f : 0.4f;
         }

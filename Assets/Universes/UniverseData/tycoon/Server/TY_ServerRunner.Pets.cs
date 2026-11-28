@@ -22,7 +22,7 @@ namespace Universes.UniverseData.tycoon.Server {
             if (t.cash < price) {
                 if (!Refuse(connection, t, RefuseCrate)) return;
                 long missing = (long)System.Math.Ceiling(price - t.cash);
-                Event(connection, TY_EventKind.TooPoor, t.plot, -1, missing, $"You need ${TY_Catalog.Money(missing)} more for a pet crate.");
+                Event(connection, TY_EventKind.TooPoor, t.plot, -1, missing, $"Need ${TY_Catalog.Money(missing)} more");
                 return;
             }
             t.cash -= price;
@@ -38,12 +38,12 @@ namespace Universes.UniverseData.tycoon.Server {
 
             TY_Pet data = TY_Pets.All[pet];
             string rarityName = TY_Pets.RarityName(data.rarity).ToUpperInvariant();
-            string text = hatch.maxed ? $"{data.name} is already max level! +${TY_Catalog.Money(refund)} back."
-                : hatch.isNew ? $"NEW PET! {rarityName} {data.name}: +{TY_Pets.Bonus(pet, 1) * 100d:0}% income."
-                : $"{data.name} levelled up to Lv {hatch.level}: +{TY_Pets.Bonus(pet, hatch.level) * 100d:0}% income.";
+            string text = hatch.maxed ? $"{data.name} MAX  +${TY_Catalog.Money(refund)}"
+                : hatch.isNew ? $"NEW! {data.name}  +{TY_Pets.Bonus(pet, 1) * 100d:0}%"
+                : $"{data.name} Lv {hatch.level}  +{TY_Pets.Bonus(pet, hatch.level) * 100d:0}%";
             Event(connection, TY_EventKind.PetHatched, t.plot, pet, hatch.level, text, hatch.Flags);
             if (data.rarity >= TY_Rarity.Epic)
-                ServerChat.SendSystemMessage(new($"{PlayerData.GetPlayerName(connection)} hatched {(data.rarity == TY_Rarity.Epic ? "an" : "a")} {rarityName} {data.name}!", SystemMessageSource.CustomMessage));
+                ServerChat.SendSystemMessage(new($"{PlayerData.GetPlayerName(connection)}: {rarityName} {data.name}!", SystemMessageSource.CustomMessage));
             retention.Count(connection, TY_Retention.StatHatch);
             retention.AddXp(connection, petCrate.xp, "Pet crates");
             NotePeakIncome(connection, t, plot);

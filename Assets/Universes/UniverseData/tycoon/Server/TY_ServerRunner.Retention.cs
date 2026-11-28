@@ -150,8 +150,8 @@ namespace Universes.UniverseData.tycoon.Server {
             else retention.AddXp(connection, goal.xp, "Goals");
             retention.Count(connection, TY_Retention.StatGoals);
             string reward = cash > 0 ? $"+${TY_Catalog.Money(cash)}" : "";
-            if (goal.tokens > 0) reward += (reward.Length > 0 ? ", " : "+") + $"{goal.tokens} perk token{(goal.tokens == 1 ? "" : "s")}";
-            Event(connection, TY_EventKind.Goal, t.plot, index, cash, $"Goal complete: {goal.Describe()}! {reward}", goal.tokens);
+            if (goal.tokens > 0) reward += (reward.Length > 0 ? " " : "") + $"+{goal.tokens} token{(goal.tokens == 1 ? "" : "s")}";
+            Event(connection, TY_EventKind.Goal, t.plot, index, cash, $"Goal done! {reward}".TrimEnd(), goal.tokens);
             plotsDirty = true;
             SendWallet(connection);
         }
@@ -185,8 +185,8 @@ namespace Universes.UniverseData.tycoon.Server {
             Pay(connection, t, cash);
             t.tokens += tokens;
             retention.AddXp(connection, chest.Xp(day), "Daily chest");
-            string prize = $"+${TY_Catalog.Money(cash)}" + (tokens > 0 ? $" and +{tokens} perk token{(tokens == 1 ? "" : "s")}" : "");
-            Event(connection, TY_EventKind.DailyChest, t.plot, day, cash, $"Day {day} chest! {prize}. Tomorrow: {chest.Prize(day + 1)}.",
+            string prize = $"+${TY_Catalog.Money(cash)}" + (tokens > 0 ? $" +{tokens} token{(tokens == 1 ? "" : "s")}" : "");
+            Event(connection, TY_EventKind.DailyChest, t.plot, day, cash, $"Day {day} chest! {prize}",
                 RetentionDay.SecondsUntilReset(now));
             plotsDirty = true;
             SendWallet(connection);

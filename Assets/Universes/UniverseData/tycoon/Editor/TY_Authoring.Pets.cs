@@ -71,8 +71,8 @@ namespace Universes.UniverseData.tycoon.Editor {
             view.readyGlow = glow;
 
             // Mirrors the chest's sign on the other side of the spawn point (+x), at the same height.
-            Transform sign = DarkSign(root.transform, new Vector3(0.4f, 2.85f, 0f), new Vector2(3.4f, 0.95f), purple);
-            view.label = WorldText("Label", sign, new Vector3(0f, -0.05f, -0.02f), "PET CRATE", 2.2f, Color.white, new Vector2(3.2f, 0.85f));
+            Transform sign = DarkSign(root.transform, new Vector3(0.4f, 2.4f, 0f), new Vector2(1.9f, 0.62f), purple);
+            view.label = WorldText("Label", sign, new Vector3(0f, -0.05f, -0.02f), "$0", 2.2f, Color.white, new Vector2(1.7f, 0.55f));
             view.label.textWrappingMode = TextWrappingModes.NoWrap;
             var font = TY_HudAuthoring.Font(true);
             if (font != null) view.label.font = font;
