@@ -213,7 +213,7 @@ namespace Universes.UniverseData.dot_invaders {
             // Intermission: results, then the vote for the next board. The base class restarts the
             // round (waiting for players) once this returns.
             for (int remaining = resultsSeconds; remaining > 0; remaining--) {
-                SetTopMessage($"{TopMessageText()}  |  Board vote in {remaining}s");
+                SetTopMessage($"{TopMessageText()}  ·  Vote in {remaining}s");
                 await UniTask.Delay(TimeSpan.FromSeconds(1), cancellationToken: token);
             }
             await VoteNextBoardAsync(token);

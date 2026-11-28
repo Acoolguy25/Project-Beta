@@ -22,9 +22,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Min(0.1f)] float sampleSeconds = 2f;
         [SerializeField, Min(4)] int maxSamples = DI_PowerHistory.DefaultMaxSamples;
         [Tooltip("{0} your peak share, {1} when, {2} lead changes.")]
-        [SerializeField] string summaryFormat = "Your peak <b>{0}</b> at {1}  ·  Lead changed {2}x";
+        [SerializeField] string summaryFormat = "Peak <b>{0}</b>  ·  {2} lead changes";
         [Tooltip("Shown instead when your team never held power (you watched this match).")]
-        [SerializeField] string spectatorFormat = "Lead changed {0}x";
+        [SerializeField] string spectatorFormat = "{0} lead changes";
 
         DI_PowerHistory history;
         // Board and length of the match being recorded, to tell a new match from the running one.

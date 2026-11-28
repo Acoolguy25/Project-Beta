@@ -22,7 +22,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [Serializable]
         public sealed class RoleStyle {
             public string label = string.Empty;
-            [Tooltip("Append the live rule multiplier to the label (FACTORY x2).")]
+            [Tooltip("Append the live rule multiplier to the label (x2); the role mark around the base says which role it is.")]
             public bool showMultiplier;
             public Color labelColor = Color.white;
             [Tooltip("Colour of the role mark around the base (gear teeth, fortress walls); it stays the same whoever holds the base.")]
@@ -47,15 +47,15 @@ namespace Universes.UniverseData.dot_invaders.Client {
 
         [Header("Roles")]
         [SerializeField] RoleStyle speedStyle = new() {
-            label = ">> SPEED", labelColor = new Color(0.55f, 0.95f, 1f), markColor = new Color(0.6f, 0.8f, 1f),
+            label = ">>", labelColor = new Color(0.55f, 0.95f, 1f), markColor = new Color(0.6f, 0.8f, 1f),
             pulseAmount = 0f, pulseSpeed = 0f,
         };
         [SerializeField] RoleStyle factoryStyle = new() {
-            label = "FACTORY", showMultiplier = true, labelColor = new Color(1f, 0.78f, 0.35f),
+            label = "", showMultiplier = true, labelColor = new Color(1f, 0.78f, 0.35f),
             markColor = new Color(1f, 0.62f, 0.18f), pulseAmount = 0.25f, pulseSpeed = 0.9f,
         };
         [SerializeField] RoleStyle fortressStyle = new() {
-            label = "FORTRESS", showMultiplier = true, labelColor = new Color(0.8f, 0.88f, 1f),
+            label = "", showMultiplier = true, labelColor = new Color(0.8f, 0.88f, 1f),
             markColor = new Color(0.62f, 0.78f, 1f), pulseAmount = 0f, pulseSpeed = 0f,
         };
 
@@ -81,19 +81,21 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [Tooltip("Degrees per second the diamonds circle the base.")]
         [SerializeField] float bountySpin = 40f;
         [Tooltip("Shown above the base in the role label's place (bounties only go on plain bases). {0} bonus troops, {1} time left.")]
-        [SerializeField] string bountyLabelFormat = "BOUNTY +{0}  {1}";
+        [SerializeField] string bountyLabelFormat = "+{0}  {1}";
 
         [Header("Labels")]
         [Tooltip("Font size of the role label (SPEED, FACTORY, FORTRESS); readable at the board's zoom.")]
         [SerializeField, Min(1f)] float roleLabelFontSize = 14f;
         [Tooltip("Font size of the super base's charge meter.")]
-        [SerializeField, Min(1f)] float superLabelFontSize = 11f;
+        [SerializeField, Min(1f)] float superLabelFontSize = 16f;
         [Tooltip("Role label box size in board units (width, height).")]
         [SerializeField] Vector2 labelBoxSize = new(16f, 3f);
         [Tooltip("Super meter box size in board units; two lines (meter, rate) must fit.")]
         [SerializeField] Vector2 superLabelBoxSize = new(18f, 6f);
-        [Tooltip("Steps the super meter counts in (shown as SUPER 3/5).")]
+        [Tooltip("Pips in the super meter.")]
         [SerializeField, Range(1, 10)] int superMeterSegments = 5;
+        [Tooltip("Rich-text tag that dims the pips not yet charged.")]
+        [SerializeField] string superPipDimTag = "<color=#FFFFFF38>";
         [Tooltip("Meter colour while charging; it whitens as the charge fills.")]
         [SerializeField] Color superChargingColor = new(1f, 0.72f, 0.22f);
         [Tooltip("Super meter colour while it is paused (the base is sending or under attack): a dim grey instead of a PAUSED word, which ran into neighbouring bases.")]
@@ -116,7 +118,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
 
         [Header("Arrivals and captures")]
         [Tooltip("The count punches this much harder than the body, so a landing reads on the number.")]
-        [SerializeField, Min(0f)] float labelPunchFactor = 1.5f;
+        [SerializeField, Min(0f)] float labelPunchFactor = 0f;
         [Tooltip("Extra ring brightness at the top of a punch, as a share of the punch amount.")]
         [SerializeField, Min(0f)] float punchGlowBoost = 0.6f;
 
@@ -263,7 +265,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 if (style != null) {
                     roleText.Clear().Append(style.label);
                     if (style.showMultiplier)
-                        AppendMultiplier(roleText.Append(" x"), multiplier);
+                        AppendMultiplier(roleText.Append(roleText.Length > 0 ? " x" : "x"), multiplier);
                     roleLabel.SetText(roleText);
                     roleLabel.color = style.labelColor;
                 }
@@ -385,20 +387,26 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (filled != shownMeter || status != shownStatus) {
                 shownMeter = filled;
                 shownStatus = status;
-                BuildSuperText(filled, status);
+                BuildSuperText(filled);
                 productionLabel.SetText(meterText);
             }
             productionLabel.color = status == MeterPaused ? superPausedColor : Color.Lerp(superChargingColor, Color.white, charge);
         }
 
-        void BuildSuperText(int filled, int status) {
-            // Digits and '/' only: the board's label font has no bar or dash glyphs.
-            meterText.Clear().Append("SUPER ").Append(filled).Append('/').Append(superMeterSegments);
-            // One line only: a second line ran into neighbouring bases and the drag arrow.
-            // A paused meter is shown by colour alone (see superPausedColor), keeping the label short.
-            if (status == MeterFull)
-                meterText.Append(" FULL");
+        void BuildSuperText(int filled) {
+            // A row of pips (the label font has the bullet glyph), lit up to the charge; the rest are dimmed.
+            // A paused meter is shown by colour alone (see superPausedColor).
+            meterText.Clear();
+            for (int i = 0; i < superMeterSegments; i++) {
+                if (i == filled)
+                    meterText.Append(superPipDimTag);
+                meterText.Append(SuperPip);
+            }
+            if (filled < superMeterSegments)
+                meterText.Append("</color>");
         }
+
+        const char SuperPip = '\u2022';
 
         public void SetInteraction(bool isSelected, bool isNeighbor, bool isHovered) {
             if (selected == isSelected && neighbor == isNeighbor && hovered == isHovered)

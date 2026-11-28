@@ -29,7 +29,7 @@ namespace Universes.UniverseData.dot_invaders {
             if (bountyBaseId >= 0) {
                 bountySecondsLeft -= deltaTime;
                 if (bountySecondsLeft <= 0f)
-                    EndBounty(BountyMessage("The bounty expired unclaimed.", false));
+                    EndBounty(BountyMessage("Bounty expired", false));
                 return;
             }
             if (matchElapsed >= nextBountyAt && secondsRemaining >= bounty.minSecondsLeft)
@@ -57,7 +57,7 @@ namespace Universes.UniverseData.dot_invaders {
             bountyBaseId = picked;
             bountySecondsLeft = bounty.durationSeconds;
             AnnounceBounty(BountyMessage(
-                $"A bounty is up: capture the marked base within {Mathf.RoundToInt(bounty.durationSeconds)}s for +{bounty.bonusTroops} troops.", true));
+                $"Bounty! +{bounty.bonusTroops} troops, {Mathf.RoundToInt(bounty.durationSeconds)}s", true));
             BroadcastState();
             return true;
         }
@@ -77,7 +77,7 @@ namespace Universes.UniverseData.dot_invaders {
                 CountStat(ownerClientId, DI_Retention.Stats.Bounties);
             }
             string team = ColoredTeamName(teamId);
-            EndBounty($"{team} <color={DI_Rules.ChatMutedHex}>claimed the bounty:</color> <color={BountyHex}>+{bounty.bonusTroops} troops</color>");
+            EndBounty($"{team} <color={BountyHex}>+{bounty.bonusTroops} bounty</color>");
         }
 
         void EndBounty(string announcement) {

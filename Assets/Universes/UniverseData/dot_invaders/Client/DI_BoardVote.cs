@@ -14,7 +14,7 @@ using UnityEngine;
 namespace Universes.UniverseData.dot_invaders.Client {
     /// <summary>
     /// The between-match board vote, drawn by the game instead of the shared vote panel: one tile per
-    /// board with a picture of the layout, its tagline and numbers, live vote counts and a countdown.
+    /// board with a picture of the layout, its numbers, live vote counts and a countdown.
     /// A click sends the usual <see cref="VoteRequest"/>, so the server's vote is unchanged. Lives on the
     /// HUD root (always active) because the card deactivates itself while hidden. Built by DI_Authoring;
     /// one tile is cloned per option at runtime.
@@ -39,9 +39,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] string oneVoteText = "1 vote";
         [Tooltip("{0} = votes.")]
         [SerializeField] string votesFormat = "{0} votes";
-        [SerializeField] string hint = "Click a board to vote. Every match rolls a fresh layout in that style.";
-        [SerializeField] string votedHint = "Vote counted. Click another board to change it.";
-        [SerializeField] string spectatorHint = "You are spectating and can't vote.";
+        [SerializeField] string hint = "Click to vote";
+        [SerializeField] string votedHint = "Voted";
+        [SerializeField] string spectatorHint = "Spectating";
 
         readonly List<DI_BoardVoteTile> tiles = new();
         string[] boundOptions;
@@ -125,7 +125,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
             foreach (DI_BoardVoteTile tile in tiles) {
                 if (!tile.gameObject.activeSelf) continue;
                 int votes = tile.Option < events.VoteTotals.Count ? events.VoteTotals[tile.Option] : 0;
-                string text = votes == 1 ? oneVoteText : string.Format(votesFormat, votes);
+                // An empty count says nothing, so a tile only shows votes once it has some.
+                string text = votes == 0 ? string.Empty : votes == 1 ? oneVoteText : string.Format(votesFormat, votes);
                 tile.SetState(tile.Option == selected, top > 0 && votes == top, canVote, text, accent);
             }
         }

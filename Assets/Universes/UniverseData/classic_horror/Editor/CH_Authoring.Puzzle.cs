@@ -8,11 +8,11 @@ using Universes.UniverseData.classic_horror.Client;
 namespace Universes.UniverseData.classic_horror.Editor {
     public static partial class CH_Authoring {
         // Where each part of the minigame card sits, as fractions of its height (bottom, top).
-        static readonly Vector2 PuzzleTitleBand = new(0.87f, 0.99f), PuzzleHintBand = new(0.7f, 0.87f), PuzzleStageBand = new(0.38f, 0.69f),
-            PuzzleHeatBand = new(0.325f, 0.365f), PuzzleReadoutBand = new(0.25f, 0.325f), PuzzlePipBand = new(0.16f, 0.24f), PuzzleStatusBand = new(0.03f, 0.15f);
+        static readonly Vector2 PuzzleTitleBand = new(0.89f, 0.99f), PuzzleHintBand = new(0.72f, 0.89f), PuzzleStageBand = new(0.34f, 0.72f),
+            PuzzleHeatBand = new(0.295f, 0.335f), PuzzleReadoutBand = new(0.22f, 0.295f), PuzzlePipBand = new(0.145f, 0.22f), PuzzleStatusBand = new(0.02f, 0.14f);
         // The card sits in the lower third (the world above it stays clear: you can look up and see him coming); the dial is round.
-        static readonly Vector2 PuzzleCardAnchor = new(0.5f, 0.2f), PuzzleCardSize = new(780f, 380f);
-        const float PuzzleDialSize = 132f, PuzzleDialTickRadius = 56f, PuzzleDialNeedleLength = 54f;
+        static readonly Vector2 PuzzleCardAnchor = new(0.5f, 0.24f), PuzzleCardSize = new(780f, 460f);
+        const float PuzzleDialSize = 168f, PuzzleDialTickRadius = 72f, PuzzleDialNeedleLength = 68f;
         const int PuzzleDialTicks = 12;
         const int PuzzleTiles = 4, PuzzlePips = 5;
         static readonly Color PuzzleTrack = new(0.07f, 0.065f, 0.06f, 0.96f), PuzzleZone = new(0.5f, 0.85f, 0.5f, 0.75f), PuzzleNeedle = new(0.98f, 0.8f, 0.45f);

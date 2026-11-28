@@ -111,20 +111,20 @@ namespace Universes.UniverseData.dot_invaders {
         static DI_PerkEffects With(Func<DI_PerkEffects, DI_PerkEffects> change) => change(DI_PerkEffects.None);
 
         static readonly DI_PerkDefinition[] all = {
-            new(HeadStart, "Head Start", $"Start with +{HeadStartTroops} troops in your home base.", "rally_troops", 2,
+            new(HeadStart, "Head Start", $"+{HeadStartTroops} starting troops", "rally_troops", 2,
                 With(e => { e.startTroops = HeadStartTroops; return e; })),
-            new(QuickMarch, "Quick March", $"Your troops move {Percent(QuickMarchSpeed)} faster.", "sprint", 3,
+            new(QuickMarch, "Quick March", $"+{Percent(QuickMarchSpeed)} troop speed", "sprint", 3,
                 With(e => { e.moveSpeed = QuickMarchSpeed; return e; })),
-            new(SupplyLines, "Supply Lines", $"Your bases train {Percent(SupplyLinesProduction)} faster.", "barracks", 5,
+            new(SupplyLines, "Supply Lines", $"+{Percent(SupplyLinesProduction)} training", "barracks", 5,
                 With(e => { e.production = SupplyLinesProduction; return e; })),
             new(Overdrive, "Overdrive",
-                $"Once a match, press X: your bases train {DI_OverdriveTuning.DefaultProductionMultiplier:0.#}x for {DI_OverdriveTuning.DefaultSeconds:0} seconds.", "bolt", 7,
+                $"X: {DI_OverdriveTuning.DefaultProductionMultiplier:0.#}x training for {DI_OverdriveTuning.DefaultSeconds:0}s", "bolt", 7,
                 With(e => { e.overdrive = true; return e; })),
-            new(IronWalls, "Iron Walls", $"Attackers need {Percent(IronWallsDefence)} more troops to take your bases.", "templar_shield", 9,
+            new(IronWalls, "Iron Walls", $"+{Percent(IronWallsDefence)} defence", "templar_shield", 9,
                 With(e => { e.defence = IronWallsDefence; return e; })),
-            new(SiegeBreakers, "Siege Breakers", $"Your troops deal {Percent(SiegeBreakersDamage)} more damage to garrisons.", "battle_tank", 12,
+            new(SiegeBreakers, "Siege Breakers", $"+{Percent(SiegeBreakersDamage)} siege damage", "battle_tank", 12,
                 With(e => { e.siege = SiegeBreakersDamage; return e; })),
-            new(Vanguard, "Vanguard", $"Your troops win road clashes: {Percent(VanguardClash)} more clash damage.", "crossed_swords", 15,
+            new(Vanguard, "Vanguard", $"+{Percent(VanguardClash)} road clash damage", "crossed_swords", 15,
                 With(e => { e.clash = VanguardClash; return e; })),
         };
 

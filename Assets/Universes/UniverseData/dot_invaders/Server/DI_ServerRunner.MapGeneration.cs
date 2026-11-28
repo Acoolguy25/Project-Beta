@@ -122,7 +122,7 @@ namespace Universes.UniverseData.dot_invaders {
             nextLayoutIndex = options[PickVotedOption(result)];
             DI_BoardLayout chosen = DI_BoardLayouts.All[nextLayoutIndex];
             ServerChat.SendSystemMessage(new SystemMessageBroadcast(
-                $"<color={DI_Rules.ChatAccentHex}>Next board: {chosen.title}.</color> {chosen.tagline}", SystemMessageSource.CustomMessage));
+                $"<color={DI_Rules.ChatMutedHex}>Next: </color><color={DI_Rules.ChatAccentHex}>{chosen.title}</color>", SystemMessageSource.CustomMessage));
         }
 
         /// <summary>The winning option, a random one among tied leaders, or the first when nobody voted.</summary>

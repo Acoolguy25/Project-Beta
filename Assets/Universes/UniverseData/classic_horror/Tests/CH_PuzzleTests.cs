@@ -169,6 +169,20 @@ namespace Universes.UniverseData.classic_horror.Tests {
             Assert.AreEqual(1, night.SingersFreed);
         }
 
+        [Test] public void MistakesStayWithTheStationWhenItIsClosedAndReopened() {
+            var night = Night(CH_Phase.Choir);
+            var station = Station(night, CH_PuzzleKind.BellLock);
+            var first = new CH_PuzzleRun(station, Seed, Tuning, 0f);
+            float wrong = Mathf.Repeat(CH_PuzzleRun.LockAngles(Seed, Tuning.lockRings, Tuning.lockMinimumSeparation)[0] + 150f, 360f);
+            first.Set(wrong);
+            first.Set(wrong);
+            Assert.AreEqual(2, first.Mistakes);
+            var reopened = new CH_PuzzleRun(station, Seed, Tuning, 10f); // stepped back with R, then opened again
+            Assert.AreEqual(2, reopened.Mistakes, "The noise growth and Crane's line are not reset by stepping back.");
+            reopened.Set(wrong);
+            Assert.AreEqual(3, station.Mistakes);
+        }
+
         [Test] public void AHymnCanOnlyBeSungOnceTheRelicLiesOnTheGraveAndOnlyForTonightsSingers() {
             CH_Night night = Night(CH_Phase.Stranded);
             Fit(night, CH_Story.BoatParts);
