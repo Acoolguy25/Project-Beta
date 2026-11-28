@@ -103,7 +103,7 @@ namespace Universes.UniverseData.dot_invaders {
             // Rewards (XP and gold) are paid through the retention kit's summary card.
             RecordMatchProgress(winnerTeamId);
             if (winnerTeamId >= 0)
-                SendTeamChatMessage(winnerTeamId, "wins the game!");
+                SendTeamChatMessage(winnerTeamId, "wins!");
 
             UpdateTopMessage();
             BroadcastState();
@@ -111,8 +111,7 @@ namespace Universes.UniverseData.dot_invaders {
 
         /// <summary>Marks the start of a board in chat, so the previous match's eliminations cannot be read as this one's.</summary>
         void AnnounceNewMatch() {
-            string message = $"<color={DI_Rules.ChatMutedHex}>New match on </color><color={DI_Rules.ChatAccentHex}>{layout.title}</color>" +
-                             $"<color={DI_Rules.ChatMutedHex}> against {NpcTierName} bots. {layout.tagline}</color>";
+            string message = $"<color={DI_Rules.ChatMutedHex}>New match: </color><color={DI_Rules.ChatAccentHex}>{layout.title}</color>";
             ServerChat.SendSystemMessage(new SystemMessageBroadcast(message, SystemMessageSource.CustomMessage));
         }
 
@@ -129,23 +128,21 @@ namespace Universes.UniverseData.dot_invaders {
 
         static string GetDotInvadersTeamName(int teamId, bool npc) {
             string name = DI_Rules.GetTeamColor(teamId).ToString().ToUpperInvariant();
-            return npc ? $"{name} NPC TEAM" : $"{name} TEAM";
+            return npc ? $"{name} BOT" : name;
         }
 
         void UpdateTopMessage() => SetTopMessage(TopMessageText());
 
         string TopMessageText() {
-            if (matchInProgress) {
-                int minutes = Mathf.Max(0, secondsRemaining) / 60;
-                int seconds = Mathf.Max(0, secondsRemaining) % 60;
-                return $"Dot Invaders - {layout.title} - {minutes}:{seconds:00}";
-            }
+            // The clock lives in the HUD strip; the top bar only names the board.
+            if (matchInProgress)
+                return layout.title;
 
             if (winningTeamId < 0)
-                return "Dot Invaders - Draw";
+                return "Draw";
             if (winningTeamId >= NpcTeamIdStart)
                 return $"{GetDotInvadersTeamName(winningTeamId, true)} wins!";
-            return $"{GetDotInvadersTeamName(winningTeamId, false)} wins! +{rewards.victoryXp} XP / +{rewards.victoryGold} gold";
+            return $"{GetDotInvadersTeamName(winningTeamId, false)} wins!";
         }
 
         // Leaderboard hook: each player's team standing (bases held and troops stationed in them).

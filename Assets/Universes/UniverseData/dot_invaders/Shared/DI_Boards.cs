@@ -95,9 +95,9 @@ namespace Universes.UniverseData.dot_invaders {
 
         public int SpecialCount => turrets + superBases + speedBases + factories + fortresses;
 
-        /// <summary>The numbers that matter, as one short line: "32 bases, 8 min, 4 bot teams".</summary>
+        /// <summary>The numbers that matter, as one short line: "32 bases · 8 min · 4 bots".</summary>
         public string Stats =>
-            $"{baseCount} bases, {Mathf.CeilToInt(matchSeconds / 60f)} min, {npcTeams} bot team{(npcTeams == 1 ? "" : "s")}";
+            $"{baseCount} bases  ·  {Mathf.CeilToInt(matchSeconds / 60f)} min  ·  {npcTeams} bot{(npcTeams == 1 ? "" : "s")}";
 
         /// <summary>The vote line: tagline plus <see cref="Stats"/>.</summary>
         public string Describe() => $"{tagline} {Stats}.";
@@ -109,47 +109,47 @@ namespace Universes.UniverseData.dot_invaders {
     public static class DI_BoardLayouts {
         public const string OpenFieldId = "open_field";
         /// <summary>Title of the next-board vote; the client draws its own board vote panel for it.</summary>
-        public const string VoteTitle = "Choose the next board";
-        public const string VoteDescription = "The board with the most votes is played next.";
+        public const string VoteTitle = "Next board";
+        public const string VoteDescription = "Most votes wins.";
 
         static readonly DI_BoardLayout[] all = {
             new() {
                 id = OpenFieldId, title = "Open Field", icon = "explore", shape = DI_BoardShape.Scatter,
-                tagline = "The classic: bases scattered everywhere.",
+                tagline = "Classic scatter.",
                 baseCount = 32, npcTeams = 4, matchSeconds = 480,
             },
             new() {
                 id = "archipelago", title = "Archipelago", icon = "mountains", shape = DI_BoardShape.Islands,
-                tagline = "Islands joined by long bridges. Hold the crossings.",
+                tagline = "Hold the bridges.",
                 baseCount = 32, npcTeams = 4, matchSeconds = 480, minSpacing = 11f,
                 linksPerBase = 3, maxLinkLength = 32f, regions = 5, regionSize = 21f, maxBridgeLength = 110f,
                 superSpread = 0f,
             },
             new() {
                 id = "halo", title = "Halo", icon = "hub", shape = DI_BoardShape.Rings,
-                tagline = "Two rings around a rich core. Everyone wants the middle.",
+                tagline = "Fight for the core.",
                 baseCount = 34, npcTeams = 4, matchSeconds = 480, shapeDetail = 4, superSpread = 0f,
             },
             new() {
                 id = "three_lanes", title = "Three Lanes", icon = "trending_up", shape = DI_BoardShape.Lanes,
-                tagline = "Three long lanes with crossings. Push, flank, break through.",
+                tagline = "Push and flank.",
                 baseCount = 33, npcTeams = 4, matchSeconds = 480, regions = 3, shapeDetail = 3, speedBases = 3,
             },
             new() {
                 id = "honeycomb", title = "Honeycomb", icon = "castle", shape = DI_BoardShape.Honeycomb,
-                tagline = "A hex grid of short roads, up to six per base. Fronts everywhere.",
+                tagline = "Fronts everywhere.",
                 baseCount = 36, npcTeams = 4, matchSeconds = 480, regionSize = 25f,
                 linksPerBase = 6, maxLinkLength = 45f,
             },
             new() {
                 id = "skirmish", title = "Skirmish", icon = "crossed_swords", shape = DI_BoardShape.Scatter,
-                tagline = "A small board and two bot teams. Fast and brutal.",
+                tagline = "Small and fast.",
                 baseCount = 22, npcTeams = 2, matchSeconds = 300, minSpacing = 14f, linksPerBase = 4, maxLinkLength = 55f,
                 superBases = 1, speedBases = 2, factories = 1, fortresses = 1,
             },
             new() {
                 id = "grand_frontier", title = "Grand Frontier", icon = "flag_objective", shape = DI_BoardShape.Scatter,
-                tagline = "A huge board with extra factories and fortresses.",
+                tagline = "Huge and rich.",
                 baseCount = 46, npcTeams = 4, matchSeconds = 720, minSpacing = 11f, linksPerBase = 5, maxLinkLength = 50f,
                 factories = 4, fortresses = 4,
             },

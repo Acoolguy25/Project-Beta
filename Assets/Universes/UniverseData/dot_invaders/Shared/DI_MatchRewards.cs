@@ -49,18 +49,18 @@ namespace Universes.UniverseData.dot_invaders {
                 lines.Add(new RewardLine("Victory", victoryXp, victoryGold));
             int beaten = Mathf.Max(0, result.teamCount - result.placement);
             if (!result.won && beaten > 0)
-                lines.Add(new RewardLine($"Finished {DI_Rating.Ordinal(result.placement)} of {result.teamCount}", beaten * teamBeatenXp));
+                lines.Add(new RewardLine($"{DI_Rating.Ordinal(result.placement)} of {result.teamCount}", beaten * teamBeatenXp));
             else if (result.won && beaten > 0)
-                lines.Add(new RewardLine("Teams outlasted", beaten * teamBeatenXp, 0, beaten));
-            lines.Add(new RewardLine("Match played", matchXp));
+                lines.Add(new RewardLine("Outlasted", beaten * teamBeatenXp, 0, beaten));
+            lines.Add(new RewardLine("Played", matchXp));
             if (result.captures > 0)
-                lines.Add(new RewardLine("Bases captured", Mathf.Min(captureXpCap, result.captures * captureXp), 0, result.captures));
+                lines.Add(new RewardLine("Captures", Mathf.Min(captureXpCap, result.captures * captureXp), 0, result.captures));
             if (result.eliminations > 0)
-                lines.Add(new RewardLine("Teams eliminated", result.eliminations * eliminationXp, 0, result.eliminations));
+                lines.Add(new RewardLine("Eliminations", result.eliminations * eliminationXp, 0, result.eliminations));
             if (result.bounties > 0)
-                lines.Add(new RewardLine("Bounties claimed", result.bounties * bountyXp, result.bounties * bountyGold, result.bounties));
+                lines.Add(new RewardLine("Bounties", result.bounties * bountyXp, result.bounties * bountyGold, result.bounties));
             if (result.newRank)
-                lines.Add(new RewardLine($"New rank: {result.rankName}", newRankXp, newRankGold));
+                lines.Add(new RewardLine($"Rank {result.rankName}", newRankXp, newRankGold));
             return lines;
         }
 

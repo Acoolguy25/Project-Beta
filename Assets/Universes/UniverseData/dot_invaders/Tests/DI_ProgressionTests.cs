@@ -377,8 +377,8 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             var result = new DI_MatchResult { won = true, placement = 1, teamCount = 5, captures = 12, eliminations = 2 };
             List<RewardLine> lines = rewards.Lines(result);
             Assert.That(lines.Exists(l => l.Label == "Victory" && l.Xp == rewards.victoryXp && l.Gold == rewards.victoryGold), Is.True);
-            Assert.That(lines.Exists(l => l.Label == "Teams outlasted" && l.Xp == 4 * rewards.teamBeatenXp), Is.True);
-            Assert.That(lines.Exists(l => l.Label == "Teams eliminated" && l.Xp == 2 * rewards.eliminationXp), Is.True);
+            Assert.That(lines.Exists(l => l.Label == "Outlasted" && l.Xp == 4 * rewards.teamBeatenXp), Is.True);
+            Assert.That(lines.Exists(l => l.Label == "Eliminations" && l.Xp == 2 * rewards.eliminationXp), Is.True);
             Assert.That(DI_MatchRewards.Title(result, false), Is.EqualTo("Victory!"));
         }
 
@@ -387,10 +387,10 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             var rewards = new DI_MatchRewards();
             var result = new DI_MatchResult { placement = 3, teamCount = 5, captures = 500 };
             List<RewardLine> lines = rewards.Lines(result);
-            RewardLine captures = lines.Find(l => l.Label == "Bases captured");
+            RewardLine captures = lines.Find(l => l.Label == "Captures");
             Assert.That(captures.Xp, Is.EqualTo(rewards.captureXpCap));
             Assert.That(captures.Count, Is.EqualTo(500));
-            Assert.That(lines.Exists(l => l.Label == "Finished 3rd of 5" && l.Xp == 2 * rewards.teamBeatenXp), Is.True);
+            Assert.That(lines.Exists(l => l.Label == "3rd of 5" && l.Xp == 2 * rewards.teamBeatenXp), Is.True);
             Assert.That(lines.Exists(l => l.Label == "Victory"), Is.False);
             Assert.That(DI_MatchRewards.Title(result, false), Is.EqualTo("3rd of 5"));
         }
@@ -399,7 +399,7 @@ namespace Universes.UniverseData.dot_invaders.Tests {
         public void ANewRankPaysOnce() {
             var rewards = new DI_MatchRewards();
             List<RewardLine> lines = rewards.Lines(new DI_MatchResult { placement = 2, teamCount = 3, newRank = true, rankName = "Silver I" });
-            Assert.That(lines.FindAll(l => l.Label == "New rank: Silver I").Count, Is.EqualTo(1));
+            Assert.That(lines.FindAll(l => l.Label == "Rank Silver I").Count, Is.EqualTo(1));
             Assert.That(lines.TrueForAll(l => !l.IsEmpty), Is.True);
         }
     }

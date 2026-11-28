@@ -102,12 +102,12 @@ namespace Universes.UniverseData.dot_invaders {
                 if (!loadout.Contains(perk.Id) && loadout.Count < DI_Perks.SlotsAt(retention.LevelOf(connection))) {
                     loadout.Add(perk.Id);
                     PlayerProgress.Modify<DI_SaveData>(connection, save => save.perks = new List<string>(loadout));
-                    note = $"{perk.Title} unlocked and equipped for your next match. Press P to change perks.";
+                    note = $"{perk.Title} equipped (P)";
                 } else {
-                    note = $"{perk.Title} unlocked! Press P to equip it.";
+                    note = $"{perk.Title} unlocked (P)";
                 }
             } else if (unlock.id == DI_Perks.SecondSlot) {
-                note = "Second perk slot unlocked! Press P to equip another perk.";
+                note = "2nd perk slot (P)";
             } else {
                 return;
             }

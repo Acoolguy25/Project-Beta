@@ -475,28 +475,24 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             UIKit.FitContent(strip.gameObject, true, false);
             HudKit.Emblem(strip, "Team", "hub", 34f, Color.cyan, out Image teamDisc, out _);
             TextMeshProUGUI teamName = UIKit.Text(strip, "TeamName", "Cyan team", UIText.Strong);
-            UIKit.Size(teamName, 150f, -1f);
+            UIKit.Size(teamName, 110f, -1f);
             Divider(strip);
             HudChip clock = Bare(HudKit.Chip(strip, "Clock", "timer", "3:00", Muted, 34f));
             Divider(strip);
             HudChip bases = Bare(HudKit.Chip(strip, "Bases", "castle", "0", Muted, 34f));
             HudChip troops = Bare(HudKit.Chip(strip, "Troops", "meeple_army", "0", Muted, 34f));
-            Divider(strip);
-            HudChip board = Bare(HudKit.Chip(strip, "Board", "explore", "Open Field", Muted, 34f));
+            // The board's name is in the shared top bar, so the strip does not repeat it.
 
             DI_PowerBar power = BuildPowerBar(root);
 
             // Controls reminder, bottom centre, quiet.
-            RectTransform controls = UIKit.Pinned(root, "Controls", new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(600f, 36f));
+            RectTransform controls = UIKit.Pinned(root, "Controls", new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(300f, 36f));
             HudKit.Glass(controls, 18f, 0.8f);
             UIKit.Row(controls.gameObject, 14f, new RectOffset(12, 16, 0, 0), TextAnchor.MiddleLeft);
             UIKit.FitContent(controls.gameObject, true, false);
-            Hint(controls, "Drag", "Route troops");
-            Hint(controls, "Drag empty", "Select");
+            // Three keys only: the board's marks explain the bases, and Esc/box select are found by playing.
+            Hint(controls, "Drag", "Send");
             Hint(controls, "RMB", "Stop");
-            Hint(controls, "Esc", "Cancel");
-            Hint(controls, "Gear", "Factory trains faster");
-            Hint(controls, "Walls", "Fortress needs more attackers");
             Hint(controls, "P", "Perks");
             HudPopup controlsPopup = HudKit.Popup(controls, true);
 
@@ -517,7 +513,6 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             Set(hud, "clock", clock);
             Set(hud, "bases", bases);
             Set(hud, "troops", troops);
-            Set(hud, "board", board);
             Set(hud, "powerBar", power);
             Set(hud, "controls", controlsPopup);
             Set(hud, "banner", banner);
@@ -579,7 +574,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             RectTransform header = UIKit.Node(card, "Header");
             UIKit.Row(header.gameObject, 10f, null, TextAnchor.MiddleLeft);
             HudKit.Icon(header, "trending_up", 22f, TimelineAccent);
-            TextMeshProUGUI title = UIKit.Text(header, "Title", "How the match went", UIText.Strong);
+            TextMeshProUGUI title = UIKit.Text(header, "Title", "Match", UIText.Strong);
             UIKit.Size(title, -1f, -1f, 1f);
 
             RectTransform plot = UIKit.Node(card, "Graph");
@@ -596,7 +591,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             TextMeshProUGUI end = UIKit.Text(axis, "End", "8:00", UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.MidlineRight);
             UIKit.Size(end, -1f, -1f, 1f);
 
-            TextMeshProUGUI summary = UIKit.Text(card, "Summary", "Your peak 40% at 3:12", UIText.Small, UIColorRole.TextSecondary);
+            TextMeshProUGUI summary = UIKit.Text(card, "Summary", "Peak 40%", UIText.Small, UIColorRole.TextSecondary);
             summary.richText = true;
             summary.textWrappingMode = TextWrappingModes.Normal;
 
@@ -632,7 +627,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             UIKit.Row(tiles.gameObject, 12f, null, TextAnchor.UpperCenter);
             DI_BoardVoteTile template = BuildBoardVoteTile(tiles);
 
-            TextMeshProUGUI hint = UIKit.Text(card, "Hint", "Click a board to vote.", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
+            TextMeshProUGUI hint = UIKit.Text(card, "Hint", "Click to vote", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
 
             DI_BoardVote vote = root.gameObject.AddComponent<DI_BoardVote>();
             Set(vote, "popup", card.GetComponent<HudPopup>());
@@ -666,7 +661,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             tagline.textWrappingMode = TextWrappingModes.Normal;
             // Two lines for every tagline, so the tiles line up.
             UIKit.Size(tagline, -1f, BoardVoteTaglineHeight);
-            TextMeshProUGUI stats = UIKit.Text(rect, "Stats", "32 bases, 8 min, 4 bot teams", UIText.Caption, UIColorRole.TextMuted);
+            TextMeshProUGUI stats = UIKit.Text(rect, "Stats", "32 bases  ·  8 min  ·  4 bots", UIText.Caption, UIColorRole.TextMuted);
             TextMeshProUGUI votes = UIKit.Text(rect, "Votes", "0 votes", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineRight);
             Object.DestroyImmediate(votes.GetComponent<UIThemeColor>());
             votes.color = PerkAccent;
@@ -693,7 +688,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             RectTransform header = UIKit.Node(card, "Header");
             UIKit.Row(header.gameObject, 10f, null, TextAnchor.MiddleLeft);
             HudKit.Icon(header, "star_medal", 24f, PerkAccent);
-            TextMeshProUGUI title = UIKit.Text(header, "Title", "Commander perks", UIText.Title);
+            TextMeshProUGUI title = UIKit.Text(header, "Title", "Perks", UIText.Title);
             UIKit.Size(title, -1f, -1f, 1f);
             HudKit.KeyCap(header, "P");
             TextMeshProUGUI slots = UIKit.Text(card, "Slots", "1 / 1 slots", UIText.Small, UIColorRole.TextSecondary);

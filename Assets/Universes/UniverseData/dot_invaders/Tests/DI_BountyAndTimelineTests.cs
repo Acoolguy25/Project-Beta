@@ -53,10 +53,10 @@ namespace Universes.UniverseData.dot_invaders.Tests {
         public void BountiesPayXpAndGoldPerClaim() {
             var rewards = new DI_MatchRewards();
             List<RewardLine> lines = rewards.Lines(new DI_MatchResult { placement = 2, teamCount = 4, bounties = 2 });
-            RewardLine line = lines.Find(l => l.Label == "Bounties claimed");
+            RewardLine line = lines.Find(l => l.Label == "Bounties");
             Assert.That(line.Xp, Is.EqualTo(2 * rewards.bountyXp));
             Assert.That(line.Gold, Is.EqualTo(2 * rewards.bountyGold));
-            Assert.That(rewards.Lines(new DI_MatchResult { placement = 2, teamCount = 4 }).Exists(l => l.Label == "Bounties claimed"), Is.False);
+            Assert.That(rewards.Lines(new DI_MatchResult { placement = 2, teamCount = 4 }).Exists(l => l.Label == "Bounties"), Is.False);
         }
 
         [Test]

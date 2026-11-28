@@ -39,9 +39,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] string oneVoteText = "1 vote";
         [Tooltip("{0} = votes.")]
         [SerializeField] string votesFormat = "{0} votes";
-        [SerializeField] string hint = "Click a board to vote. Every match rolls a fresh layout in that style.";
-        [SerializeField] string votedHint = "Vote counted. Click another board to change it.";
-        [SerializeField] string spectatorHint = "You are spectating and can't vote.";
+        [SerializeField] string hint = "Click to vote";
+        [SerializeField] string votedHint = "Voted";
+        [SerializeField] string spectatorHint = "Spectating";
 
         readonly List<DI_BoardVoteTile> tiles = new();
         string[] boundOptions;

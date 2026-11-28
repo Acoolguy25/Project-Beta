@@ -37,16 +37,16 @@ namespace Universes.UniverseData.dot_invaders.Client {
 
         [Header("Text")]
         [SerializeField] string equippedText = "Equipped";
-        [SerializeField] string equipText = "Click to equip";
-        [SerializeField] string swapText = "Click to swap in";
+        [SerializeField] string equipText = "Equip";
+        [SerializeField] string swapText = "Swap";
         [Tooltip("{0} is the unlock level.")]
-        [SerializeField] string lockedFormat = "Level {0}";
+        [SerializeField] string lockedFormat = "Lv {0}";
         [Tooltip("{0} used slots, {1} slots, {2} the level the next slot unlocks at.")]
-        [SerializeField] string slotsFormat = "{0} / {1} slots  ·  2nd slot at level {2}  ·  applies next match";
+        [SerializeField] string slotsFormat = "{0}/{1}  ·  2nd slot Lv {2}";
         [Tooltip("{0} used slots, {1} slots.")]
-        [SerializeField] string fullSlotsFormat = "{0} / {1} slots  ·  applies next match";
-        [SerializeField] string noSlotsText = "Reach level {0} to unlock your first perk.";
-        [SerializeField] string unsavedText = "Progress is not saved this session: perks stay locked.";
+        [SerializeField] string fullSlotsFormat = "{0}/{1}";
+        [SerializeField] string noSlotsText = "Unlocks at Lv {0}";
+        [SerializeField] string unsavedText = "Not saved: perks locked";
 
         readonly List<DI_PerkRow> rows = new();
         // What the server saved, kept as sent: the profile can arrive before the level does, so the
