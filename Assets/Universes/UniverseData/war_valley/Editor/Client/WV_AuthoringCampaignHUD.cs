@@ -22,19 +22,23 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         public const float LevelChipHeight = 44f;
 
         const float CardWidth = 236f;
-        const float CardHeight = 172f;
+        const float CardHeight = 92f;
+        /// <summary>Doctrine card description size: one line of up to about 21 characters.</summary>
+        const float DescriptionSize = 14f;
         const float CardGap = 12f;
         const int MaxCards = 4;
         const float PanelPad = 14f;
         const float PanelTitleHeight = 28f;
         const float RerollHeight = 34f;
         const float RerollWidth = 180f;
-        const float FoldWidth = 92f;
+        const float FoldWidth = 56f;
         const float PillWidth = 290f;
         const float PillHeight = 46f;
-        const float RibbonWidth = 132f;
+        const float RibbonWidth = 52f;
         const float CampaignWidth = 330f;
-        const float CampaignHeight = 246f;
+        const float CampaignHeight = 166f;
+        const float CompactCampaignHeight = 120f;
+        const float RecordRowHeight = 23f;
         const float CampaignOffsetY = 70f;
         const int DoctrineSlots = 8;
         const float DoctrineSlotSize = 32f;
@@ -135,7 +139,7 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
 
             Image titleIcon = HudKit.Icon(hand, "military_tech", 24f, CardAccent);
             PlaceTopLeft(titleIcon, PanelPad, PanelPad + 2f, 24f, 24f);
-            TextMeshProUGUI title = Label(hand, "Title", "Choose a doctrine", 19f, Ink, bold: true);
+            TextMeshProUGUI title = Label(hand, "Title", "Pick a doctrine", 19f, Ink, bold: true);
             PlaceTopLeft(title, PanelPad + 32f, PanelPad, DoctrinePanelWidth - PanelPad * 2f - 32f - FoldWidth - 8f, PanelTitleHeight);
 
             Button fold = Button(hand, "Fold", string.Empty, RerollFill, 14f, out TextMeshProUGUI foldLabel);
@@ -143,9 +147,9 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             Anchor(fold, Vector2.one, Vector2.one, Vector2.one, new Vector2(-PanelPad, -PanelPad + 1f), new Vector2(FoldWidth, 28f));
             Image foldIcon = HudKit.Icon(fold.transform, "expand_more", 20f, Ink);
             Anchor(foldIcon, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(20f, 20f));
-            TextMeshProUGUI foldKey = Label(fold.transform, "Key", "Fold  N", 14f, Muted, TextAlignmentOptions.MidlineRight, bold: true);
+            TextMeshProUGUI foldKey = Label(fold.transform, "Key", "N", 14f, Muted, TextAlignmentOptions.MidlineRight, bold: true);
             Stretch(foldKey, 28f, 10f, 0f, 0f);
-            Hover(fold, "Fold the hand to a small button while you fight (N); pick later");
+            Hover(fold, "Fold  ·  N");
 
             var cards = new Object[MaxCards];
             float top = PanelPad + PanelTitleHeight + 10f;
@@ -159,7 +163,7 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             Image rerollIcon = HudKit.Icon(reroll.transform, "refresh", 16f, Ink);
             Anchor(rerollIcon, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(10f, 0f), new Vector2(16f, 16f));
-            Hover(reroll, "Redraw this hand  ·  once a round (level 4 unlock)");
+            Hover(reroll, "Redraw  ·  once a round");
 
             // The folded hand: one pill where the hand's bottom edge was.
             RectTransform pill = ShadowedPanel(dock, "Pill", Glass, PillHeight * 0.5f, 18f, 4f, 0.35f);
@@ -175,11 +179,11 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             Image pillIcon = HudKit.Icon(pill, "military_tech", 24f, CardAccent);
             Anchor(pillIcon, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(PillHeight * 0.5f + 8f, 0f),
                 new Vector2(24f, 24f));
-            TextMeshProUGUI pillLabel = Label(pill, "Label", "Doctrine ready  (N)", 17f, Ink, bold: true);
+            TextMeshProUGUI pillLabel = Label(pill, "Label", "Doctrine  (N)", 17f, Ink, bold: true);
             Stretch(pillLabel, PillHeight * 0.5f + 40f, 18f, 0f, 0f);
             Image pillArrow = HudKit.Icon(pill, "keyboard_arrow_up", 20f, Muted);
             Anchor(pillArrow, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-16f, 0f), new Vector2(20f, 20f));
-            Hover(pillButton, "Open the doctrine hand (N)");
+            Hover(pillButton, "Open  ·  N");
 
             var offer = dock.gameObject.AddComponent<WV_DoctrineOfferPanel>();
             WireArray(offer, "cards", cards);
@@ -201,42 +205,42 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             accent.raycastTarget = false;
             TopBand(accent, 0f, 4f, 12f, 12f);
 
+            // Icon, name and the effect in numbers; the accent colour says the family, so the card
+            // needs no category word. A rank badge appears only on an upgrade.
             Image icon = HudKit.Icon(button.transform, "star", 34f, CardAccent);
             icon.raycastTarget = false;
-            PlaceTopLeft(icon, 12f, 16f, 34f, 34f);
-            TextMeshProUGUI title = Label(button.transform, "Title", "Doctrine", 18f, Ink, bold: true);
-            PlaceTopLeft(title, 54f, 12f, CardWidth - 64f, 24f);
-            TextMeshProUGUI rank = Label(button.transform, "Rank", "New", 14f, Muted);
-            PlaceTopLeft(rank, 54f, 36f, CardWidth - 64f, 18f);
-            TextMeshProUGUI description = Label(button.transform, "Description", string.Empty, 15f, Ink, TextAlignmentOptions.TopLeft);
+            PlaceTopLeft(icon, 12f, 18f, 34f, 34f);
+            TextMeshProUGUI title = Label(button.transform, "Title", "Doctrine", 16f, Ink, bold: true);
+            PlaceTopLeft(title, 56f, 12f, CardWidth - 68f, 24f);
+            TextMeshProUGUI description = Label(button.transform, "Description", string.Empty, DescriptionSize, Ink, TextAlignmentOptions.TopLeft);
             description.textWrappingMode = TextWrappingModes.Normal;
             description.overflowMode = TextOverflowModes.Truncate;
             description.lineSpacing = -4f;
-            PlaceTopLeft(description, 12f, 62f, CardWidth - 24f, CardHeight - 62f - 30f);
-            TextMeshProUGUI family = Label(button.transform, "Family", "ECONOMY", 14f, CardAccent, bold: true);
-            family.characterSpacing = 4f;
-            Anchor(family, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(12f, 8f), new Vector2(CardWidth - 24f, 18f));
+            PlaceTopLeft(description, 56f, 38f, CardWidth - 68f, CardHeight - 38f - 8f);
+            TextMeshProUGUI rank = Label(button.transform, "Rank", string.Empty, 13f, Muted, TextAlignmentOptions.BottomRight, bold: true);
+            Anchor(rank, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-10f, 8f), new Vector2(40f, 18f));
 
-            // The day's featured card wears a ribbon over its top edge.
+            // The day's featured card wears a small pill under its icon, so the title keeps the full width.
             Image ribbon = Panel(button.transform, "Featured", Warning);
             ribbon.raycastTarget = false;
-            Anchor(ribbon, Vector2.one, Vector2.one, new Vector2(1f, 0.5f), new Vector2(-10f, 0f), new Vector2(RibbonWidth, 22f));
-            TextMeshProUGUI ribbonLabel = Label(ribbon.transform, "Label", "TODAY'S FRONT", 14f, new Color(0.1f, 0.08f, 0.04f, 1f),
+            Anchor(ribbon, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(6f, 8f), new Vector2(RibbonWidth, 20f));
+            TextMeshProUGUI ribbonLabel = Label(ribbon.transform, "Label", "FRONT", 11f, new Color(0.1f, 0.08f, 0.04f, 1f),
                 TextAlignmentOptions.Center, bold: true);
-            Stretch(ribbonLabel, 4f, 4f, 0f, 0f);
+            Stretch(ribbonLabel, 2f, 2f, 0f, 0f);
             ribbon.gameObject.SetActive(false);
 
             var card = button.gameObject.AddComponent<WV_DoctrineCard>();
             Wire(card, ("button", button), ("background", background), ("accent", accent), ("icon", icon),
-                ("titleLabel", title), ("rankLabel", rank), ("descriptionLabel", description), ("familyLabel", family),
+                ("titleLabel", title), ("rankLabel", rank), ("descriptionLabel", description),
                 ("featuredRibbon", ribbon.gameObject));
             return card;
         }
 
         static WV_CampaignCard BuildCampaignCard(Transform root, RetentionIcons icons, float margin) {
             RectTransform panel = ShadowedPanel(root, "CampaignCard", Glass, PanelRadius, 20f, 4f, 0.3f);
-            Anchor(panel, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(margin, CampaignOffsetY), new Vector2(CampaignWidth, CampaignHeight));
+            // Pinned by its top edge, so the card grows downwards when the doctrine row appears.
+            Anchor(panel, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 1f),
+                new Vector2(margin, CampaignOffsetY + CampaignHeight * 0.5f), new Vector2(CampaignWidth, CompactCampaignHeight));
             panel.Find("Body").GetComponent<Image>().raycastTarget = false;
             var group = panel.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
@@ -254,49 +258,48 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
                 stars[i] = star;
             }
 
+            // One fact per row, no headings: record, the day's front (its name only; the briefing
+            // banner gives the rules), the next goal, then the doctrine icons once there are any.
             TextMeshProUGUI record = Label(panel, "Record", string.Empty, 14f, Muted);
-            PlaceTopLeft(record, 14f, 42f, CampaignWidth - 28f, 20f);
-            // The day's front: what makes today's war differ from yesterday's.
-            Image frontIcon = HudKit.Icon(panel, "compass", 18f, CardAccent);
-            PlaceTopLeft(frontIcon, 14f, 68f, 18f, 18f);
-            TextMeshProUGUI frontText = Label(panel, "Front", string.Empty, 14f, Ink, TextAlignmentOptions.TopLeft);
-            frontText.textWrappingMode = TextWrappingModes.Normal;
-            frontText.lineSpacing = -4f;
-            PlaceTopLeft(frontText, 38f, 66f, CampaignWidth - 52f, 58f);
+            PlaceTopLeft(record, 14f, 40f, CampaignWidth - 28f, 20f);
+            // Everything under the record sits in one node, so the card can lift it into the record's
+            // place when there is no record yet.
+            RectTransform rows = Rect(Node(panel, "Rows").transform);
+            Stretch(rows, 0f);
+            Image frontIcon = HudKit.Icon(rows, "compass", 18f, CardAccent);
+            PlaceTopLeft(frontIcon, 14f, 65f, 18f, 18f);
+            TextMeshProUGUI frontText = Label(rows, "Front", string.Empty, 15f, Ink);
+            PlaceTopLeft(frontText, 38f, 63f, CampaignWidth - 52f, 22f);
 
-            TextMeshProUGUI goal = Label(panel, "Goal", string.Empty, 15f, Warning, TextAlignmentOptions.TopLeft);
-            goal.textWrappingMode = TextWrappingModes.Normal;
-            goal.lineSpacing = -4f;
-            PlaceTopLeft(goal, 14f, 128f, CampaignWidth - 28f, 40f);
+            Image goalIcon = HudKit.Icon(rows, "flag", 18f, Warning);
+            PlaceTopLeft(goalIcon, 14f, 91f, 18f, 18f);
+            TextMeshProUGUI goal = Label(rows, "Goal", string.Empty, 15f, Warning);
+            PlaceTopLeft(goal, 38f, 89f, CampaignWidth - 52f, 22f);
 
-            TextMeshProUGUI doctrinesTitle = Label(panel, "DoctrinesTitle", "DOCTRINES", 14f, Muted, bold: true);
-            PlaceTopLeft(doctrinesTitle, 14f, 174f, 140f, 18f);
             var slots = new Object[DoctrineSlots];
             var ranks = new Object[DoctrineSlots];
             float slotStep = (CampaignWidth - 28f) / DoctrineSlots;
             for (int i = 0; i < DoctrineSlots; i++) {
-                Image icon = HudKit.Icon(panel, "star", DoctrineSlotSize, CardAccent);
-                PlaceTopLeft(icon, 14f + i * slotStep, 198f, DoctrineSlotSize, DoctrineSlotSize);
+                Image icon = HudKit.Icon(rows, "star", DoctrineSlotSize, CardAccent);
+                PlaceTopLeft(icon, 14f + i * slotStep, 120f, DoctrineSlotSize, DoctrineSlotSize);
                 TextMeshProUGUI rank = Label(icon.transform, "Rank", string.Empty, 14f, Ink, TextAlignmentOptions.BottomRight, bold: true);
                 Anchor(rank, Vector2.one, Vector2.one, Vector2.one, new Vector2(4f, -16f), new Vector2(20f, 18f));
                 icon.gameObject.SetActive(false);
                 slots[i] = icon;
                 ranks[i] = rank;
             }
-            TextMeshProUGUI empty = Label(panel, "DoctrinesEmpty", "Hold the line: doctrines are dealt between waves",
-                14f, Muted, TextAlignmentOptions.TopLeft);
-            empty.textWrappingMode = TextWrappingModes.Normal;
-            empty.lineSpacing = -4f;
-            PlaceTopLeft(empty, 14f, 198f, CampaignWidth - 28f, 40f);
 
             var card = panel.gameObject.AddComponent<WV_CampaignCard>();
             WireArray(card, "stars", stars);
             WireArray(card, "doctrineIcons", slots);
             WireArray(card, "doctrineRanks", ranks);
-            Wire(card, ("tierLabel", tier), ("recordLabel", record), ("goalLabel", goal), ("frontLabel", frontText), ("frontIcon", frontIcon),
-                ("doctrinesEmptyLabel", empty), ("icons", icons), ("group", group));
+            Wire(card, ("frame", panel), ("rows", rows), ("tierLabel", tier), ("recordLabel", record), ("goalLabel", goal), ("frontLabel", frontText), ("frontIcon", frontIcon),
+                ("icons", icons), ("group", group));
             var colors = new SerializedObject(card);
             colors.FindProperty("starOff").colorValue = StarOff;
+            colors.FindProperty("compactHeight").floatValue = CompactCampaignHeight;
+            colors.FindProperty("fullHeight").floatValue = CampaignHeight;
+            colors.FindProperty("recordRowHeight").floatValue = RecordRowHeight;
             colors.ApplyModifiedPropertiesWithoutUndo();
             panel.gameObject.SetActive(false);
             return card;

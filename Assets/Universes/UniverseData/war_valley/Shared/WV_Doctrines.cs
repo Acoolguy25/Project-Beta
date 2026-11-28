@@ -110,39 +110,39 @@ namespace Universes.UniverseData.war_valley.Shared {
         public const int Count = 16;
 
         static readonly WV_DoctrineDefinition[] all = {
-            new(WV_DoctrineId.WarBonds, "War Bonds", "Wave and victory bounties pay 30% more.", "paid",
+            new(WV_DoctrineId.WarBonds, "War Bonds", "+30% bounties", "paid",
                 WV_DoctrineRarity.Common, 3, null, new WV_CommanderModifiers { BountyBonus = 0.3f }),
-            new(WV_DoctrineId.DeepVeins, "Deep Veins", "Your mines pay 20% more.", "monetization_on",
+            new(WV_DoctrineId.DeepVeins, "Deep Veins", "+20% mine income", "monetization_on",
                 WV_DoctrineRarity.Common, 3, null, new WV_CommanderModifiers { IncomeBonus = 0.2f }),
-            new(WV_DoctrineId.DrillSergeants, "Drill Sergeants", "Barracks and factories work 18% faster.", "barracks",
+            new(WV_DoctrineId.DrillSergeants, "Drill Sergeants", "+18% build speed", "barracks",
                 WV_DoctrineRarity.Common, 3, null, new WV_CommanderModifiers { ProductionSpeedBonus = 0.18f }),
-            new(WV_DoctrineId.HardenedInfantry, "Hardened Infantry", "Your troops have 20% more health, the ones on the field too.", "shield",
+            new(WV_DoctrineId.HardenedInfantry, "Hardened Infantry", "+20% troop health", "shield",
                 WV_DoctrineRarity.Common, 3, null, new WV_CommanderModifiers { TroopHealthBonus = 0.2f }),
-            new(WV_DoctrineId.Sharpshooters, "Sharpshooters", "Your troops deal 15% more damage, from now on.", "crosshair",
+            new(WV_DoctrineId.Sharpshooters, "Sharpshooters", "+15% troop damage", "crosshair",
                 WV_DoctrineRarity.Common, 3, null, new WV_CommanderModifiers { TroopDamageBonus = 0.15f }),
-            new(WV_DoctrineId.ArmoredColumns, "Armored Columns", "Your vehicles have 25% more health, the ones on the field too.", "battle_tank",
+            new(WV_DoctrineId.ArmoredColumns, "Armored Columns", "+25% vehicle health", "battle_tank",
                 WV_DoctrineRarity.Common, 3, null, new WV_CommanderModifiers { VehicleHealthBonus = 0.25f }),
-            new(WV_DoctrineId.Fortifications, "Fortifications", "Your buildings and walls have 25% more health, standing ones too.", "castle",
+            new(WV_DoctrineId.Fortifications, "Fortifications", "+25% building health", "castle",
                 WV_DoctrineRarity.Common, 3, null, new WV_CommanderModifiers { StructureHealthBonus = 0.25f }),
-            new(WV_DoctrineId.Quartermaster, "Quartermaster", "15% of a troop's or vehicle's price comes back when it arrives.", "backpack",
+            new(WV_DoctrineId.Quartermaster, "Quartermaster", "15% refund on units", "backpack",
                 WV_DoctrineRarity.Common, 2, null, new WV_CommanderModifiers { DeliveryRebate = 0.15f }),
-            new(WV_DoctrineId.WarChest, "War Chest", "Funds now: 250, plus 50 for every wave held.", "coins",
+            new(WV_DoctrineId.WarChest, "War Chest", "+250 now, +50/wave", "coins",
                 WV_DoctrineRarity.Common, 3, null, default, instantFunds: 250, instantFundsPerWave: 50),
-            new(WV_DoctrineId.Bastion, "Bastion", "The flag gains 20% more health and repairs 10%.", "flying_flag",
+            new(WV_DoctrineId.Bastion, "Bastion", "Flag +20%, +10% heal", "flying_flag",
                 WV_DoctrineRarity.Common, 3, null, default, flagHealthBonus: 0.2f, flagRepair: 0.1f),
-            new(WV_DoctrineId.BountyHunters, "Bounty Hunters", "+6 funds for every enemy your forces defeat.", "star_medal",
+            new(WV_DoctrineId.BountyHunters, "Bounty Hunters", "+6 funds per kill", "star_medal",
                 WV_DoctrineRarity.Common, 3, WV_Retention.CardBountyHunters, new WV_CommanderModifiers { FundsPerKill = 6 }),
-            new(WV_DoctrineId.Overcharge, "Overcharge", "Your turrets deal 30% more damage.", "bolt",
+            new(WV_DoctrineId.Overcharge, "Overcharge", "+30% turret damage", "bolt",
                 WV_DoctrineRarity.Common, 3, WV_Retention.CardOvercharge, new WV_CommanderModifiers { TurretDamageBonus = 0.3f }),
-            new(WV_DoctrineId.FieldMedics, "Field Medics", "Your troops regain 2% of their health every second.", "favorite",
+            new(WV_DoctrineId.FieldMedics, "Field Medics", "Troops heal 2%/s", "favorite",
                 WV_DoctrineRarity.Common, 2, WV_Retention.CardFieldMedics, new WV_CommanderModifiers { TroopRegenPerSecond = 0.02f }),
-            new(WV_DoctrineId.TotalWar, "Total War", "Troops and turrets deal 25% more damage; vehicles have 20% more health.", "crossed_swords",
+            new(WV_DoctrineId.TotalWar, "Total War", "+25% dmg, +20% tanks", "crossed_swords",
                 WV_DoctrineRarity.Elite, 1, WV_Retention.EliteDoctrines,
                 new WV_CommanderModifiers { TroopDamageBonus = 0.25f, TurretDamageBonus = 0.25f, VehicleHealthBonus = 0.2f }),
-            new(WV_DoctrineId.IronCitadel, "Iron Citadel", "Buildings have 50% more health; the flag gains 30% and repairs fully.", "templar_shield",
+            new(WV_DoctrineId.IronCitadel, "Iron Citadel", "Base +50%, flag +30%", "templar_shield",
                 WV_DoctrineRarity.Elite, 1, WV_Retention.EliteDoctrines,
                 new WV_CommanderModifiers { StructureHealthBonus = 0.5f }, flagHealthBonus: 0.3f, flagRepair: 1f),
-            new(WV_DoctrineId.Blitzkrieg, "Blitzkrieg", "Production 40% faster and mines pay 25% more.", "speed",
+            new(WV_DoctrineId.Blitzkrieg, "Blitzkrieg", "+40% build, +25% cash", "speed",
                 WV_DoctrineRarity.Elite, 1, WV_Retention.EliteDoctrines,
                 new WV_CommanderModifiers { ProductionSpeedBonus = 0.4f, IncomeBonus = 0.25f }),
         };
@@ -266,9 +266,8 @@ namespace Universes.UniverseData.war_valley.Shared {
             return WV_DoctrineFamily.Economy;
         }
 
-        /// <summary>"Rank 2/3" for the card, or "New" for a first rank.</summary>
+        /// <summary>"2/3" for an upgrade; empty for a first pick, which needs no badge.</summary>
         public static string DescribeRank(WV_DoctrineDefinition doctrine, int currentRank) =>
-            currentRank <= 0 ? (doctrine.MaxRank > 1 ? $"New - rank 1/{doctrine.MaxRank}" : "New")
-                : $"Rank {currentRank + 1}/{doctrine.MaxRank}";
+            currentRank <= 0 ? string.Empty : $"{currentRank + 1}/{doctrine.MaxRank}";
     }
 }

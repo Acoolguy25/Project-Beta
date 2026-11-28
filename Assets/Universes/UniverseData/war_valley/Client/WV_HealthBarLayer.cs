@@ -64,6 +64,15 @@ namespace Universes.UniverseData.war_valley.Client {
                  "frame (canvas pixels, horizontal and vertical), so a squad standing together shows " +
                  "one label instead of a stack.")]
         [SerializeField] Vector2 nameSpacing = new(120f, 30f);
+        [Tooltip("A wave enemy's bar is left off when it would overlap one already drawn this frame by " +
+                 "this much (canvas pixels, horizontal and vertical), so a swarm reads as a few bars, not a slab.")]
+        [SerializeField] Vector2 crowdSpacing = new(46f, 14f);
+        [Tooltip("Most wave-enemy bars drawn in one frame; bosses, the hovered and the selected are not counted.")]
+        [SerializeField, Min(0)] int crowdBarLimit = 14;
+        [Tooltip("Size of a wave soldier's bar against a defender's, so the army's bars stand out from the swarm.")]
+        [SerializeField, Range(0.4f, 1f)] float waveBarScale = 0.75f;
+        [Tooltip("Size of a boss's bar, drawn on top of the swarm.")]
+        [SerializeField, Min(0.5f)] float bossBarScale = 1.6f;
         [Tooltip("Gap between the top of a body and its bar (m).")]
         [SerializeField, Min(0f)] float headroom = 0.6f;
         [Tooltip("Height of the bar above an entity that has no collider to measure (m).")]
@@ -125,6 +134,7 @@ namespace Universes.UniverseData.war_valley.Client {
         readonly Dictionary<EntityBase, Entry> byEntity = new();
         readonly Stack<WV_HealthBar> pool = new();
         readonly List<Vector2> namesPlaced = new();
+        readonly List<Vector2> crowdPlaced = new();
         /// <summary>Entities a doctrine just strengthened, until when their bar shows its boost.</summary>
         readonly Dictionary<EntityBase, float> boostedUntil = new();
 
@@ -295,6 +305,7 @@ namespace Universes.UniverseData.war_valley.Client {
             Vector3 cameraPosition = camera.transform.position;
             int selected = selectionCount != null ? selectionCount() : 0;
             namesPlaced.Clear();
+            crowdPlaced.Clear();
             for (int i = entries.Count - 1; i >= 0; i--) {
                 Entry entry = entries[i];
                 if (entry.Entity == null) {
@@ -358,7 +369,8 @@ namespace Universes.UniverseData.war_valley.Client {
                     break;
                 case Kind.Structure:
                     show = isHovered || damaged || building || showAtFullHealth;
-                    named = isHovered || (damaged && !building);
+                    // An inspected building's name is already the panel's title.
+                    named = !isSelectedEntity && (isHovered || (damaged && !building));
                     size = structureBarScale;
                     break;
                 default:
@@ -366,7 +378,9 @@ namespace Universes.UniverseData.war_valley.Client {
                     bool marked = markWaveEnemies && IsWave(entity);
                     show = entry.IsBoss || marked || isHovered || selectedShown || damaged || showAtFullHealth;
                     named = entry.IsBoss || isHovered || (isSelectedEntity && selected <= namedSelectionLimit);
-                    size = entry.Kind == Kind.Vehicle ? vehicleBarScale : 1f;
+                    size = entry.IsBoss ? bossBarScale
+                        : entry.Kind == Kind.Vehicle ? vehicleBarScale
+                        : marked ? waveBarScale : 1f;
                     break;
             }
             show |= boost > 0f;
@@ -388,13 +402,22 @@ namespace Universes.UniverseData.war_valley.Client {
             if (screen.z <= 0f)
                 return false;
 
+            Vector2 canvasPosition = new Vector2(screen.x, screen.y) / scaleFactor;
+            // A swarm on the flag would stack its bars into one red slab: keep the first few that have room.
+            bool crowd = entry.Kind == Kind.Soldier && !entry.IsBoss && !isHovered && !isSelectedEntity
+                         && boost <= 0f && IsWave(entity);
+            if (crowd && !ClaimCrowdSpace(canvasPosition))
+                return false;
+
             if (entry.Bar == null)
                 entry.Bar = Acquire();
+            // Bosses draw over the swarm.
+            if (entry.IsBoss)
+                entry.Bar.Rect.SetAsLastSibling();
             WV_HealthBar bar = entry.Bar;
             bar.SetVisible(true);
 
             float far = reach > fadeStart && !isHovered ? Mathf.InverseLerp(fadeStart, reach, distance) : 0f;
-            Vector2 canvasPosition = new Vector2(screen.x, screen.y) / scaleFactor;
             bar.Place(canvasPosition, size * Mathf.Lerp(1f, farScale, far), Mathf.Lerp(1f, farAlpha, far));
             // The hovered entity and a boss keep their name even in a crowd.
             if (named && !ClaimNameSpace(canvasPosition) && !isHovered && !entry.IsBoss)
@@ -415,6 +438,18 @@ namespace Universes.UniverseData.war_valley.Client {
                     return false;
             }
             namesPlaced.Add(position);
+            return true;
+        }
+
+        /// <summary>True, and the spot is taken, while under <see cref="crowdBarLimit"/> and clear of every crowd bar drawn this frame.</summary>
+        bool ClaimCrowdSpace(Vector2 position) {
+            if (crowdPlaced.Count >= crowdBarLimit)
+                return false;
+            foreach (Vector2 placed in crowdPlaced) {
+                if (Mathf.Abs(placed.x - position.x) < crowdSpacing.x && Mathf.Abs(placed.y - position.y) < crowdSpacing.y)
+                    return false;
+            }
+            crowdPlaced.Add(position);
             return true;
         }
 

@@ -51,7 +51,7 @@ namespace Universes.UniverseData.war_valley.Tests {
                                || m.BountyBonus > 0f || m.IncomeBonus > 0f || m.ProductionSpeedBonus > 0f
                                || m.StructureHealthBonus > 0f || m.VehicleHealthBonus > 0f;
                 Assert.That(changes, Is.True, front.ToString());
-                Assert.That(WV_DailyFront.Describe(front, tuning), Does.StartWith("Today: " + WV_DailyFront.Title(front)));
+                Assert.That(WV_DailyFront.Describe(front, tuning), Does.StartWith(WV_DailyFront.Title(front) + ": "));
                 WV_DoctrineDefinition featured = WV_DoctrineCatalog.Get(effect.Featured);
                 Assert.That(featured.UnlockId, Is.Null, $"{front} features a card a new commander cannot be dealt");
             }
@@ -141,22 +141,21 @@ namespace Universes.UniverseData.war_valley.Tests {
             Assert.That(WV_RoundSummary.Counts(late, rewards), Is.False);
             List<RewardLine> lines = WV_RoundSummary.Build(late, rewards, new WV_DifficultyTuning(), new WV_FrontTuning());
             Assert.That(lines[0].Label, Is.EqualTo("Joined late"));
-            Assert.That(lines[0].Detail, Does.Contain("3 of 20"));
+            Assert.That(lines[0].Detail, Does.StartWith("3/"));
             Assert.That(lines.Exists(l => l.Label == "Victory" || l.Label == "Stars" || l.Label.StartsWith("First ")), Is.False);
-            Assert.That(lines.Exists(l => l.Label == "Enemies you defeated"), Is.True);
-            Assert.That(WV_RoundSummary.Title(late, new WV_DifficultyTuning(), false), Does.Contain("joined late"));
+            Assert.That(lines.Exists(l => l.Label == "Kills"), Is.True);
+            Assert.That(WV_RoundSummary.Title(late, new WV_DifficultyTuning(), false), Is.EqualTo("Victory"));
         }
 
         [Test]
-        public void Summary_ALossNamesTheWave_AndIronStormPaysItsBonus() {
+        public void Summary_ALossLeavesTheWaveToTheBanner_AndIronStormPaysItsBonus() {
             var outcome = new WV_RoundOutcome {
                 Tier = WV_DifficultyTier.Recruit, WaveReached = 9, WaveCount = 20, Held = 8, WavesPresent = 8, Kills = 70,
                 Front = WV_Front.IronStorm
             };
             List<RewardLine> lines = WV_RoundSummary.Build(outcome, new WV_CampaignRewards(), new WV_DifficultyTuning(), new WV_FrontTuning());
-            Assert.That(lines[0].Label, Is.EqualTo("Fell on wave"));
-            Assert.That(lines[0].Detail, Is.EqualTo("9 of 20"));
-            Assert.That(lines[0].Pinned, Is.True);
+            // The defeat banner already says "Wave 9"; the card does not repeat it.
+            Assert.That(lines.Exists(l => l.Detail == "9/20"), Is.False);
             RewardLine storm = lines.Find(l => l.Label == "Iron Storm bonus");
             // (8 waves x 15 + 70 kills) x 25%.
             Assert.That(storm.Xp, Is.EqualTo(48));

@@ -39,8 +39,8 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField] UnityEngine.UI.Image[] emblems = Array.Empty<UnityEngine.UI.Image>();
 
         [SerializeField] string title = "Choose the war";
-        [SerializeField] string subtitle = "Harder tiers pay more XP. Win a tier to unlock the next.";
-        [SerializeField] string footer = "Click a tier to vote  ·  the vote ends when every commander has voted";
+        [SerializeField] string subtitle = "";
+        [SerializeField] string footer = "";
         [SerializeField] string resultFooter = "{0} it is";
         [Tooltip("Seconds the panel stays up after the vote closes, showing the chosen tier.")]
         [SerializeField, Min(0f)] float resultSeconds = 1.8f;

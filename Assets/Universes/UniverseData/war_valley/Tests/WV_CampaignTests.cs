@@ -58,7 +58,7 @@ namespace Universes.UniverseData.war_valley.Tests {
         public void NextGoal_WalksTheLadder() {
             var tuning = new WV_DifficultyTuning();
             Assert.That(WV_Campaign.NextTarget(Stars()), Is.EqualTo(WV_DifficultyTier.Recruit));
-            Assert.That(WV_Campaign.DescribeNextGoal(Stars(), 0, tuning), Does.Contain("unlock Veteran"));
+            Assert.That(WV_Campaign.DescribeNextGoal(Stars(), 0, tuning), Does.Contain("for Veteran"));
             Assert.That(WV_Campaign.NextTarget(Stars(1)), Is.EqualTo(WV_DifficultyTier.Veteran));
             Assert.That(WV_Campaign.DescribeNextGoal(Stars(1), 0, tuning), Does.Contain("Endless"));
             Assert.That(WV_Campaign.NextTarget(Stars(3, 3, 3, 3)), Is.EqualTo(WV_DifficultyTier.Endless));

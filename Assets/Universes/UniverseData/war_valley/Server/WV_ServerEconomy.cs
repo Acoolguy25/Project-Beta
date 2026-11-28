@@ -103,8 +103,7 @@ namespace Universes.UniverseData.war_valley.Server {
             WV_Research research = WV_Research.Instance;
             if (required != WV_Tech.None
                 && (research == null || !research.IsResearched(sender.ClientId, required))) {
-                WV_ServerCommand.Notify(sender,
-                    $"Research {WV_TechTree.GetDisplayName(required)} to build a {prefabStructure.DisplayName}");
+                WV_ServerCommand.Notify(sender, $"Needs {WV_TechTree.GetDisplayName(required)}");
                 return false;
             }
 
@@ -115,7 +114,7 @@ namespace Universes.UniverseData.war_valley.Server {
             }
 
             if (!economy.CanAfford(sender.ClientId, (long)prefabStructure.Cost)) {
-                WV_ServerCommand.Notify(sender, $"Not enough funds for a {prefabStructure.DisplayName}");
+                WV_ServerCommand.Notify(sender, "Not enough funds");
                 return false;
             }
             return true;
@@ -242,7 +241,7 @@ namespace Universes.UniverseData.war_valley.Server {
 
             long taken = economy.DebitUpTo(clientId, WV_Rules.GetDeathPenalty(economy.GetFunds(clientId)));
             if (taken > 0)
-                WV_ServerCommand.Notify(clientId, $"You died and lost {taken:N0} funds");
+                WV_ServerCommand.Notify(clientId, $"Died: -{taken:N0}");
         }
 
         // --- Income ----------------------------------------------------------

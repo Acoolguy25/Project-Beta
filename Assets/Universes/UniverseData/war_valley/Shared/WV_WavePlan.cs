@@ -513,7 +513,7 @@ namespace Universes.UniverseData.war_valley.Shared {
         public static string DescribeTopBar(WV_Wave wave, int waveCount) {
             // A wave count of 0 or less is an Endless round: there is no last wave to count to.
             string number = waveCount > 0 ? $"Wave {wave.Number}/{waveCount}" : $"Endless wave {wave.Number}";
-            return wave.Theme == WV_WaveTheme.Standard ? number : $"{number} - {GetThemeName(wave.Theme)}";
+            return wave.Theme == WV_WaveTheme.Standard ? number : $"{number}  ·  {GetThemeName(wave.Theme)}";
         }
 
         /// <summary>The wave's strength budget, in knifemen, eased for the opening waves.</summary>

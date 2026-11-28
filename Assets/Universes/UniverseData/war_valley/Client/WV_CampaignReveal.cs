@@ -175,8 +175,8 @@ namespace Universes.UniverseData.war_valley.Client {
             }
             if (starsLine != null)
                 starsLine.text = result.stars >= WV_Campaign.MaxStars
-                    ? "Three stars: the flag never fell below " + result.threeStarPercent + "%"
-                    : $"3 stars: keep the flag above {result.threeStarPercent}% (it kept {result.lowestFlagPercent}%)";
+                    ? "Perfect"
+                    : $"Flag {result.lowestFlagPercent}%  ·  3 at {result.threeStarPercent}%";
             foreach (Image star in stars) {
                 if (star != null)
                     star.color = starOff;
@@ -210,8 +210,8 @@ namespace Universes.UniverseData.war_valley.Client {
                 unlockTitles[index].text = name.ToUpperInvariant();
             if (index < unlockLines.Length && unlockLines[index] != null)
                 unlockLines[index].text = result.unlockedDescriptions != null && index < result.unlockedDescriptions.Length
-                    ? result.unlockedDescriptions[index] + " Vote for it next round."
-                    : "Vote for it next round.";
+                    ? result.unlockedDescriptions[index]
+                    : string.Empty;
             if (index < unlockDiscs.Length && unlockDiscs[index] != null)
                 unlockDiscs[index].color = unlockColor;
             if (index < unlockIcons.Length && unlockIcons[index] != null && icons != null)

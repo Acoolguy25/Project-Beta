@@ -45,16 +45,16 @@ namespace Universes.UniverseData.war_valley.Shared {
         public const int RerollsPerRound = 1;
 
         public static readonly UnlockDefinition[] Unlocks = {
-            new(2, SupplyCache, "Supply Cache", $"Start every round with {SupplyCacheFunds} extra funds.", "coins"),
-            new(3, CardBountyHunters, "Bounty Hunters", "New doctrine card: funds for every enemy you defeat.", "star_medal"),
-            new(4, DoctrineReroll, "Reroll", "Redraw one doctrine hand per round.", "refresh"),
-            new(5, OpeningOrders, "Opening Orders", "Pick a doctrine before the first wave.", "military_tech"),
-            new(7, VeteranSquad, "Veteran Squad", $"{VeteranSquadSize} free Gunners join you at the start of every round.", "rally_troops"),
-            new(9, CardOvercharge, "Overcharge", "New doctrine card: turrets deal 30% more damage.", "bolt"),
-            new(11, FlagEngineers, "Flag Engineers", "The flag repairs 15% after every wave you hold.", "flying_flag"),
-            new(13, FourthCard, "War Council", "Doctrine hands deal 4 cards instead of 3.", "groups"),
-            new(16, CardFieldMedics, "Field Medics", "New doctrine card: your troops heal over time.", "favorite"),
-            new(20, EliteDoctrines, "Elite Doctrines", "Rare, powerful doctrine cards can be dealt.", "warlord"),
+            new(2, SupplyCache, "Supply Cache", $"+{SupplyCacheFunds} starting funds", "coins"),
+            new(3, CardBountyHunters, "Bounty Hunters", "New card: funds per kill", "star_medal"),
+            new(4, DoctrineReroll, "Reroll", "Redraw one hand a round", "refresh"),
+            new(5, OpeningOrders, "Opening Orders", "Doctrine before wave 1", "military_tech"),
+            new(7, VeteranSquad, "Veteran Squad", $"+{VeteranSquadSize} free Gunners", "rally_troops"),
+            new(9, CardOvercharge, "Overcharge", "New card: +30% turret damage", "bolt"),
+            new(11, FlagEngineers, "Flag Engineers", "Flag repairs 15% a wave", "flying_flag"),
+            new(13, FourthCard, "War Council", "4 doctrine cards", "groups"),
+            new(16, CardFieldMedics, "Field Medics", "New card: troops heal", "favorite"),
+            new(20, EliteDoctrines, "Elite Doctrines", "Rare elite cards", "warlord"),
         };
 
         /// <summary>
@@ -64,16 +64,16 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// itself (first wins, stars, records). The kit draws one pool for everyone, so this is the only gate.
         /// </summary>
         public static readonly ChallengeDefinition[] ChallengePool = {
-            new("kills_60", KillsStat, 60, 120, 40, "Defeat {target} wave enemies") { shortText = "Enemies x{target}" },
+            new("kills_60", KillsStat, 60, 120, 40, "Defeat {target} enemies") { shortText = "Kills x{target}" },
             new("waves_10", WavesStat, 10, 120, 40, "Hold {target} waves"),
-            new("wave_12", WaveStat, 12, 140, 50, "Reach wave {target} in one round") { shortText = "Reach wave {target}" },
+            new("wave_12", WaveStat, 12, 140, 50, "Reach wave {target}"),
             new("win_1", WinsStat, 1, 200, 80, "Win a round"),
             new("doctrines_5", DoctrinesStat, 5, 100, 30, "Pick {target} doctrines"),
             new("troops_15", TroopsStat, 15, 100, 30, "Train {target} troops"),
             new("vehicles_4", VehiclesStat, 4, 110, 35, "Build {target} vehicles"),
             new("structures_12", StructuresStat, 12, 100, 30, "Place {target} buildings"),
             new("boss_1", BossStat, 1, 150, 50, "Defeat a Warlord"),
-            new("stars_3", StarsStat, 3, 160, 60, "Earn a {target}-star victory") { shortText = "{target}-star win" },
+            new("stars_3", StarsStat, 3, 160, 60, "{target}-star win"),
         };
 
         /// <summary>The level the track ends at: the last unlock's, so no level at the top is empty.</summary>

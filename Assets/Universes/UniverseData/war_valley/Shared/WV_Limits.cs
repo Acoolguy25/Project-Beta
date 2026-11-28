@@ -67,10 +67,10 @@ namespace Universes.UniverseData.war_valley.Shared {
 
         /// <summary>What the HUD says when an order is refused for this category's limit.</summary>
         public static string GetLimitMessage(WV_ForceCategory category) => category switch {
-            WV_ForceCategory.Soldier => $"Soldier limit reached ({MaxSoldiers} per player)",
-            WV_ForceCategory.Vehicle => $"Vehicle limit reached ({MaxVehicles} per player)",
-            WV_ForceCategory.Aircraft => $"Aircraft limit reached ({MaxAircraft} per player)",
-            WV_ForceCategory.Building => $"Building limit reached ({MaxBuildings} per player)",
+            WV_ForceCategory.Soldier => $"Max {MaxSoldiers} soldiers",
+            WV_ForceCategory.Vehicle => $"Max {MaxVehicles} vehicles",
+            WV_ForceCategory.Aircraft => $"Max {MaxAircraft} aircraft",
+            WV_ForceCategory.Building => $"Max {MaxBuildings} buildings",
             _ => "Limit reached"
         };
 

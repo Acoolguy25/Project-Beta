@@ -388,25 +388,24 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// <summary>What the HUD tells the commander when an order to build is refused.</summary>
         public static string GetProductionRefusalMessage(WV_TroopRefusal refusal, WV_ProductionItem item) =>
             refusal switch {
-                WV_TroopRefusal.NotEnoughFunds => $"Not enough funds for a {item.DisplayName}",
+                WV_TroopRefusal.NotEnoughFunds => "Not enough funds",
                 WV_TroopRefusal.SquadFull => WV_Limits.GetLimitMessage(WV_Limits.GetCategory(item)),
-                WV_TroopRefusal.QueueFull => "Build queue is full",
-                WV_TroopRefusal.NotOperational => "That building is not finished",
-                WV_TroopRefusal.Locked =>
-                    $"Research {WV_TechTree.GetDisplayName(WV_TechTree.GetRequirement(item))} to build a {item.DisplayName}",
-                _ => $"Cannot build a {item.DisplayName} here"
+                WV_TroopRefusal.QueueFull => "Queue full",
+                WV_TroopRefusal.NotOperational => "Not built yet",
+                WV_TroopRefusal.Locked => $"Needs {WV_TechTree.GetDisplayName(WV_TechTree.GetRequirement(item))}",
+                _ => "Can't build that here"
             };
 
         /// <summary>What the HUD tells the commander when research is refused.</summary>
         public static string GetResearchRefusalMessage(WV_ResearchRefusal refusal, WV_Tech tech) {
             string name = WV_TechTree.GetDisplayName(tech);
             return refusal switch {
-                WV_ResearchRefusal.NotEnoughFunds => $"Not enough funds to research {name}",
-                WV_ResearchRefusal.AlreadyResearched => $"{name} is already researched",
-                WV_ResearchRefusal.AlreadyResearching => $"{name} is already being researched",
-                WV_ResearchRefusal.NoResearchStation => "Build a research station of your own to research technology",
-                WV_ResearchRefusal.MissingPrerequisite => $"{name} needs earlier research first",
-                _ => $"Cannot research {name}"
+                WV_ResearchRefusal.NotEnoughFunds => "Not enough funds",
+                WV_ResearchRefusal.AlreadyResearched => $"{name} done",
+                WV_ResearchRefusal.AlreadyResearching => $"{name} in progress",
+                WV_ResearchRefusal.NoResearchStation => "Build a Research Station",
+                WV_ResearchRefusal.MissingPrerequisite => "Locked",
+                _ => "Can't research that"
             };
         }
 

@@ -53,7 +53,7 @@ MonoBehaviour:
   DifficultyTuning:
     Recruit:
       DisplayName: Recruit
-      Description: The standard war. Win it to unlock Veteran.
+      Description: The standard war
       StrengthMultiplier: 1
       HealthMultiplier: 1
       FlagDamageMultiplier: 1
@@ -62,7 +62,7 @@ MonoBehaviour:
       XpMultiplier: 1
     Veteran:
       DisplayName: Veteran
-      Description: Bigger, tougher waves. Pays 30% more XP.
+      Description: Bigger, tougher waves
       StrengthMultiplier: 1.25
       HealthMultiplier: 1.15
       FlagDamageMultiplier: 1.1
@@ -71,7 +71,7 @@ MonoBehaviour:
       XpMultiplier: 1.3
     Elite:
       DisplayName: Elite
-      Description: Hard waves and a fragile flag. Pays 60% more XP.
+      Description: Hard waves, fragile flag
       StrengthMultiplier: 1.5
       HealthMultiplier: 1.3
       FlagDamageMultiplier: 1.25
@@ -80,7 +80,7 @@ MonoBehaviour:
       XpMultiplier: 1.6
     Nightmare:
       DisplayName: Nightmare
-      Description: Only the best defences hold. Double XP.
+      Description: Only the best hold
       StrengthMultiplier: 1.8
       HealthMultiplier: 1.5
       FlagDamageMultiplier: 1.4
@@ -89,7 +89,7 @@ MonoBehaviour:
       XpMultiplier: 2
     Endless:
       DisplayName: Endless
-      Description: Veteran waves that never stop. How far can you go?
+      Description: Waves never stop
       StrengthMultiplier: 1.25
       HealthMultiplier: 1.15
       FlagDamageMultiplier: 1.1

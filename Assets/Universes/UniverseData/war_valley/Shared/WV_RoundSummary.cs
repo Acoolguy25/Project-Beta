@@ -90,8 +90,8 @@ namespace Universes.UniverseData.war_valley.Shared {
         public static string Title(in WV_RoundOutcome outcome, WV_DifficultyTuning tiers, bool counts) {
             string name = tiers.Get(outcome.Tier).DisplayName;
             if (outcome.Victory)
-                return counts ? $"Victory on {name}!" : "Victory (joined late)";
-            return outcome.IsEndless ? $"Endless: held {outcome.Held} waves" : "The flag has fallen";
+                return counts ? $"{name} won!" : "Victory";
+            return outcome.IsEndless ? $"Endless: wave {outcome.Held}" : "Flag lost";
         }
 
         public static List<RewardLine> Build(in WV_RoundOutcome outcome, WV_CampaignRewards rewards, WV_DifficultyTuning tiers,
@@ -107,40 +107,39 @@ namespace Universes.UniverseData.war_valley.Shared {
                 earned += rewards.VictoryXp;
             } else if (outcome.Victory) {
                 int needed = WV_Attendance.WavesNeeded(outcome.WaveCount, rewards.WinAttendanceShare);
-                lines.Add(RewardLine.Info("Joined late", $"{outcome.WavesPresent} of {outcome.WaveCount} waves; a win needs {needed}")
+                lines.Add(RewardLine.Info("Joined late", $"{outcome.WavesPresent}/{needed} waves")
                     .AsHeadline());
             } else if (outcome.IsEndless) {
                 int xp = rewards.EndlessXpPerWave * Mathf.Max(0, outcome.WavesPresent);
-                string best = counts ? $"Best: wave {outcome.BestEndless}" : "Joined late: no record";
-                lines.Add(RewardLine.Headline($"Endless: reached wave {outcome.WaveReached}", xp, 0, best));
+                string best = counts ? $"Best {outcome.BestEndless}" : "Joined late";
+                lines.Add(RewardLine.Headline($"Endless: wave {outcome.WaveReached}", xp, 0, best));
                 earned += xp;
-            } else {
-                lines.Add(RewardLine.Info("Fell on wave", $"{outcome.WaveReached} of {outcome.WaveCount}").AsHeadline());
             }
+            // A plain defeat has no headline row: the result banner already names the wave reached.
 
             if (outcome.Victory && counts && outcome.Stars > 0) {
                 int xp = outcome.Stars * rewards.XpPerStar;
-                // Short of 3 stars, the line says what the third needs, so the next round has a target.
+                // Short of 3 stars, the line names the target, so the next round has one.
                 string toThree = outcome.Stars < WV_Campaign.MaxStars
-                    ? $"; 3 stars: keep it above {Mathf.RoundToInt(tiers.ThreeStarFlagFraction * 100f)}%"
+                    ? $"  ·  3 at {Mathf.RoundToInt(tiers.ThreeStarFlagFraction * 100f)}%"
                     : string.Empty;
                 lines.Add(RewardLine.Headline("Stars", xp, 0,
-                    $"{WV_Campaign.StarText(outcome.Stars)} - the flag kept {Mathf.FloorToInt(outcome.LowestFlagFraction * 100f)}%{toThree}"));
+                    $"{WV_Campaign.StarText(outcome.Stars)}  ·  flag {Mathf.FloorToInt(outcome.LowestFlagFraction * 100f)}%{toThree}"));
                 earned += xp;
             }
 
             if (outcome.Kills > 0) {
                 int xp = outcome.Kills * rewards.XpPerKill;
-                lines.Add(new RewardLine("Enemies you defeated", xp, 0, outcome.Kills));
+                lines.Add(new RewardLine("Kills", xp, 0, outcome.Kills));
                 earned += xp;
             }
 
             if (outcome.FirstWin && counts) {
                 string unlocked = outcome.Tier switch {
-                    WV_DifficultyTier.Recruit => $"Unlocked {tiers.Veteran.DisplayName}",
-                    WV_DifficultyTier.Veteran => $"Unlocked {tiers.Elite.DisplayName} and Endless",
-                    WV_DifficultyTier.Elite => $"Unlocked {tiers.Nightmare.DisplayName}",
-                    _ => "Top of the campaign"
+                    WV_DifficultyTier.Recruit => $"+{tiers.Veteran.DisplayName}",
+                    WV_DifficultyTier.Veteran => $"+{tiers.Elite.DisplayName}, Endless",
+                    WV_DifficultyTier.Elite => $"+{tiers.Nightmare.DisplayName}",
+                    _ => "Top tier"
                 };
                 lines.Add(new RewardLine($"First {profile.DisplayName} win", rewards.FirstWinXp, rewards.FirstWinGold)
                     .WithDetail(unlocked));
@@ -156,12 +155,8 @@ namespace Universes.UniverseData.war_valley.Shared {
             int frontBonus = Mathf.RoundToInt(earned * Mathf.Max(0f, front.XpBonus));
             if (frontBonus > 0)
                 lines.Add(new RewardLine($"{WV_DailyFront.Title(outcome.Front)} bonus", frontBonus)
-                    .WithDetail($"+{Mathf.RoundToInt(front.XpBonus * 100f)}% XP today"));
+                    .WithDetail($"+{Mathf.RoundToInt(front.XpBonus * 100f)}% XP"));
 
-            if (outcome.Doctrines > 0)
-                lines.Add(RewardLine.Info("Doctrines", $"{outcome.Doctrines} picked this round"));
-            if (!string.IsNullOrEmpty(outcome.NextGoal))
-                lines.Add(RewardLine.Info("Next goal", outcome.NextGoal));
             return lines;
         }
 

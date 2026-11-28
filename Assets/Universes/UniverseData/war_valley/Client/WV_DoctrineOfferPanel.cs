@@ -58,13 +58,13 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField, Min(0.5f)] float pillPulseSeconds = 2.5f;
 
         [Header("Text")]
-        [SerializeField] string titleFormat = "Choose a doctrine - wave {0}";
-        [SerializeField] string openingTitle = "Opening orders - choose a doctrine";
+        [SerializeField] string titleFormat = "Pick a doctrine";
+        [SerializeField] string openingTitle = "Opening orders";
         [Tooltip("Appended to the title when the hand carries a note (a catch-up hand, the day's featured card).")]
         [SerializeField] string noteFormat = "  <color=#F2B851>({0})</color>";
         [SerializeField] string rerollFormat = "Redraw ({0})";
         [Tooltip("The folded pill: {0} is the key.")]
-        [SerializeField] string pillFormat = "Doctrine ready  ({0})";
+        [SerializeField] string pillFormat = "Doctrine  ({0})";
         [Tooltip("Space between the cards and the redraw button; the row folds away with the button.")]
         [SerializeField, Min(0f)] float rerollGap = 10f;
 

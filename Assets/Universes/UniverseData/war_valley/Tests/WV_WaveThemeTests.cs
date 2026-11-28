@@ -163,7 +163,7 @@ namespace Universes.UniverseData.war_valley.Tests {
             var tuning = new WV_WaveTuning { WaveCount = 20 };
             Assert.That(WV_WavePlan.DescribeTopBar(WV_WavePlan.Build(1, tuning), 20), Is.EqualTo("Wave 1/20"));
             string final = WV_WavePlan.DescribeTopBar(WV_WavePlan.Build(20, tuning), 20);
-            Assert.That(final, Is.EqualTo("Wave 20/20 - Siege"));
+            Assert.That(final, Is.EqualTo("Wave 20/20  ·  Siege"));
         }
 
         [Test]

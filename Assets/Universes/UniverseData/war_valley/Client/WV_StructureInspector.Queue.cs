@@ -24,8 +24,8 @@ namespace Universes.UniverseData.war_valley.Client {
             queuedProduction.Clear();
             queuedResearch.Clear();
 
+            // An empty queue takes no room: the strip shows only while something is queued.
             if (productionGroup.Count > 0) {
-                strip.SetVisible(true);
                 int length = 0;
                 int capacity = 0;
                 foreach (WV_ProductionBuilding building in productionGroup) {
@@ -33,11 +33,12 @@ namespace Universes.UniverseData.war_valley.Client {
                     length += building.QueueLength;
                     capacity += building.MaxQueueLength;
                 }
-                strip.SetEntries(queueEntries, $"Queue  {length}/{capacity}", "Queue empty");
+                strip.SetVisible(queueEntries.Count > 0);
+                strip.SetEntries(queueEntries, $"Queue {length}/{capacity}", string.Empty);
             } else if (researchStation != null) {
-                strip.SetVisible(true);
                 BuildResearchQueue();
-                strip.SetEntries(queueEntries, "Your research in progress", "No research running");
+                strip.SetVisible(queueEntries.Count > 0);
+                strip.SetEntries(queueEntries, "Research", string.Empty);
             } else {
                 strip.SetVisible(false);
             }
@@ -58,8 +59,8 @@ namespace Universes.UniverseData.war_valley.Client {
                     CanCancel = canCancel,
                     Accent = WV_Rules.GetCommanderUIColor(payer),
                     Tooltip = canCancel
-                        ? $"{item.DisplayName} for {payerName}. Cancel to refund {payerName}."
-                        : $"{item.DisplayName} for {payerName}. Only the building's owner can cancel it."
+                        ? $"{item.DisplayName} ({payerName}). Click to cancel"
+                        : $"{item.DisplayName} ({payerName})"
                 });
             }
         }
@@ -83,8 +84,7 @@ namespace Universes.UniverseData.war_valley.Client {
                     TimeText = remaining < 0f ? "Stalled" : WV_Rules.FormatCountdown(remaining),
                     CanCancel = true,
                     Accent = WV_Rules.GetCommanderUIColor(clientId),
-                    Tooltip = $"{definition.DisplayName}. Cancel to get your " +
-                              $"{MathHelper.AddCommas(research.GetPaid(clientId, definition.Tech))} back."
+                    Tooltip = $"{definition.DisplayName}. Cancel: +{MathHelper.AddCommas(research.GetPaid(clientId, definition.Tech))}"
                 });
             }
         }

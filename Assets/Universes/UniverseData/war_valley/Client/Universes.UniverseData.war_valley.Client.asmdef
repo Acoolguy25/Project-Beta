@@ -9,6 +9,7 @@
         "RyanAssets.Characters.Shared",
         "RyanAssets.Client.ClientUI.Build",
         "RyanAssets.Client.ClientUI.Command",
+        "RyanAssets.Client.ClientUI.Topbar",
         "RyanAssets.DataService",
         "RyanAssets.Shared.Component",
         "RyanAssets.Shared.Declarations",

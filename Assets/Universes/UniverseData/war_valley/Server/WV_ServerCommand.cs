@@ -226,7 +226,7 @@ namespace Universes.UniverseData.war_valley.Server {
             if (!TryGetUsable(sender, request.buildingObjectId, out WV_ProductionBuilding usable))
                 return;
             if (!WV_Permissions.CanManage(sender.ClientId, usable.Owned)) {
-                Notify(sender, "Only the building's owner can cancel its queue");
+                Notify(sender, "Not yours");
                 return;
             }
 
@@ -236,7 +236,7 @@ namespace Universes.UniverseData.war_valley.Server {
 
             RefundCancelled(payerClientId, refund, item);
             if (payerClientId != sender.ClientId)
-                Notify(sender, $"Cancelled an ally's {item.DisplayName}; they were refunded");
+                Notify(sender, $"{item.DisplayName} cancelled");
         }
 
         /// <summary>Whoever paid for a cancelled entry gets it back, even when someone else cancelled it.</summary>
@@ -245,7 +245,7 @@ namespace Universes.UniverseData.war_valley.Server {
             if (economy == null || refund <= 0)
                 return;
             economy.Credit(payerClientId, refund);
-            Notify(payerClientId, $"{item.DisplayName} cancelled - {refund:N0} refunded");
+            Notify(payerClientId, $"{item.DisplayName} cancelled  +{refund:N0}");
         }
 
         static void OnRallyPoint(NetworkConnection sender, WV_RallyPointRequest request, Channel channel) {
@@ -273,7 +273,7 @@ namespace Universes.UniverseData.war_valley.Server {
                 || !structure.TryGetComponent(out WV_Owned owned))
                 return;
             if (!WV_Permissions.CanManage(sender.ClientId, owned)) {
-                Notify(sender, $"Only its owner can demolish the {structure.DisplayName}");
+                Notify(sender, "Not yours");
                 return;
             }
             if (structure.IsDead)
@@ -309,7 +309,7 @@ namespace Universes.UniverseData.war_valley.Server {
             if (!TryGetUsable(sender, request.gateObjectId, out WV_Gate gate))
                 return;
             if (!WV_Permissions.CanManage(sender.ClientId, gate.Owned)) {
-                Notify(sender, "Only the gate's owner can open or lock it");
+                Notify(sender, "Not yours");
                 return;
             }
             gate.SetMode(mode);
@@ -342,7 +342,7 @@ namespace Universes.UniverseData.war_valley.Server {
                 return;
             if (refund > 0)
                 WV_Economy.Instance?.Credit(sender.ClientId, refund);
-            Notify(sender, $"Sold {sold} {(sold == 1 ? "unit" : "units")} - {refund:N0} refunded");
+            Notify(sender, $"Sold {sold}  +{refund:N0}");
         }
 
         /// <summary>
@@ -397,19 +397,19 @@ namespace Universes.UniverseData.war_valley.Server {
                 return;
 
             if (!PlayerData.TryGetPlayerData(recipient, out PlayerData recipientData)) {
-                Notify(sender, "That commander has left");
+                Notify(sender, "Player left");
                 return;
             }
             if (!WV_Alliances.AreAllied(sender.ClientId, recipient)) {
-                Notify(sender, "You can only donate to allies");
+                Notify(sender, "Allies only");
                 return;
             }
             if (economy.HasInfiniteFunds) {
-                Notify(sender, "Everyone has unlimited funds this round");
+                Notify(sender, "Funds are unlimited");
                 return;
             }
             if (!economy.TryDebit(sender.ClientId, request.amount)) {
-                Notify(sender, $"You do not have {request.amount:N0} to give");
+                Notify(sender, "Not enough funds");
                 return;
             }
 
@@ -418,8 +418,8 @@ namespace Universes.UniverseData.war_valley.Server {
             string senderName = PlayerData.TryGetPlayerData(sender.ClientId, out PlayerData senderData)
                 ? senderData.GetPlayerName()
                 : "An ally";
-            Notify(sender, $"Donated {request.amount:N0} to {recipientName}");
-            Notify(recipient, $"{senderName} donated {request.amount:N0} to you");
+            Notify(sender, $"-{request.amount:N0} to {recipientName}");
+            Notify(recipient, $"+{request.amount:N0} from {senderName}");
         }
 
         // --- Research -----------------------------------------------------------

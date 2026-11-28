@@ -72,6 +72,11 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField] TextMeshProUGUI hintLabel;
         [Tooltip("The pill around the hint; hidden while there is no hint.")]
         [SerializeField] GameObject hintPanel;
+        [Tooltip("Seconds a hint stays up before the line clears, so a stale message never lingers.")]
+        [SerializeField, Min(0.5f)] float hintSeconds = 3.5f;
+
+        /// <summary>When the current hint clears (unscaled time); 0 while the line is empty or resting.</summary>
+        float hintClearsAt;
 
         [Header("Battlefield")]
         [Tooltip("Small health bars over soldiers, drawn under every panel.")]
@@ -195,6 +200,8 @@ namespace Universes.UniverseData.war_valley.Client {
         /// overlaps it.
         /// </summary>
         void LateUpdate() {
+            if (hintClearsAt > 0f && Time.unscaledTime >= hintClearsAt)
+                SetHintNow(string.Empty, 0f);
             // The round's tier vote fills the middle of the screen: the retention HUD (its summary card
             // and toasts wait) and the campaign card step out of its way until it closes.
             bool voting = RyanAssets.Shared.Global.SharedGlobalEvents.isVoting;
@@ -228,7 +235,14 @@ namespace Universes.UniverseData.war_valley.Client {
                 optionRect.anchoredPosition = new Vector2(position.x, y);
         }
 
-        public void SetHint(string text) {
+        /// <summary>Shows <paramref name="text"/> on the hint line for a few seconds; empty clears it now.</summary>
+        public void SetHint(string text) => SetHintNow(text, string.IsNullOrEmpty(text) ? 0f : Time.unscaledTime + hintSeconds);
+
+        /// <summary>Shows <paramref name="text"/> until the next hint replaces it (the opening controls reminder).</summary>
+        public void SetRestingHint(string text) => SetHintNow(text, 0f);
+
+        void SetHintNow(string text, float clearsAt) {
+            hintClearsAt = clearsAt;
             if (hintLabel != null)
                 hintLabel.text = text;
             if (hintPanel != null)
@@ -262,7 +276,7 @@ namespace Universes.UniverseData.war_valley.Client {
                     ? "Unlimited"
                     : MathHelper.AddCommas((ulong)Mathf.Max(0, funds));
             if (incomeLabel != null)
-                incomeLabel.text = income > 0 ? $"+{income}/min" : "No income";
+                incomeLabel.text = income > 0 ? $"+{income}/min" : "0/min";
         }
 
         /// <summary>Shows the research line, or hides it when nothing is being researched.</summary>
@@ -374,7 +388,7 @@ namespace Universes.UniverseData.war_valley.Client {
             // The army's health as a figure, so a doctrine that toughens it (Hardened Infantry) shows here.
             if (maxHealth > 0)
                 builder.Append("\n<size=85%><color=#7FE08A>").Append(health.ToString("N0")).Append(" / ")
-                    .Append(maxHealth.ToString("N0")).Append(" health</color></size>");
+                    .Append(maxHealth.ToString("N0")).Append(" HP</color></size>");
             selectionLabel.text = builder.ToString();
             if (selectionHealthFill != null)
                 selectionHealthFill.fillAmount = maxHealth > 0 ? Mathf.Clamp01(health / (float)maxHealth) : 1f;

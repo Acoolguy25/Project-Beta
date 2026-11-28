@@ -177,7 +177,7 @@ namespace Universes.UniverseData.war_valley.Server {
             if (commander.OfferId != 0 && commander.Hand.Count > 0) {
                 WV_DoctrineId settled = commander.Hand[0];
                 Apply(clientId, commander, settled, catchUp: false);
-                WV_ServerCommand.Notify(clientId, $"Doctrine taken for you: {WV_DoctrineCatalog.Get(settled).Title}");
+                WV_ServerCommand.Notify(clientId, $"Auto-picked {WV_DoctrineCatalog.Get(settled).Title}");
             }
             Deal(clientId, commander, wavesHeld, null);
             commander.OfferScheduled = scheduled;
@@ -213,7 +213,7 @@ namespace Universes.UniverseData.war_valley.Server {
                 WV_CommanderBonuses.Set(clientId, WV_DoctrineCatalog.Sum(back.Ranks));
                 int held = CountRanks(back);
                 if (held > 0)
-                    WV_ServerCommand.Notify(clientId, (held == 1 ? "Welcome back: your doctrine still stands" : $"Welcome back: your {held} doctrines still stand"));
+                    WV_ServerCommand.Notify(clientId, $"Welcome back  ·  {held} doctrines kept");
             }
             Commander commander = GetOrAdd(clientId);
             commander.Key ??= key;
@@ -228,7 +228,7 @@ namespace Universes.UniverseData.war_valley.Server {
                 return;
             int missed = scheduledDeals - commander.ScheduledDeals;
             commander.ScheduledDeals++;
-            Deal(clientId, commander, scheduledWavesHeld, missed > 1 ? $"catch-up hand, {missed - 1} more to come" : "catch-up hand");
+            Deal(clientId, commander, scheduledWavesHeld, missed > 1 ? $"catch-up, +{missed - 1}" : "catch-up");
             commander.OfferScheduled = true;
         }
 
@@ -290,10 +290,9 @@ namespace Universes.UniverseData.war_valley.Server {
                 WV_DoctrineCatalog.Seed(roundSeed, clientId, commander.Deals), commander.Ranks, handSize,
                 id => Unlocked(clientId, id), eliteChance);
             commander.OfferBaseNote = note;
-            if (commander.Deals == 0 && Featured.HasValue && WV_DoctrineCatalog.Feature(hand, Featured.Value, commander.Ranks)) {
-                string featured = "today's front features " + WV_DoctrineCatalog.Get(Featured.Value).Title;
-                note = string.IsNullOrEmpty(note) ? featured : note + "; " + featured;
-            }
+            // The featured card wears its own ribbon on the client, so it needs no words in the title.
+            if (commander.Deals == 0 && Featured.HasValue)
+                WV_DoctrineCatalog.Feature(hand, Featured.Value, commander.Ranks);
             commander.OfferNote = note ?? string.Empty;
             commander.Deals++;
             commander.Hand.Clear();
@@ -313,7 +312,7 @@ namespace Universes.UniverseData.war_valley.Server {
             int clientId = sender.ClientId;
             if (request.reroll) {
                 if (RerollsLeft(clientId, commander) <= 0) {
-                    WV_ServerCommand.Notify(sender, "No redraws left this round");
+                    WV_ServerCommand.Notify(sender, "No redraws left");
                     return;
                 }
                 commander.RerollsUsed++;

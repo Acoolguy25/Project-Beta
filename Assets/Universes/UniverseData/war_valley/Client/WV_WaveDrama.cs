@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RyanAssets.Client.ClientUI.Topbar;
 using RyanAssets.GameFeel;
 using RyanAssets.Retention.Client;
 using RyanAssets.UI.GameHud;
@@ -81,6 +82,8 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField, Min(0f)] float bottomMargin = 300f;
         [Tooltip("Gap kept between the arrows and the bottom of the wave banner while it shows, in canvas pixels.")]
         [SerializeField, Min(0f)] float bannerClearance = 24f;
+        [Tooltip("HUD panels an approach arrow hides under instead of drawing across (doctrine hand, inspector, menus).")]
+        [SerializeField] RectTransform[] arrowOccluders = Array.Empty<RectTransform>();
         [Tooltip("Height above an approach's entrance an on-screen arrow hovers (m).")]
         [SerializeField, Min(0f)] float arrowHeight = 12f;
 
@@ -105,10 +108,26 @@ namespace Universes.UniverseData.war_valley.Client {
                  "as the flag nears zero.")]
         [SerializeField, Range(0f, 1f)] float flagDangerFloor = 0.4f;
         [SerializeField, Min(0f)] float flagHeartbeatPerSecond = 1.3f;
-        [SerializeField] string flagAlarmMessage = "<color=#FF5A4A>The flag is under attack! ({0}%)</color>";
+        [Tooltip("Red pill under the top bar, up while the flag is being hit.")]
+        [SerializeField] GameObject flagAlarm;
+        [SerializeField] TMPro.TextMeshProUGUI flagAlarmLabel;
+        [SerializeField] string flagAlarmFormat = "Flag {0}%";
+        [Tooltip("How fast the alarm pill and the ring round the flag pulse (cycles per second).")]
+        [SerializeField, Min(0.1f)] float flagPulsePerSecond = 1.6f;
+
+        [Header("Flag Ring")]
+        [Tooltip("Material for the red ring drawn on the ground round the flag while it is under attack.")]
+        [SerializeField] Material flagRingMaterial;
+        [SerializeField] Color flagRingColor = new(1f, 0.2f, 0.12f, 0.95f);
+        [SerializeField, Min(0.5f)] float flagRingRadius = 9f;
+        [SerializeField, Min(0.05f)] float flagRingWidth = 0.9f;
+        [Tooltip("How far the ring breathes outwards on each pulse, as a share of its radius.")]
+        [SerializeField, Range(0f, 1f)] float flagRingPulse = 0.18f;
+
+        const int FlagRingPoints = 48;
 
         readonly List<WV_Approach> activeApproaches = new();
-        Action<string> showHint;
+        LineRenderer flagRing;
         Canvas canvas;
         float arrowsUntil;
         float flagArrowUntil;
@@ -116,7 +135,6 @@ namespace Universes.UniverseData.war_valley.Client {
         long lastFlagHealth = -1;
         WV_Flag watchedFlag;
         float lastDanger;
-        bool alarmOnHint;
         readonly Vector3[] bannerCorners = new Vector3[4];
         WV_DifficultyTier roundTier;
         WV_Front roundFront;
@@ -131,8 +149,8 @@ namespace Universes.UniverseData.war_valley.Client {
         /// </summary>
         public float LeftClearance { get; set; }
 
-        /// <summary>Where alarm text goes: the HUD's hint line, given by the controller.</summary>
-        public void Bind(Action<string> hint) => showHint = hint;
+        /// <summary>Raised with each flag alarm, so panels over the middle of the screen can step aside.</summary>
+        public event Action FlagAlarmRaised;
 
         void Awake() {
             canvas = GetComponentInParent<Canvas>();
@@ -143,6 +161,8 @@ namespace Universes.UniverseData.war_valley.Client {
         void OnDisable() {
             HideArrows();
             SetArrowVisible(flagArrow, false);
+            ShowFlagAlarm(false, 0f, 0f);
+            ClientTopbar.SetStatusHidden(false);
             if (lastDanger > 0f)
                 ScreenFx.ClearDanger();
             lastDanger = 0f;
@@ -161,17 +181,16 @@ namespace Universes.UniverseData.war_valley.Client {
             HideStars();
             if (banner == null)
                 return;
-            string xp = briefing.xpBonusPercent > 0 ? $" (+{briefing.xpBonusPercent}% XP)" : string.Empty;
-            string tierLine = $"<size={detailTextPercent}%><color=#{ColorUtility.ToHtmlStringRGB(WV_TierStyle.Accent(roundTier))}>" +
-                              $"{roundTierName.ToUpperInvariant()}</color>{xp} - {briefing.tierDescription}</size>";
+            // Short on purpose: the tier names itself in the kicker, the front's rules are the one line.
+            string xp = briefing.xpBonusPercent > 0 ? $"+{briefing.xpBonusPercent}% XP" : string.Empty;
             if (roundFront == WV_Front.None) {
-                SetKicker("THE ROUND", WV_TierStyle.Accent(roundTier));
-                banner.Show(waveIcon, WV_TierStyle.Accent(roundTier), roundTierName.ToUpperInvariant(), tierLine, briefingSeconds);
+                SetKicker(string.Empty, WV_TierStyle.Accent(roundTier));
+                banner.Show(waveIcon, WV_TierStyle.Accent(roundTier), roundTierName.ToUpperInvariant(), xp, briefingSeconds);
             } else {
-                SetKicker($"TODAY'S FRONT  ·  {roundTierName.ToUpperInvariant()} ROUND", WV_TierStyle.Accent(roundTier));
+                SetKicker(roundTierName.ToUpperInvariant(), WV_TierStyle.Accent(roundTier));
                 Sprite icon = icons != null ? icons.Get(WV_TierStyle.FrontIcon(roundFront)) : waveIcon;
                 banner.Show(icon, WV_TierStyle.FrontAccent(roundFront), WV_DailyFront.Title(roundFront).ToUpperInvariant(),
-                    $"{Capitalise(briefing.frontRules)}\n{tierLine}", briefingSeconds);
+                    Capitalise(briefing.frontRules), briefingSeconds);
             }
             GameSfx.Play(SfxCue.Go, 0.8f);
         }
@@ -189,11 +208,6 @@ namespace Universes.UniverseData.war_valley.Client {
             banner.kicker.color = color;
         }
 
-        string RoundKicker() {
-            string tier = (string.IsNullOrEmpty(roundTierName) ? roundTier.ToString() : roundTierName).ToUpperInvariant();
-            return roundFront == WV_Front.None ? tier : $"{tier}  ·  {WV_DailyFront.Title(roundFront).ToUpperInvariant()}";
-        }
-
         public void ShowWave(WV_WaveStarted wave) {
             var theme = (WV_WaveTheme)wave.theme;
             WV_WavePlan.DecodeApproaches(wave.approaches, activeApproaches);
@@ -205,7 +219,9 @@ namespace Universes.UniverseData.war_valley.Client {
             // a surge and a boss keep their warning colours.
             Color accent = wave.hasBoss ? bossAccent : wave.isSurge ? surgeAccent
                 : roundTier == WV_DifficultyTier.Recruit ? waveAccent : WV_TierStyle.Accent(roundTier);
-            SetKicker(RoundKicker(), WV_TierStyle.Accent(roundTier));
+            // The tier and front were named on the briefing and stay on the campaign card, so a wave
+            // banner carries no kicker.
+            SetKicker(string.Empty, WV_TierStyle.Accent(roundTier));
             // The title stays short enough for one line of the banner; the theme leads the
             // subtitle instead, and only when it is not a plain assault.
             // A wave count of 0 is an Endless round, which has no final wave.
@@ -217,12 +233,13 @@ namespace Universes.UniverseData.war_valley.Client {
             // The subtitle is broken on purpose into at most two lines that each fit the banner:
             // who comes and from where, then what kind of wave it is. A plain assault needs no
             // second line; a boss wave names its boss there instead of the theme's advice.
-            string subtitle = $"{wave.enemyCount} {(wave.enemyCount == 1 ? "enemy" : "enemies")} from {DescribeSides()}";
-            string themeName = WV_WavePlan.GetThemeName(theme).ToUpperInvariant();
+            // One short line: how many and from where. A themed wave adds only its name (the
+            // arrows already show the sides), a boss wave names its boss.
+            string subtitle = $"{wave.enemyCount} {(wave.enemyCount == 1 ? "enemy" : "enemies")}  ·  {DescribeSides()}";
             if (wave.hasBoss)
-                subtitle += $"\n<size={detailTextPercent}%>{themeName} - led by a {WV_WaveBoss.DefaultName}</size>";
+                subtitle += $"\n<size={detailTextPercent}%>{WV_WaveBoss.DefaultName.ToUpperInvariant()}</size>";
             else if (theme != WV_WaveTheme.Standard)
-                subtitle += $"\n<size={detailTextPercent}%>{themeName} - {WV_WavePlan.GetThemeHint(theme)}</size>";
+                subtitle += $"\n<size={detailTextPercent}%>{WV_WavePlan.GetThemeName(theme).ToUpperInvariant()}</size>";
             if (banner != null)
                 banner.Show(wave.hasBoss ? bossIcon : waveIcon, accent, title, subtitle, waveBannerSeconds);
 
@@ -234,10 +251,9 @@ namespace Universes.UniverseData.war_valley.Client {
         public void ShowRoundEnd(WV_RoundEnded result) {
             HideArrows();
             arrowsUntil = 0f;
-            // The round is over, so an alarm still on the hint line no longer applies.
-            if (alarmOnHint)
-                showHint?.Invoke(string.Empty);
-            alarmOnHint = false;
+            // The round is over, so a flag alarm still up no longer applies.
+            flagArrowUntil = 0f;
+            ShowFlagAlarm(false, 0f, 0f);
             // One fact per line, so neither wraps and leaves a word alone. Stars are drawn as icons
             // that fill one by one, not written; a win that does not count says so instead.
             var tier = (WV_DifficultyTier)result.difficulty;
@@ -245,16 +261,12 @@ namespace Universes.UniverseData.war_valley.Client {
             bool starred = result.victory && !result.lateJoin && WV_Campaign.HasStars(tier);
             string subtitle;
             if (result.victory && result.lateJoin)
-                subtitle = $"Joined late - this win earns no stars\n<size={detailTextPercent}%>Be there from the start to win {tierName}</size>";
-            else if (result.victory) {
-                subtitle = $"All {result.wavesHeld} waves held on {tierName}\n{result.enemiesDefeated:N0} enemies defeated";
-                if (starred && result.stars < WV_Campaign.MaxStars && result.threeStarPercent > 0)
-                    subtitle += $"\n<size={detailTextPercent}%>The flag kept {result.lowestFlagPercent}% - 3 stars needs {result.threeStarPercent}%</size>";
-            } else if (result.endless)
-                subtitle = $"Endless: fell on wave {result.waveReached}\n{result.enemiesDefeated:N0} enemies defeated";
+                subtitle = "Joined late: no stars";
+            else if (result.victory)
+                subtitle = $"{result.wavesHeld} waves held  ·  {result.enemiesDefeated:N0} kills";
             else
-                subtitle = $"Fell on wave {result.waveReached} after holding {result.wavesHeld}\n{result.enemiesDefeated:N0} enemies defeated";
-            SetKicker(result.victory && result.firstWin && !result.lateJoin ? $"FIRST {tierName.ToUpperInvariant()} WIN" : RoundKicker(),
+                subtitle = $"Wave {result.waveReached}  ·  {result.enemiesDefeated:N0} kills";
+            SetKicker(result.victory && result.firstWin && !result.lateJoin ? $"FIRST {tierName.ToUpperInvariant()} WIN" : string.Empty,
                 result.victory ? victoryAccent : WV_TierStyle.Accent(tier));
             if (banner != null)
                 banner.Show(result.victory ? victoryIcon : defeatIcon,
@@ -306,23 +318,21 @@ namespace Universes.UniverseData.war_valley.Client {
                 GameSfx.Play(SfxCue.LevelUp, 0.7f);
         }
 
+        /// <summary>The wave's sides in one compact word or two ("North + East", "All sides").</summary>
         string DescribeSides() {
             if (activeApproaches.Count >= WV_WavePlan.ApproachCount)
-                return "every side";
-            var names = new List<string>(activeApproaches.Count);
-            foreach (WV_Approach approach in activeApproaches)
-                names.Add("the " + approach.ToString().ToLowerInvariant());
-            return names.Count switch {
-                0 => "the valley",
-                1 => names[0],
-                _ => string.Join(", ", names.GetRange(0, names.Count - 1)) + " and " + names[names.Count - 1]
-            };
+                return "all sides";
+            if (activeApproaches.Count == 0)
+                return "the valley";
+            return string.Join(" + ", activeApproaches);
         }
 
         // --- Per frame ----------------------------------------------------------
 
         void LateUpdate() {
             TickStars(Time.unscaledTime);
+            // The banner hangs just under the top pill and says the same wave or result, bigger.
+            ClientTopbar.SetStatusHidden(banner != null && banner.Visible);
             Camera camera = Camera.main;
             WatchFlag();
             if (camera == null) {
@@ -335,9 +345,9 @@ namespace Universes.UniverseData.war_valley.Client {
             for (int i = 0; i < approachArrows.Length; i++) {
                 RectTransform arrow = approachArrows[i];
                 bool show = now < arrowsUntil && activeApproaches.Contains((WV_Approach)i);
-                SetArrowVisible(arrow, show);
                 if (show)
                     PlaceArrow(arrow, camera, WV_WavePlan.GetEntrance((WV_Approach)i) + Vector3.up * arrowHeight);
+                SetArrowVisible(arrow, show && !IsUnderPanel(arrow));
             }
 
             // The flag arrow is only for a flag the commander cannot see: a flag anywhere in the
@@ -346,6 +356,26 @@ namespace Universes.UniverseData.war_valley.Client {
             if (flagShown)
                 PlaceArrow(flagArrow, camera, watchedFlag.transform.position + Vector3.up * arrowHeight);
             SetArrowVisible(flagArrow, flagShown);
+        }
+
+        readonly Vector3[] occluderCorners = new Vector3[4];
+
+        /// <summary>True when the arrow's spot overlaps an open HUD panel, where it would draw over the panel's text.</summary>
+        bool IsUnderPanel(RectTransform arrow) {
+            if (arrow == null)
+                return false;
+            Rect spot = WorldRect(arrow);
+            foreach (RectTransform panel in arrowOccluders) {
+                if (panel != null && panel.gameObject.activeInHierarchy && spot.Overlaps(WorldRect(panel)))
+                    return true;
+            }
+            return false;
+        }
+
+        Rect WorldRect(RectTransform rect) {
+            rect.GetWorldCorners(occluderCorners);
+            // Corner 0 is the bottom-left, 2 the top-right.
+            return Rect.MinMaxRect(occluderCorners[0].x, occluderCorners[0].y, occluderCorners[2].x, occluderCorners[2].y);
         }
 
         /// <summary>True when <paramref name="world"/> is in front of the camera and inside the viewport.</summary>
@@ -440,6 +470,7 @@ namespace Universes.UniverseData.war_valley.Client {
             }
             if (flag == null || flag.IsDead) {
                 SetDanger(0f);
+                ShowFlagAlarm(false, 0f, 0f);
                 return;
             }
 
@@ -454,16 +485,82 @@ namespace Universes.UniverseData.war_valley.Client {
 
             bool hit = lastFlagHealth >= 0 && health < lastFlagHealth;
             lastFlagHealth = health;
-            if (!hit)
+            if (hit) {
+                flagArrowUntil = now + flagArrowSeconds;
+                if (now >= nextFlagAlarm) {
+                    nextFlagAlarm = now + flagAlarmCooldown;
+                    GameSfx.Play(SfxCue.Alarm);
+                    ScreenFx.DangerFlash(flagDangerColor, flagFlashSeconds, flagFlashAlpha);
+                    FlagAlarmRaised?.Invoke();
+                }
+            }
+
+            bool alarmed = now < flagArrowUntil;
+            ShowFlagAlarm(alarmed, fraction, now);
+            if (alarmed)
+                PlaceFlagRing(flag.transform.position, now);
+        }
+
+        /// <summary>The red pill under the top bar, with the flag's health, pulsing while it is up.</summary>
+        void ShowFlagAlarm(bool show, float fraction, float now) {
+            if (flagRing != null && flagRing.enabled != show)
+                flagRing.enabled = show;
+            if (flagAlarm == null)
                 return;
-            flagArrowUntil = now + flagArrowSeconds;
-            if (now < nextFlagAlarm)
+            // The pill shares the top centre with the banner; the ring keeps the alarm up while the banner speaks.
+            show &= banner == null || !banner.Visible;
+            if (flagAlarm.activeSelf != show)
+                flagAlarm.SetActive(show);
+            if (!show)
                 return;
-            nextFlagAlarm = now + flagAlarmCooldown;
-            GameSfx.Play(SfxCue.Alarm);
-            ScreenFx.DangerFlash(flagDangerColor, flagFlashSeconds, flagFlashAlpha);
-            showHint?.Invoke(string.Format(flagAlarmMessage, Mathf.RoundToInt(fraction * 100f)));
-            alarmOnHint = true;
+            if (flagAlarmLabel != null)
+                flagAlarmLabel.SetText(flagAlarmFormat, Mathf.RoundToInt(fraction * 100f));
+            float pulse = 1f + 0.06f * Pulse(now);
+            flagAlarm.transform.localScale = new Vector3(pulse, pulse, 1f);
+        }
+
+        /// <summary>A breathing red ring on the ground round the flag, so the eye finds it on the map.</summary>
+        void PlaceFlagRing(Vector3 flagPosition, float now) {
+            if (flagRingMaterial == null)
+                return;
+            if (flagRing == null)
+                flagRing = CreateFlagRing();
+            float pulse = Pulse(now);
+            float radius = flagRingRadius * (1f + flagRingPulse * pulse);
+            flagRing.transform.position = flagPosition + Vector3.up * 0.3f;
+            flagRing.transform.localScale = new Vector3(radius, radius, 1f);
+            // Local-space lines scale their width with the transform, so undo that to keep it in metres.
+            flagRing.widthMultiplier = flagRingWidth / radius;
+            Color color = flagRingColor;
+            color.a *= Mathf.Lerp(0.55f, 1f, pulse);
+            flagRing.startColor = flagRing.endColor = color;
+            flagRing.enabled = true;
+        }
+
+        LineRenderer CreateFlagRing() {
+            var ring = new GameObject("FlagAlarmRing").AddComponent<LineRenderer>();
+            ring.sharedMaterial = flagRingMaterial;
+            ring.useWorldSpace = false;
+            ring.loop = true;
+            ring.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ring.receiveShadows = false;
+            ring.alignment = LineAlignment.TransformZ;
+            ring.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            ring.positionCount = FlagRingPoints;
+            // A unit circle in the ring's XY plane, which the rotation lays flat on the ground.
+            for (int i = 0; i < FlagRingPoints; i++) {
+                float angle = i * Mathf.PI * 2f / FlagRingPoints;
+                ring.SetPosition(i, new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f));
+            }
+            return ring;
+        }
+
+        /// <summary>0..1 heartbeat shared by the pill and the ring.</summary>
+        float Pulse(float now) => 0.5f + 0.5f * Mathf.Sin(now * flagPulsePerSecond * Mathf.PI * 2f);
+
+        void OnDestroy() {
+            if (flagRing != null)
+                Destroy(flagRing.gameObject);
         }
 
         /// <summary>Forwards the heartbeat strength to the screen edges, only when it changes.</summary>
