@@ -59,6 +59,8 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             public float FadeEndDistance;
             /// <summary>Largest share of the screen height a tag may cover (0..1); 0 or less keeps the prefab's value.</summary>
             public float MaxScreenHeight;
+            /// <summary>Show only the health bar, without the "150/200" numbers (applies from the next health change).</summary>
+            public bool HideHealthNumbers;
 
             internal ViewOverride() { }
 
@@ -68,6 +70,8 @@ namespace RyanAssets.Client.ClientUI.NameTag {
 
         // The most recent override wins; releasing it restores the one under it.
         static readonly List<ViewOverride> ViewOverrides = new();
+
+        static bool HealthNumbersHidden => ViewOverrides.Count > 0 && ViewOverrides[ViewOverrides.Count - 1].HideHealthNumbers;
 
         /// <summary>
         /// Replaces the tag fade distances (and, when <paramref name="maxScreenHeight"/> is above 0, the
@@ -214,6 +218,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                 float healthPercent = (gameCharater.MaxHealth.Value == 0)? 1f: ((float)gameCharater.Health.Value / (float)gameCharater.MaxHealth.Value);
                 healthBar.anchorMax = new Vector2(healthPercent, healthBar.anchorMax.y);
                 healthLabelText.text = $"{gameCharater.Health.Value}/{gameCharater.MaxHealth.Value}";
+                healthLabelText.enabled = !HealthNumbersHidden;
                 HealthBarBacking.gameObject.SetActive(gameCharater.Health.Value < gameCharater.MaxHealth.Value && !gameCharater.IsDead && !gameCharater.IsEffectActive(CharacterEffect.Invul));
             }
             void OnPlayerTeamChanged(TeamConfig _, TeamConfig newValue, bool asServer) {

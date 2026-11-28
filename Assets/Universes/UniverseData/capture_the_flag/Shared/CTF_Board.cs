@@ -33,8 +33,8 @@ namespace Universes.UniverseData.capture_the_flag {
         /// </summary>
         public static string Lines(List<CTF_BotView> rows, int myId, int maxRows, string highlightHex, StringBuilder sb) {
             sb.Clear();
-            sb.Append("<size=80%><color=#9AA3B2>Name<pos=").Append(FlagsAt).Append(">Flags<pos=").Append(KillsAt).Append(">Elims<pos=")
-              .Append(DeathsAt).Append(">Deaths</color></size>");
+            sb.Append("<size=80%><color=#9AA3B2><pos=").Append(FlagsAt).Append(">Flags<pos=").Append(KillsAt).Append(">K<pos=")
+              .Append(DeathsAt).Append(">D</color></size>");
             int shown = Math.Min(rows.Count, Math.Max(1, maxRows));
             for (int i = 0; i < shown; i++) {
                 var r = rows[i];

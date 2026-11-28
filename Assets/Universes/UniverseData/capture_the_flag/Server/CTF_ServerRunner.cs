@@ -35,8 +35,8 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         [Tooltip("Seconds the first match waits for friends once enough players are in (skipped when the teams are already full).")]
         [SerializeField, Min(0)] int lobbySeconds = 12;
         [SerializeField, Min(1)] int countdownSeconds = 8;
-        [Tooltip("Top bar text during play. The score and goal are on the scoreboard, so this is just the game's name.")]
-        [SerializeField] string playingTopMessage = "Flag Wars";
+        [Tooltip("Top bar text during play; empty hides the pill (the scoreboard has the score and goal).")]
+        [SerializeField] string playingTopMessage = "";
         [SerializeField, Min(30)] int matchSeconds = 480;
         [SerializeField, Min(3)] int resultsSeconds = 10;
         [SerializeField, Min(1)] int capturesToWin = CTF_Rules.CapturesToWin;
@@ -378,8 +378,9 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             ServerPlayerCharacter.Instance.SpawnAllPlayerCharacters();
             for (int i = countdownSeconds; i > 0; i--) {
                 secondsLeft = i;
-                headline = $"Capture {capturesToWin} flags to win. Starting in {i}";
-                SetTopMessage(headline);
+                // The board's clock and the big 3-2-1 already count down: no pill on top.
+                headline = $"Starting in {i}";
+                SetTopMessage("");
                 BroadcastState();
                 await AwaitTime(1000, token);
             }
@@ -404,8 +405,9 @@ namespace Universes.UniverseData.capture_the_flag.Server {
                     BroadcastState();
                 }
                 if (CTF_Rules.MatchOver(redScore, blueScore, capturesToWin, secondsLeft, suddenDeath)) break;
-                headline = suddenDeath ? "SUDDEN DEATH - next capture wins" : $"RED {redScore}  -  {blueScore} BLUE";
-                SetTopMessage(suddenDeath ? "Sudden death" : playingTopMessage);
+                headline = suddenDeath ? "SUDDEN DEATH" : $"RED {redScore}  -  {blueScore} BLUE";
+                // The board already says "Sudden death" under the clock.
+                SetTopMessage(playingTopMessage);
                 await AwaitTime(suddenDeath ? 100 : 500, token);
             }
 
@@ -440,10 +442,10 @@ namespace Universes.UniverseData.capture_the_flag.Server {
                 if (humans >= needed && (lobbyLeft <= 0 || humans >= full)) return;
                 if (humans < needed) {
                     lobbyLeft = firstMatchPlayed ? 0 : lobbySeconds;
-                    headline = $"Waiting for players ({humans}/{needed})";
+                    headline = $"Waiting {humans}/{needed}";
                 } else {
                     secondsLeft = lobbyLeft;
-                    headline = $"Bots fill the empty slots in {lobbyLeft}. Invite friends to play together!";
+                    headline = $"Bots join in {lobbyLeft}";
                     lobbyLeft--;
                 }
                 SetTopMessage(headline);
@@ -608,7 +610,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
                 bots = views, skill = squad.Skill, teamSize = squad.Fills ? squad.TeamSize : 0,
                 hasTwist = sendTwist,
                 twist = sendTwist ? twist : CTF_DailyTwist.None,
-                twistText = sendTwist ? CTF_Daily.Describe(twist, daily.xpMultiplier, daily.toughBotsResultBonus) : "",
+                twistText = sendTwist ? CTF_Daily.Effect(twist, daily.xpMultiplier, daily.toughBotsResultBonus) : "",
                 redSkill = plan.red, blueSkill = plan.blue, redShort = plan.redShort, blueShort = plan.blueShort,
                 players = humans,
             };

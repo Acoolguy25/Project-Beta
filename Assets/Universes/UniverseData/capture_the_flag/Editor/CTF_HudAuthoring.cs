@@ -31,6 +31,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// <summary>Crosshair, in pixels: tick length and thickness, gap from the centre, cooldown ring size.</summary>
         const float TickLength = 9f, TickWidth = 2f, TickGap = 6f, DotSize = 3f, RingSize = 34f;
         const string RingTexture = "CrosshairRing";
+        /// <summary>The respawn card: just the count, the killer and two short lines.</summary>
+        const float RespawnCardWidth = 260f;
         internal const string PrefabPath = CTF_Authoring.Root + "/Prefabs/FlagWarsHUD.prefab";
         const string KitBeamPath = "Packages/com.ryan.gameframework/Runtime/GameFeel/Generated/Prefabs/FxBeaconBeam.prefab";
         /// <summary>How far the beam's motes may lean out of the column while they rise.</summary>
@@ -57,11 +59,9 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             hud.homeIcon = HudKit.Icon("home");
             hud.carriedIcon = HudKit.Icon("run");
             hud.droppedIcon = HudKit.Icon("place");
-            hud.attackIcon = HudKit.Icon("crossed_swords");
             hud.defendIcon = HudKit.Icon("templar_shield");
             hud.victoryIcon = HudKit.Icon("laurels_trophy");
             hud.defeatIcon = HudKit.Icon("tombstone");
-            hud.healthIcon = HudKit.Icon("favorite");
             hud.speedIcon = HudKit.Icon("bolt");
             hud.radarIcon = HudKit.Icon(CTF_Authoring.PowerUpIcon(CTF_PowerUpKind.Radar));
             hud.beacons.beamPrefab = BuildFlagBeam();
@@ -136,7 +136,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// centred under the result banner and above the hotbar.
         /// </summary>
         /// <summary>Board centre below the screen centre: under the result banner (which ends about 165 below centre) and above the hotbar.</summary>
-        const float RosterBoardY = -300f;
+        const float RosterBoardY = -235f;
 
         static CTF_RosterBoard BuildRosterBoard(RectTransform root) {
             var view = root.gameObject.AddComponent<CTF_RosterBoard>();
@@ -219,9 +219,13 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             iconImage = HudKit.Icon(slot, icon, 28f, Color.white);
             RectTransform text = UIKit.Node(slot, "Text");
             UIKit.Column(text.gameObject, -2f, null, TextAnchor.MiddleLeft);
+            // Icon and key only: the name shows in the centre notice when you press the key.
             label = UIKit.Text(text, "Name", title, UIText.Strong);
             label.fontSize = 17f;
-            note = UIKit.Text(text, "Note", "1/1 unlocked", UIText.Caption, UIColorRole.TextMuted);
+            label.gameObject.SetActive(false);
+            // Only a loaned gun shows a note ("Loan"); hidden otherwise.
+            note = UIKit.Text(text, "Note", "", UIText.Caption, UIColorRole.TextMuted);
+            note.gameObject.SetActive(false);
         }
 
         /// <summary>Your medals pop up under the crosshair; others' major ones go to the flag toasts.</summary>
@@ -284,23 +288,22 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             UIKit.Column(clock.gameObject, -2f, null, TextAnchor.MiddleCenter);
             hud.timerLabel = UIKit.Text(clock, "Time", "5:00", UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             hud.timerLabel.fontSize = 26f;
-            hud.phaseLabel = UIKit.Text(clock, "Phase", $"First to {CTF_Rules.CapturesToWin}", UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.Center);
             hud.blueScoreLabel = TeamScore(board, CTF_Team.Blue);
 
             // Where each flag is: one chip centred under each team's score.
             hud.redFlagStatus = FlagChip(root, CTF_Team.Red, -138f);
             hud.blueFlagStatus = FlagChip(root, CTF_Team.Blue, 138f);
 
-            // Under the clock, between the flag chips: "4v4 · Regular bots" while bots play.
-            hud.botsChip = HudKit.Chip(root, "BotsChip", "groups", "4v4 · Regular bots", UIKit.Theme.textSecondary, 26f, UIText.Small);
+            // Under the clock, between the flag chips: "4v4 · Regular" while bots play.
+            hud.botsChip = HudKit.Chip(root, "BotsChip", "groups", "4v4 · Regular", UIKit.Theme.textSecondary, 26f, UIText.Small);
             RectTransform bots = (RectTransform)hud.botsChip.transform;
             bots.anchorMin = bots.anchorMax = new Vector2(0.5f, 1f);
             bots.pivot = new Vector2(0.5f, 1f);
             bots.anchoredPosition = new Vector2(0f, BoardTop - BoardHeight - ChipGap * 2f - FlagChipHeight);
             hud.botsChip.SetVisible(false);
 
-            // Under that: today's twist ("Today: Flag Frenzy - grabs and captures pay 2x XP").
-            hud.twistChip = HudKit.Chip(root, "TwistChip", "bolt", "Today: Flag Frenzy - grabs and captures pay 2x XP", hud.twistColor, 26f, UIText.Small);
+            // Under that: today's twist ("Flag Frenzy · 2x flag XP").
+            hud.twistChip = HudKit.Chip(root, "TwistChip", "bolt", "Flag Frenzy · 2x flag XP", hud.twistColor, 26f, UIText.Small);
             RectTransform twist = (RectTransform)hud.twistChip.transform;
             twist.anchorMin = twist.anchorMax = new Vector2(0.5f, 1f);
             twist.pivot = new Vector2(0.5f, 1f);
@@ -311,7 +314,12 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const float FlagChipHeight = 28f;
 
         static HudChip FlagChip(RectTransform root, CTF_Team team, float x) {
-            var chip = HudKit.Chip(root, CTF_Rules.Name(team) + "Flag", "home", "Home", CTF_Rules.Color(team), FlagChipHeight, UIText.Small);
+            // Icon-only while the flag is home; the controller adds the carrier's name or the return %.
+            var chip = HudKit.Chip(root, CTF_Rules.Name(team) + "Flag", "home", "", CTF_Rules.Color(team), FlagChipHeight, UIText.Small);
+            chip.label.gameObject.SetActive(false);
+            // Even padding, so the icon sits centred while the chip has no words.
+            var row = chip.GetComponent<HorizontalLayoutGroup>();
+            row.padding.right = row.padding.left;
             RectTransform rect = (RectTransform)chip.transform;
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
             rect.pivot = new Vector2(0.5f, 1f);
@@ -339,32 +347,14 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         }
 
         // ---------------------------------------------------------------- team and objective
-        /// <summary>Bottom-left: your team, and the two weapon keys.</summary>
+        /// <summary>Bottom-left: your team, as a shield in its colour (the colour says which).</summary>
         static void BuildTeamCard(RectTransform root, CTF_ClientController hud) {
             RectTransform card = UIKit.Pinned(root, "TeamCard", Vector2.zero, new Vector2(StackLeft, TeamCardBottom), new Vector2(260f, CardHeight));
             HudKit.Glass(card, 16f);
-            UIKit.Row(card.gameObject, 12f, new RectOffset(10, 18, 0, 0), TextAnchor.MiddleLeft);
+            UIKit.Row(card.gameObject, 0f, new RectOffset(7, 7, 0, 0), TextAnchor.MiddleCenter);
             UIKit.FitContent(card.gameObject, true, false);
             HudKit.Emblem(card, "Emblem", "templar_shield", 46f, CTF_Rules.Color(CTF_Team.Red), out hud.teamDisc, out _);
-            RectTransform text = UIKit.Node(card, "Text");
-            UIKit.Column(text.gameObject, 0f, null, TextAnchor.MiddleLeft);
-            UIKit.Text(text, "Caption", "Your team", UIText.Caption, UIColorRole.TextMuted);
-            hud.teamLabel = UIKit.Text(text, "Team", "Red", UIText.Title);
-            hud.teamLabel.fontSize = 20f;
-
-            RectTransform divider = UIKit.Node(card, "Divider");
-            UIKit.Size(divider, 1f, 36f);
-            UIKit.Paint(divider.gameObject.AddComponent<Image>(), UIColorRole.Stroke).raycastTarget = false;
-            WeaponKey(card, "1", "pistol");
-            WeaponKey(card, "2", "dagger");
             hud.teamCard = HudKit.Popup(card, false);
-        }
-
-        static void WeaponKey(RectTransform parent, string key, string icon) {
-            RectTransform slot = UIKit.Node(parent, "Weapon" + key);
-            UIKit.Row(slot.gameObject, 4f, null, TextAnchor.MiddleLeft);
-            HudKit.KeyCap(slot, key);
-            UIKit.Icon(slot, icon, 26f, UIColorRole.TextSecondary);
         }
 
         /// <summary>Objective, lower centre: what to do right now and how far away it is.</summary>
@@ -374,11 +364,9 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             UIKit.Row(objective.gameObject, 10f, new RectOffset(10, 20, 0, 0), TextAnchor.MiddleLeft);
             UIKit.FitContent(objective.gameObject, true, false);
             HudKit.Emblem(objective, "Emblem", "flying_flag", 36f, CTF_Rules.Color(CTF_Team.Red), out hud.objectiveDisc, out hud.objectiveIcon);
-            hud.objectiveLabel = UIKit.Text(objective, "Text", "Grab their flag", UIText.Strong);
+            hud.objectiveLabel = UIKit.Text(objective, "Text", "Grab BLUE", UIText.Strong);
             hud.objectiveLabel.richText = true;
             hud.objectiveLabel.fontSize = 18f;
-            hud.objectiveDistance = HudKit.Chip(objective, "Distance", "navigation", "40 m", UIKit.Theme.textSecondary, 28f, UIText.Small);
-            hud.objectiveDistance.background.enabled = false;
             hud.objective = HudKit.Popup(objective, false);
         }
 
@@ -461,25 +449,24 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             combat.killFeed = HudKit.ToastFeed(root, "KillFeed", new Vector2(1f, KillFeedHeight), new Vector2(-20f, 0f), 380f, 34f);
 
             // Respawn card: centre, below the banner.
-            RectTransform card = HudKit.Card(root, "RespawnCard", new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(360f, 150f));
+            RectTransform card = HudKit.Card(root, "RespawnCard", new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(RespawnCardWidth, 120f));
             UIKit.Column(card.gameObject, 2f, new RectOffset(24, 24, 18, 20), TextAnchor.UpperCenter);
             UIKit.FitContent(card.gameObject, false, true);
             HudKit.AccentStripe(card, new Color(1f, 0.3f, 0.25f));
-            UIKit.Text(card, "Title", "Respawning in", UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.Center);
             combat.respawnCount = UIKit.Text(card, "Count", "4", UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             combat.respawnCount.fontSize = 56f;
-            combat.respawnBy = UIKit.Text(card, "By", "Eliminated", UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
+            combat.respawnBy = UIKit.Text(card, "By", "", UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
             combat.respawnBy.richText = true;
             // The fight that killed you, and the nudge to get even.
             combat.respawnFight = UIKit.Text(card, "Fight", "", UIText.Small, UIColorRole.TextMuted, TextAlignmentOptions.Center);
             combat.respawnFight.richText = true;
             combat.respawnFight.overflowMode = TextOverflowModes.Overflow;
-            UIKit.Size(combat.respawnFight, 312f);
-            combat.respawnPayback = UIKit.Text(card, "Payback", "", UIText.Small, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            UIKit.Size(combat.respawnFight, RespawnCardWidth - 48f);
+            combat.respawnPayback = UIKit.Text(card, "Payback", "", UIText.Body, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             combat.respawnPayback.richText = true;
             Object.DestroyImmediate(combat.respawnPayback.GetComponent<UIThemeColor>());
             combat.respawnPayback.color = new Color(1f, 0.8f, 0.25f);
-            UIKit.Size(combat.respawnPayback, 312f);
+            UIKit.Size(combat.respawnPayback, RespawnCardWidth - 48f);
             combat.respawnCard = card.GetComponent<HudPopup>();
             return combat;
         }

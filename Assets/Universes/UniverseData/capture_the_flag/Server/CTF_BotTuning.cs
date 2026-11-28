@@ -24,8 +24,8 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         [Min(0)] public int newcomerEnemyShort = 1;
         [Tooltip("QA: bots play a full match on both teams while every player waits in the lobby (a balance baseline). Never on in a release.")]
         public bool qaBotsOnly;
-        [Tooltip("Name format for bots: {0} = call-sign.")]
-        public string nameFormat = "{0} [BOT]";
+        [Tooltip("Name format for bots: {0} = call-sign (the robot body already says bot).")]
+        public string nameFormat = "{0}";
         public CTF_BotSkillTuning[] tiers = CTF_BotRules.DefaultTiers();
 
         public CTF_BotPlanTuning PlanTuning() => new() {

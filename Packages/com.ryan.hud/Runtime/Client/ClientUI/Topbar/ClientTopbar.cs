@@ -30,16 +30,35 @@ namespace RyanAssets.Client.ClientUI.Topbar {
 
         PlayerData observedPlayerData;
 
+        static bool hideGameName;
+        static event System.Action GameNameRuleChanged;
+
+        /// <summary>
+        /// A game whose own HUD already names it can hide the idle game-name pill while it is loaded
+        /// (set back to false when it unloads). Server status messages still show.
+        /// </summary>
+        public static bool HideGameName {
+            get => hideGameName;
+            set {
+                if (hideGameName == value) return;
+                hideGameName = value;
+                GameNameRuleChanged?.Invoke();
+            }
+        }
+
+        void RefreshStatus() => OnTopMessageChanged(SharedGlobalEvents.Instance != null ? SharedGlobalEvents.Instance.TopMessage : null);
+
         void OnEnable() {
             TopbarControls.menuToggledEvent += OnMenuShortcut;
             TopbarControls.playerListEvent += OnPlayerListShortcut;
             SharedGlobalEvents.TopMessageChanged += OnTopMessageChanged;
+            GameNameRuleChanged += RefreshStatus;
             PlayerData.OnMyPlayerAdded.Subscribe(OnMyPlayerAdded);
             PlayerData.OnMyPlayerRemoved += OnMyPlayerRemoved;
             PlayerData.OnPlayerAdded += OnPlayerCountChanged;
             PlayerData.OnPlayerRemoved += OnPlayerCountChanged;
 
-            OnTopMessageChanged(SharedGlobalEvents.Instance != null ? SharedGlobalEvents.Instance.TopMessage : null);
+            RefreshStatus();
             RefreshCoins(PlayerData.localData != null ? PlayerData.localData.gold.Value : 0);
             RefreshPlayerCount();
         }
@@ -48,6 +67,7 @@ namespace RyanAssets.Client.ClientUI.Topbar {
             TopbarControls.menuToggledEvent -= OnMenuShortcut;
             TopbarControls.playerListEvent -= OnPlayerListShortcut;
             SharedGlobalEvents.TopMessageChanged -= OnTopMessageChanged;
+            GameNameRuleChanged -= RefreshStatus;
             PlayerData.OnMyPlayerAdded.Unsubscribe(OnMyPlayerAdded);
             PlayerData.OnMyPlayerRemoved -= OnMyPlayerRemoved;
             PlayerData.OnPlayerAdded -= OnPlayerCountChanged;
@@ -64,7 +84,7 @@ namespace RyanAssets.Client.ClientUI.Topbar {
         // --- Status ---------------------------------------------------------------
 
         void OnTopMessageChanged(string message) {
-            string text = string.IsNullOrEmpty(message) && showGameNameWhenIdle
+            string text = string.IsNullOrEmpty(message) && showGameNameWhenIdle && !hideGameName
                 ? FormatGameName(ClientConnector.joinUniverseId)
                 : message;
             if (statusText != null)

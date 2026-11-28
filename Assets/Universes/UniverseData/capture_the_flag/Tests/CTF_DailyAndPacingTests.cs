@@ -51,7 +51,7 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             foreach (CTF_DailyTwist twist in Enum.GetValues(typeof(CTF_DailyTwist))) {
                 string text = CTF_Daily.Describe(twist, 2, 0.25f);
                 if (twist == CTF_DailyTwist.None) Assert.That(text, Is.Empty);
-                else Assert.That(text, Does.StartWith("Today: " + CTF_Daily.Title(twist)));
+                else Assert.That(text, Does.StartWith(CTF_Daily.Title(twist)).And.Length.LessThanOrEqualTo(32));
             }
         }
 

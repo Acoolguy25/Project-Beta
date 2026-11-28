@@ -33,7 +33,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Kill-feed icon per gun, in CTF_Weapon order (a gun kill shows the gun that made it).")]
         public Sprite[] weaponIcons = new Sprite[0];
         [Min(0.5f)] public float killFeedSeconds = 5f;
-        [Tooltip("Colour of the verb between the names (\"eliminated\").")]
+        [Tooltip("Colour of the arrow between the names.")]
         public Color feedVerbColor = new(0.6f, 0.64f, 0.7f);
         [Tooltip("The mastery mark before a mastered gun's name in the feed.")]
         public Color masteryColor = new(1f, 0.8f, 0.25f);
@@ -46,8 +46,6 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public TMP_Text respawnFight;
         [Tooltip("The Payback nudge under it.")]
         public TMP_Text respawnPayback;
-        [Tooltip("Kills closer than this (metres) read \"up close\" instead of a distance.")]
-        [Min(0f)] public float closeRangeMetres = 8f;
         [Tooltip("You had them nearly beaten when you dealt at least this share of their health (\"So close!\").")]
         [Range(0f, 1f)] public float nearlyShare = 0.5f;
         [Tooltip("For the killer's marker and their body; the controller knows bots' bodies.")]
@@ -93,7 +91,6 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         readonly CTF_DeathRecap recap = new();
         int killerId = -1;
         CTF_Team killerTeam;
-        Vector3 deathAt;
         long knownMaxHealth;
         int shownSeconds = -1;
         string verbHex, masteryHex;
@@ -193,7 +190,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             CTF_EdgeVignette.Set(CTF_EdgeVignette.Source.LowHealth, strength, lowHealthColor, lowHealthMaxAlpha, lowHealthPulsesPerSecond);
         }
 
-        void HideRespawn() {
+        /// <summary>Closes the respawn card (also at the result, where the banner and board have the centre).</summary>
+        public void HideRespawn() {
             respawnAt = 0f;
             shownSeconds = -1;
             killerId = -1;
@@ -212,7 +210,6 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         void OnHit(CTF_HitBroadcast message, Channel channel) {
             int me = MyId;
             recap.Hit(me, message.attackerId, message.victimId, message.damage);
-            if (message.victimId == me && message.killed) deathAt = message.position;
             GameFx.Play(FxKind.Sparks, message.position + Vector3.up * impactHeight, impactTint, impactScale);
             if (message.killed) GameFx.Poof(message.position, poofHeight, poofTint, poofScale);
             if (message.attackerId != me || message.victimId == me) return;
@@ -233,13 +230,13 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             // Bots have actor ids like players; a killer outside the match (a turret) has no id but still a name.
             bool hasKiller = message.killerId >= 0 || !string.IsNullOrEmpty(message.killerName);
             string victim = Name(message.victimName, message.victimTeam, message.victimId == me);
-            // A gun kill names the gun (bots carry all four from Regular up): "Rivet  [Scattergun]  You".
-            string verb = hasKiller ? CTF_Rules.KillVerb(message.cause, CTF_Loadouts.Get(message.weapon).title) : "";
-            // A gun its killer mastered (50 kills with it) carries a gold check: "Rivet  ✓ [Scattergun]  You".
-            if (hasKiller && message.killerMastered && message.cause == CTF_KillCause.Gun) verb = $"<color={masteryHex}>{CTF_Goals.MasteryMark}</color> {verb}";
+            // The row's icon shows the gun, blade or fall, so the text is just the names: "Rivet  ›  You".
+            string verb = CTF_Rules.KillArrow;
+            // A gun its killer mastered (50 kills with it) carries a gold check: "Rivet  ✓›  You".
+            if (hasKiller && message.killerMastered && message.cause == CTF_KillCause.Gun) verb = $"<color={masteryHex}>{CTF_Goals.MasteryMark}</color>{verb}";
             string line = hasKiller
-                ? $"{Name(message.killerName, message.killerTeam, message.killerId == me)}  <color={verbHex}><size=85%>{verb}</size></color>  {victim}"
-                : $"{victim}  <color={verbHex}><size=85%>{Fate(message.cause, message.victimId == me)}</size></color>";
+                ? $"{Name(message.killerName, message.killerTeam, message.killerId == me)}  <color={verbHex}>{verb}</color>  {victim}"
+                : victim;
             killFeed.Push(KillIcon(message), CTF_Rules.Color(hasKiller ? message.killerTeam : message.victimTeam), line, killFeedSeconds);
 
             if (hasKiller && message.killerId == me) {
@@ -250,27 +247,21 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             SetLowHealth(1f);
             ScreenFx.Flash(new Color(killColor.r, killColor.g, killColor.b, deathFlashAlpha));
             respawnBy.text = hasKiller
-                ? $"Eliminated by {Name(message.killerName, message.killerTeam, false, startsSentence: false)}" +
-                  (message.cause == CTF_KillCause.Gun ? $" <color={verbHex}>· {CTF_Loadouts.Get(message.weapon).title}</color>" : "")
-                : message.cause == CTF_KillCause.Fall ? "You fell off the map" : "You were eliminated";
+                ? Name(message.killerName, message.killerTeam, false)
+                : message.cause == CTF_KillCause.Fall ? "Fell" : "";
             ShowRecap(message, hasKiller);
             respawnAt = Time.time + message.respawnSeconds;
             shownSeconds = -1;
             respawnCard.Show();
         }
 
-        /// <summary>The fight line, the range and the Payback nudge under "Eliminated by".</summary>
+        /// <summary>The fight line and the Payback nudge, under the killer's name.</summary>
         void ShowRecap(in CTF_KillBroadcast message, bool hasKiller) {
             bool enemy = hasKiller && message.killerId >= 0 && message.killerId != MyId && !IsMyTeam(message.killerTeam);
             killerId = enemy ? message.killerId : -1;
             killerTeam = message.killerTeam;
             if (respawnFight != null) {
                 string fight = enemy ? CTF_DeathRecap.FightLine(recap.Get(message.killerId)) : "";
-                Transform body = enemy && hud != null ? hud.ActorBody(message.killerId) : null;
-                if (body != null && deathAt != Vector3.zero) {
-                    string range = CTF_DeathRecap.RangeText(Vector3.Distance(deathAt, body.position), closeRangeMetres);
-                    fight = fight.Length > 0 ? $"{fight}\n{range}" : range;
-                }
                 respawnFight.text = fight;
                 respawnFight.gameObject.SetActive(fight.Length > 0);
             }
@@ -280,14 +271,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 respawnPayback.text = line;
                 respawnPayback.gameObject.SetActive(line.Length > 0);
             }
-            deathAt = Vector3.zero;
         }
 
-        static string Fate(CTF_KillCause cause, bool isMe) =>
-            cause == CTF_KillCause.Fall ? "fell" : isMe ? "were eliminated" : "was eliminated";
-
-        static string Name(string name, CTF_Team team, bool isMe, bool startsSentence = true) =>
-            $"<color={CTF_Rules.Hex(team)}>{CTF_Rules.PlayerLabel(name, isMe, IsMyTeam(team), startsSentence)}</color>";
+        static string Name(string name, CTF_Team team, bool isMe) =>
+            $"<color={CTF_Rules.Hex(team)}>{CTF_Rules.PlayerLabel(name, isMe, IsMyTeam(team))}</color>";
 
         /// <summary>Whether <paramref name="team"/> is the local player's team (from their character).</summary>
         static bool IsMyTeam(CTF_Team team) {

@@ -64,7 +64,7 @@ MonoBehaviour:
   minHumans: 1
   lobbySeconds: 12
   countdownSeconds: 8
-  playingTopMessage: Flag Wars
+  playingTopMessage: 
   matchSeconds: 480
   resultsSeconds: 10
   capturesToWin: 3
@@ -91,7 +91,7 @@ MonoBehaviour:
     assistAfterLosses: 2
     newcomerEnemyShort: 1
     qaBotsOnly: 0
-    nameFormat: '{0} [BOT]'
+    nameFormat: '{0}'
     tiers:
     - skill: 0
       reactionSeconds: 1.2
