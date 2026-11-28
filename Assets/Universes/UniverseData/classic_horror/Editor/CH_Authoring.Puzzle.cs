@@ -7,14 +7,17 @@ using Universes.UniverseData.classic_horror.Client;
 
 namespace Universes.UniverseData.classic_horror.Editor {
     public static partial class CH_Authoring {
-        // Where each part of the minigame card sits, as fractions of its height (bottom, top).
-        static readonly Vector2 PuzzleTitleBand = new(0.89f, 0.99f), PuzzleHintBand = new(0.72f, 0.89f), PuzzleStageBand = new(0.34f, 0.72f),
-            PuzzleHeatBand = new(0.295f, 0.335f), PuzzleReadoutBand = new(0.22f, 0.295f), PuzzlePipBand = new(0.145f, 0.22f), PuzzleStatusBand = new(0.02f, 0.14f);
+        // The minigame card is a column that hugs what the game in hand shows: rows that game does not use are switched
+        // off by CH_PuzzlePanel and take no room, and the status line folds away while it is empty.
+        const float PuzzleTitleHeight = 40f, PuzzleControlsHeight = 36f, PuzzleStageHeight = 150f, PuzzleHeatHeight = 14f,
+            PuzzleReadoutHeight = 34f, PuzzlePipsHeight = 18f, PuzzleStatusHeight = 34f, PuzzleRowSpacing = 10f, PuzzlePipSpacing = 46f;
+        static readonly RectOffset PuzzlePadding = new(42, 42, 18, 22);
         // The card sits in the lower third (the world above it stays clear: you can look up and see him coming); the dial is round.
-        static readonly Vector2 PuzzleCardAnchor = new(0.5f, 0.24f), PuzzleCardSize = new(700f, 400f);
+        static readonly Vector2 PuzzleCardAnchor = new(0.5f, 0.24f);
+        const float PuzzleCardWidth = 700f;
         const float PuzzleDialSize = 148f, PuzzleDialTickRadius = 63f, PuzzleDialNeedleLength = 60f;
         const int PuzzleDialTicks = 12;
-        const float PuzzleKeyCapHeight = 30f, PuzzleControlSpacing = 8f, PuzzleControlGap = 10f, KeyCapCorner = 7f, KeyCapLetter = 0.6f;
+        const float PuzzleKeyCapHeight = 30f, PuzzleControlSpacing = 8f, PuzzleControlGap = 10f, KeyCapLetter = 0.6f;
         const int PuzzleTiles = 4, PuzzlePips = 5;
         static readonly Color PuzzleTrack = new(0.07f, 0.065f, 0.06f, 0.96f), PuzzleZone = new(0.5f, 0.85f, 0.5f, 0.75f), PuzzleNeedle = new(0.98f, 0.8f, 0.45f);
 
@@ -24,22 +27,27 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// shows what each needs.
         /// </summary>
         static void BuildPuzzle(RectTransform gameplay, CH_ClientController client) {
-            RectTransform card = HudKit.Card(gameplay, "Minigame", PuzzleCardAnchor, Vector2.zero, PuzzleCardSize, popup: false);
+            RectTransform card = HudKit.Card(gameplay, "Minigame", PuzzleCardAnchor, Vector2.zero, new Vector2(PuzzleCardWidth, 0f), popup: false);
             HudKit.AccentStripe(card, Amber, 4f);
             var panel = card.gameObject.AddComponent<CH_PuzzlePanel>();
             panel.group = card.gameObject.AddComponent<CanvasGroup>();
             panel.group.blocksRaycasts = false;
             panel.group.alpha = 0f; // shown by fading, never by deactivating, so the panel's timeouts keep running
             client.puzzle = panel;
+            var column = card.gameObject.AddComponent<VerticalLayoutGroup>();
+            column.padding = PuzzlePadding;
+            column.spacing = PuzzleRowSpacing;
+            column.childAlignment = TextAnchor.UpperCenter;
+            column.childControlWidth = column.childControlHeight = true;
+            column.childForceExpandWidth = column.childForceExpandHeight = false;
+            card.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            Ignore(card.Find("Accent"));
 
-            panel.title = PuzzleText(card, "Title", PuzzleTitleBand, UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            panel.title = PuzzleText(card, "Title", PuzzleTitleHeight, UIText.Title, UIColorRole.TextPrimary);
             BuildPuzzleControls(card, panel);
-            panel.readout = PuzzleText(card, "Readout", PuzzleReadoutBand, UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
-            panel.readout.color = Amber;
-            panel.status = PuzzleText(card, "Status", PuzzleStatusBand, UIText.Strong, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
 
             // The gauge: the engine's needle over a green zone, and the lock's dial marker.
-            RectTransform gauge = Rect("Gauge", card, new Vector2(0.06f, PuzzleStageBand.x), new Vector2(0.94f, PuzzleStageBand.y), Vector2.zero, Vector2.zero);
+            RectTransform gauge = Row("Gauge", card, PuzzleStageHeight);
             panel.gaugeRoot = gauge.gameObject;
             panel.gauge = gauge;
             Panel("Track", gauge, Vector2.zero, Vector2.one, PuzzleTrack);
@@ -52,7 +60,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             panel.needle.sizeDelta = new Vector2(10f, 96f);
 
             // The lock's dial: a round face, a ring of ticks and a needle that turns on it.
-            RectTransform dial = Rect("Dial", card, new Vector2(0.06f, PuzzleStageBand.x), new Vector2(0.94f, PuzzleStageBand.y), Vector2.zero, Vector2.zero);
+            RectTransform dial = Row("Dial", card, PuzzleStageHeight);
             panel.dialRoot = dial.gameObject;
             Image face = Panel("Face", dial, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), PuzzleTrack);
             face.sprite = UnityEditor.AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
@@ -72,14 +80,14 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Panel("Hub", face.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), PuzzleNeedle).rectTransform.sizeDelta = new Vector2(12f, 12f);
 
             // The lock's heat bar.
-            RectTransform heat = Rect("Heat", card, new Vector2(0.06f, PuzzleHeatBand.x), new Vector2(0.94f, PuzzleHeatBand.y), Vector2.zero, Vector2.zero);
+            RectTransform heat = Row("Heat", card, PuzzleHeatHeight);
             panel.heatRoot = heat.gameObject;
             Panel("Track", heat, Vector2.zero, Vector2.one, PuzzleTrack);
             panel.heatImage = Panel("Fill", heat, Vector2.zero, new Vector2(0f, 1f), Amber);
             panel.heatFill = panel.heatImage.rectTransform;
 
             // The hymn's four keys.
-            RectTransform tiles = Rect("Keys", card, new Vector2(0.1f, PuzzleStageBand.x), new Vector2(0.9f, PuzzleStageBand.y), Vector2.zero, Vector2.zero);
+            RectTransform tiles = Row("Keys", card, PuzzleStageHeight);
             panel.tilesRoot = tiles.gameObject;
             panel.tiles = new Image[PuzzleTiles];
             panel.tileKeys = new TMP_Text[PuzzleTiles];
@@ -97,32 +105,43 @@ namespace Universes.UniverseData.classic_horror.Editor {
             }
 
             // One pip per step.
-            RectTransform pips = Rect("Pips", card, new Vector2(0.3f, PuzzlePipBand.x), new Vector2(0.7f, PuzzlePipBand.y), Vector2.zero, Vector2.zero);
+            panel.readout = PuzzleText(card, "Readout", PuzzleReadoutHeight, UIText.Strong, UIColorRole.TextPrimary);
+            panel.readout.color = Amber;
+            RectTransform pips = Row("Pips", card, PuzzlePipsHeight);
             panel.pips = new Image[PuzzlePips];
             for (int i = 0; i < PuzzlePips; i++) {
-                float centre = (i + 0.5f) / PuzzlePips;
-                Image pip = Panel($"Pip {i + 1}", pips, new Vector2(centre, 0.5f), new Vector2(centre, 0.5f), Amber);
+                Image pip = Panel($"Pip {i + 1}", pips, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Amber);
                 pip.rectTransform.sizeDelta = new Vector2(34f, 14f);
+                pip.rectTransform.anchoredPosition = new Vector2((i - (PuzzlePips - 1) * 0.5f) * PuzzlePipSpacing, 0f);
                 panel.pips[i] = pip;
             }
+            panel.status = PuzzleText(card, "Status", PuzzleStatusHeight, UIText.Strong, UIColorRole.TextSecondary);
+            panel.status.gameObject.SetActive(false);
         }
 
-        /// <summary>An amber key cap with a dark letter, the same as the world prompt's (<c>HudKit.KeyPrompt</c>).</summary>
-        static RectTransform KeyCap(Transform parent, string key, float size) {
-            RectTransform cap = UIKit.Node(parent, "Key " + key);
-            HudKit.Fixed(cap, size, size);
-            Image face = UIKit.Rounded(cap, UIColorRole.Accent, KeyCapCorner, raycast: false);
-            Object.DestroyImmediate(face.GetComponent<UIThemeColor>());
-            face.color = Amber;
-            TextMeshProUGUI letter = UIKit.Text(cap, "Letter", key, UIText.Title, UIColorRole.OnAccent, TextAlignmentOptions.Center);
-            letter.fontSize = size * KeyCapLetter;
-            UIKit.Stretch(letter.rectTransform);
-            return cap;
+        /// <summary>A row of the minigame card's column, <paramref name="height"/> tall and as wide as the card's padding allows.</summary>
+        static RectTransform Row(string name, RectTransform card, float height) {
+            RectTransform row = UIKit.Node(card, name);
+            LayoutElement element = Element(row);
+            element.minHeight = element.preferredHeight = height;
+            element.flexibleWidth = 1f;
+            return row;
         }
+
+        static void Ignore(Transform child) {
+            if (child == null) return;
+            Element(child).ignoreLayout = true;
+        }
+
+        static LayoutElement Element(Transform target) =>
+            target.TryGetComponent(out LayoutElement element) ? element : target.gameObject.AddComponent<LayoutElement>();
+
+        /// <summary>An amber key cap, the same as the world prompt's (<c>HudKit.KeyPrompt</c>).</summary>
+        static RectTransform KeyCap(Transform parent, string key, float size) => HudKit.KeyCap(parent, key, size, Amber, out _);
 
         /// <summary>One row of key caps per minigame (the shared HudKit cap, as the world prompt uses), shown by the panel for its kind.</summary>
         static void BuildPuzzleControls(RectTransform card, CH_PuzzlePanel panel) {
-            RectTransform band = Rect("Controls", card, new Vector2(0.04f, PuzzleHintBand.x), new Vector2(0.96f, PuzzleHintBand.y), Vector2.zero, Vector2.zero);
+            RectTransform band = Row("Controls", card, PuzzleControlsHeight);
             var kinds = (CH_PuzzleKind[])System.Enum.GetValues(typeof(CH_PuzzleKind));
             panel.controlRows = new GameObject[kinds.Length];
             foreach (CH_PuzzleKind kind in kinds) {
@@ -142,15 +161,13 @@ namespace Universes.UniverseData.classic_horror.Editor {
             }
         }
 
-        static TMP_Text PuzzleText(RectTransform card, string name, Vector2 band, UIText style, UIColorRole role, TextAlignmentOptions align) {
-            TMP_Text text = UIKit.Text(card, name, string.Empty, style, role, align);
-            RectTransform rect = text.rectTransform;
-            rect.anchorMin = new Vector2(0.04f, band.x);
-            rect.anchorMax = new Vector2(0.96f, band.y);
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        static TMP_Text PuzzleText(RectTransform card, string name, float height, UIText style, UIColorRole role) {
+            TMP_Text text = UIKit.Text(card, name, string.Empty, style, role, TextAlignmentOptions.Center);
             text.overflowMode = TextOverflowModes.Overflow; // the theme's font has no ellipsis glyph
-            text.textWrappingMode = TextWrappingModes.Normal;
-            Object.DestroyImmediate(text.GetComponent<LayoutElement>());
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            LayoutElement element = Element(text.rectTransform);
+            element.minHeight = element.preferredHeight = height;
+            element.flexibleWidth = 1f;
             return text;
         }
     }

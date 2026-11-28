@@ -75,7 +75,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             try {
                 SceneManager.SetActiveScene(scene);
                 CH_Map map = FindMap(scene);
-                mask = ~LayerMask.GetMask("Character", "LocalCharacter", "UI", "Ignore Raycast");
+                mask = CH_Reach.Mask;
                 waterLevel = map.waterLevel;
                 lakeSurface = WaterSurface(ShoreHint);
                 Transform old = map.transform.Find(SetName);
@@ -183,8 +183,9 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Vector2 boatSize = AlignLongAxis(boat, outward, out Bounds boatBounds);
             float boatLength = boatSize.x, boatWidth = boatSize.y;
             Vector3 boatCentre = shore + outward * Mathf.Max(jettySize.x * 0.55f, boatLength * 0.6f) + side * (jettySize.y * 0.5f + boatWidth * 0.5f + 0.15f);
-            // A third of the hull under water.
-            PlaceBounds(boat, boatBounds, boatCentre, water + boatBounds.size.y * 0.65f);
+            // Down to its draught: the pack's bounds reach from the outboard's skeg to its cowl, so the hull itself only
+            // settles into the lake when the skeg sits this far under the surface.
+            PlaceBounds(boat, boatBounds, boatCentre, water - FerryDraught + boatBounds.size.y);
             Physics.SyncTransforms();
             Bounds hull = WorldBounds(boat);
             if (TerrainHeight(boatCentre) > hull.min.y + 0.2f) Debug.LogWarning($"Classic Horror: the lake bed comes up through the ferry's hull at {boatCentre}; check the harbour.");
@@ -230,6 +231,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
         const float MaxShoreDistance = 30f;
         /// <summary>Height of the jetty's planks above the map's drowning line (<see cref="CH_Map.waterLevel"/>).</summary>
         const float JettyFreeboard = 0.15f;
+        /// <summary>How far (m) the ferry's lowest point (the outboard's skeg) sits under the lake surface. CH_SceneTests checks it.</summary>
+        internal const float FerryDraught = 1.5f;
 
         /// <summary>The closest dry, open point to <paramref name="from"/> with deep water starting just beyond it.</summary>
         static bool FindShore(Vector3 from, out Vector3 shore, out Vector3 outward) {
@@ -529,7 +532,11 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 AddObstacle(added);
                 furniture.Add((added.transform, "vestry cabinet"));
             }
-            // Cover beside each minigame: the engine at the jetty, the hymns in the graveyard, the locks in the chapel.
+            // Cover beside each minigame: the engine at the jetty, the hymns in the graveyard, the locks in the chapel. The
+            // NavMesh is baked again first, without the last build's cover in it: the old outhouses cut holes just where the
+            // new ones look for ground at their doors, and a rebuild would otherwise lose one every other time.
+            NavMeshSurface surface = Object.FindAnyObjectByType<NavMeshSurface>();
+            if (surface != null) surface.BuildNavMesh();
             PlaceCover(group, furniture, map.arrival.position, OuthousePrefab, "outhouse", 1, map.boardingPoint.position, CutsceneStageClearance);
             PlaceCover(group, furniture, map.engineStation.position, OuthousePrefab, "outhouse", 1, map.boardingPoint.position, EngineCoverStageClearance, EngineCoverMaximumDistance);
             GravesShot(map, out Vector3 gravesEye, out Vector3 gravesLook);
@@ -542,8 +549,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 Vector3 centre = new(body.center.x, body.min.y, body.center.z);
                 Vector3 front = OpenSide(centre + Vector3.up * 1f, wardrobe.forward, wardrobe.right, out float clearance);
                 if (clearance < 1.3f) continue;
-                Vector3 exit = centre + front * (Extent(body, front) + 0.75f);
-                if (!NavMesh.SamplePosition(exit, out _, 1.5f, NavMesh.AllAreas)) continue;
+                Vector3 exit = centre + front * (Extent(body, front) + CH_HidingSpot.ExitOutside);
+                if (!NavMesh.SamplePosition(exit, out _, CH_HidingSpot.ExitStandSearch, NavMesh.AllAreas)) continue;
                 var spot = new GameObject("Hide: " + wardrobe.name).AddComponent<CH_HidingSpot>();
                 spot.transform.SetParent(group, false);
                 spot.transform.SetPositionAndRotation(centre, Quaternion.LookRotation(front));
@@ -608,6 +615,9 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 spot.y = GroundHeight(spot);
                 if (spot.y < waterLevel + 0.1f || !NavMesh.SamplePosition(spot, out NavMeshHit onMesh, 0.6f, NavMesh.AllAreas)) continue;
                 if (Mathf.Abs(onMesh.position.y - spot.y) > 0.4f) continue;
+                // And ground to stand on in front of its door, where the hiding place's exit will be.
+                Vector3 door = spot + (around - spot).normalized * (room.z + CH_HidingSpot.ExitOutside);
+                if (!NavMesh.SamplePosition(door, out NavMeshHit atDoor, CH_HidingSpot.ExitStandSearch, NavMesh.AllAreas) || atDoor.position.y < waterLevel + 0.1f) continue;
                 if (stage.HasValue && Vector3.ProjectOnPlane(spot - stage.Value, Vector3.up).magnitude < stageClearance) continue;
                 if (shot.HasValue && InShot(spot, shot.Value.eye, shot.Value.look)) continue;
                 Quaternion facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(around - spot, Vector3.up));
@@ -805,7 +815,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
             return new CH_CutsceneSet.Scene {
                 phase = CH_Phase.Departure,
                 shots = new[] {
-                    Take(M("Departure", "1 from", turned + open * 9f + across * 3f + up * 1.4f, null), M("Departure", "1 to", turned + open * 11f + across * 4f + up * 1.8f, null), hullLook, 7f, 50f,
+                    // Off the bow quarter and high enough to see the wake open behind the stern as she turns out.
+                    Take(M("Departure", "1 from", turned + open * 9f + across * 6f + up * 3.2f, null), M("Departure", "1 to", turned + open * 11f + across * 7f + up * 3.6f, null), hullLook, 7f, 50f,
                         shake: 0.2f, cue: "engine", maraMark: tiller, maraTarget: harbour.tillerGrip, maraPose: ActorPose.Helm, ferryTarget: Leg("1 ferry", turned, turn)),
                     Take(bowCamera, null, M("Departure", "2 look", harbour.jettyEnd + up * 1.3f, null), 9f, 32f,
                         actorMark: M("Departure", "2 priest", harbour.jettyEnd, open), actorPose: ActorPose.Stand, cue: "bell",

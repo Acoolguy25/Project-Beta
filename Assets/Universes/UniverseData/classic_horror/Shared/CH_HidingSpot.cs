@@ -14,6 +14,11 @@ namespace Universes.UniverseData.classic_horror {
         public string label = "wardrobe";
 
         public Vector3 Inside => inside != null ? inside.position : transform.position;
+        /// <summary>How far (m) from <see cref="Exit"/> NavMesh must lie for the spot to be usable: the authoring and its check agree on it.</summary>
+        public const float ExitStandSearch = 1f;
+        /// <summary>How far (m) in front of a hiding place's door its exit mark stands.</summary>
+        public const float ExitOutside = 0.75f;
+
         public Vector3 Exit => exit != null ? exit.position : transform.position + transform.forward;
         /// <summary>Where the interaction prompt focuses: about chest height at the front.</summary>
         public Vector3 Handle => Exit + Vector3.up * 1.2f + (Inside - Exit) * 0.5f;

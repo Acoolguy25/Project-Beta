@@ -84,7 +84,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         float flashUntil;
         Color flashColour;
         readonly InputAction[] keys = new InputAction[4];
-        InputAction turnLeft, turnRight;
+        internal InputAction turnLeft, turnRight;
 
         public bool IsOpen { get; private set; }
 
@@ -103,7 +103,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         /// Creates the panel's sound sources and key bindings. The card starts hidden (its object inactive), so Awake may not
         /// have run by the time the controller first binds or closes it: both paths come here, and the second is a no-op.
         /// </summary>
-        void Initialise() {
+        internal void Initialise() {
             if (sound != null) return;
             sound = gameObject.AddComponent<AudioSource>();
             sound.playOnAwake = false;
@@ -235,6 +235,9 @@ namespace Universes.UniverseData.classic_horror.Client {
         void Layout(CH_PuzzleBroadcast message) {
             title.text = CH_Story.StationTitle(message.kind, StationSingerOf(message));
             for (int i = 0; i < controlRows.Length; i++) if (controlRows[i] != null) controlRows[i].SetActive(i == (int)message.kind);
+            // The card's column hugs what this game shows: no controls row for the hymn (its tiles carry their keys), no readout either.
+            if (controlRows.Length > 0 && controlRows[0] != null) controlRows[0].transform.parent.gameObject.SetActive(CH_Story.StationControls(message.kind).Length > 0);
+            readout.gameObject.SetActive(message.kind != CH_PuzzleKind.Hymn);
             gaugeRoot.SetActive(message.kind == CH_PuzzleKind.Engine);
             dialRoot.SetActive(message.kind == CH_PuzzleKind.BellLock);
             tilesRoot.SetActive(message.kind == CH_PuzzleKind.Hymn);
@@ -304,7 +307,8 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         // ---- Frame ----------------------------------------------------------------------------------------------------------
 
-        void Update() {
+        /// <summary>One frame of the open game: the key tests drive it directly.</summary>
+        internal void Update() {
             if (pendingStation >= 0 && Time.unscaledTime > pendingUntil) pendingStation = -1;
             if (!IsOpen) {
                 if (group.alpha > 0f && Time.unscaledTime >= resultUntil) SetVisible(false);
@@ -316,6 +320,12 @@ namespace Universes.UniverseData.classic_horror.Client {
                 default: UpdateLock(); break;
             }
             UpdateFlash();
+        }
+
+        /// <summary>The status line takes room on the card only while it says something.</summary>
+        internal void LateUpdate() {
+            bool show = !string.IsNullOrEmpty(status.text);
+            if (status.gameObject.activeSelf != show) status.gameObject.SetActive(show);
         }
 
         void UpdateFlash() {

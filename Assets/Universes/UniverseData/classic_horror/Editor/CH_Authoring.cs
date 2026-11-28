@@ -731,6 +731,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>Hiding: the room through the crack of a wardrobe door, and a line that says how to get out.</summary>
+        const float JournalKeyCapHeight = 26f;
         const float HidingKeyCapHeight = 30f, HidingLabelWidth = 90f;
 
         static void BuildHiding(RectTransform canvas, CH_ClientController client) {
@@ -1042,7 +1043,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             client.carryChip.gameObject.SetActive(false);
             RectTransform journal = UIKit.Node(chips, "JournalHint");
             UIKit.Row(journal.gameObject, 6f, new RectOffset(6, 0, 0, 0), TextAnchor.MiddleLeft);
-            HudKit.KeyCap(journal, "F");
+            KeyCap(journal, "F", JournalKeyCapHeight);
             client.journal.hint = journal;
             RyanAssets.UI.GameHud.HudChip badge = HudKit.Chip(chips, "NewEntry", "notebook", "New", Amber, 28f, UIText.Small);
             client.journal.newEntryBadge = HudKit.Popup(badge, false);
@@ -1130,7 +1131,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>The night's ending: which one, the epilogue, the night in numbers and when the next night starts.</summary>
-        const float EndingSummarySize = 16f, EndingChipHeight = 34f;
+        const float EndingChipHeight = 34f, EndingRecordChipHeight = 28f;
+        static readonly Color RecordChip = new(0.62f, 0.58f, 0.52f);
 
         static void BuildEnding(RectTransform canvas, CH_ClientController client) {
             RectTransform card = HudKit.Card(canvas, "CaseEnding", new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(860f, 420f));
@@ -1144,16 +1146,18 @@ namespace Universes.UniverseData.classic_horror.Editor {
             client.endingLabel.fontSize = 20f;
             client.endingLabel.lineSpacing = 8f;
             client.endingLabel.textWrappingMode = TextWrappingModes.Normal;
-            // The night in numbers as icon chips (singers freed, lives lost, time, next night), then the record in one quiet line.
+            // The night in numbers as icon chips (singers freed, lives lost, time, next night), then the record in a quieter row.
             RectTransform chips = UIKit.Node(card, "Chips");
             UIKit.Row(chips.gameObject, 10f, new RectOffset(0, 0, 6, 0), TextAnchor.MiddleCenter);
             client.endingFreed = HudKit.Chip(chips, "Freed", "groups", "3/3", Amber, EndingChipHeight, UIText.Small);
             client.endingLivesLost = HudKit.Chip(chips, "LivesLost", "skull", "0", Amber, EndingChipHeight, UIText.Small);
             client.endingTime = HudKit.Chip(chips, "Time", "timer", "00:00", Amber, EndingChipHeight, UIText.Small);
             client.endingNextCase = HudKit.Chip(chips, "NextNight", "replay", "20s", Amber, EndingChipHeight, UIText.Small);
-            client.endingSummary = UIKit.Text(card, "Record", string.Empty, UIText.Small, UIColorRole.TextMuted, TextAlignmentOptions.Center);
-            client.endingSummary.fontSize = EndingSummarySize;
-            client.endingSummary.textWrappingMode = TextWrappingModes.NoWrap;
+            // The record across nights: smaller, quieter chips (endings found, best time).
+            RectTransform record = UIKit.Node(card, "Record");
+            UIKit.Row(record.gameObject, 10f, null, TextAnchor.MiddleCenter);
+            client.endingEndings = HudKit.Chip(record, "Endings", "menu_book", "1/3", RecordChip, EndingRecordChipHeight, UIText.Small);
+            client.endingBest = HudKit.Chip(record, "Best", "trophy", "00:00", RecordChip, EndingRecordChipHeight, UIText.Small);
             client.endingPopup = card.GetComponent<RyanAssets.UI.GameHud.HudPopup>();
         }
     }

@@ -196,11 +196,15 @@ namespace Universes.UniverseData.classic_horror.Tests {
             Assert.IsTrue(locks.Done);
         }
 
-        [Test] public void TheFerryWaitsForEveryoneStillAshoreUntilTheCountdownEnds() {
-            Assert.IsFalse(CH_Night.FerryLeaves(aboard: 1, ashore: 1, countdownOver: false), "One aboard, one on the jetty: it waits.");
-            Assert.IsTrue(CH_Night.FerryLeaves(aboard: 2, ashore: 0, countdownOver: false), "Both aboard: it leaves at once.");
-            Assert.IsTrue(CH_Night.FerryLeaves(aboard: 1, ashore: 1, countdownOver: true), "Time is up: it leaves the straggler.");
-            Assert.IsFalse(CH_Night.FerryLeaves(aboard: 0, ashore: 2, countdownOver: false), "Nobody aboard: nothing to sail.");
+        [Test] public void InTheHushHeHearsAnyoneStandingStillButNotSomeoneHiding() {
+            var monster = new CH_MonsterTuning();
+            float footsteps = monster.HearingRange(0f, carryingBell: false);
+            float hush = Tuning.HushHearing(0f, monster.walkNoiseSpeed, monster.sprintNoiseSpeed);
+            Assert.AreEqual(0f, footsteps, "Standing still makes no footsteps.");
+            Assert.Greater(CH_Night.HeardFrom(hiding: false, footsteps, minigame: 0f, hush), 0f, "In the Hush he hears Ana standing still on the path.");
+            Assert.AreEqual(0f, CH_Night.HeardFrom(hiding: true, footsteps, minigame: 0f, hush), "Ben in the closet beside her stays unheard.");
+            float sprint = monster.HearingRange(monster.sprintNoiseSpeed + 1f, carryingBell: true);
+            Assert.AreEqual(0f, CH_Night.HeardFrom(hiding: true, sprint, minigame: 0f, Tuning.HushHearing(9f, monster.walkNoiseSpeed, monster.sprintNoiseSpeed)), "Not even with the bell, mid-Hush.");
         }
 
         [Test] public void AHymnCanOnlyBeSungOnceTheRelicLiesOnTheGraveAndOnlyForTonightsSingers() {

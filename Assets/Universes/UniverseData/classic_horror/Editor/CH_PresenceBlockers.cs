@@ -75,21 +75,18 @@ namespace Universes.UniverseData.classic_horror.Editor {
             CheckHidingSpots();
         }
 
-        /// <summary>The investigator's eye height and the server's reach (its interaction reach plus its 0.5 m slack).</summary>
-        const float EyeHeight = 1.6f, HidingReach = 3.5f, StandSearch = 1f;
 
         /// <summary>
         /// Every hiding place can be used: there is NavMesh in front of its door, and from eye height there the server's
-        /// reach test (<c>WorldInteraction.CanReach</c>, the same mask) gets to its handle. Throws, naming the spots, if not.
+        /// reach test (<see cref="CH_Reach"/>) gets to its handle. Throws, naming the spots, if not.
         /// </summary>
         public static void CheckHidingSpots() {
-            int mask = ~LayerMask.GetMask("Character", "LocalCharacter", "UI", "Ignore Raycast");
             var failures = new List<string>();
             CH_HidingSpot[] spots = Object.FindObjectsByType<CH_HidingSpot>();
             foreach (CH_HidingSpot spot in spots) {
-                if (!UnityEngine.AI.NavMesh.SamplePosition(spot.Exit, out UnityEngine.AI.NavMeshHit stand, StandSearch, UnityEngine.AI.NavMesh.AllAreas))
+                if (!UnityEngine.AI.NavMesh.SamplePosition(spot.Exit, out UnityEngine.AI.NavMeshHit stand, CH_HidingSpot.ExitStandSearch, UnityEngine.AI.NavMesh.AllAreas))
                     failures.Add($"{spot.name} at {spot.transform.position:F1}: no NavMesh at its door");
-                else if (!RyanAssets.Shared.Globals.WorldInteraction.CanReach(stand.position + Vector3.up * EyeHeight, spot.Handle, HidingReach, mask))
+                else if (!CH_Reach.Reaches(stand.position + Vector3.up * CH_Reach.EyeHeight, spot.Handle, CH_Reach.Interaction))
                     failures.Add($"{spot.name} at {spot.transform.position:F1}: its handle is blocked from the door");
             }
             if (failures.Count > 0) throw new System.InvalidOperationException("Hiding places that cannot be used:\n" + string.Join("\n", failures));

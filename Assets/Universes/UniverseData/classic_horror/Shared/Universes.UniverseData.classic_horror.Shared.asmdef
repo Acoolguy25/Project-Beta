@@ -4,7 +4,8 @@
   "references": [
     "FishNet.Runtime",
     "RyanAssets.Core",
-    "RyanAssets.Progress"
+    "RyanAssets.Progress",
+    "RyanAssets.Shared.Global"
   ],
   "autoReferenced": true
 }

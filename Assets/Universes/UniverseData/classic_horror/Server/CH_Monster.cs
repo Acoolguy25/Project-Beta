@@ -280,7 +280,7 @@ namespace Universes.UniverseData.classic_horror.Server {
                 bool seen = clear && distance < tuning.SightRange(lit, chasing)
                     && (chasing || distance < tuning.closeSenseRadius || tuning.InSightCone(transform.forward, target - eye));
                 speeds.TryGetValue(character, out float speed);
-                float hearing = Mathf.Max(tuning.HearingRange(speed, bell), runner.PuzzleNoiseOf(character), runner.HushHearingOf(speed));
+                float hearing = CH_Night.HeardFrom(runner.IsHidden(character), tuning.HearingRange(speed, bell), runner.PuzzleNoiseOf(character), runner.HushHearingOf(speed));
                 bool heard = distance < hearing;
                 bool close = distance < tuning.closeSenseRadius;
                 if (!seen && !heard && !close) continue;

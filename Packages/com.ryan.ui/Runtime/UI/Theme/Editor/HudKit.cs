@@ -126,6 +126,22 @@ namespace RyanAssets.UI.Editor {
             return cap;
         }
 
+        /// <summary>
+        /// A solid keycap in a fixed colour (a game's accent) with the letter in <see cref="UIColorRole.OnAccent"/>: the
+        /// cap <see cref="KeyPrompt"/> leads with, for hints that need it on its own. <paramref name="face"/> is what to recolour.
+        /// </summary>
+        public static RectTransform KeyCap(Transform parent, string key, float size, Color fill, out Image face) {
+            RectTransform cap = UIKit.Node(parent, "Key");
+            Fixed(cap, size, size);
+            face = UIKit.Rounded(cap, UIColorRole.Accent, Mathf.Round(size * 0.27f), raycast: false);
+            Object.DestroyImmediate(face.GetComponent<UIThemeColor>());
+            face.color = fill;
+            TextMeshProUGUI letter = UIKit.Text(cap, "Letter", key, UIText.Title, UIColorRole.OnAccent, TextAlignmentOptions.Center);
+            letter.fontSize = size * 0.6f;
+            UIKit.Stretch(letter.rectTransform);
+            return cap;
+        }
+
         /// <summary>An icon tinted with a fixed colour (team, role) rather than a theme slot.</summary>
         public static Image Icon(Transform parent, string icon, float size, Color color) {
             Image image = UIKit.Icon(parent, icon, size);
@@ -194,15 +210,7 @@ namespace RyanAssets.UI.Editor {
             UIKit.Row(rect.gameObject, 10f, new RectOffset(7, 18, 0, 0), TextAnchor.MiddleLeft);
             FitWidth(rect);
 
-            RectTransform cap = UIKit.Node(rect, "Key");
-            float capSize = height - 14f;
-            Fixed(cap, capSize, capSize);
-            keyCap = UIKit.Rounded(cap, UIColorRole.Accent, 8f, raycast: false);
-            Object.DestroyImmediate(keyCap.GetComponent<UIThemeColor>());
-            keyCap.color = keyColor;
-            TextMeshProUGUI keyText = UIKit.Text(cap, "Letter", key, UIText.Title, UIColorRole.OnAccent, TextAlignmentOptions.Center);
-            keyText.fontSize = capSize * 0.6f;
-            UIKit.Stretch(keyText.rectTransform);
+            KeyCap(rect, key, height - 14f, keyColor, out keyCap);
 
             label = UIKit.Text(rect, "Action", action, UIText.Strong);
             label.richText = true;

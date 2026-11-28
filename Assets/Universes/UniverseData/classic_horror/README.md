@@ -69,7 +69,7 @@ Built by **Rebuild HUD** (`CH_Authoring.RebuildHud`) from the shared `HudKit`. T
 
 ## Saving
 
-`CH_SaveData` (version 3) keeps, per account: nights played, escapes, true endings, which endings you have seen, singers you have met, items delivered, chases escaped, times caught and your fastest escape, and (v3) the engines started, hymns sung and locks opened. The record is sent to the player when they join and when a night ends, and the ending card shows it: "Endings 2/3 · Best 07:38 · Nights 6". Delivering an item gives 15 XP and 5 credits, escaping 120 XP and 60 credits, and the true ending 80 XP more.
+`CH_SaveData` (version 3) keeps, per account: nights played, escapes, true endings, which endings you have seen, singers you have met, items delivered, chases escaped, times caught and your fastest escape, and (v3) the engines started, hymns sung and locks opened. The record is sent to the player when they join and when a night ends, and the ending card shows it: two quiet chips under the night's own: endings found (2/3) and the best time, shown only when tonight did not set it. Delivering an item gives 15 XP and 5 credits, escaping 120 XP and 60 credits, and the true ending 80 XP more.
 
 ## Authoring
 

@@ -193,6 +193,13 @@ namespace Universes.UniverseData.classic_horror {
         }
 
         /// <summary>
+        /// How far (m) Crane hears an investigator: the loudest of their footsteps, their minigame and the Hush. Someone in a
+        /// hiding place makes no sound at all, even in the Hush, when he otherwise hears a person standing still.
+        /// </summary>
+        public static float HeardFrom(bool hiding, float footsteps, float minigame, float hush) =>
+            hiding ? 0f : Mathf.Max(footsteps, minigame, hush);
+
+        /// <summary>
         /// Why an investigator may not start working <paramref name="station"/>, or null if they may. Checked in this order:
         /// the station is not open yet, they are hiding, out of reach, carrying the bell (only the locks can be worked with
         /// it in hand), or a teammate is already at it.

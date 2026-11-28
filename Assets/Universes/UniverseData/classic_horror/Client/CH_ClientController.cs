@@ -37,7 +37,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         public HudPopup interactionPrompt;
         public TMP_Text interactionLabel;
         public GameObject interactionKey;
-        [SerializeField, Min(0.5f)] float interactionReach = 3f;
+        [SerializeField, Min(0.5f)] float interactionReach = CH_Reach.Interaction;
         [SerializeField, Range(0f, 1f)] float focusAlignment = 0.88f;
         [SerializeField, Min(0.02f)] float focusInterval = 0.08f;
         [Tooltip("Seconds the wardrobe crack takes to fade in or out as you hide or leave.")]
@@ -76,9 +76,11 @@ namespace Universes.UniverseData.classic_horror.Client {
         [Header("Ending")]
         public HudPopup endingPopup;
         public UnityEngine.UI.Image endingDisc, endingIcon, endingStripe;
-        public TMP_Text endingTitle, endingLabel, endingSummary;
+        public TMP_Text endingTitle, endingLabel;
         [Tooltip("The ending card's chips: singers freed, lives lost, the night's time, and when the next night starts.")]
         public HudChip endingFreed, endingLivesLost, endingTime, endingNextCase;
+        [Tooltip("The record across nights, under tonight's chips: endings found, and the best time when tonight did not set it.")]
+        public HudChip endingEndings, endingBest;
         [SerializeField] Color solvedAccent = new(0.94f, 0.68f, 0.32f);
         [SerializeField] Color failedAccent = new(0.86f, 0.24f, 0.2f);
 
@@ -508,22 +510,33 @@ namespace Universes.UniverseData.classic_horror.Client {
             endingIcon.sprite = escaped ? solvedIcon : failedIcon;
         }
 
-        /// <summary>The night in numbers on the ending card's chips, and the investigator's record under them.</summary>
+        /// <summary>The night in numbers on the ending card's chips, and the investigator's record in the quiet row under them.</summary>
         void ShowTonight(CH_StateBroadcast next) {
             int freed = 0;
             if (next.stations != null) foreach (CH_StationView station in next.stations) if (station.kind == CH_PuzzleKind.Hymn && station.done) freed++;
             if (endingFreed != null) endingFreed.Text = $"{freed}/{CH_Story.SingersPerNight}";
             if (endingLivesLost != null) endingLivesLost.Text = next.livesLost.ToString();
             if (endingTime != null) endingTime.Text = FormatTime(next.nightSeconds);
-            if (endingSummary != null) endingSummary.text = hasProgress ? Record(progress, next.nightSeconds) : string.Empty;
+            ShowRecord(next.nightSeconds);
         }
 
-        /// <summary>The investigator's record across nights; the best time only when tonight did not set it.</summary>
-        static string Record(CH_ProgressBroadcast record, int tonightSeconds) {
+        /// <summary>The investigator's record: endings found, and the best time only when it differs from tonight's.</summary>
+        void ShowRecord(int tonightSeconds) {
+            if (endingEndings != null) {
+                endingEndings.gameObject.SetActive(hasProgress);
+                if (hasProgress) endingEndings.Text = $"{EndingsFound(progress)}/{RealEndings.Length}";
+            }
+            if (endingBest != null) {
+                bool show = hasProgress && progress.bestSeconds > 0 && progress.bestSeconds != tonightSeconds;
+                endingBest.gameObject.SetActive(show);
+                if (show) endingBest.Text = FormatTime(progress.bestSeconds);
+            }
+        }
+
+        static int EndingsFound(CH_ProgressBroadcast record) {
             int endings = 0;
             foreach (byte ending in RealEndings) if ((record.endingsSeen & (1 << ending)) != 0) endings++;
-            string best = record.bestSeconds > 0 && record.bestSeconds != tonightSeconds ? $"   ·   Best {FormatTime(record.bestSeconds)}" : "";
-            return $"Endings {endings}/{RealEndings.Length}{best}   ·   Nights {record.nightsPlayed}";
+            return endings;
         }
 
         static readonly byte[] RealEndings = { CH_Story.EndingTrue, CH_Story.EndingEscaped, CH_Story.EndingDrowned };

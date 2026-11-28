@@ -35,7 +35,7 @@ namespace Universes.UniverseData.classic_horror.Server {
         [SerializeField, Min(3)] int nextNightDelay = 20;
         [Tooltip("A night that has run this long ends in failure, so a stuck server always moves on.")]
         [SerializeField, Min(300)] int maximumNightSeconds = 2400;
-        [SerializeField, Min(1)] float interactionReach = 3f;
+        [SerializeField, Min(1)] float interactionReach = CH_Reach.Interaction;
         [Tooltip("Investigators walk and sprint at these speeds; carrying the fuel can takes the sprint away.")]
         [SerializeField] float walkSpeed = CH_MonsterTuning.InvestigatorWalkSpeed;
         [SerializeField] float sprintSpeed = CH_MonsterTuning.InvestigatorSprintSpeed;
@@ -645,9 +645,8 @@ namespace Universes.UniverseData.classic_horror.Server {
         bool CanReach(LocalCharacter character, Vector3 point) => CanReach(character, point, interactionReach);
 
         bool CanReach(LocalCharacter character, Vector3 point, float reach) {
-            Vector3 eye = character.CharacterCamera != null ? character.CharacterCamera.position : character.transform.position + Vector3.up * 1.6f;
-            int mask = ~LayerMask.GetMask("Character", "LocalCharacter", "UI", "Ignore Raycast");
-            return Vector3.Distance(eye, point) <= reach + 0.5f && WorldInteraction.CanReach(eye, point, reach + 0.5f, mask);
+            Vector3 eye = character.CharacterCamera != null ? character.CharacterCamera.position : character.transform.position + Vector3.up * CH_Reach.EyeHeight;
+            return CH_Reach.Reaches(eye, point, reach);
         }
 
         bool TryGetInteractPoint(CH_Target target, int id, out Vector3 point) {

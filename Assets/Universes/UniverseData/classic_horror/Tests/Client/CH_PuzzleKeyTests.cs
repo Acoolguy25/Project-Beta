@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -14,7 +13,6 @@ namespace Universes.UniverseData.classic_horror.Tests {
     /// </summary>
     public sealed class CH_PuzzleKeyTests : InputTestFixture {
         const string HudPath = "Assets/Universes/UniverseData/classic_horror/Prefabs/InvestigationHUD.prefab";
-        const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
         GameObject hud;
         Keyboard keyboard;
@@ -27,7 +25,7 @@ namespace Universes.UniverseData.classic_horror.Tests {
             hud = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(HudPath));
             panel = hud.GetComponentInChildren<CH_PuzzlePanel>(true);
             panel.gameObject.SetActive(true);
-            typeof(CH_PuzzlePanel).GetMethod("Initialise", Private).Invoke(panel, null); // Awake does not run in edit mode
+            panel.Initialise(); // Awake does not run in edit mode
             sent.Clear();
             held.Clear();
             panel.Bind((action, station, value) => { sent.Add((action, value)); return true; });
@@ -50,7 +48,20 @@ namespace Universes.UniverseData.classic_horror.Tests {
             foreach (Key key in keys) if (held.Add(key)) Press(keyboard[key]);
         }
 
-        void Frame() => typeof(CH_PuzzlePanel).GetMethod("Update", Private).Invoke(panel, null);
+        void Frame() => panel.Update();
+
+        [Test] public void TheCardKeepsOnlyTheRowsItsGameUses() {
+            Open(CH_PuzzleKind.Hymn);
+            Assert.IsFalse(panel.controlRows[0].transform.parent.gameObject.activeSelf, "The hymn's tiles carry their own keys: no controls row.");
+            Assert.IsFalse(panel.readout.gameObject.activeSelf, "and no readout.");
+            Assert.IsFalse(panel.heatRoot.activeSelf);
+            Open(CH_PuzzleKind.BellLock);
+            Assert.IsTrue(panel.controlRows[(int)CH_PuzzleKind.BellLock].activeInHierarchy, "The locks show A D Turn E Set.");
+            Assert.IsTrue(panel.heatRoot.activeSelf && panel.readout.gameObject.activeSelf);
+            panel.status.text = "";
+            panel.LateUpdate();
+            Assert.IsFalse(panel.status.gameObject.activeSelf, "An empty status line folds away.");
+        }
 
         [Test] public void TheHymnKeysSingTheirTilesInOrder() {
             Open(CH_PuzzleKind.Hymn);
@@ -79,8 +90,8 @@ namespace Universes.UniverseData.classic_horror.Tests {
 
         [Test] public void AAndDTurnTheDialBothWays() {
             Open(CH_PuzzleKind.BellLock);
-            var left = (InputAction)typeof(CH_PuzzlePanel).GetField("turnLeft", Private).GetValue(panel);
-            var right = (InputAction)typeof(CH_PuzzlePanel).GetField("turnRight", Private).GetValue(panel);
+            InputAction left = panel.turnLeft;
+            InputAction right = panel.turnRight;
             Hold(Key.D);
             Assert.AreEqual(1f, right.ReadValue<float>(), "D turns right.");
             Assert.AreEqual(0f, left.ReadValue<float>());
