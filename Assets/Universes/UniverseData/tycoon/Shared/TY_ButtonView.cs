@@ -32,12 +32,16 @@ namespace Universes.UniverseData.tycoon {
         public TMP_Text price;
         public SpriteRenderer picture;
         [Tooltip("Largest side (sign units) of the item's picture: pictures are scaled to fit, so a wide or tall render never covers the text.")]
-        [Min(0.1f)] public float pictureBox = 1.3f;
+        [Min(0.1f)] public float pictureBox = 1.2f;
         public Color affordablePrice = new(0.45f, 1f, 0.55f);
         public Color expensivePrice = new(1f, 0.55f, 0.5f);
         public Color mutedPrice = new(0.8f, 0.82f, 0.86f);
         [Tooltip("Picture tint while the item is locked or on someone else's plot.")]
         public Color mutedPicture = new(0.55f, 0.55f, 0.6f);
+        [Tooltip("Lock badge over the picture while the item is locked (another item must be built first).")]
+        public SpriteRenderer lockBadge;
+        [Tooltip("Picture tint under the lock badge: faded, so the badge reads first.")]
+        public Color lockedPicture = new(0.7f, 0.72f, 0.78f, 0.6f);
 
         [Header("Savings bar")]
         [Tooltip("Shown while the item is yours but still too expensive.")]
@@ -85,8 +89,13 @@ namespace Universes.UniverseData.tycoon {
                     Vector2 size = itemPicture.bounds.size;
                     picture.transform.localScale = Vector3.one * (pictureBox / Mathf.Max(0.01f, Mathf.Max(size.x, size.y)));
                 }
-                picture.color = state is TY_ButtonLook.Locked or TY_ButtonLook.Foreign ? mutedPicture : Color.white;
+                picture.color = state switch {
+                TY_ButtonLook.Locked when lockBadge != null => lockedPicture,
+                TY_ButtonLook.Locked or TY_ButtonLook.Foreign => mutedPicture,
+                _ => Color.white,
+            };
             }
+            if (lockBadge != null) lockBadge.enabled = state == TY_ButtonLook.Locked;
             pad.sharedMaterial = state switch {
                 TY_ButtonLook.Affordable => affordable,
                 TY_ButtonLook.Expensive => expensive,

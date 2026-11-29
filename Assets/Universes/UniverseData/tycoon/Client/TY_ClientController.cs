@@ -115,6 +115,8 @@ namespace Universes.UniverseData.tycoon.Client {
         void Start() {
             preview = gameObject.AddComponent<TY_BuildPreview>();
             preview.Setup(map.ghostMaterial, PadLanes.Length);
+            Canvas hudCanvas = hud.GetComponentInParent<Canvas>();
+            preview.SetHud(hudCanvas != null ? hudCanvas.rootCanvas : null);
             pets = gameObject.AddComponent<TY_PetFollowers>();
             pets.Setup(map, feedback);
             visuals = new PlotVisual[map.PlotCount];

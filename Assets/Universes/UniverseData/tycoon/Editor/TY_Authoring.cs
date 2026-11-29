@@ -200,9 +200,9 @@ namespace Universes.UniverseData.tycoon.Editor {
             p.items[Index("Apartments")] = Building(p, "Apartments", "building_H");
             p.items[Index("Wind Farm")] = WindFarm(p);
             p.items[Index("Golden Statue")] = Statue(mats.gold, p.stone);
-            p.items[Index("Vault")] = Props(p, "Vault", Pack.Space, "cargo_A_stacked", 2.4f, "VAULT");
-            p.items[Index("Big Vault")] = Props(p, "BigVault", Pack.Space, "cargodepot_A", 3.4f, "BIG VAULT");
-            p.items[Index("Mega Vault")] = Props(p, "MegaVault", Pack.Space, "basemodule_A", 3.6f, "MEGA VAULT");
+            p.items[Index("Vault")] = Props(p, "Vault", Pack.Space, "cargo_A_stacked", 2.4f);
+            p.items[Index("Big Vault")] = Props(p, "BigVault", Pack.Space, "cargodepot_A", 3.4f);
+            p.items[Index("Mega Vault")] = Props(p, "MegaVault", Pack.Space, "basemodule_A", 3.6f);
             p.items[Index("Auto-Collector")] = AutoCollector(p);
             p.items[Index("Bank Tower")] = Building(p, "BankTower", "building_E");
             // Landmarks: each base is the catalog's footprint (TY_Item.size), so they never overlap (tested).
@@ -284,6 +284,13 @@ namespace Universes.UniverseData.tycoon.Editor {
             return Kit.Save(root, "", "PlotBase");
         }
 
+        /// <summary>Tile behind a pad sign's item picture: a step lighter than the sign, so dark pictures read.</summary>
+        static readonly Color PictureBackColor = new(0.17f, 0.2f, 0.27f, 1f);
+        /// <summary>Side (sign units) of that tile: a margin around the picture box (1.2), clear of the text column.</summary>
+        const float PictureTile = 1.4f;
+        static readonly Color LockBadgeColor = new(0.9f, 0.92f, 0.96f, 1f);
+        const float LockBadgeScale = 0.6f;
+
         /// <summary>Backing of every dark world sign (pads, plates, chest, crate): fully opaque, so nothing behind shows through the text.</summary>
         static readonly Color SignBackColor = new(0.06f, 0.08f, 0.12f, 1f);
 
@@ -311,11 +318,17 @@ namespace Universes.UniverseData.tycoon.Editor {
             back.transform.localScale = new Vector3(4.4f, 2.3f, 1f);
             var strip = SpriteChild("LaneStrip", sign.transform, new Vector3(0f, 1.08f, -0.01f), TY_HudAuthoring.WhiteSprite(), laneColor, 1);
             strip.transform.localScale = new Vector3(4.1f, 0.12f, 1f);
-            view.picture = SpriteChild("Picture", sign.transform, new Vector3(-1.25f, 0.05f, -0.01f), null, Color.white, 1);
+            // A lighter tile behind the picture, so a dark or thin item (a lamp post) still stands out from the panel.
+            SpriteChild("PictureBack", sign.transform, new Vector3(-1.25f, 0.05f, -0.005f), TY_HudAuthoring.SignSprite(), PictureBackColor, 1)
+                .transform.localScale = new Vector3(PictureTile, PictureTile, 1f);
+            view.picture = SpriteChild("Picture", sign.transform, new Vector3(-1.25f, 0.05f, -0.01f), null, Color.white, 2);
+            view.lockBadge = SpriteChild("LockBadge", sign.transform, new Vector3(-1.25f, 0.05f, -0.015f), TY_HudAuthoring.IconSprite("lock"), LockBadgeColor, 3);
+            view.lockBadge.transform.localScale = Vector3.one * LockBadgeScale;
+            view.lockBadge.enabled = false;
             SpriteChild("LaneIcon", sign.transform, new Vector3(1.9f, 0.82f, -0.01f), TY_HudAuthoring.IconSprite(TY_Lanes.Icon(kind)), laneColor, 2).transform.localScale = Vector3.one * 0.32f;
-            view.title = SignText("Title", sign.transform, new Vector3(0.75f, 0.52f, -0.02f), 2.6f, Color.white, FontStyles.Bold, new Vector2(2.6f, 0.6f));
-            view.effect = SignText("Effect", sign.transform, new Vector3(0.75f, 0.02f, -0.02f), 1.9f, laneColor, FontStyles.Normal, new Vector2(2.6f, 0.5f));
-            view.price = SignText("Price", sign.transform, new Vector3(0.75f, -0.58f, -0.02f), 3.2f, view.affordablePrice, FontStyles.Bold, new Vector2(2.6f, 0.7f));
+            view.title = SignText("Title", sign.transform, new Vector3(0.9f, 0.52f, -0.02f), 2.6f, Color.white, FontStyles.Bold, new Vector2(2.45f, 0.6f));
+            view.effect = SignText("Effect", sign.transform, new Vector3(0.9f, 0.02f, -0.02f), 1.9f, laneColor, FontStyles.Normal, new Vector2(2.45f, 0.5f));
+            view.price = SignText("Price", sign.transform, new Vector3(0.9f, -0.58f, -0.02f), 3.2f, view.affordablePrice, FontStyles.Bold, new Vector2(2.45f, 0.7f));
             SaveBar(view, sign.transform);
             sign.SetActive(false);
             PriceTag(view, root.transform, kind, laneColor);
@@ -515,11 +528,13 @@ namespace Universes.UniverseData.tycoon.Editor {
             return Kit.Save(root, "Items", "WindFarm");
         }
 
-        static GameObject Props(Prefabs p, string name, Pack pack, string model, float size, string label) {
+        /// <summary>
+        /// A model-only item. The vaults used to float their name ("BIG VAULT") over the model, but that was faint text
+        /// on a bright floor and only repeated the pad sign; their size already tells them apart.
+        /// </summary>
+        static GameObject Props(Prefabs p, string name, Pack pack, string model, float size) {
             var root = new GameObject(name);
-            var go = Kay(p, pack, model, root.transform, size, Vector3.zero, 270f);
-            WorldText("Label", root.transform, new Vector3(0f, RendererBounds(go).max.y + 0.9f, 0f), label, 2.6f, TY_Lanes.Color(TY_ItemKind.Utility) * 1.3f, new Vector2(5f, 1f))
-                .gameObject.FaceCamera();
+            Kay(p, pack, model, root.transform, size, Vector3.zero, 270f);
             return Kit.Save(root, "Items", name);
         }
 

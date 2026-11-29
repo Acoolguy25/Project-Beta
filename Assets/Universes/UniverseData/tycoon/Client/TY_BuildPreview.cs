@@ -1,6 +1,8 @@
 using RyanAssets.Characters.Client;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Universes.UniverseData.tycoon.Client {
     /// <summary>
@@ -10,7 +12,8 @@ namespace Universes.UniverseData.tycoon.Client {
     /// It also opens the pad's sign from its small price tag into the full card at the same distance, and holds that
     /// card beside the pad on the side away from the player, scaled up with camera distance, so neither the player's
     /// body nor the preview ever covers it. Any other pad's price tag that the open card lands on folds away until
-    /// the card closes, so the card never sits on top of a second price.
+    /// the card closes, so the card never sits on top of a second price. Tags that would show behind or between the
+    /// on-screen HUD panels fold away too, so no price peeks out half covered.
     /// </summary>
     public sealed class TY_BuildPreview : MonoBehaviour {
         [Tooltip("How close (metres, on the ground plane) the player must be to a pad to see its preview.")]
@@ -41,6 +44,16 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Extra room (pixels) around the open sign within which other pads' price tags fold away.")]
         [SerializeField, Min(0f)] float tagClearancePixels = 12f;
 
+        [Header("HUD")]
+        [Tooltip("Extra room (pixels) around HUD panels within which price tags fold away, so none peeks out between two panels.")]
+        [SerializeField, Min(0f)] float hudClearancePixels = 10f;
+        [Tooltip("Seconds between re-reading where the HUD panels are (they move only when a panel opens, closes or fades).")]
+        [SerializeField, Min(0.02f)] float hudRefreshSeconds = 0.2f;
+        [Tooltip("HUD images smaller than this (pixels, either side) are icons inside panels and are skipped.")]
+        [SerializeField, Min(0f)] float hudMinPanelPixels = 24f;
+        [Tooltip("HUD images covering more than this share of the screen (dimmed backdrops) are skipped.")]
+        [SerializeField, Range(0f, 1f)] float hudMaxScreenShare = 0.5f;
+
         sealed class Slot {
             public int item = -1;
             public Transform pad;
@@ -60,11 +73,24 @@ namespace Universes.UniverseData.tycoon.Client {
         Material template;
         Slot[] slots;
         bool cardsReadable;
+        Canvas hudCanvas;
+        Image[] hudImages;
+        readonly List<Rect> hudRects = new();
+        readonly Vector3[] corners = new Vector3[4];
+        float hudReadAt = float.NegativeInfinity, hudScanAt = float.NegativeInfinity;
+        const float HudRescanSeconds = 2f;
 
         public void Setup(Material ghostTemplate, int lanes) {
             template = ghostTemplate;
             slots = new Slot[lanes];
             for (int i = 0; i < lanes; i++) slots[i] = new Slot();
+        }
+
+        /// <summary>Folds price tags away where they would show behind or between the panels of <paramref name="hud"/>.</summary>
+        public void SetHud(Canvas hud) {
+            hudCanvas = hud;
+            hudImages = null;
+            hudReadAt = hudScanAt = float.NegativeInfinity;
         }
 
         /// <summary>
@@ -148,10 +174,43 @@ namespace Universes.UniverseData.tycoon.Client {
             Rect sign = default;
             bool hasSign = open != null && view != null && ScreenRect(view, open.signBack, out sign);
             if (hasSign) sign = Grow(sign, tagClearancePixels);
+            ReadHud();
             foreach (Slot slot in slots) {
                 if (slot.view == null || slot == open) continue;
-                bool covered = hasSign && ScreenRect(view, slot.tagBack, out Rect tag) && tag.Overlaps(sign);
+                bool covered = false;
+                if (view != null && ScreenRect(view, slot.tagBack, out Rect tag))
+                    covered = (hasSign && tag.Overlaps(sign)) || UnderHud(tag);
                 slot.view.SetTagCovered(covered);
+            }
+        }
+
+        bool UnderHud(Rect tag) {
+            foreach (Rect panel in hudRects)
+                if (panel.Overlaps(tag)) return true;
+            return false;
+        }
+
+        /// <summary>Re-reads the screen boxes of the visible HUD panels, a few times a second.</summary>
+        void ReadHud() {
+            if (hudCanvas == null || Time.unscaledTime < hudReadAt) return;
+            hudReadAt = Time.unscaledTime + hudRefreshSeconds;
+            hudRects.Clear();
+            // Panels made after SetHud (toasts, pop-ups) join the list on the next re-scan.
+            if (hudImages == null || Time.unscaledTime >= hudScanAt) {
+                hudImages = hudCanvas.GetComponentsInChildren<Image>(true);
+                hudScanAt = Time.unscaledTime + HudRescanSeconds;
+            }
+            Camera canvasCamera = hudCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : hudCanvas.worldCamera;
+            float maxArea = hudMaxScreenShare * Screen.width * Screen.height;
+            foreach (Image image in hudImages) {
+                if (image == null || !image.enabled || !image.gameObject.activeInHierarchy) continue;
+                if (image.color.a * image.canvasRenderer.GetInheritedAlpha() < 0.2f) continue;
+                image.rectTransform.GetWorldCorners(corners);
+                Vector2 min = RectTransformUtility.WorldToScreenPoint(canvasCamera, corners[0]);
+                Vector2 max = RectTransformUtility.WorldToScreenPoint(canvasCamera, corners[2]);
+                var rect = Rect.MinMaxRect(Mathf.Min(min.x, max.x), Mathf.Min(min.y, max.y), Mathf.Max(min.x, max.x), Mathf.Max(min.y, max.y));
+                if (rect.width < hudMinPanelPixels || rect.height < hudMinPanelPixels || rect.width * rect.height > maxArea) continue;
+                hudRects.Add(Grow(rect, hudClearancePixels));
             }
         }
 
@@ -202,23 +261,37 @@ namespace Universes.UniverseData.tycoon.Client {
             }
             float across = Vector3.Dot(Flat(slot.pad.position - avoid), right);
             if (Mathf.Abs(across) > signSwapMargin) slot.signSide = Mathf.Sign(across);
-            Place(slot, view, height, right, slot.signSide);
+            Place(slot, view, height, right, slot.signSide, 1f);
             // Seen from behind the player, both sides are about equally far from them and the card can land on their
-            // head: then take the side whose card clears the player on screen, or failing that lift the card over them.
+            // head. Then try the other side, then each side a little further out, and only as a last resort lift the
+            // card over them (a lifted card drifts away from its pad on screen).
             if (!CoversPlayer(slot, view, player)) return;
-            Place(slot, view, height, right, -slot.signSide);
-            if (!CoversPlayer(slot, view, player)) {
-                slot.signSide = -slot.signSide;
-                return;
-            }
+            foreach (float reach in SignReaches)
+                for (int flip = 0; flip < 2; flip++) {
+                    float side = flip == 0 ? slot.signSide : -slot.signSide;
+                    if (reach == 1f && flip == 0) continue;
+                    Place(slot, view, height, right, side, reach);
+                    if (CoversPlayer(slot, view, player)) continue;
+                    slot.signSide = side;
+                    return;
+                }
             // Enough steps to lift the card's bottom past the top of the tallest body.
             int steps = Mathf.CeilToInt(PlayerTop(player) / SignLiftStep);
             for (int step = 1; step <= steps; step++) {
-                Place(slot, view, height + step * SignLiftStep, right, slot.signSide);
+                Place(slot, view, height + step * SignLiftStep, right, slot.signSide, 1f);
                 if (!CoversPlayer(slot, view, player)) return;
             }
         }
 
+        void Place(Slot slot, Camera view, float height, Vector3 right, float side, float reach) {
+            Transform sign = slot.view.fullSign.transform;
+            sign.position = slot.pad.position + Vector3.up * height + right * (side * signSideOffset * reach);
+            float grow = Mathf.Clamp(Vector3.Distance(view.transform.position, sign.position) / signScaleDistance, 1f, signMaxScale);
+            sign.localScale = slot.signScale * grow;
+        }
+
+        /// <summary>How far out (times <see cref="signSideOffset"/>) the card may move sideways to clear the player before it lifts.</summary>
+        static readonly float[] SignReaches = { 1f, 1.5f, 2f };
         const float SignLiftStep = 0.5f;
 
         /// <summary>The player's body: its collider (the robot stands far taller than a person), else a <see cref="playerHeight"/> box.</summary>
@@ -230,13 +303,6 @@ namespace Universes.UniverseData.tycoon.Client {
         }
 
         float PlayerTop(Transform player) => PlayerBody(player).max.y - player.position.y;
-
-        void Place(Slot slot, Camera view, float height, Vector3 right, float side) {
-            Transform sign = slot.view.fullSign.transform;
-            sign.position = slot.pad.position + Vector3.up * height + right * (side * signSideOffset);
-            float grow = Mathf.Clamp(Vector3.Distance(view.transform.position, sign.position) / signScaleDistance, 1f, signMaxScale);
-            sign.localScale = slot.signScale * grow;
-        }
 
         /// <summary>Whether the open sign of <paramref name="slot"/> sits over the player's body on screen.</summary>
         bool CoversPlayer(Slot slot, Camera view, Transform player) {
