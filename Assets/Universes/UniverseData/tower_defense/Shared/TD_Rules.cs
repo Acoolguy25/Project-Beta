@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace Universes.UniverseData.tower_defense {
     // Wire enums (bytes on the network): APPEND-ONLY, never renumber.
-    public enum TD_EnemyKind : byte { Scout, Apc, Tank, Chopper, Boss, Shield, Medic, Carrier, Drone }
-    public enum TD_TowerKind : byte { Gunner, Cannon, Frost, Sniper, Tesla, Mortar }
+    public enum TD_EnemyKind : byte { Scout, Apc, Tank, Chopper, Boss, Shield, Medic, Carrier, Drone, Raider, Juggernaut, Gunship }
+    public enum TD_TowerKind : byte { Gunner, Cannon, Frost, Sniper, Tesla, Mortar, Missile, Laser }
 
     public readonly struct TD_EnemyStats {
         public readonly string name;
@@ -214,6 +214,12 @@ namespace Universes.UniverseData.tower_defense {
                 counter: "Kill before it splits"),
             new("Drone", 40, 9f, 3, 1, true, 0f, trait: "Fast swarm",
                 counter: "Gunners, Tesla"),
+            new("Raider", 140, 8.5f, 9, 3, false, 4f, trait: "Very fast",
+                counter: "Frost, Tesla"),
+            new("Juggernaut", 1500, 2.4f, 110, 20, false, 14f, shield: 0.4f, trait: "Armour and shield",
+                counter: "Snipers, Lasers"),
+            new("Gunship", 800, 3.6f, 70, 12, true, 8f, trait: "Armoured flyer",
+                counter: "Snipers, Lasers, Missiles"),
         };
 
         public static readonly TD_TowerStats[] Towers = {
@@ -224,6 +230,8 @@ namespace Universes.UniverseData.tower_defense {
             new("Tesla", 280, 15f, 34f, 1.1f, 0f, 0f, true, "Chain lightning", chain: 2, unlockId: TD_Retention.TeslaUnlock),
             // The Mortar kind (and its unlock id) shipped first; the tower shows as Artillery to fit its models.
             new("Artillery", 360, 44f, 150f, 0.3f, 7f, 0f, false, "Long-range shells", minRange: 12f, unlockId: TD_Retention.MortarUnlock),
+            new("Missiles", 340, 20f, 46f, 0.9f, 3.5f, 0f, true, "Blasts that hit air", unlockId: TD_Retention.MissileUnlock),
+            new("Laser", 400, 22f, 22f, 2.4f, 0f, 0f, true, "Beam ignores armour", unlockId: TD_Retention.LaserUnlock),
         };
 
         static PathTrack lane;
@@ -279,7 +287,7 @@ namespace Universes.UniverseData.tower_defense {
         /// <summary>Damage one hit does after armour (snipers ignore it); never less than 1.</summary>
         public static float HitDamage(TD_TowerKind kind, int level, TD_EnemyKind target) => ArmorDamage(Damage(kind, level), target, Pierces(kind));
 
-        public static bool Pierces(TD_TowerKind kind) => kind == TD_TowerKind.Sniper;
+        public static bool Pierces(TD_TowerKind kind) => kind is TD_TowerKind.Sniper or TD_TowerKind.Laser;
 
         public static bool CanHit(TD_TowerKind kind, TD_EnemyKind target) => !Enemy(target).flying || Tower(kind).hitsAir;
 
@@ -361,6 +369,12 @@ namespace Universes.UniverseData.tower_defense {
             if (wave >= 9 && (wave % 4 == 1 || (wave >= 15 && wave % 2 == 1))) Add(TD_EnemyKind.Drone, 8 + (wave - 9) * 2, 0.32f, 1.5f);
             // A second, faster scout rush grows from wave 8 on (no sudden jump at any wave).
             if (wave >= 8) Add(TD_EnemyKind.Scout, (wave - 7) * 2, 0.45f, 1f);
+            // Raiders (very fast, light armour) from wave 5 every third wave: they reach the base before slow towers can aim.
+            if (wave >= 5 && wave % 3 == 2) Add(TD_EnemyKind.Raider, 3 + (wave - 5) / 2, 0.7f, 1f);
+            // Armoured gunships from wave 12 every fourth wave: only air towers with punch hurt them.
+            if (wave >= 12 && wave % 4 == 0) Add(TD_EnemyKind.Gunship, 1 + (wave - 12) / 4, 3f, 3f);
+            // Juggernauts (a shielded heavy) from wave 13 on, one more every fourth wave (Endless keeps adding them).
+            if (wave >= 13) Add(TD_EnemyKind.Juggernaut, 1 + (wave - 13) / 4, 5f, 4f);
             if (IsBossWave(wave)) Add(TD_EnemyKind.Boss, wave / BossEvery, 8f, 4f);
             return groups;
         }

@@ -13,6 +13,8 @@ namespace Universes.UniverseData.tower_defense {
             new(0.93f, 0.33f, 0.4f), // Sniper
             new(0.62f, 0.5f, 1f),    // Tesla
             new(0.36f, 0.56f, 1f),   // Artillery (the Mortar kind): a team blue, as no enemy is painted (they are army green and desert tan)
+            new(1f, 0.4f, 0.55f),    // Missiles
+            new(0.3f, 1f, 0.8f),     // Laser
         };
 
         static readonly Color[] Enemies = {
@@ -25,6 +27,9 @@ namespace Universes.UniverseData.tower_defense {
             new(0.45f, 0.95f, 0.6f),  // Medic
             new(0.85f, 0.55f, 0.95f), // Carrier
             new(1f, 0.92f, 0.45f),    // Drone
+            new(1f, 0.55f, 0.2f),     // Raider
+            new(0.75f, 0.45f, 0.95f), // Juggernaut
+            new(0.35f, 0.95f, 0.85f), // Gunship
         };
 
         /// <summary>Energy shields (bubbles, the shield bar, the break flash).</summary>

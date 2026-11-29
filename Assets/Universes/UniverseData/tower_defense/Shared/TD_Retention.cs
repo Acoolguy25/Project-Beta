@@ -16,6 +16,8 @@ namespace Universes.UniverseData.tower_defense {
         public const string AirstrikeUnlock = "airstrike";
         public const string EndlessUnlock = "endless";
         public const string MortarUnlock = "mortar";
+        public const string MissileUnlock = "missiles";
+        public const string LaserUnlock = "laser";
         public const string SalvageUnlock = "salvage";
         public const string VeteranUnlock = "veteran";
         public const string EmpUnlock = "emp";
@@ -53,8 +55,10 @@ namespace Universes.UniverseData.tower_defense {
             new(7, SalvageUnlock, "Salvage Crew", "Sell for 85%", "refresh"),
             new(EliteLevel, EliteUnlock, "Tower Specialists", "Level 3 towers go elite", "emoji_events"),
             new(9, VeteranUnlock, "Veteran Crews", "+10% damage: L3 Gunners break shields", "military_tech"),
+            new(10, MissileUnlock, "Missiles", "New tower: blasts that hit air", "campaign"),
             new(11, EmpUnlock, "EMP Blast", "V in a wave: stun all", "hub"),
             new(13, EngineersUnlock, "Field Engineers", "Upgrades 15% cheaper", "trending_up"),
+            new(14, LaserUnlock, "Laser", "New tower: a beam that ignores armour", "radio"),
             new(16, GoldUnlock, "Gold Trim", "Your towers glow gold", "star_medal"),
             new(20, SupplyUnlock, "Supply Drop", $"+${SupplyCash} more team cash each game", "paid"),
             new(25, ReloadUnlock, "Rapid Reload", "Towers fire 5% faster", "speed"),

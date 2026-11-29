@@ -131,7 +131,7 @@ namespace Universes.UniverseData.tower_defense.Tests {
             foreach (var stats in TD_Rules.Enemies) Assert.Greater(stats.reward, 0, stats.name);
             for (int kind = (int)TD_EnemyKind.Shield; kind < TD_Rules.Enemies.Length; kind++) {
                 int first = Enumerable.Range(1, TD_Rules.WaveCount).FirstOrDefault(w => TD_Rules.WaveCounts(w)[kind] > 0);
-                Assert.That(first, Is.InRange(5, 12), $"{TD_Rules.Enemies[kind].name} first comes on wave {first}");
+                Assert.That(first, Is.InRange(5, 14), $"{TD_Rules.Enemies[kind].name} first comes on wave {first}");
             }
         }
 
@@ -224,6 +224,22 @@ namespace Universes.UniverseData.tower_defense.Tests {
             sim.Tick(TD_Abilities.Get(TD_Ability.Emp).stunSeconds + 0.1f);
             Assert.AreEqual(1f, far.Slow(sim.Time), "the stun wears off");
             Assert.IsFalse(new TD_Simulation().Airstrike(0, out _), "nothing to bomb on an empty road");
+        }
+
+        [Test]
+        public void TheNewTowersAndEnemiesHaveTheirRoles() {
+            Assert.IsTrue(TD_Rules.Pierces(TD_TowerKind.Laser), "a laser ignores armour");
+            Assert.AreEqual(TD_Rules.Damage(TD_TowerKind.Laser, 1), TD_Rules.HitDamage(TD_TowerKind.Laser, 1, TD_EnemyKind.Juggernaut));
+            Assert.IsTrue(TD_Rules.CanHit(TD_TowerKind.Missile, TD_EnemyKind.Gunship), "missiles shoot air");
+            Assert.IsFalse(TD_Rules.CanHit(TD_TowerKind.Cannon, TD_EnemyKind.Gunship), "cannons cannot");
+            Assert.Greater(TD_Rules.Enemy(TD_EnemyKind.Raider).speed, TD_Rules.Enemy(TD_EnemyKind.Scout).speed, "raiders are the fastest ground enemy");
+            Assert.IsTrue(TD_Rules.Enemy(TD_EnemyKind.Juggernaut).shield > 0f);
+            foreach (var kind in new[] { TD_EnemyKind.Raider, TD_EnemyKind.Juggernaut, TD_EnemyKind.Gunship })
+                Assert.That(TD_Rules.FirstWave(kind), Is.InRange(2, TD_Rules.WaveCount), kind + " comes in a normal game");
+            Assert.AreEqual(TD_Elites.PathCount * TD_Rules.Towers.Length, TD_Elites.PathCount * System.Enum.GetValues(typeof(TD_TowerKind)).Length);
+            foreach (var kind in new[] { TD_TowerKind.Missile, TD_TowerKind.Laser })
+                for (var path = TD_TowerPath.First; path <= TD_TowerPath.Second; path++)
+                    Assert.IsNotEmpty(TD_Elites.Get(kind, path).name, kind + " " + path);
         }
 
         [Test]
@@ -339,7 +355,7 @@ namespace Universes.UniverseData.tower_defense.Tests {
         [Test]
         public void TheUnlockTableIsOrderedAndCoversTheNewContent() {
             var unlocks = TD_Retention.Unlocks;
-            Assert.That(unlocks.Length, Is.InRange(6, 14));
+            Assert.That(unlocks.Length, Is.InRange(6, 18));
             Assert.GreaterOrEqual(unlocks[^1].level, 20, "the top of the track has somewhere to go past level 16");
             for (int i = 1; i < unlocks.Length; i++) Assert.Greater(unlocks[i].level, unlocks[i - 1].level, "one unlock per level, in order");
             Assert.AreEqual(unlocks.Length, unlocks.Select(u => u.id).Distinct().Count());

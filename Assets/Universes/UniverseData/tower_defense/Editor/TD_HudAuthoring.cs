@@ -67,7 +67,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
         /// game-icons.net set of the original towers and enemies); see the theme's CREDITS.md.
         /// </summary>
         static readonly Dictionary<string, string> ThemeIcons = new() {
-            ["tower_tesla"] = "bolt", ["tower_mortar"] = "my_location",
+            ["tower_tesla"] = "bolt", ["tower_mortar"] = "my_location", ["tower_missile"] = "campaign", ["tower_laser"] = "radio",
+            ["enemy_raider"] = "speed", ["enemy_juggernaut"] = "templar_shield", ["enemy_gunship"] = "jet_fighter",
             ["enemy_shield"] = "shield", ["enemy_medic"] = "favorite", ["enemy_carrier"] = "meeple_army", ["enemy_drone"] = "navigation",
             ["mode_normal"] = "flag", ["mode_hard"] = "local_fire_department", ["mode_endless"] = "hourglass_bottom",
             ["ability_airstrike"] = "jet_fighter", ["ability_emp"] = "power", ["ability_overclock"] = "speed", ["ability_repair"] = "shield", ["level"] = "military_tech",
@@ -176,6 +177,10 @@ namespace Universes.UniverseData.tower_defense.Editor {
                     new TD_FxTuning.TowerFx { fire = Sound(0.32f, 1.7f, 2f, 0.08f, Numbered(game, "frost", 3)), impact = Sound(0.22f, 1.6f, 2f, 0.06f, Numbered(KitAudio, "hit", 5)), muzzleSparks = 0.5f },
                     // Mortar: a deep, slow cannon thump out, a heavy blast where the round lands.
                     new TD_FxTuning.TowerFx { fire = Sound(0.65f, 0.6f, 1f, 0.15f, Numbered(game, "cannon", 3)), impact = Sound(0.55f, 0.85f, 1.5f, 0.1f, Numbered(KitAudio, "explosion_large", 2)), muzzleSparks = 0.8f },
+                    // Missiles: the cannon thump pitched up, a sharp blast on landing.
+                    new TD_FxTuning.TowerFx { fire = Sound(0.5f, 1.1f, 1f, 0.1f, Numbered(game, "cannon", 3)), impact = Sound(0.45f, 1.2f, 1.5f, 0.1f, Numbered(KitAudio, "explosion", 5)), muzzleSparks = 0.6f },
+                    // Laser: the frost zap, low and long.
+                    new TD_FxTuning.TowerFx { fire = Sound(0.22f, 0.9f, 1.5f, 0.1f, Numbered(game, "frost", 3)), impact = new SfxSound(), muzzleSparks = 0.3f },
                 },
                 enemies = new[] {
                     // Blasts are sized to the vehicles (3.6-8.5 m), so a kill reads from the top-down camera.
@@ -188,6 +193,9 @@ namespace Universes.UniverseData.tower_defense.Editor {
                     new TD_FxTuning.EnemyFx { largeExplosion = false, explosionScale = 2f, shake = 0.22f, debrisScale = 1.4f },   // Medic
                     new TD_FxTuning.EnemyFx { largeExplosion = true, explosionScale = 2.1f, shake = 0.5f, debrisScale = 2.4f },   // Carrier (its drones fly out of the blast)
                     new TD_FxTuning.EnemyFx { largeExplosion = false, explosionScale = 0.9f, shake = 0.04f, debrisScale = 0.5f }, // Drone (swarms: small and quiet)
+                    new TD_FxTuning.EnemyFx { largeExplosion = false, explosionScale = 1.6f, shake = 0.12f, debrisScale = 1f },   // Raider
+                    new TD_FxTuning.EnemyFx { largeExplosion = true, explosionScale = 2.2f, shake = 0.7f, debrisScale = 2.6f },    // Juggernaut
+                    new TD_FxTuning.EnemyFx { largeExplosion = true, explosionScale = 2.2f, shake = 0.4f, debrisScale = 2f },      // Gunship
                 },
                 shieldBreakSound = Sound(0.6f, 1.45f, 1f, 0.08f, Numbered(KitAudio, "hit", 5)),
                 // A bounce off a shield: the hit sound pitched way up and quiet, a thin "tink" (rate-limited: many Gunners fire 5 times a second).

@@ -125,6 +125,13 @@ namespace Universes.UniverseData.tower_defense.Client {
                 case TD_TowerKind.Mortar:
                     Launch(kind, muzzle, target, aim, tuning.mortarFlight, tuning.mortarArc, tuning.mortarShellScale);
                     break;
+                case TD_TowerKind.Missile:
+                    Launch(kind, muzzle, target, aim, tuning.cannonFlight * 0.8f, tuning.cannonArc * 1.5f, tuning.cannonShellScale * 0.8f);
+                    break;
+                case TD_TowerKind.Laser:
+                    Trace(muzzle, aim, color, tuning.sniperBeamWidth * 0.6f, tuning.sniperBeamSeconds * 0.5f);
+                    Land(kind, aim);
+                    break;
                 default:
                     Trace(muzzle, aim, color, tuning.tracerWidth, tuning.tracerSeconds);
                     break;
@@ -143,6 +150,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             Color color = TD_Palette.Tower(kind);
             switch (kind) {
                 case TD_TowerKind.Cannon:
+                case TD_TowerKind.Missile:
                     GameFx.Play(FxKind.ExplosionSmall, at, tuning.cannonBlastScale);
                     break;
                 case TD_TowerKind.Frost:

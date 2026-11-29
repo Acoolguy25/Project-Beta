@@ -93,6 +93,12 @@ namespace Universes.UniverseData.tower_defense {
             // Artillery
             new("Big Bertha", "2x dmg, huge blast", 980, damageScale: 2f, splashScale: 1.35f, rateScale: 0.85f),
             new("Barrage", "2.4x fire rate", 900, rateScale: 2.4f, damageScale: 0.7f),
+            // Missiles
+            new("Cluster Salvo", "1.6x dmg, wide blast", 700, damageScale: 1.6f, splashScale: 1.5f),
+            new("Rapid Salvo", "2x fire rate", 680, rateScale: 2f, damageScale: 0.8f),
+            // Laser
+            new("Focus Beam", "2x dmg, +range", 820, damageScale: 2f, rangeScale: 1.2f, rateScale: 0.8f),
+            new("Overdrive", "2.2x fire rate", 780, rateScale: 2.2f),
         };
 
         public static bool IsElite(TD_TowerPath path) => path is TD_TowerPath.First or TD_TowerPath.Second;
