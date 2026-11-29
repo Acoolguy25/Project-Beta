@@ -50,6 +50,9 @@ namespace Universes.UniverseData.dot_invaders {
         // Target priority a factory (doubled training) and a fortress (doubled defence) add.
         const float NpcFactoryPriority = 48f;
         const float NpcFortressPriority = 16f;
+        // A warp gate is a doorway to the far side of the board; holding both ends turns it into a highway.
+        const float NpcWarpPriority = 30f;
+        const float NpcWarpPairBonus = 25f;
         // Target priority a base with a bounty on it adds (about a neutral factory's worth).
         const float NpcBountyPriority = 45f;
         const string BasesColumn = "Bases";
@@ -104,6 +107,8 @@ namespace Universes.UniverseData.dot_invaders {
             public bool isSpeedBase;
             public bool isFactory;
             public bool isFortress;
+            /// <summary>The other gate when this base is a warp gate, else -1.</summary>
+            public int warpPartner = -1;
             public float uninterruptedSeconds;
             public float turretCooldown;
             public int shotSequence;

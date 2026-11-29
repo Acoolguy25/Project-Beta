@@ -43,6 +43,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] Color dragRoadColor = new(0.8f, 0.88f, 1f);
         [SerializeField, Min(1f)] float routeRoadWidthFactor = 1.6f;
         [SerializeField, Min(1f)] float dragRoadWidthFactor = 1.3f;
+        [Tooltip("A warp between two gates: a faint line in the pair's colour (DI_WarpStyle) with energy running along it, so it never reads as a road across the board.")]
+        [SerializeField, Range(0f, 1f)] float warpLineAlpha = 0.15f;
+        [SerializeField, Min(0.05f)] float warpLineWidth = 0.45f;
+        [SerializeField, Min(0f)] float warpLinePulseStrength = 0.6f;
 
         [Header("Order Arrow")]
         [Tooltip("Board units; wide enough at board zoom for the chevrons to read (about 12 px at 1080p).")]
@@ -218,6 +222,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     GetTeamColor(state.baseTeams[i]),
                     role,
                     MultiplierOf(role));
+                if (role == DI_BaseRole.Warp)
+                    baseViews[i].SetWarpColor(DI_WarpStyle.PairColor(DI_Rules.WarpPairIndex(state.baseWarpPartners, i)));
                 bool isTurret = state.baseTurrets != null && i < state.baseTurrets.Length && state.baseTurrets[i];
                 int shot = state.turretShotSequences != null && i < state.turretShotSequences.Length
                     ? state.turretShotSequences[i] : 0;
@@ -264,6 +270,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         }
 
         DI_BaseRole RoleOf(int baseId) =>
+            DI_Rules.WarpPairIndex(state.baseWarpPartners, baseId) >= 0 ? DI_BaseRole.Warp :
             Flag(state.baseFactories, baseId) ? DI_BaseRole.Factory :
             Flag(state.baseFortresses, baseId) ? DI_BaseRole.Fortress :
             Flag(state.baseSpeedBases, baseId) ? DI_BaseRole.Speed : DI_BaseRole.Plain;
@@ -348,7 +355,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     dotViews.Add(dotId, view);
                     DressDot(view, state.dotTeams[i]);
                 }
-                view.SetState(ToWorld(state.dotPositions[i], 0.8f), GetTeamColor(state.dotTeams[i]));
+                view.SetState(ToWorld(state.dotPositions[i], 0.8f), GetTeamColor(state.dotTeams[i]), Flag(state.dotWarping, i));
             }
 
             removedDotIds.Clear();
@@ -482,8 +489,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (routeTarget != targetId) {
                 routeTarget = targetId;
                 previewRoute = manualRoute
-                    ? DI_Rules.AppendRouteWaypoint(state.basePositions, state.linkSources, state.linkTargets, previewRoute, targetId)
-                    : DI_Rules.FindRoute(state.basePositions, state.linkSources, state.linkTargets, dragSource, targetId);
+                    ? DI_Rules.AppendRouteWaypoint(state.basePositions, state.linkSources, state.linkTargets, previewRoute, targetId,
+                        state.baseWarpPartners)
+                    : DI_Rules.FindRoute(state.basePositions, state.linkSources, state.linkTargets, dragSource, targetId,
+                        warpPartners: state.baseWarpPartners);
             }
             validTarget = previewRoute.Length >= 2 && (manualRoute || validTarget);
             if (validTarget)
@@ -596,7 +605,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 if (baseId == dragSource || !IsValidBase(baseId) || baseId >= state.baseOwners.Length ||
                     state.baseOwners[baseId] != state.yourClientId)
                     continue;
-                int[] route = DI_Rules.FindRoute(state.basePositions, state.linkSources, state.linkTargets, baseId, targetBaseId);
+                int[] route = DI_Rules.FindRoute(state.basePositions, state.linkSources, state.linkTargets, baseId, targetBaseId,
+                    warpPartners: state.baseWarpPartners);
                 if (route.Length >= 2) {
                     SendRequest(baseId, targetBaseId, percent, route);
                     troops += DI_Rules.TroopsToSend(state.baseTroops[baseId], percent);
@@ -746,10 +756,19 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 // End roads at the edge of the enlarged base, keeping the labels clear.
                 start += direction * baseViews[source].PickRadius;
                 end -= direction * baseViews[target].PickRadius;
+                bool pulsing = i < linkPulsing.Length && linkPulsing[i];
+                int warpPair = DI_Rules.IsWarp(state.baseWarpPartners, source, target)
+                    ? DI_Rules.WarpPairIndex(state.baseWarpPartners, source) : -1;
+                if (warpPair >= 0 && !onRoute && !queued && !highlighted) {
+                    Color warp = DI_WarpStyle.PairColor(warpPair);
+                    linkViews[i].SetLine(start, end, new Color(warp.r, warp.g, warp.b, warpLineAlpha), warpLineWidth);
+                    linkViews[i].SetPulse(pulsing ? linkPulseColors[i] : warp, pulsing ? linkPulseDirections[i] : 1f,
+                        pulsing ? routePulseStrength : warpLinePulseStrength);
+                    continue;
+                }
                 linkViews[i].SetLine(start, end,
                     onRoute ? routeRoadColor : queued ? queuedRoadColor : highlighted ? dragRoadColor : roadColor,
                     roadWidth * (onRoute || queued ? routeRoadWidthFactor : highlighted ? dragRoadWidthFactor : 1f));
-                bool pulsing = i < linkPulsing.Length && linkPulsing[i];
                 linkViews[i].SetPulse(pulsing ? linkPulseColors[i] : Color.white,
                     pulsing ? linkPulseDirections[i] : 1f, pulsing ? routePulseStrength : 0f);
             }

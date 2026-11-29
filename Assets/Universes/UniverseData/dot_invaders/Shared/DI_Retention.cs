@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using RyanAssets.Retention;
 
 namespace Universes.UniverseData.dot_invaders {
@@ -25,6 +25,8 @@ namespace Universes.UniverseData.dot_invaders {
             /// <summary>Teams whose last base the player took.</summary>
             public const string Eliminations = "eliminations";
             public const string TroopsSent = "troops_sent";
+            /// <summary>The player's troops that crossed a warp gate.</summary>
+            public const string TroopsWarped = "troops_warped";
             /// <summary>Enemy troops the player's troops destroyed, on the road or in a garrison.</summary>
             public const string TroopsDefeated = "troops_defeated";
             /// <summary>Bounties the player's troops claimed.</summary>
@@ -57,6 +59,7 @@ namespace Universes.UniverseData.dot_invaders {
             new ChallengeDefinition("sent_600", Stats.TroopsSent, 600, 80, 15, "Send {target} troops into battle"),
             new ChallengeDefinition("defeated_400", Stats.TroopsDefeated, 400, 100, 20, "Defeat {target} enemy troops"),
             new ChallengeDefinition("bounties_2", Stats.Bounties, 2, 110, 25, "Claim {target} bounties"),
+            new ChallengeDefinition("warped_60", Stats.TroopsWarped, 60, 110, 25, "Warp {target} troops"),
             // Harder days that pay shop gold: the same stats at a bigger target.
             new ChallengeDefinition("captures_150", Stats.Captures, 150, 260, 70, "Capture {target} bases"),
             new ChallengeDefinition("win_3", Stats.Wins, 3, 320, 90, "Win {target} matches"),

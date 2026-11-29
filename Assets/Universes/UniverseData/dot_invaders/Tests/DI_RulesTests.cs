@@ -26,6 +26,33 @@ namespace Universes.UniverseData.dot_invaders.Tests {
         }
 
         [Test]
+        public void RoutesTakeAWarpWhenItIsTheShortcut() {
+            // 0 -road- 1 -road- 2 -road- 3, and a warp from 0 to 3.
+            var positions = new[] { Vector2.zero, new Vector2(50f, 0f), new Vector2(100f, 0f), new Vector2(150f, 0f) };
+            var sources = new[] { 0, 1, 2, 0 };
+            var targets = new[] { 1, 2, 3, 3 };
+            var partners = new[] { 3, -1, -1, 0 };
+            Assert.That(DI_Rules.FindRoute(positions, sources, targets, 1, 3, warpPartners: partners), Is.EqualTo(new[] { 1, 0, 3 }),
+                "Back to the gate and through the warp beats 100 units of road.");
+            Assert.That(DI_Rules.FindRoute(positions, sources, targets, 1, 3), Is.EqualTo(new[] { 1, 2, 3 }),
+                "Without warps the link is priced as a road.");
+            Assert.That(DI_Rules.LegLength(positions, partners, 3, 0), Is.EqualTo(DI_Rules.WarpLegLength));
+            Assert.That(DI_Rules.LegLength(positions, partners, 1, 2), Is.EqualTo(50f).Within(0.001f));
+        }
+
+        [Test]
+        public void WarpPairsAreNumberedByTheirLowerGate() {
+            var partners = new[] { -1, 4, 5, -1, 1, 2 };
+            Assert.That(DI_Rules.WarpPairIndex(partners, 1), Is.EqualTo(0));
+            Assert.That(DI_Rules.WarpPairIndex(partners, 4), Is.EqualTo(0));
+            Assert.That(DI_Rules.WarpPairIndex(partners, 2), Is.EqualTo(1));
+            Assert.That(DI_Rules.WarpPairIndex(partners, 5), Is.EqualTo(1));
+            Assert.That(DI_Rules.WarpPairIndex(partners, 0), Is.EqualTo(-1));
+            Assert.That(DI_Rules.WarpPairIndex(null, 0), Is.EqualTo(-1));
+            Assert.That(DI_Rules.IsWarp(partners, 1, 4) && DI_Rules.IsWarp(partners, 4, 1) && !DI_Rules.IsWarp(partners, 1, 2), Is.True);
+        }
+
+        [Test]
         public void ProductionRampsFromNormalSpeedAndStopsAtConfiguredPeak() {
             Assert.That(DI_Rules.SuperProductionRate(0f, 12.5f, 20f), Is.EqualTo(1.25f));
             Assert.That(DI_Rules.SuperProductionRate(10f, 12.5f, 20f), Is.EqualTo(Mathf.Sqrt(1.25f * 12.5f)).Within(0.001f));

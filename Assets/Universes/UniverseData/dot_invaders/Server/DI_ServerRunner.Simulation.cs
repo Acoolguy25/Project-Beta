@@ -42,6 +42,8 @@ namespace Universes.UniverseData.dot_invaders {
                         });
                         state.troops--;
                         CountStat(state.ownerClientId, DI_Retention.Stats.TroopsSent);
+                        if (state.warpPartner == state.pendingTarget)
+                            CountStat(state.ownerClientId, DI_Retention.Stats.TroopsWarped);
                         if (state.troops == 0)
                             state.damageTaken = 0f;
                         state.pendingTroops--;
@@ -116,8 +118,7 @@ namespace Universes.UniverseData.dot_invaders {
                 // Split at waypoints: every collision sweep is a straight road
                 // segment, and unused time carries onto the next leg this tick.
                 foreach (DotState dot in dots) {
-                    float distance = Vector2.Distance(bases[dot.sourceBaseId].position, bases[dot.targetBaseId].position);
-                    float arrival = (1f - dot.progress) * distance / TeamMoveSpeed(dot.teamId);
+                    float arrival = (1f - dot.progress) * LegLength(dot.sourceBaseId, dot.targetBaseId) / TeamMoveSpeed(dot.teamId);
                     step = Mathf.Min(step, Mathf.Max(0.000001f, arrival));
                 }
                 StepDots(step);
@@ -135,9 +136,7 @@ namespace Universes.UniverseData.dot_invaders {
             for (int i = 0; i < dots.Count; i++) {
                 DotState dot = dots[i];
                 previousDotPositions.Add(GetDotPosition(dot));
-                float distance = Vector2.Distance(
-                    bases[dot.sourceBaseId].position,
-                    bases[dot.targetBaseId].position);
+                float distance = LegLength(dot.sourceBaseId, dot.targetBaseId);
 
                 dot.progress = Mathf.Min(1f, dot.progress + TeamMoveSpeed(dot.teamId) * deltaTime / Mathf.Max(0.000001f, distance));
                 if (dot.progress >= 0.999999f)
@@ -148,12 +147,13 @@ namespace Universes.UniverseData.dot_invaders {
             destroyed.Clear();
             float collisionDistanceSquared = CollisionDistance * CollisionDistance;
             for (int i = 0; i < dots.Count; i++) {
-                if (destroyed.Contains(i))
+                // Troops inside a warp are not on the board: nothing on the roads they fly over can meet them.
+                if (destroyed.Contains(i) || IsWarping(dots[i]))
                     continue;
 
                 Vector2 firstPosition = GetDotPosition(dots[i]);
                 for (int j = i + 1; j < dots.Count; j++) {
-                    if (destroyed.Contains(j) || dots[i].teamId == dots[j].teamId)
+                    if (destroyed.Contains(j) || dots[i].teamId == dots[j].teamId || IsWarping(dots[j]))
                         continue;
 
                     Vector2 relativeStart = previousDotPositions[i] - previousDotPositions[j];
@@ -213,6 +213,8 @@ namespace Universes.UniverseData.dot_invaders {
             dot.sourceBaseId = dot.targetBaseId;
             dot.targetBaseId = dot.route[++dot.routeIndex];
             dot.progress = 0f;
+            if (IsWarping(dot))
+                CountStat(dot.ownerClientId, DI_Retention.Stats.TroopsWarped);
             return true;
         }
 
@@ -234,7 +236,7 @@ namespace Universes.UniverseData.dot_invaders {
                 Vector2 shotPosition = default;
                 for (int i = 0; i < dots.Count; i++) {
                     DotState dot = dots[i];
-                    if (turret.teamId >= 0 && dot.teamId == turret.teamId || dot.progress >= 1f)
+                    if (turret.teamId >= 0 && dot.teamId == turret.teamId || dot.progress >= 1f || IsWarping(dot))
                         continue;
                     Vector2 start = GetDotPosition(dot);
                     Vector2 end = Vector2.MoveTowards(start, bases[dot.targetBaseId].position, TeamMoveSpeed(dot.teamId) * deltaTime);

@@ -255,6 +255,8 @@ namespace Universes.UniverseData.dot_invaders {
                 skinTeams = teamSkinTeams,
                 skinTrails = teamSkinTrails,
                 skinShapes = teamSkinShapes,
+                baseWarpPartners = warpPartners,
+                dotWarping = new bool[dotCount],
             };
             WriteBounty(ref state);
 
@@ -296,6 +298,7 @@ namespace Universes.UniverseData.dot_invaders {
                 state.dotIds[i] = dots[i].id;
                 state.dotPositions[i] = GetDotPosition(dots[i]);
                 state.dotTeams[i] = dots[i].teamId;
+                state.dotWarping[i] = IsWarping(dots[i]);
             }
 
             return state;

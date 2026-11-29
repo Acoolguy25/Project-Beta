@@ -1,5 +1,6 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using RyanAssets.Retention;
 using UnityEngine;
@@ -58,6 +59,9 @@ namespace Universes.UniverseData.dot_invaders.Tests {
                     Assert.That(link.x, Is.LessThan(link.y), $"{id} seed {seed}: road {link} is not (low, high)");
                     Assert.That(link.y, Is.LessThan(plan.Count));
                     Assert.That(seen.Add(link), Is.True, $"{id} seed {seed}: road {link} twice");
+                    // A warp flies over the board; only roads must keep clear of other bases.
+                    if (plan.warpPartners[link.x] == link.y)
+                        continue;
                     Assert.That(DI_BoardGenerator.PassesThroughBase(plan.positions, link.x, link.y), Is.False,
                         $"{id} seed {seed}: road {link} runs through a base");
                 }
@@ -82,9 +86,38 @@ namespace Universes.UniverseData.dot_invaders.Tests {
                 Assert.That(Count(counts, DI_BaseKind.Speed), Is.EqualTo(layout.speedBases), $"{id} seed {seed}: speed bases");
                 Assert.That(Count(counts, DI_BaseKind.Factory), Is.EqualTo(layout.factories), $"{id} seed {seed}: factories");
                 Assert.That(Count(counts, DI_BaseKind.Fortress), Is.EqualTo(layout.fortresses), $"{id} seed {seed}: fortresses");
+                Assert.That(Count(counts, DI_BaseKind.Warp), Is.EqualTo(layout.warpPairs * 2), $"{id} seed {seed}: warp gates");
                 Assert.That(starts, Is.GreaterThanOrEqualTo(layout.npcTeams + PlayerStarts), $"{id} seed {seed}: start bases");
             }
         }
+
+        [TestCaseSource(nameof(BoardIds))]
+        public void WarpGatesComeInLinkedPairsAcrossTheBoard(string id) {
+            DI_BoardLayout layout = DI_BoardLayouts.Find(id);
+            for (int seed = 0; seed < SeedsPerBoard; seed++) {
+                DI_BoardPlan plan = DI_BoardGenerator.Generate(layout, seed);
+                Assert.That(plan.warpPartners.Length, Is.EqualTo(plan.Count));
+                var links = new HashSet<Vector2Int>(plan.links);
+                var pairs = new HashSet<int>();
+                for (int i = 0; i < plan.Count; i++) {
+                    int partner = plan.warpPartners[i];
+                    Assert.That(partner >= 0, Is.EqualTo(plan.kinds[i] == DI_BaseKind.Warp), $"{id} seed {seed}: base {i}");
+                    if (partner < 0)
+                        continue;
+                    Assert.That(plan.warpPartners[partner], Is.EqualTo(i), $"{id} seed {seed}: gate {i}'s partner points elsewhere");
+                    Assert.That(links.Contains(new Vector2Int(Mathf.Min(i, partner), Mathf.Max(i, partner))), Is.True,
+                        $"{id} seed {seed}: gates {i} and {partner} have no warp");
+                    Assert.That((plan.positions[i] - plan.positions[partner]).magnitude, Is.GreaterThan(DI_Arena.HalfWidth),
+                        $"{id} seed {seed}: a warp should cross the board");
+                    pairs.Add(DI_Rules.WarpPairIndex(plan.warpPartners, i));
+                }
+                Assert.That(pairs, Is.EquivalentTo(Enumerable.Range(0, layout.warpPairs)), $"{id} seed {seed}: pair numbering");
+            }
+        }
+
+        [Test]
+        public void SomeBoardsHaveWarpGates() =>
+            Assert.That(DI_BoardLayouts.Find("wormhole").warpPairs, Is.EqualTo(DI_BoardGenerator.MaxWarpPairs));
 
         [Test]
         public void TheHoneycombFillsTheArenaWithShortRoads() {
@@ -426,6 +459,7 @@ namespace Universes.UniverseData.dot_invaders.Tests {
                 DI_Retention.Stats.FortressCaptures, DI_Retention.Stats.MostHeld, DI_Retention.Stats.Wins,
                 DI_Retention.Stats.Matches, DI_Retention.Stats.Podiums, DI_Retention.Stats.Eliminations,
                 DI_Retention.Stats.TroopsSent, DI_Retention.Stats.TroopsDefeated, DI_Retention.Stats.Bounties,
+                DI_Retention.Stats.TroopsWarped,
             };
             var ids = new HashSet<string>();
             foreach (ChallengeDefinition challenge in DI_Retention.ChallengePool()) {

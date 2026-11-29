@@ -89,9 +89,11 @@ namespace Universes.UniverseData.dot_invaders {
                     isSpeedBase = kind == DI_BaseKind.Speed,
                     isFactory = kind == DI_BaseKind.Factory,
                     isFortress = kind == DI_BaseKind.Fortress,
+                    warpPartner = plan.warpPartners[i],
                 });
             }
             links.AddRange(plan.links);
+            warpPartners = (int[])plan.warpPartners.Clone();
         }
 
         /// <summary>
@@ -150,7 +152,21 @@ namespace Universes.UniverseData.dot_invaders {
         }
 
         static bool IsSpecial(BaseState state) =>
-            state.isTurret || state.isSuperProducer || state.isSpeedBase || state.isFactory || state.isFortress;
+            state.isTurret || state.isSuperProducer || state.isSpeedBase || state.isFactory || state.isFortress ||
+            state.warpPartner >= 0;
+
+        // The board's warp gates as sent to clients (DI_StateBroadcast.baseWarpPartners); fixed per board.
+        int[] warpPartners = Array.Empty<int>();
+
+        /// <summary>
+        /// Board units of the leg from base <paramref name="a"/> to <paramref name="b"/> as troops travel it (a
+        /// warp is <see cref="DI_Rules.WarpLegLength"/> long). Movement, routing and bot timing all use this.
+        /// </summary>
+        float LegLength(int a, int b) =>
+            bases[a].warpPartner == b ? DI_Rules.WarpLegLength : Vector2.Distance(bases[a].position, bases[b].position);
+
+        /// <summary>True while <paramref name="dot"/> is inside a warp: it cannot clash or be shot.</summary>
+        bool IsWarping(DotState dot) => bases[dot.sourceBaseId].warpPartner == dot.targetBaseId;
 
         int Capacity(BaseState state) => state.isSuperProducer ? superMaxCapacity : maxCapacity;
 

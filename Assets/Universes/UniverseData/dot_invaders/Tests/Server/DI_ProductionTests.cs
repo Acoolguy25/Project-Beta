@@ -185,6 +185,43 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             Assert.That(Get(bases[1], "troops"), Is.Zero);
         }
 
+        /// <summary>
+        /// Two gates 150 units apart, a neutral turret over the middle of the warp and a third team's troop on a
+        /// road the warp flies over (out of the turret's reach).
+        /// </summary>
+        object BuildWarp() {
+            object entry = AddBase(team: 0, troops: 5, position: Vector2.zero);
+            object exit = AddBase(team: 1, troops: 3, position: new Vector2(150f, 0f));
+            Set(entry, "warpPartner", 1);
+            Set(exit, "warpPartner", 0);
+            AddLink(0, 1);
+            AddBase(team: -1, turret: true, position: new Vector2(75f, 0f));
+            AddBase(team: 2, position: new Vector2(110f, -10f));
+            AddBase(team: 2, position: new Vector2(110f, 10f));
+            AddDot(3, 3, 4, team: 2);
+            return exit;
+        }
+
+        [Test]
+        public void TroopsCrossAWarpInABlinkUntouchedByTurretsAndRoadsBelow() {
+            object exit = BuildWarp();
+            AddDot(0, 0, 1);
+            float crossing = DI_Rules.WarpLegLength / DI_Rules.DefaultMoveSpeed;
+            Call("UpdateDots", crossing * 0.5f);
+            Assert.That(dots.Count, Is.EqualTo(2), "Mid-warp the troop is neither shot nor met by the troop crossing below it.");
+            Call("UpdateDots", crossing * 0.5f + 0.01f);
+            Assert.That(Get(exit, "troops"), Is.EqualTo(2), "The troop landed on the far gate.");
+            Assert.That(dots.Count, Is.EqualTo(1), "The troop below the warp is still on its road.");
+        }
+
+        [Test]
+        public void RoutesAndBotsPriceAWarpAsItsShortCrossing() {
+            BuildWarp();
+            Assert.That(Call("LegLength", 0, 1), Is.EqualTo(DI_Rules.WarpLegLength));
+            Assert.That((float)Call("LegLength", 0, 2), Is.EqualTo(75f).Within(0.001f));
+            Assert.That(Call("TurretExposureSeconds", 0, 1, 0), Is.EqualTo(0f), "No turret can reach a troop inside a warp.");
+        }
+
         [Test]
         public void CapturedWaypointStopsAnExistingRouteWithoutTeleportingOrSkippingCombat() {
             AddBase(position: Vector2.zero);

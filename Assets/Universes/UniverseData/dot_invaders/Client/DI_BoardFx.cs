@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 #if !UNITY_SERVER
 using System;
 using System.Collections.Generic;
@@ -145,6 +145,22 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] string bountyClaimedFormat = "+{0}";
         [SerializeField, Range(0f, 1f)] float otherBountyVolume = 0.35f;
 
+        [Header("Warp gates")]
+        [Tooltip("The ring a gate gives off as troops step in or out, in the pair's colour (DI_WarpStyle).")]
+        [SerializeField, Min(0f)] float warpRingScale = 4.5f;
+        [SerializeField, Range(0f, 1f)] float warpRingWhiten = 0.3f;
+        [SerializeField, Min(0f)] float warpPunch = 0.18f;
+        [SerializeField, Min(0.01f)] float warpPunchSeconds = 0.2f;
+        [Tooltip("Seconds before the same gate flashes again, so a stream through a warp reads as a beat, not a strobe.")]
+        [SerializeField, Min(0f)] float warpFlashCooldown = 0.25f;
+        [SerializeField, Range(0f, 1f)] float warpVolume = 0.3f;
+        [SerializeField, Range(0f, 1f)] float otherWarpVolume = 0.1f;
+        [SerializeField, Range(0.25f, 3f)] float warpPitch = 1.35f;
+        [Tooltip("Floated over every gate when a board with warps starts, so a new player sees what the portals are.")]
+        [SerializeField] string warpIntroText = "WARP";
+        [SerializeField, Min(0.1f)] float warpIntroTextSize = 1.4f;
+        [SerializeField, Min(0f)] float warpIntroRingScale = 9f;
+
         [Header("Placement")]
         [Tooltip("Height above the board effects play at, so they sit over roads and bases.")]
         [SerializeField, Min(0f)] float effectHeight = 0.6f;
@@ -154,6 +170,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
         readonly List<int> vanished = new();
         readonly HashSet<int> scratch = new();
         float[] nextPunchTime = Array.Empty<float>();
+        float[] nextWarpFlashTime = Array.Empty<float>();
+        // Troops inside a warp right now, by dot id, and the gate each one stepped into.
+        readonly Dictionary<int, (int gate, bool yours)> warpEntries = new();
+        readonly List<int> warpExits = new();
         // Recent clash rings (position, unscaled time) in a small ring buffer; see clashRingCooldown.
         const int RecentClashRings = 16;
         readonly Vector2[] recentClashPositions = new Vector2[RecentClashRings];
@@ -180,6 +200,11 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 PresentAbility(previous.rallyTeams, next.rallyTeams, DI_AbilityKind.RallyCry, next, teamColor);
                 PresentAbility(previous.bulwarkTeams, next.bulwarkTeams, DI_AbilityKind.Bulwark, next, teamColor);
                 PresentBounty(previous, next, views);
+                PresentWarps(next, views);
+            } else {
+                warpEntries.Clear();
+                if (next.basePositions != null && !next.matchEnded)
+                    IntroduceWarps(next);
             }
             if (previous.basePositions != null && !previous.matchEnded && next.matchEnded)
                 PresentMatchEnd(next);
@@ -426,6 +451,92 @@ namespace Universes.UniverseData.dot_invaders.Client {
         }
 
         Vector3 World(Vector2 point) => new(point.x, effectHeight, point.y);
+
+        /// <summary>
+        /// A ring, a punch and a soft whoosh on the gate a troop steps into, and again on the far gate when it
+        /// steps out (or lands there). A troop is first seen inside a warp within one snapshot of entering, so
+        /// the gate nearest it is the one it entered.
+        /// </summary>
+        void PresentWarps(in DI_StateBroadcast next, IReadOnlyList<DI_BaseView> views) {
+            int[] partners = next.baseWarpPartners;
+            if (partners == null || next.dotIds == null || next.dotWarping == null || next.dotPositions == null) {
+                warpEntries.Clear();
+                return;
+            }
+            if (nextWarpFlashTime.Length < partners.Length)
+                Array.Resize(ref nextWarpFlashTime, partners.Length);
+            int count = Mathf.Min(next.dotIds.Length, Mathf.Min(next.dotWarping.Length, next.dotPositions.Length));
+            int teams = next.dotTeams?.Length ?? 0;
+            for (int i = 0; i < count; i++) {
+                int id = next.dotIds[i];
+                if (!next.dotWarping[i] || warpEntries.ContainsKey(id))
+                    continue;
+                int gate = NearestGate(partners, next.basePositions, next.dotPositions[i]);
+                if (gate < 0)
+                    continue;
+                bool yours = i < teams && next.dotTeams[i] == next.yourTeamId;
+                warpEntries[id] = (gate, yours);
+                FlashGate(next, views, gate, yours);
+            }
+
+            warpExits.Clear();
+            foreach (KeyValuePair<int, (int gate, bool yours)> entry in warpEntries) {
+                int index = Array.IndexOf(next.dotIds, entry.Key);
+                if (index < 0 || index >= count || !next.dotWarping[index])
+                    warpExits.Add(entry.Key);
+            }
+            foreach (int id in warpExits) {
+                (int gate, bool yours) = warpEntries[id];
+                warpEntries.Remove(id);
+                if (gate < partners.Length && partners[gate] >= 0)
+                    FlashGate(next, views, partners[gate], yours);
+            }
+        }
+
+        /// <summary>A ring and a floating WARP over each gate as a board with warps starts.</summary>
+        void IntroduceWarps(in DI_StateBroadcast next) {
+            int[] partners = next.baseWarpPartners;
+            if (partners == null)
+                return;
+            for (int i = 0; i < Mathf.Min(partners.Length, next.basePositions.Length); i++) {
+                if (partners[i] < 0)
+                    continue;
+                Color pair = DI_WarpStyle.PairColor(DI_Rules.WarpPairIndex(partners, i));
+                Vector3 position = World(next.basePositions[i]);
+                GameFx.Play(FxKind.ShockwaveRing, position, Color.Lerp(pair, Color.white, warpRingWhiten), warpIntroRingScale);
+                FloatingText.Spawn(position + Vector3.forward * bountyTextLift, warpIntroText, pair, warpIntroTextSize);
+            }
+        }
+
+        void FlashGate(in DI_StateBroadcast next, IReadOnlyList<DI_BaseView> views, int gate, bool yours) {
+            float now = Time.unscaledTime;
+            if (gate >= nextWarpFlashTime.Length || now < nextWarpFlashTime[gate] || next.basePositions == null ||
+                gate >= next.basePositions.Length)
+                return;
+            nextWarpFlashTime[gate] = now + warpFlashCooldown;
+            Color pair = DI_WarpStyle.PairColor(DI_Rules.WarpPairIndex(next.baseWarpPartners, gate));
+            GameFx.Play(FxKind.ShockwaveRing, World(next.basePositions[gate]), Color.Lerp(pair, Color.white, warpRingWhiten), warpRingScale);
+            if (gate < views.Count)
+                views[gate].PlayPunch(warpPunch, warpPunchSeconds);
+            GameSfx.Play(SfxCue.Whoosh, yours ? warpVolume : otherWarpVolume, warpPitch);
+        }
+
+        static int NearestGate(int[] partners, Vector2[] positions, Vector2 point) {
+            if (positions == null)
+                return -1;
+            int best = -1;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < Mathf.Min(partners.Length, positions.Length); i++) {
+                if (partners[i] < 0)
+                    continue;
+                float distance = (positions[i] - point).sqrMagnitude;
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = i;
+                }
+            }
+            return best;
+        }
 
         static Color Dim(Color color, float brightness) => new(color.r * brightness, color.g * brightness, color.b * brightness, color.a);
 #endif

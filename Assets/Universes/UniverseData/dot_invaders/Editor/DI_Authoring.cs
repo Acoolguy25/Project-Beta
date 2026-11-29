@@ -71,6 +71,11 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const float FortressTowerSize = 1f;
         const float MarkHeight = 0.25f;
         // Bounty: gold diamonds circling outside the fortress walls' reach.
+        // Warp gate portal: dashes round the base, long and short in turn so the spin reads.
+        const int WarpDashes = 12;
+        const float WarpRadius = 3.9f;
+        static readonly Vector3 WarpLongDash = new(1.5f, 0.3f, 0.32f);
+        static readonly Vector3 WarpShortDash = new(0.6f, 0.3f, 0.32f);
         const int BountyDiamonds = 10;
         const float BountyRadius = 4.4f;
         static readonly Vector3 BountyDiamondSize = new(0.6f, 0.3f, 0.6f);
@@ -280,7 +285,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         // --- Base ---------------------------------------------------------------------------
 
         /// <summary>
-        /// Role marks (factory gear teeth, fortress walls and towers), the turret range outline and the
+        /// Role marks (factory gear teeth, fortress walls and towers, warp gate portal), the turret range outline and the
         /// outlined label material on DI_Base.prefab, wired into DI_BaseView. Rebuilt from scratch each run.
         /// </summary>
         static void ConfigureBase(Material road) {
@@ -310,6 +315,13 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                         Vector3.one * FortressTowerSize);
                 }
 
+                GameObject warp = Rebuild(root.transform, "WarpMark");
+                for (int i = 0; i < WarpDashes; i++) {
+                    Quaternion turn = Quaternion.Euler(0f, 360f * i / WarpDashes, 0f);
+                    MarkPart(warp.transform, body, turn * new Vector3(0f, MarkHeight, WarpRadius), turn,
+                        i % 2 == 0 ? WarpLongDash : WarpShortDash);
+                }
+
                 GameObject bounty = Rebuild(root.transform, "BountyMark");
                 for (int i = 0; i < BountyDiamonds; i++) {
                     float angle = 360f * i / BountyDiamonds;
@@ -325,6 +337,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                 view.FindProperty("factoryMark").objectReferenceValue = gear;
                 view.FindProperty("fortressMark").objectReferenceValue = fortress;
                 view.FindProperty("bountyMark").objectReferenceValue = bounty;
+                view.FindProperty("warpMark").objectReferenceValue = warp;
                 view.FindProperty("rangeEdge").objectReferenceValue = edge;
                 view.ApplyModifiedPropertiesWithoutUndo();
             });

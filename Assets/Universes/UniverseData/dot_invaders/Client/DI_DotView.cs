@@ -1,11 +1,12 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace Universes.UniverseData.dot_invaders.Client {
     /// <summary>
     /// One moving troop: follows the server's snapshots and glows in its team colour. A shop skin can
-    /// add a trail behind it and change its silhouette; both are chosen by <see cref="SetSkin"/>.
+    /// add a trail behind it and change its silhouette; both are chosen by <see cref="SetSkin"/>. Inside a
+    /// warp gate the troop is hidden and reappears at the far gate without sliding or trailing across the board.
     /// </summary>
     public sealed class DI_DotView : MonoBehaviour {
 #if !UNITY_SERVER
@@ -48,8 +49,12 @@ namespace Universes.UniverseData.dot_invaders.Client {
         Mesh defaultMesh;
         Vector3 defaultScale, defaultEuler;
 
+        /// <summary>True while the troop is inside a warp gate (drawn hidden).</summary>
+        public bool Warping { get; private set; }
+
         void Awake() {
-            dotRenderer = GetComponentInChildren<Renderer>();
+            // The body's renderer, never the trail's (a TrailRenderer is a Renderer too).
+            dotRenderer = body != null ? body.GetComponent<Renderer>() : GetComponentInChildren<MeshRenderer>();
             colorBlock = new MaterialPropertyBlock();
             if (body != null) {
                 defaultMesh = body.sharedMesh;
@@ -97,8 +102,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
             trail.colorGradient = gradient;
         }
 
-        public void SetState(Vector3 position, Color color) {
+        public void SetState(Vector3 position, Color color, bool warping = false) {
             teamColor = color;
+            if (warping != Warping)
+                SetWarping(warping, position);
             if (samples.Count == 0) {
                 transform.position = position;
             }
@@ -112,6 +119,22 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 colorBlock.SetColor(ColorId, color);
                 colorBlock.SetColor(EmissionColorId, color * glow);
                 dotRenderer.SetPropertyBlock(colorBlock);
+            }
+        }
+
+        /// <summary>
+        /// Hides the troop as it enters a warp and shows it again at the exit. Both ends drop the snapshot
+        /// buffer and the trail, so the troop never slides or streaks between the two gates.
+        /// </summary>
+        void SetWarping(bool warping, Vector3 position) {
+            Warping = warping;
+            samples.Clear();
+            transform.position = position;
+            if (dotRenderer != null)
+                dotRenderer.enabled = !warping;
+            if (trail != null) {
+                trail.Clear();
+                trail.emitting = !warping && trailSkin != null;
             }
         }
 

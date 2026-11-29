@@ -44,6 +44,8 @@ namespace Universes.UniverseData.dot_invaders {
         Speed = 4,
         Factory = 8,
         Fortress = 16,
+        /// <summary>One end of a warp gate pair: troops step through to the other gate almost at once.</summary>
+        Warp = 32,
     }
 
     /// <summary>
@@ -90,10 +92,12 @@ namespace Universes.UniverseData.dot_invaders {
         [Range(0, 6)] public int speedBases = 4;
         [Range(0, DI_BoardGenerator.MaxObjectives)] public int factories = 2;
         [Range(0, DI_BoardGenerator.MaxObjectives)] public int fortresses = 2;
+        [Tooltip("Warp gate pairs: two far-apart bases joined by a warp, crossed in a blink (see DI_Rules.WarpLegLength).")]
+        [Range(0, DI_BoardGenerator.MaxWarpPairs)] public int warpPairs;
         [Tooltip("Super bases sit this far above and below the centre (share of the half height); 0 puts them in the middle.")]
         [Range(0f, 1f)] public float superSpread = 0.47f;
 
-        public int SpecialCount => turrets + superBases + speedBases + factories + fortresses;
+        public int SpecialCount => turrets + superBases + speedBases + factories + fortresses + warpPairs * 2;
 
         /// <summary>The numbers that matter, as one short line: "32 bases · 8 min · 4 bots".</summary>
         public string Stats =>
@@ -151,7 +155,7 @@ namespace Universes.UniverseData.dot_invaders {
                 id = "grand_frontier", title = "Grand Frontier", icon = "flag_objective", shape = DI_BoardShape.Scatter,
                 tagline = "Huge and rich.",
                 baseCount = 46, npcTeams = 4, matchSeconds = 720, minSpacing = 11f, linksPerBase = 5, maxLinkLength = 50f,
-                factories = 4, fortresses = 4,
+                factories = 4, fortresses = 4, warpPairs = 1,
             },
             new() {
                 id = "gauntlet", title = "Gauntlet", icon = "trending_up", shape = DI_BoardShape.Lanes,
@@ -177,6 +181,13 @@ namespace Universes.UniverseData.dot_invaders {
                 tagline = "One rival, one core.",
                 baseCount = 24, npcTeams = 1, matchSeconds = 240, shapeDetail = 3, superSpread = 0f,
                 turrets = 1, superBases = 1, speedBases = 2, factories = 1, fortresses = 1,
+            },
+            new() {
+                id = "wormhole", title = "Wormhole", icon = "compass", shape = DI_BoardShape.Islands,
+                tagline = "Warp across the void.",
+                baseCount = 32, npcTeams = 3, matchSeconds = 480, minSpacing = 11f,
+                linksPerBase = 3, maxLinkLength = 32f, regions = 4, regionSize = 23f, maxBridgeLength = 150f,
+                superSpread = 0f, superBases = 1, speedBases = 2, warpPairs = 2,
             },
         };
 
@@ -230,6 +241,11 @@ namespace Universes.UniverseData.dot_invaders {
         public DI_BaseKind[] kinds;
         /// <summary>False for bases no team may start on (cores, the middle island).</summary>
         public bool[] spawnable;
+        /// <summary>
+        /// The other gate of each warp gate (-1 for every other base). Each pair's warp is also in
+        /// <see cref="links"/>, so everything that walks roads can cross it.
+        /// </summary>
+        public int[] warpPartners;
 
         public int Count => positions.Length;
     }
@@ -243,6 +259,8 @@ namespace Universes.UniverseData.dot_invaders {
     public static class DI_BoardGenerator {
         /// <summary>Factory and fortress objectives per board.</summary>
         public const int MaxObjectives = 4;
+        /// <summary>Warp gate pairs per board: one per diagonal.</summary>
+        public const int MaxWarpPairs = 2;
         /// <summary>A road may not pass closer than this to another base's centre.</summary>
         public const float RoadClearance = 4.5f;
         const int PlacementAttempts = 4000;
@@ -285,6 +303,14 @@ namespace Universes.UniverseData.dot_invaders {
         const float HexLinkReach = 1.2f;
         // Honeycomb cells widen in steps of this factor until one more step would leave too few cells.
         const float HoneycombGrowth = 1.01f;
+
+        // Warp gates sit near opposite corners, one pair per diagonal, so every warp crosses the board.
+        const float WarpCornerX = 0.9f;
+        const float WarpCornerY = 0.85f;
+        static readonly Vector2[][] WarpObjectives = {
+            new[] { Objective(-WarpCornerX, WarpCornerY), Objective(WarpCornerX, -WarpCornerY) },
+            new[] { Objective(-WarpCornerX, -WarpCornerY), Objective(WarpCornerX, WarpCornerY) },
+        };
 
         static Vector2 Objective(float x, float y) => new(x * DI_Arena.HalfWidth, y * DI_Arena.HalfHeight);
 
@@ -720,17 +746,42 @@ namespace Universes.UniverseData.dot_invaders {
                     Assign(kinds, DI_BaseKind.Factory, FactoryObjectives[f]);
                 for (int f = 0; f < Mathf.Min(layout.fortresses, FortressObjectives.Length); f++)
                     Assign(kinds, DI_BaseKind.Fortress, FortressObjectives[f]);
+                int[] partners = AssignWarps(kinds);
 
                 return new DI_BoardPlan {
                     positions = points.ToArray(),
                     links = links.ToArray(),
                     kinds = kinds,
                     spawnable = spawnable.ToArray(),
+                    warpPartners = partners,
                 };
             }
 
-            /// <summary>Gives <paramref name="kind"/> to the plain base nearest <paramref name="objective"/>.</summary>
-            void Assign(DI_BaseKind[] kinds, DI_BaseKind kind, Vector2 objective) {
+            /// <summary>
+            /// Turns the plain base nearest each end of a warp objective into a gate and joins the two with a
+            /// warp. Runs after <see cref="Connect"/>, so a board never relies on a warp to be connected.
+            /// </summary>
+            int[] AssignWarps(DI_BaseKind[] kinds) {
+                var partners = new int[points.Count];
+                for (int i = 0; i < partners.Length; i++) partners[i] = -1;
+                for (int pair = 0; pair < Mathf.Min(layout.warpPairs, WarpObjectives.Length); pair++) {
+                    int a = Assign(kinds, DI_BaseKind.Warp, WarpObjectives[pair][0]);
+                    int b = Assign(kinds, DI_BaseKind.Warp, WarpObjectives[pair][1]);
+                    if (a < 0 || b < 0) {
+                        // Too few plain bases left for both ends: a lone gate would lead nowhere.
+                        if (a >= 0) kinds[a] = DI_BaseKind.Plain;
+                        if (b >= 0) kinds[b] = DI_BaseKind.Plain;
+                        break;
+                    }
+                    partners[a] = b;
+                    partners[b] = a;
+                    AddLink(a, b);
+                }
+                return partners;
+            }
+
+            /// <summary>Gives the plain base nearest <paramref name="objective"/> a role; its index, or -1 when none is left.</summary>
+            int Assign(DI_BaseKind[] kinds, DI_BaseKind kind, Vector2 objective) {
                 int best = -1;
                 float shortest = float.MaxValue;
                 for (int i = 0; i < points.Count; i++) {
@@ -741,6 +792,7 @@ namespace Universes.UniverseData.dot_invaders {
                     }
                 }
                 if (best >= 0) kinds[best] = kind;
+                return best;
             }
         }
 

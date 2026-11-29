@@ -77,16 +77,16 @@ namespace Universes.UniverseData.dot_invaders {
         public static readonly int[] SendPercents = { 25, 50, 75, 100 };
         public const int FullSendPercent = 100;
 
-        /// <summary>
-        /// Troops an order of <paramref name="percent"/> takes from a garrison of <paramref name="troops"/>: at
-        /// least one while any are there, rounded up. 0 or anything outside 1-99 sends them all (older clients send 0).
-        /// </summary>
         /// <summary>"3:07": whole seconds, rounded up, as minutes and seconds.</summary>
         public static string FormatClock(float seconds) {
             int whole = Mathf.Max(0, Mathf.CeilToInt(seconds));
             return $"{whole / 60}:{whole % 60:00}";
         }
 
+        /// <summary>
+        /// Troops an order of <paramref name="percent"/> takes from a garrison of <paramref name="troops"/>: at
+        /// least one while any are there, rounded up. 0 or anything outside 1-99 sends them all (older clients send 0).
+        /// </summary>
         public static int TroopsToSend(int troops, int percent) {
             if (troops <= 0)
                 return 0;
@@ -184,7 +184,40 @@ namespace Universes.UniverseData.dot_invaders {
             return produced + (duration - (rampEnd - rampStart)) * peakRate;
         }
 
-        public static int[] AppendRouteWaypoint(Vector2[] positions, int[] sources, int[] targets, int[] route, int waypoint) {
+        /// <summary>
+        /// Board units a troop covers crossing a warp, whatever the gates' distance: at the default speed
+        /// a crossing takes half a second, and route planning prices it the same way.
+        /// </summary>
+        public const float WarpLegLength = 6f;
+
+        /// <summary>True when bases <paramref name="a"/> and <paramref name="b"/> are the two gates of one warp.</summary>
+        public static bool IsWarp(int[] warpPartners, int a, int b) =>
+            warpPartners != null && a >= 0 && a < warpPartners.Length && b >= 0 && warpPartners[a] == b;
+
+        /// <summary>
+        /// Length of the leg from base <paramref name="a"/> to <paramref name="b"/> as troops travel it: the
+        /// road's length, or <see cref="WarpLegLength"/> through a warp.
+        /// </summary>
+        public static float LegLength(Vector2[] positions, int[] warpPartners, int a, int b) =>
+            IsWarp(warpPartners, a, b) ? WarpLegLength : Vector2.Distance(positions[a], positions[b]);
+
+        /// <summary>
+        /// Which warp pair base <paramref name="baseId"/> belongs to, counted 0, 1, ... in the order of each
+        /// pair's lower base id (so every client numbers them alike); -1 for a base that is not a gate.
+        /// </summary>
+        public static int WarpPairIndex(int[] warpPartners, int baseId) {
+            if (warpPartners == null || baseId < 0 || baseId >= warpPartners.Length || warpPartners[baseId] < 0)
+                return -1;
+            int lower = Mathf.Min(baseId, warpPartners[baseId]);
+            int index = 0;
+            for (int i = 0; i < lower; i++)
+                if (warpPartners[i] > i)
+                    index++;
+            return index;
+        }
+
+        public static int[] AppendRouteWaypoint(Vector2[] positions, int[] sources, int[] targets, int[] route, int waypoint,
+            int[] warpPartners = null) {
             if (route == null || route.Length == 0 || positions == null || waypoint < 0 || waypoint >= positions.Length)
                 return route ?? System.Array.Empty<int>();
             int existing = System.Array.IndexOf(route, waypoint);
@@ -193,7 +226,7 @@ namespace Universes.UniverseData.dot_invaders {
                 System.Array.Copy(route, shortened, shortened.Length);
                 return shortened;
             }
-            int[] leg = FindRoute(positions, sources, targets, route[route.Length - 1], waypoint, route);
+            int[] leg = FindRoute(positions, sources, targets, route[route.Length - 1], waypoint, route, warpPartners);
             if (leg.Length < 2)
                 return route;
             var extended = new int[route.Length + leg.Length - 1];
@@ -202,7 +235,12 @@ namespace Universes.UniverseData.dot_invaders {
             return extended;
         }
 
-        public static int[] FindRoute(Vector2[] positions, int[] sources, int[] targets, int start, int end, int[] excluded = null) {
+        /// <summary>
+        /// Shortest road route from <paramref name="start"/> to <paramref name="end"/> (warps priced by
+        /// <see cref="LegLength"/>), never through <paramref name="excluded"/>; empty when there is none.
+        /// </summary>
+        public static int[] FindRoute(Vector2[] positions, int[] sources, int[] targets, int start, int end, int[] excluded = null,
+            int[] warpPartners = null) {
             if (positions == null || sources == null || targets == null || start < 0 || end < 0 ||
                 start >= positions.Length || end >= positions.Length || start == end)
                 return System.Array.Empty<int>();
@@ -238,7 +276,7 @@ namespace Universes.UniverseData.dot_invaders {
                     int neighbor = sources[i] == current ? targets[i] : targets[i] == current ? sources[i] : -1;
                     if (neighbor < 0 || neighbor >= count || visited[neighbor])
                         continue;
-                    float distance = distances[current] + Vector2.Distance(positions[current], positions[neighbor]);
+                    float distance = distances[current] + LegLength(positions, warpPartners, current, neighbor);
                     if (distance < distances[neighbor]) {
                         distances[neighbor] = distance;
                         previous[neighbor] = current;
@@ -340,6 +378,10 @@ namespace Universes.UniverseData.dot_invaders {
         public int[] skinTeams;
         public string[] skinTrails;
         public string[] skinShapes;
+        // Appended: the other gate of every warp gate (-1 for every other base; each warp is also in the
+        // links), and which troops are crossing a warp right now (parallel to dotIds; drawn hidden).
+        public int[] baseWarpPartners;
+        public bool[] dotWarping;
     }
 
     /// <summary>One player's captures and most bases held, this match and over all saved matches.</summary>

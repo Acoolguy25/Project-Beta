@@ -245,6 +245,8 @@ namespace Universes.UniverseData.dot_invaders {
                 priority += target.teamId < 0 ? NpcFactoryPriority : NpcFactoryPriority * 0.8f;
             if (target.isFortress)
                 priority += NpcFortressPriority;
+            if (target.warpPartner >= 0)
+                priority += NpcWarpPriority + (bases[target.warpPartner].teamId == teamId ? NpcWarpPairBonus : 0f);
             // A bounty pays bonus troops to whoever takes it first, so it is worth racing for.
             if (targetId == bountyBaseId && target.teamId != teamId)
                 priority += NpcBountyPriority;
@@ -292,7 +294,7 @@ namespace Universes.UniverseData.dot_invaders {
                 int neighbor = link.x == targetId ? link.y : link.y == targetId ? link.x : -1;
                 if (neighbor < 0 || bases[neighbor].teamId != target.teamId)
                     continue;
-                float legTime = Vector2.Distance(bases[neighbor].position, target.position) / defenderSpeed;
+                float legTime = LegLength(neighbor, targetId) / defenderSpeed;
                 if (legTime >= travelTime)
                     continue;
                 reinforcements += Mathf.Max(0, bases[neighbor].troops - NpcTroopReserve);
@@ -342,12 +344,11 @@ namespace Universes.UniverseData.dot_invaders {
         /// <summary>Seconds until this troop reaches the end of its route.</summary>
         float EstimatedArrivalSeconds(DotState dot) {
             float speed = TeamMoveSpeed(dot.teamId);
-            float seconds = (1f - dot.progress) * Vector2.Distance(
-                bases[dot.sourceBaseId].position, bases[dot.targetBaseId].position) / speed;
+            float seconds = (1f - dot.progress) * LegLength(dot.sourceBaseId, dot.targetBaseId) / speed;
             if (dot.route == null)
                 return seconds;
             for (int i = dot.routeIndex + 1; i < dot.route.Length; i++)
-                seconds += Vector2.Distance(bases[dot.route[i - 1]].position, bases[dot.route[i]].position) / speed;
+                seconds += LegLength(dot.route[i - 1], dot.route[i]) / speed;
             return seconds;
         }
 
@@ -417,7 +418,7 @@ namespace Universes.UniverseData.dot_invaders {
 
                 float travelTime = (source.pendingRoute != null
                     ? RouteDistance(source.pendingRoute)
-                    : Vector2.Distance(source.position, bases[targetId].position)) / TeamMoveSpeed(teamId);
+                    : LegLength(i, targetId)) / TeamMoveSpeed(teamId);
                 int defense = DI_Rules.AttackersToDefeat(bases[targetId].troops +
                     EstimateDefenderGrowth(targetId, travelTime) +
                     ScaleForecast(EstimateDefenderReinforcements(targetId, travelTime), intelligence * 0.5f),
@@ -495,8 +496,7 @@ namespace Universes.UniverseData.dot_invaders {
                     // so a smarter team detours around hostile turret coverage.
                     float exposure = TurretExposureSeconds(current, neighbor, teamId) * TeamMoveSpeed(teamId) *
                         Mathf.Lerp(0f, NpcTurretAvoidance, intelligence);
-                    float distance = distances[current] + exposure +
-                        Vector2.Distance(bases[current].position, bases[neighbor].position);
+                    float distance = distances[current] + exposure + LegLength(current, neighbor);
                     if (distance < distances[neighbor]) { distances[neighbor] = distance; previous[neighbor] = current; }
                 }
             }
@@ -510,7 +510,7 @@ namespace Universes.UniverseData.dot_invaders {
         float RouteDistance(int[] route) {
             float distance = 0f;
             for (int i = 1; i < route.Length; i++)
-                distance += Vector2.Distance(bases[route[i - 1]].position, bases[route[i]].position);
+                distance += LegLength(route[i - 1], route[i]);
             return distance;
         }
 
@@ -548,7 +548,8 @@ namespace Universes.UniverseData.dot_invaders {
         // Seconds a single troop spends inside one hostile turret's radius while
         // crossing this leg at the team's real speed. Zero for friendly turrets.
         float TurretCoverageSeconds(BaseState turret, int sourceId, int targetId, int teamId) {
-            if (!turret.isTurret || turret.teamId >= 0 && turret.teamId == teamId)
+            // Troops inside a warp cannot be shot (see UpdateTurrets).
+            if (!turret.isTurret || turret.teamId >= 0 && turret.teamId == teamId || bases[sourceId].warpPartner == targetId)
                 return 0f;
             Vector2 start = bases[sourceId].position;
             Vector2 delta = bases[targetId].position - start;
@@ -608,7 +609,7 @@ namespace Universes.UniverseData.dot_invaders {
                         continue;
                     float score = sending + (target.isSuperProducer ? 30f : 0f) +
                         (target.isSpeedBase ? 12f : 0f) + (target.isFortress ? 10f : 0f) - losses * 4f -
-                        Vector2.Distance(source.position, target.position) * 0.1f;
+                        LegLength(i, targetId) * 0.1f;
                     if (score > bestScore) { bestScore = score; bestSource = i; bestTarget = targetId; }
                 }
             }

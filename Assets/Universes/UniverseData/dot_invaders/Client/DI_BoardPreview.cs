@@ -1,4 +1,4 @@
-#if !UNITY_SERVER
+﻿#if !UNITY_SERVER
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -24,6 +24,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         static readonly Color Speed = new(0.35f, 1f, 0.75f, 1f);
         static readonly Color Factory = new(1f, 0.72f, 0.22f, 1f);
         static readonly Color Fortress = new(0.78f, 0.86f, 1f, 1f);
+        // Warp lines are drawn faint, like on the board, so they never read as roads.
+        static readonly Color WarpLineTint = new(1f, 1f, 1f, 0.4f);
         const float GridStep = 20f;
 
         static readonly Dictionary<string, Texture2D> cache = new();
@@ -58,8 +60,14 @@ namespace Universes.UniverseData.dot_invaders.Client {
             for (int i = 0; i < plan.Count; i++)
                 if (plan.kinds[i] == DI_BaseKind.Turret)
                     canvas.Ring(plan.positions[i], DI_Rules.DefaultTurretRange, TurretRange, 0.8f);
-            foreach (Vector2Int link in plan.links)
-                canvas.Line(plan.positions[link.x], plan.positions[link.y], Road, 0.8f);
+            foreach (Vector2Int link in plan.links) {
+                int pair = plan.warpPartners != null && plan.warpPartners[link.x] == link.y
+                    ? DI_Rules.WarpPairIndex(plan.warpPartners, link.x) : -1;
+                if (pair >= 0)
+                    canvas.Line(plan.positions[link.x], plan.positions[link.y], DI_WarpStyle.PairColor(pair) * WarpLineTint, 0.6f);
+                else
+                    canvas.Line(plan.positions[link.x], plan.positions[link.y], Road, 0.8f);
+            }
 
             for (int i = 0; i < plan.Count; i++) {
                 Vector2 position = plan.positions[i];
@@ -78,6 +86,12 @@ namespace Universes.UniverseData.dot_invaders.Client {
                         break;
                     case DI_BaseKind.Speed: canvas.Disc(position, baseRadius, Speed); break;
                     case DI_BaseKind.Turret: canvas.Disc(position, baseRadius * 1.1f, Turret); break;
+                    case DI_BaseKind.Warp:
+                        Color gate = DI_WarpStyle.PairColor(DI_Rules.WarpPairIndex(plan.warpPartners, i));
+                        canvas.Disc(position, baseRadius * 1.6f, gate);
+                        canvas.Disc(position, baseRadius * 0.9f, Background);
+                        canvas.Disc(position, baseRadius * 0.5f, gate);
+                        break;
                     default: canvas.Disc(position, baseRadius, Plain); break;
                 }
             }
