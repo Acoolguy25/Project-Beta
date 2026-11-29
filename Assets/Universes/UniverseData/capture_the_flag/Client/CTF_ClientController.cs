@@ -156,7 +156,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         ClientManager manager;
         CTF_StateBroadcast state;
         bool hasState, hasTeam, bigCountdownStarted, labelsShown = true;
-        CanvasGroup toolbarGroup;
+        Canvas toolbarCanvas;
+        float nextToolbarSearch;
         CTF_Team myTeam;
         float nextRequest, stateAt, speedLinesUntil;
         CTF_DailyTwist twist;
@@ -250,7 +251,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             tagView = null;
             LaunchPad.Launched -= OnLaunched;
             overcharge.Clear();
-            if (toolbarGroup != null) SetToolbarShown(true);
+            if (toolbarCanvas != null) SetToolbarShown(true);
         }
 
         /// <summary>A jump pad threw you: a whoosh, a ring on the pad and a moment of speed lines.</summary>
@@ -366,6 +367,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                     GameSfx.Play(SfxCue.Horn);
                 }
             }
+            // Every state, not only on a phase change: the tool bar can come back (or be found late) mid-result.
+            SetToolbarShown(state.phase != CTF_Phase.Results);
             if ((int)state.phase != shownPhase) {
                 shownPhase = (int)state.phase;
                 if (state.phase == CTF_Phase.Countdown) {
@@ -764,7 +767,6 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (results == resultsLayout) return;
             resultsLayout = results;
             if (loadout != null) loadout.suppressed = results;
-            SetToolbarShown(!results);
             if (results) {
                 teamCard.Hide();
                 if (loadout != null) loadout.card.Hide();
@@ -782,17 +784,21 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         /// <summary>The shared tool bar's component, found by name (its assembly chain is not worth referencing for one fade).</summary>
         const string ToolbarTypeName = "ToolbarUI";
 
-        /// <summary>The shared tool bar (gun slots) steps aside at the result: nothing to equip, and it sat under the board.</summary>
+        /// <summary>
+        /// The shared tool bar (gun slots and ammo card) steps aside at the result: nothing to equip, and it sat
+        /// under the board. Its own canvas stops drawing (its fades drive a CanvasGroup, which would undo an alpha).
+        /// </summary>
         void SetToolbarShown(bool shown) {
-            if (toolbarGroup == null) {
-                MonoBehaviour toolbar = null;
-                foreach (var candidate in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Exclude))
-                    if (candidate.GetType().Name == ToolbarTypeName) { toolbar = candidate; break; }
-                if (toolbar == null) return;
-                if (!toolbar.TryGetComponent(out toolbarGroup)) toolbarGroup = toolbar.gameObject.AddComponent<CanvasGroup>();
+            if (toolbarCanvas == null) {
+                // A search walks the whole scene, so at most one a second until the tool bar turns up.
+                if (Time.unscaledTime < nextToolbarSearch) return;
+                nextToolbarSearch = Time.unscaledTime + 1f;
+                // Include, so a tool bar that is briefly inactive is still found.
+                foreach (var candidate in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    if (candidate.GetType().Name == ToolbarTypeName) { toolbarCanvas = candidate.GetComponent<Canvas>(); break; }
+                if (toolbarCanvas == null) return;
             }
-            toolbarGroup.alpha = shown ? 1f : 0f;
-            toolbarGroup.interactable = toolbarGroup.blocksRaycasts = shown;
+            if (toolbarCanvas.enabled != shown) toolbarCanvas.enabled = shown;
         }
 
         static T Pick<T>(T red, T blue, CTF_Team team) => team == CTF_Team.Red ? red : blue;

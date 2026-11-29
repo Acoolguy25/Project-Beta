@@ -9564,7 +9564,8 @@ MonoBehaviour:
     emberScale: 0.8
     emberHeight: 2.8
     edgeStrength: 0.9
-    edgeMaxAlpha: 0.38
+    edgeMaxAlpha: 0.4
+    edgeColor: {r: 1, g: 0.42, b: 0, a: 1}
     edgePulsesPerSecond: 0.8
   launchColor: {r: 0.58, g: 0.32, b: 1, a: 1}
   launchRingScale: 1.6

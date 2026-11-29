@@ -50,6 +50,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public Vector3 firstPersonAngles = new(0f, -4f, 0f);
         [Tooltip("World scale of the pistol in first person.")]
         [Min(0.01f)] public float firstPersonScale = 0.7f;
+        [Tooltip("At the result screen the gun lowers out of view by this many metres (it sat over the result board).")]
+        [Min(0f)] public float holsterDrop = 0.9f;
+        [Tooltip("How fast the gun lowers and comes back up (per second).")]
+        [Min(0.1f)] public float holsterSpeed = 4f;
 
         [Header("Every shot (local and remote)")]
         [Tooltip("Each gun's model, shot sound, tracer and muzzle flash (and its first-person pose).")]
@@ -71,6 +75,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         Vector3 pistolPosition, pistolScale;
         Quaternion pistolRotation;
         bool posed;
+        float holster;
+        CTF_ClientController hud;
 
         void OnEnable() {
             ToolBaseClient.Activated += OnActivated;
@@ -151,9 +157,18 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             var look = looks != null ? looks.OwnLook : null;
             float scale = look != null ? look.firstPersonScale : firstPersonScale;
             Vector3 offset = look != null ? look.firstPersonOffset : firstPersonOffset;
+            offset.y -= Holster() * holsterDrop;
             Vector3 parentScale = root.parent.lossyScale;
             root.localScale = new Vector3(scale / Mathf.Max(0.001f, parentScale.x), scale / Mathf.Max(0.001f, parentScale.y), scale / Mathf.Max(0.001f, parentScale.z));
             root.SetPositionAndRotation(cam.transform.TransformPoint(offset), cam.transform.rotation * Quaternion.Euler(firstPersonAngles));
+        }
+
+        /// <summary>0 in play, easing to 1 at the result screen (the gun lowers away).</summary>
+        float Holster() {
+            if (hud == null) hud = GetComponent<CTF_ClientController>();
+            bool results = hud != null && hud.HasState && hud.Phase == CTF_Phase.Results;
+            holster = Mathf.MoveTowards(holster, results ? 1f : 0f, holsterSpeed * Time.unscaledDeltaTime);
+            return holster * holster * (3f - 2f * holster);
         }
 
         void Unpose() {

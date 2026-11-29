@@ -22,7 +22,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Your own overcharge: a slow orange glow at the screen edge (an enemy carrying your flag shows over it). " +
                  "Strong enough to read over the low-health edge (try 1: at 0.5 x 0.22 it was lost against it).")]
         [Range(0f, 1f)] public float edgeStrength = 0.9f;
-        [Range(0f, 1f)] public float edgeMaxAlpha = 0.38f;
+        [Range(0f, 1f)] public float edgeMaxAlpha = 0.4f;
+        [Tooltip("The edge's own colour: a deeper orange than the embers, so it does not read as the pink of a warm sky or the low-health red.")]
+        public Color edgeColor = new(1f, 0.42f, 0f);
         [Min(0f)] public float edgePulsesPerSecond = 0.8f;
 
         struct Aura {
@@ -76,7 +78,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         void SetEdge(bool on) {
             if (on == edgeOn) return;
             edgeOn = on;
-            if (on) CTF_EdgeVignette.Set(CTF_EdgeVignette.Source.Overcharge, edgeStrength, color, edgeMaxAlpha, edgePulsesPerSecond);
+            if (on) CTF_EdgeVignette.Set(CTF_EdgeVignette.Source.Overcharge, edgeStrength, edgeColor, edgeMaxAlpha, edgePulsesPerSecond);
             else CTF_EdgeVignette.Clear(CTF_EdgeVignette.Source.Overcharge);
         }
     }

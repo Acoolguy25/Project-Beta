@@ -66,7 +66,7 @@ namespace RyanAssets.Shop.Editor {
             RectTransform openRect = (RectTransform)open.transform;
             openRect.anchorMin = openRect.anchorMax = openRect.pivot = Vector2.zero;
             openRect.anchoredPosition = new Vector2(16f, 124f);
-            RectTransform keyHint = KeyHint(openRect, "B");
+            RectTransform keyHint = KeyHint(openRect, "B", UIColorRole.TextPrimary);
             keyHint.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             // Out of the button's layout, nothing sizes the cap: it kept a new RectTransform's 100x100 and
             // covered the HUD beside the button as a blank grey square. Fit it to its key instead.
