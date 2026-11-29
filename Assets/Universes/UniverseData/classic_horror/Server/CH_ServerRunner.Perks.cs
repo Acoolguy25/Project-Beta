@@ -14,7 +14,8 @@ namespace Universes.UniverseData.classic_horror.Server {
         readonly Dictionary<NetworkConnection, ToolFlashlightShared> flashlights = new();
 
         void CreateShop() {
-            shop = new ShopService<CH_SaveData>(CH_Shop.Catalog, save => save.shop);
+            // Like every other game: buying a perk or beam puts it on straight away, when its slot has room.
+            shop = new ShopService<CH_SaveData>(CH_Shop.Catalog, save => save.shop) { EquipOnPurchase = true };
             shop.LoadoutChanged += ApplyLoadout;
         }
 
