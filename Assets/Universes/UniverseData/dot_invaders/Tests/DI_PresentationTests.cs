@@ -7,6 +7,8 @@ namespace Universes.UniverseData.dot_invaders.Tests {
     /// <summary>Authored assets and colour rules the board's look depends on.</summary>
     public class DI_PresentationTests {
         const string BaseMaterialPath = "Assets/Universes/UniverseData/dot_invaders/Client/Prefabs/DI_Base.mat";
+        const string HudPrefabPath = "Assets/Universes/UniverseData/dot_invaders/Client/Prefabs/DI_HUD.prefab";
+        const string BasePrefabPath = "Assets/Universes/UniverseData/dot_invaders/Client/Prefabs/DI_Base.prefab";
 
         static float Luminance(Color color) => 0.2126f * color.r + 0.7152f * color.g + 0.0722f * color.b;
 
@@ -42,6 +44,32 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             Assert.That(Luminance(lifted), Is.EqualTo(DI_Rules.DefaultMinTeamLuminance).Within(0.001f));
             Assert.That(lifted.b, Is.GreaterThan(lifted.r), "The hue must stay blue.");
         }
+
+#if !UNITY_SERVER // the client views compile out of the server Editor
+        [Test]
+        public void OverdriveCapShowsItsChargeAsARadialSweep() {
+            var hud = AssetDatabase.LoadAssetAtPath<GameObject>(HudPrefabPath);
+            Assert.That(hud, Is.Not.Null, HudPrefabPath);
+            var fields = new SerializedObject(hud.GetComponent("DI_HUD"));
+            var sweep = fields.FindProperty("abilitySweep").objectReferenceValue as UnityEngine.UI.Image;
+            Assert.That(sweep, Is.Not.Null, "No Overdrive sweep; run Ryan/Dot Invaders/Rebuild HUD and Board.");
+            Assert.That(sweep.type, Is.EqualTo(UnityEngine.UI.Image.Type.Filled));
+            Assert.That(sweep.fillMethod, Is.EqualTo(UnityEngine.UI.Image.FillMethod.Radial360));
+            Assert.That(sweep.sprite, Is.Not.Null, "A Filled image without a sprite ignores its fill amount.");
+            Assert.That(sweep.transform.parent.GetComponent<UnityEngine.UI.Mask>(), Is.Not.Null, "The sweep must be clipped to the key cap.");
+            Assert.That(fields.FindProperty("abilityIcon").objectReferenceValue, Is.Not.Null);
+            Assert.That(fields.FindProperty("abilityKeyLetter").objectReferenceValue, Is.Not.Null);
+            Assert.That(fields.FindProperty("summaryCard").objectReferenceValue, Is.Not.Null, "The next board must be able to close the summary card.");
+        }
+
+        [Test]
+        public void BountyLabelFormatTakesOnlyTheClock() {
+            var basePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BasePrefabPath);
+            Assert.That(basePrefab, Is.Not.Null, BasePrefabPath);
+            string format = new SerializedObject(basePrefab.GetComponent("DI_BaseView")).FindProperty("bountyLabelFormat").stringValue;
+            Assert.That(() => string.Format(format, DI_Rules.FormatClock(42)), Throws.Nothing, $"'{format}' needs more than the clock.");
+        }
+#endif
 
         [Test]
         public void LightTeamColoursAreUnchanged() {

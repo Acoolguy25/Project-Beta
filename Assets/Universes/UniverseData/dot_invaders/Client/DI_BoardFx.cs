@@ -133,7 +133,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [Tooltip("Size of the floating +troops number over a claimed bounty.")]
         [SerializeField, Min(0.1f)] float bountyTextSize = 1.6f;
         [Tooltip("Board units the floating +troops number starts above the base (toward the top of the screen), so it never sits on the count.")]
-        [SerializeField, Min(0f)] float bountyTextLift = 4.5f;
+        [SerializeField, Min(0f)] float bountyTextLift = 8f;
         [Tooltip("{0} the bonus troops.")]
         [SerializeField] string bountyClaimedFormat = "+{0}";
         [SerializeField, Range(0f, 1f)] float otherBountyVolume = 0.35f;

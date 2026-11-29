@@ -45,6 +45,7 @@ namespace Universes.UniverseData.dot_invaders {
             matchElapsed = 0f;
             matchInProgress = false;
             ResetBounty();
+            SeparateMatchChat();
 
             layoutIndex = Mathf.Clamp(boardIndex, 0, DI_BoardLayouts.All.Count - 1);
             layout = DI_BoardLayouts.All[layoutIndex];

@@ -179,10 +179,10 @@ namespace Universes.UniverseData.dot_invaders {
 
         bool IsRated(int clientId) => matchUnratedReason == null && ratedPlayers.Contains(clientId);
 
-        static void AnnounceNewRank(NetworkConnection connection, DI_Rank rank) {
+        void AnnounceNewRank(NetworkConnection connection, DI_Rank rank) {
             string name = TeamConfig.ColorRichText(PlayerData.GetPlayerName(connection), Color.white);
             string rankText = TeamConfig.ColorRichText(rank.Name, rank.Color);
-            ServerChat.SendSystemMessage(new SystemMessageBroadcast($"{name} reached {rankText}!", SystemMessageSource.CustomMessage));
+            SendMatchChat($"{name} reached {rankText}!");
         }
 
         /// <summary>Admin settings changed the running match (NPC tuning, player buffs): nobody is rated for it.</summary>

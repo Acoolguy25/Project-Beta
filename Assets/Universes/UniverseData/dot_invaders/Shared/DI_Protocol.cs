@@ -18,9 +18,9 @@ namespace Universes.UniverseData.dot_invaders {
         /// <summary>Players a match can hold before a player colour repeats an NPC team's colour.</summary>
         public const int PlayersWithOwnColour = 5;
 
-        /// <summary>Rich-text colours of the game's system chat lines: quiet notes and highlights.</summary>
-        public const string ChatMutedHex = "#8C96AA";
-        public const string ChatAccentHex = "#7FD4FF";
+        /// <summary>The faint rule chat gets between one match's lines and the next board's.</summary>
+        public const string ChatDivider = "— — —";
+        public static readonly Color32 ChatMutedColor = new(0x8C, 0x96, 0xAA, 0xFF);
         public const int NpcTeamIdStart = 100;
 
         public static TeamColor GetTeamColor(int teamId) =>

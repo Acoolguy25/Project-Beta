@@ -69,20 +69,31 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] HudPopup ability;
         [SerializeField] Button abilityButton;
         [SerializeField] Image abilityKey;
+        [Tooltip("The key letter (X) on the cap; shown only while Overdrive is ready to press.")]
+        [SerializeField] TMP_Text abilityKeyLetter;
+        [Tooltip("Bolt on the cap while Overdrive charges or runs, in place of the key letter.")]
+        [SerializeField] Image abilityIcon;
+        [Tooltip("Radial shade over the cap (Image type Filled): the part of the wait or the boost that is left.")]
+        [SerializeField] Image abilitySweep;
         [SerializeField] TMP_Text abilityLabel;
         [SerializeField] InputAction abilityInput = new("Overdrive", InputActionType.Button, "<Keyboard>/x");
-        [SerializeField] Color abilityIdleColor = new(0.45f, 0.5f, 0.58f);
+        [Tooltip("Cap colour while Overdrive charges, under the sweep: a dim gold that fills in as it charges.")]
+        [SerializeField] Color abilityChargingColor = new(0.62f, 0.53f, 0.25f);
         [SerializeField] Color abilityReadyColor = new(1f, 0.82f, 0.25f);
         [SerializeField] Color abilityActiveColor = new(1f, 0.55f, 0.2f);
-        [SerializeField] string abilityLockedFormat = "{0}s";
-        [SerializeField] string abilityReadyText = "Overdrive";
-        [SerializeField] string abilityActiveFormat = "x{1:0.#}  {0}s";
+        [Tooltip("Label alpha while Overdrive charges, so the chip reads as not usable yet.")]
+        [SerializeField, Range(0f, 1f)] float abilityChargingLabelAlpha = 0.5f;
+        [SerializeField] string abilityName = "Overdrive";
+        [Tooltip("Label while Overdrive runs. {0} the training multiplier.")]
+        [SerializeField] string abilityBoostFormat = "x{0:0.#}";
         [SerializeField, Min(0f)] float abilityReadyPunch = 0.18f;
         [SerializeField, Min(0.01f)] float abilityReadyPunchSeconds = 0.35f;
 
         [Header("Retention kit")]
         [Tooltip("The nested RetentionHUD prefab instance (level, challenges, summary card).")]
         [SerializeField] RetentionHud retention;
+        [Tooltip("The kit's summary card inside the nested RetentionHUD; closed when the next board starts.")]
+        [SerializeField] RetentionSummaryCard summaryCard;
 
         [Header("Match end")]
         [SerializeField] HudBanner banner;
@@ -102,6 +113,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         bool hasProfile;
         DI_ProfileBroadcast profile;
         DI_AbilityState abilityState = DI_AbilityState.None;
+        // The sweep runs on a local clock between snapshots; the total is the longest wait seen in this state.
+        float abilitySecondsLeft, abilityPhaseSeconds;
         float rankUpAt = -1f;
         DI_Rank pendingRank;
         int sendPercent = DI_Rules.FullSendPercent;
@@ -169,6 +182,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 rankUpAt = -1f;
                 CelebrateRankUp(pendingRank);
             }
+            TickAbilitySweep();
             // Keys only count while the board has the keyboard (not while typing in chat or in a menu).
             if (InputService.characterControls == null || !InputService.characterControls.GameplayInputActive)
                 return;
@@ -262,6 +276,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 QueueRankUp(state.yourSummary);
             } else if (!state.matchEnded && matchEnded) {
                 banner.Hide();
+                // A card left open (Continue not pressed) would sit on the new board.
+                if (summaryCard != null && summaryCard.Visible)
+                    summaryCard.Hide();
             }
             matchEnded = state.matchEnded;
         }
@@ -332,18 +349,46 @@ namespace Universes.UniverseData.dot_invaders.Client {
             }
             if (!ability.Visible)
                 ability.Show();
-            int whole = Mathf.CeilToInt(seconds);
-            (string text, Color color) = state switch {
-                DI_AbilityState.Locked => (string.Format(abilityLockedFormat, whole), abilityIdleColor),
-                DI_AbilityState.Ready => (abilityReadyText, abilityReadyColor),
-                _ => (string.Format(abilityActiveFormat, whole, DI_OverdriveTuning.DefaultProductionMultiplier), abilityActiveColor),
+
+            abilitySecondsLeft = Mathf.Max(0f, seconds);
+            abilityPhaseSeconds = state != previous ? abilitySecondsLeft : Mathf.Max(abilityPhaseSeconds, abilitySecondsLeft);
+            if (state == previous)
+                return;
+
+            // Ready shows the key to press; charging and running show the bolt under a sweep instead of a number.
+            bool ready = state == DI_AbilityState.Ready;
+            abilityLabel.text = state == DI_AbilityState.Active
+                ? string.Format(abilityBoostFormat, DI_OverdriveTuning.DefaultProductionMultiplier)
+                : abilityName;
+            abilityLabel.alpha = state == DI_AbilityState.Locked ? abilityChargingLabelAlpha : 1f;
+            abilityKey.color = state switch {
+                DI_AbilityState.Locked => abilityChargingColor,
+                DI_AbilityState.Ready => abilityReadyColor,
+                _ => abilityActiveColor,
             };
-            abilityLabel.text = text;
-            abilityKey.color = color;
+            if (abilityKeyLetter != null)
+                abilityKeyLetter.gameObject.SetActive(ready);
+            if (abilityIcon != null)
+                abilityIcon.gameObject.SetActive(!ready);
             if (abilityButton != null)
-                abilityButton.interactable = state == DI_AbilityState.Ready;
-            if (state == DI_AbilityState.Ready && previous != DI_AbilityState.Ready)
+                abilityButton.interactable = ready;
+            TickAbilitySweep();
+            if (ready)
                 Punch.Scale(ability.transform, abilityReadyPunch, abilityReadyPunchSeconds);
+        }
+
+        /// <summary>Charging, the shade shrinks as Overdrive fills up; running, it grows as the boost drains.</summary>
+        void TickAbilitySweep() {
+            if (abilitySweep == null)
+                return;
+            bool timed = abilityState is DI_AbilityState.Locked or DI_AbilityState.Active;
+            if (abilitySweep.gameObject.activeSelf != timed)
+                abilitySweep.gameObject.SetActive(timed);
+            if (!timed)
+                return;
+            abilitySecondsLeft = Mathf.Max(0f, abilitySecondsLeft - Time.unscaledDeltaTime);
+            float left = abilityPhaseSeconds > 0f ? abilitySecondsLeft / abilityPhaseSeconds : 0f;
+            abilitySweep.fillAmount = abilityState == DI_AbilityState.Locked ? left : 1f - left;
         }
 
         void QueueRankUp(in DI_MatchSummary summary) {

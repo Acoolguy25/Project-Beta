@@ -80,14 +80,14 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Min(0f)] float bountyPulseSpeed = 1.6f;
         [Tooltip("Degrees per second the diamonds circle the base.")]
         [SerializeField] float bountySpin = 40f;
-        [Tooltip("Shown above the base in the role label's place (bounties only go on plain bases); the gold diamonds say it is a bounty. {0} bonus troops, {1} time left.")]
-        [SerializeField] string bountyLabelFormat = "{1}";
+        [Tooltip("Shown above the base in the role label's place (bounties only go on plain bases); the gold diamonds say it is a bounty. {0} time left.")]
+        [SerializeField] string bountyLabelFormat = "{0}";
         [Tooltip("The bounty countdown is drawn this much larger than a role label, so it reads at board zoom.")]
-        [SerializeField, Min(1f)] float bountyLabelScale = 1.7f;
+        [SerializeField, Min(1f)] float bountyLabelScale = 1.3f;
 
         [Header("Labels")]
-        [Tooltip("Font size of the role label (SPEED, FACTORY, FORTRESS); readable at the board's zoom.")]
-        [SerializeField, Min(1f)] float roleLabelFontSize = 14f;
+        [Tooltip("Font size of the role label (>>, x2); readable at the board's zoom.")]
+        [SerializeField, Min(1f)] float roleLabelFontSize = 18f;
         [Tooltip("Font size of the super base's charge meter.")]
         [SerializeField, Min(1f)] float superLabelFontSize = 26f;
         [Tooltip("Role label box size in board units (width, height).")]
@@ -317,7 +317,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
             int whole = Mathf.CeilToInt(Mathf.Max(0f, secondsLeft));
             if (whole != bountyShownSeconds) {
                 bountyShownSeconds = whole;
-                roleLabel.SetText(string.Format(bountyLabelFormat, bonusTroops, DI_Rules.FormatClock(whole)));
+                roleLabel.SetText(string.Format(bountyLabelFormat, DI_Rules.FormatClock(whole)));
             }
         }
 

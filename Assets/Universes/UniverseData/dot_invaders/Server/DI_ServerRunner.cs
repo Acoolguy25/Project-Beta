@@ -142,6 +142,8 @@ namespace Universes.UniverseData.dot_invaders {
         readonly Dictionary<int, int> playerTeams = new();
         readonly HashSet<int> dotInvadersTeams = new();
         readonly HashSet<int> announcedEliminations = new();
+        // Whether this game put a line in chat since the last board started (eliminations, rank-ups).
+        bool matchChatPosted;
         readonly Dictionary<int, float> playerDamageMultipliers = new();
         readonly Dictionary<int, float> playerProductionMultipliers = new();
         readonly List<Vector2> previousDotPositions = new();

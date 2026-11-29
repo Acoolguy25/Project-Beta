@@ -461,6 +461,7 @@ MonoBehaviour:
   bountyClaimBurstScale: 6
   bountyClaimRingScale: 11
   bountyTextSize: 1.6
+  bountyTextLift: 8
   bountyClaimedFormat: +{0}
   otherBountyVolume: 0.35
   effectHeight: 0.6

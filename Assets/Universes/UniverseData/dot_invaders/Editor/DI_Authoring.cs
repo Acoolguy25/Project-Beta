@@ -55,6 +55,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         static readonly Vector2 BoardVoteOffset = new(0f, 20f);
         static readonly Color PerkAccent = new(0.5f, 0.85f, 1f);
         static readonly Color OverdriveColor = new(1f, 0.82f, 0.25f);
+        const float PowerShareFontSize = 17f;
 
         // Role marks, in DI_Base local units (the body's radius is 2.25, its ring's 2.7).
         const int GearTeeth = 8;
@@ -501,7 +502,9 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             Set(hud, "timeline", BuildTimeline(root));
             BuildBoardVote(root, banner);
             // The kit's level chip, challenges, toasts and summary card, at the kit's default placements.
-            Set(hud, "retention", RetentionHudAuthoring.AddTo(root));
+            RetentionHud retention = RetentionHudAuthoring.AddTo(root);
+            Set(hud, "retention", retention);
+            Set(hud, "summaryCard", retention.GetComponentInChildren<RetentionSummaryCard>(true));
 
             Set(hud, "teamDisc", teamDisc);
             Set(hud, "teamName", teamName);
@@ -519,6 +522,36 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             return UIKit.SavePrefab(root.gameObject, HudPath).GetComponent<DI_HUD>();
         }
 
+        /// <summary>
+        /// The Overdrive key cap's charge display: a bolt that stands in for the key letter while Overdrive
+        /// charges or runs, and a radial shade over both for the share of the wait (or boost) left.
+        /// </summary>
+        static void AddAbilitySweep(Image face, out TMP_Text letter, out Image icon, out Image sweep) {
+            RectTransform cap = face.rectTransform;
+            letter = cap.Find("Letter").GetComponent<TMP_Text>();
+            float size = cap.GetComponent<LayoutElement>().preferredWidth;
+
+            icon = UIKit.Icon(cap, "bolt", Mathf.Round(size * 0.9f), UIColorRole.OnAccent);
+            UIKit.Center(icon.rectTransform);
+            icon.gameObject.SetActive(false);
+
+            // The rounded sprite drawn Filled is a disc, so it is drawn past the cap and clipped to the cap's own shape.
+            cap.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            RectTransform shade = UIKit.Node(cap, "Sweep");
+            UIKit.Center(shade);
+            shade.sizeDelta = Vector2.one * Mathf.Ceil(size * 1.5f);
+            sweep = shade.gameObject.AddComponent<Image>();
+            sweep.sprite = face.sprite;
+            sweep.type = Image.Type.Filled;
+            sweep.fillMethod = Image.FillMethod.Radial360;
+            sweep.fillOrigin = (int)Image.Origin360.Top;
+            sweep.fillClockwise = true;
+            sweep.fillAmount = 1f;
+            sweep.color = new Color(0.03f, 0.04f, 0.07f, 0.7f);
+            sweep.raycastTarget = false;
+            shade.gameObject.SetActive(false);
+        }
+
         /// <summary>Bottom right: the Overdrive prompt (X) over the perks button (P) and the rank chip.</summary>
         static void BuildCommander(RectTransform root, DI_HUD hud) {
             RectTransform commander = UIKit.Pinned(root, "Commander", CommanderAnchor, CommanderOffset, new Vector2(320f, 90f));
@@ -530,6 +563,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             ability.GetComponent<Image>().raycastTarget = true;
             Button abilityButton = UIKit.Clickable(ability, CommanderChipHeight * 0.5f);
             HudPopup abilityPopup = HudKit.Popup(ability, false);
+            AddAbilitySweep(abilityKey, out TMP_Text abilityLetter, out Image abilityIcon, out Image abilitySweep);
 
             // The send amount gets its own row: beside the perks and rank it ran into the controls hint.
             HudChip send = HudKit.Chip(commander, "SendAmount", "rally_troops", "Send all", PerkAccent, CommanderChipHeight);
@@ -552,6 +586,9 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             Set(hud, "abilityButton", abilityButton);
             Set(hud, "abilityKey", abilityKey);
             Set(hud, "abilityLabel", abilityLabel);
+            Set(hud, "abilityKeyLetter", abilityLetter);
+            Set(hud, "abilityIcon", abilityIcon);
+            Set(hud, "abilitySweep", abilitySweep);
             Set(hud, "perks", perks);
             Set(hud, "perksButton", perksButton);
             Set(hud, "rank", rank);
@@ -767,6 +804,9 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             TextMeshProUGUI percent = UIKit.Text(template, "Percent", "50%", UIText.Caption, UIColorRole.OnAccent, TextAlignmentOptions.Center);
             Object.DestroyImmediate(percent.GetComponent<UIThemeColor>());
             percent.characterSpacing = 0f;
+            // Caption size was ~8 px on screen at 1x; the shares are the bar's whole point.
+            percent.fontSize = PowerShareFontSize;
+            percent.fontStyle = FontStyles.Bold;
             percent.overflowMode = TextOverflowModes.Masking;
             UIKit.Stretch(percent.rectTransform);
 

@@ -108,10 +108,24 @@ namespace Universes.UniverseData.dot_invaders {
             BroadcastState();
         }
 
-        static void SendTeamChatMessage(int teamId, string message) {
+        void SendTeamChatMessage(int teamId, string message) => SendMatchChat($"{ColoredTeamName(teamId)} {message}");
+
+        /// <summary>A system chat line about the current match; the next board starts under a divider.</summary>
+        void SendMatchChat(string message) {
+            matchChatPosted = true;
+            ServerChat.SendSystemMessage(new SystemMessageBroadcast(message, SystemMessageSource.CustomMessage));
+        }
+
+        /// <summary>
+        /// A faint rule between the last match's lines and the next board's, so old eliminations are not
+        /// read as new ones. Only sent when the last match said anything.
+        /// </summary>
+        void SeparateMatchChat() {
+            if (!matchChatPosted)
+                return;
+            matchChatPosted = false;
             ServerChat.SendSystemMessage(new SystemMessageBroadcast(
-                $"{ColoredTeamName(teamId)} {message}",
-                SystemMessageSource.CustomMessage));
+                TeamConfig.ColorRichText(DI_Rules.ChatDivider, DI_Rules.ChatMutedColor), SystemMessageSource.CustomMessage));
         }
 
         /// <summary>"BLUE TEAM" in the team's readable colour, for chat lines.</summary>
