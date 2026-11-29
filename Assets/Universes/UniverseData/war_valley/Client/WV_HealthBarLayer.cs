@@ -66,9 +66,9 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField] Vector2 nameSpacing = new(120f, 30f);
         [Tooltip("A wave enemy's bar is left off when it would overlap one already drawn this frame by " +
                  "this much (canvas pixels, horizontal and vertical), so a swarm reads as a few bars, not a slab.")]
-        [SerializeField] Vector2 crowdSpacing = new(46f, 14f);
+        [SerializeField] Vector2 crowdSpacing = new(56f, 18f);
         [Tooltip("Most wave-enemy bars drawn in one frame; bosses, the hovered and the selected are not counted.")]
-        [SerializeField, Min(0)] int crowdBarLimit = 14;
+        [SerializeField, Min(0)] int crowdBarLimit = 8;
         [Tooltip("Size of a wave soldier's bar against a defender's, so the army's bars stand out from the swarm.")]
         [SerializeField, Range(0.4f, 1f)] float waveBarScale = 0.75f;
         [Tooltip("Size of a boss's bar, drawn on top of the swarm.")]
@@ -87,6 +87,8 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField, Min(0.5f)] float structureBarScale = 1.8f;
         [Tooltip("The flag's bar, as a multiple of a soldier's. Always shown.")]
         [SerializeField, Min(0.5f)] float flagBarScale = 2f;
+        [Tooltip("Canvas pixels the flag's bar is raised above its anchor, so it clears the cloth seen from above.")]
+        [SerializeField, Min(0f)] float flagBarLift = 22f;
         [Tooltip("Buildings and the flag are seen from further away than soldiers: their bars stay up to " +
                  "this many times the soldiers' distance.")]
         [SerializeField, Min(1f)] float structureDistanceScale = 1.8f;
@@ -403,17 +405,21 @@ namespace Universes.UniverseData.war_valley.Client {
                 return false;
 
             Vector2 canvasPosition = new Vector2(screen.x, screen.y) / scaleFactor;
+            // From the top-down camera the flag's cloth lies where its bar would be; lift the bar clear of it.
+            if (entry.Kind == Kind.Flag)
+                canvasPosition.y += flagBarLift;
             // A swarm on the flag would stack its bars into one red slab: keep the first few that have room.
             bool crowd = entry.Kind == Kind.Soldier && !entry.IsBoss && !isHovered && !isSelectedEntity
                          && boost <= 0f && IsWave(entity);
             if (crowd && !ClaimCrowdSpace(canvasPosition))
                 return false;
 
-            if (entry.Bar == null)
+            if (entry.Bar == null) {
                 entry.Bar = Acquire();
-            // Bosses draw over the swarm.
-            if (entry.IsBoss)
-                entry.Bar.Rect.SetAsLastSibling();
+                // Bosses draw over the swarm; set once, as reordering every frame would dirty the canvas.
+                if (entry.IsBoss)
+                    entry.Bar.Rect.SetAsLastSibling();
+            }
             WV_HealthBar bar = entry.Bar;
             bar.SetVisible(true);
 

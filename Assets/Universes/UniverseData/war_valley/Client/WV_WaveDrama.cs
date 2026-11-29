@@ -115,6 +115,9 @@ namespace Universes.UniverseData.war_valley.Client {
         [Tooltip("How fast the alarm pill and the ring round the flag pulse (cycles per second).")]
         [SerializeField, Min(0.1f)] float flagPulsePerSecond = 1.6f;
 
+        [Tooltip("Gap kept between the bottom of a showing banner and the flag alarm pill, in canvas pixels.")]
+        [SerializeField, Min(0f)] float flagAlarmBannerGap = 10f;
+
         [Header("Flag Ring")]
         [Tooltip("Material for the red ring drawn on the ground round the flag while it is under attack.")]
         [SerializeField] Material flagRingMaterial;
@@ -128,6 +131,8 @@ namespace Universes.UniverseData.war_valley.Client {
 
         readonly List<WV_Approach> activeApproaches = new();
         LineRenderer flagRing;
+        Vector2 flagAlarmHome;
+        bool flagAlarmHomeKnown;
         Canvas canvas;
         float arrowsUntil;
         float flagArrowUntil;
@@ -507,16 +512,35 @@ namespace Universes.UniverseData.war_valley.Client {
                 flagRing.enabled = show;
             if (flagAlarm == null)
                 return;
-            // The pill shares the top centre with the banner; the ring keeps the alarm up while the banner speaks.
-            show &= banner == null || !banner.Visible;
             if (flagAlarm.activeSelf != show)
                 flagAlarm.SetActive(show);
             if (!show)
                 return;
+            PlaceFlagAlarm();
             if (flagAlarmLabel != null)
                 flagAlarmLabel.SetText(flagAlarmFormat, Mathf.RoundToInt(fraction * 100f));
             float pulse = 1f + 0.06f * Pulse(now);
             flagAlarm.transform.localScale = new Vector3(pulse, pulse, 1f);
+        }
+
+        /// <summary>
+        /// The pill sits at the top centre, where the top bar's status pill would be; while a banner
+        /// hangs there it drops to just under the banner, so the alarm never hides behind it.
+        /// </summary>
+        void PlaceFlagAlarm() {
+            var rect = (RectTransform)flagAlarm.transform;
+            if (!flagAlarmHomeKnown) {
+                flagAlarmHome = rect.anchoredPosition;
+                flagAlarmHomeKnown = true;
+            }
+            float y = flagAlarmHome.y;
+            if (banner != null && banner.Visible) {
+                float scale = canvas != null && canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
+                Vector2 size = new Vector2(Screen.width, Screen.height) / scale;
+                // The clearance already leaves a gap under the banner for the arrows; reuse it.
+                y = Mathf.Min(y, -(GetTopClearance(size, scale) - bannerClearance + flagAlarmBannerGap));
+            }
+            rect.anchoredPosition = new Vector2(flagAlarmHome.x, y);
         }
 
         /// <summary>A breathing red ring on the ground round the flag, so the eye finds it on the map.</summary>
