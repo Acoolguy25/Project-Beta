@@ -123,7 +123,12 @@ namespace Universes.UniverseData.classic_horror {
         };
 
         /// <summary>The big chapter card when an act begins, or null.</summary>
-        public static string ActCard(CH_Phase phase) => phase switch {
+        public static string ActCard(CH_Phase phase, CH_NightVariant variant = CH_NightVariant.Still) {
+            string card = ActCardText(phase);
+            return card != null && phase == CH_Phase.Stranded && CH_NightVariants.Title(variant) is string title ? $"{card}\n{title}" : card;
+        }
+
+        static string ActCardText(CH_Phase phase) => phase switch {
             CH_Phase.Stranded => "ACT I\nSTRANDED",
             CH_Phase.Choir => "ACT II\nTHE CHOIR",
             CH_Phase.Sermon => "ACT III\nTHE LAST SERMON",

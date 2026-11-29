@@ -276,8 +276,8 @@ namespace Universes.UniverseData.classic_horror.Server {
                 bool chasing = character == Quarry && State == Mode.Chase;
                 bool lit = IsLit(character);
                 bool bell = runner.IsCarryingBell(character);
-                bool clear = distance < tuning.SightRange(true, true) && WorldInteraction.CanReach(eye, target, distance + 0.5f, obstacleMask);
-                bool seen = clear && distance < tuning.SightRange(lit, chasing)
+                bool clear = distance < tuning.SightRange(true, true) * runner.SightScale && WorldInteraction.CanReach(eye, target, distance + 0.5f, obstacleMask);
+                bool seen = clear && distance < tuning.SightRange(lit, chasing) * runner.SightScale
                     && (chasing || distance < tuning.closeSenseRadius || tuning.InSightCone(transform.forward, target - eye));
                 speeds.TryGetValue(character, out float speed);
                 float hearing = CH_Night.HeardFrom(runner.IsHidden(character), tuning.HearingRange(speed, bell) * runner.HearingScaleOf(character), runner.PuzzleNoiseOf(character), runner.HushHearingOf(speed));

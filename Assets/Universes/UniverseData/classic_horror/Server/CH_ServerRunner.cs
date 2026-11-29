@@ -103,6 +103,8 @@ namespace Universes.UniverseData.classic_horror.Server {
         CH_Map map;
         CH_Night night;
         CH_Monster monster;
+        CH_VariantRules variant = CH_VariantRules.Still;
+        CH_NightVariant variantId;
         float phaseStarted, nightStarted, nightEnded, boardingEnds;
         int lastSeed, livesLost, escapes, scareSequence;
         bool acceptingPlayers, caseStartSpawn, nightReleased;
@@ -285,6 +287,8 @@ namespace Universes.UniverseData.classic_horror.Server {
             do { seed = fixedSeed != 0 ? fixedSeed : Guid.NewGuid().GetHashCode(); } while (fixedSeed == 0 && seed == lastSeed);
             lastSeed = seed;
             night = new CH_Night(seed, BuildLayout(seed));
+            variant = CH_NightVariants.Rules(CH_NightVariants.ForSeed(seed));
+            variantId = CH_NightVariants.ForSeed(seed);
             CacheTitles();
             CacheStationTitles();
             ResetNightState();
@@ -425,7 +429,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             float grace = act == CH_Phase.Stranded ? actGraceSeconds.x : act == CH_Phase.Choir ? actGraceSeconds.y : actGraceSeconds.z;
             releaseAt = Time.time + grace;
             if (act != CH_Phase.Stranded && returnTheLostEachAct) ReturnTheLost();
-            nextAmbientScare = Time.time + Mathf.Max(grace, RandomRange(ambientScareInterval) * 0.6f);
+            nextAmbientScare = Time.time + Mathf.Max(grace, RandomRange(ambientScareInterval) * 0.6f * variant.ScareIntervalScale);
             nextHush = 0f;
             hushUntil = 0f;
             switch (act) {
@@ -592,7 +596,7 @@ namespace Universes.UniverseData.classic_horror.Server {
                 PlayerProgress.Modify<CH_SaveData>(player, save => save.RecordEnding(theirs, seconds));
                 if (!escaped) continue;
                 ulong xp = escapeXPReward + (ending == CH_Story.EndingTrue ? trueEndingBonusXP : 0UL);
-                Award(player.Owner, xp, escapeCreditReward, "escaping Hollowmere");
+                Award(player.Owner, xp, (ulong)(escapeCreditReward * variant.RewardScale), "escaping Hollowmere");
             }
         }
 
@@ -1157,7 +1161,7 @@ namespace Universes.UniverseData.classic_horror.Server {
         void UpdateAmbientScares() {
             if (!ambientScares || !nightReleased || Time.time < nextAmbientScare) return;
             if (monster != null && monster.IsChasing) { nextAmbientScare = Time.time + 10f; return; }
-            nextAmbientScare = Time.time + RandomRange(ambientScareInterval);
+            nextAmbientScare = Time.time + RandomRange(ambientScareInterval) * variant.ScareIntervalScale;
             var kind = (CH_AmbientScare)UnityEngine.Random.Range(0, 4);
             if (!TryAmbientScarePosition(kind, out Vector3 position)) return;
             InstanceFinder.ServerManager.Broadcast(new CH_AmbientScareBroadcast {
@@ -1274,7 +1278,7 @@ namespace Universes.UniverseData.classic_horror.Server {
                 progress = progress, progressTotal = total,
                 countdown = night.Phase == CH_Phase.Boarding ? Mathf.Max(0, Mathf.CeilToInt(boardingEnds - Time.time)) : 0,
                 monsterId = monster != null ? monster.Entity.ObjectId : -1,
-                livesPerPlayer = StartingLives, livesLost = livesLost, nightSeconds = NightSeconds,
+                variant = (byte)variantId, livesPerPlayer = StartingLives, livesLost = livesLost, nightSeconds = NightSeconds,
                 ending = night.Ending, escapes = escapes, nextNightSeconds = nextNightCountdown
             };
         }

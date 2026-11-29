@@ -60,6 +60,10 @@ namespace Universes.UniverseData.classic_horror.Client {
             hushUntil = Time.time + Mathf.Max(0.5f, seconds);
         }
 
+        /// <summary>Thickens or thins the fog for tonight's variant (a fog night is denser than the map's own).</summary>
+        public void SetNightVariant(CH_NightVariant variant) =>
+            RenderSettings.fogDensity = lighting.fogDensity * CH_NightVariants.Rules(variant).FogScale;
+
         void Awake() {
             map = GetComponentInParent<CH_Map>();
         }

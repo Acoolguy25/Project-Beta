@@ -49,6 +49,9 @@ namespace Universes.UniverseData.classic_horror.Server {
         /// <summary>How far he hears <paramref name="character"/>'s footsteps compared with an investigator without a perk.</summary>
         public float HearingScaleOf(LocalCharacter character) => character == null ? 1f : PerkOf(character.Owner).HearingScale;
 
+        /// <summary>How far he sees tonight compared with a still night (fog shortens it).</summary>
+        public float SightScale => variant.SightScale;
+
         /// <summary>The lives an investigator starts a night with, perks included.</summary>
         int StartingLivesFor(NetworkConnection connection) => StartingLives + PerkOf(connection).ExtraLives;
     }

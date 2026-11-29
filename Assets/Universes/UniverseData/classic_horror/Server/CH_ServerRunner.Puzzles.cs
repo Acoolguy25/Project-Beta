@@ -225,15 +225,16 @@ namespace Universes.UniverseData.classic_horror.Server {
         /// <summary>The Hush: now and then the choir stops, the lamps gutter, and for a few seconds he hears everything.</summary>
         void UpdateHush() {
             if (!ambientScares || !nightReleased || night.Phase is not (CH_Phase.Choir or CH_Phase.Sermon) || Time.time < nextHush) return;
-            if (nextHush == 0f) { nextHush = Time.time + RandomRange(puzzleTuning.hushInterval) * puzzleTuning.firstHushShare; return; }
+            if (nextHush == 0f) { nextHush = Time.time + RandomRange(puzzleTuning.hushInterval) * puzzleTuning.firstHushShare * variant.HushIntervalScale; return; }
             if (monster != null && monster.IsChasing) { nextHush = Time.time + puzzleTuning.hushRetrySeconds; return; }
-            hushUntil = Time.time + puzzleTuning.hushSeconds;
-            nextHush = hushUntil + RandomRange(puzzleTuning.hushInterval);
+            float hushSeconds = puzzleTuning.hushSeconds * variant.HushSecondsScale;
+            hushUntil = Time.time + hushSeconds;
+            nextHush = hushUntil + RandomRange(puzzleTuning.hushInterval) * variant.HushIntervalScale;
             InstanceFinder.ServerManager.Broadcast(new CH_AmbientScareBroadcast {
-                seed = night.Seed, kind = CH_AmbientScare.Hush, position = map.altar.position, seconds = puzzleTuning.hushSeconds
+                seed = night.Seed, kind = CH_AmbientScare.Hush, position = map.altar.position, seconds = hushSeconds
             });
             Broadcast(CH_Story.HushLines[UnityEngine.Random.Range(0, CH_Story.HushLines.Length)], CH_VoiceMode.Ear, Vector3.zero);
-            Debug.Log($"[Drowned Choir] Hush for {puzzleTuning.hushSeconds:0}s at {NightSeconds}s");
+            Debug.Log($"[Drowned Choir] Hush for {hushSeconds:0}s at {NightSeconds}s");
         }
 
         // ---- Views -------------------------------------------------------------------------------------------------------

@@ -195,6 +195,8 @@ namespace Universes.UniverseData.classic_horror {
         public int nextNightSeconds;
         /// <summary>The minigame stations (appended last, so the older fields keep their place on the wire).</summary>
         public CH_StationView[] stations;
+        /// <summary>The night's <see cref="CH_NightVariant"/> (appended last).</summary>
+        public byte variant;
     }
 
     /// <summary>A spoken line from <see cref="CH_VoiceBank"/>.</summary>

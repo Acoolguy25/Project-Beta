@@ -247,6 +247,15 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         // ---- Broadcasts --------------------------------------------------------------------------------------------------
 
+        CH_NightVariant? shownVariant;
+
+        /// <summary>Fog for tonight's variant, set once per change.</summary>
+        void ApplyNightVariant(CH_NightVariant variant) {
+            if (shownVariant == variant) return;
+            shownVariant = variant;
+            if (TryGetComponent(out CH_Atmosphere atmosphere)) atmosphere.SetNightVariant(variant);
+        }
+
         void OnState(CH_StateBroadcast next, Channel channel) {
             if (next.items == null || next.slots == null || map == null) return;
             bool fresh = !hasState || state.seed != next.seed;
@@ -257,7 +266,8 @@ namespace Universes.UniverseData.classic_horror.Client {
 
             UpdateCutscene(next, previous, fresh);
             UpdateObjective(next);
-            if (!fresh && next.phase != previous && CH_Story.ActCard(next.phase) is string card)
+            ApplyNightVariant((CH_NightVariant)next.variant);
+            if (!fresh && next.phase != previous && CH_Story.ActCard(next.phase, (CH_NightVariant)next.variant) is string card)
                 ScreenFx.ShowText(card, actTitleColor, actTitleSeconds, actTitleSize);
             items.Apply(next, LocalCharacterId(), LocalCarried(), fresh);
             UpdateStations(next);
