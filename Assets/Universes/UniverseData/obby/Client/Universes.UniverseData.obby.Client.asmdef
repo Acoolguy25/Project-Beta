@@ -2,6 +2,8 @@
     "name": "Universes.UniverseData.obby.Client",
     "rootNamespace": "Universes.UniverseData.obby.Client",
     "references": [
+        "RyanAssets.Shop.Client",
+        "RyanAssets.Shop",
         "Universes.UniverseData.obby.Shared",
         "RyanAssets.Platformer",
         "GUID:00196c2529079474c8ba52d5e10eae13",

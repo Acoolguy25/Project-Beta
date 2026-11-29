@@ -1,6 +1,8 @@
 {
     "name": "Universes.UniverseData.obby.Tests",
     "references": [
+        "RyanAssets.Shared.Declarations",
+        "RyanAssets.Shop",
         "Universes.UniverseData.obby.Shared",
         "RyanAssets.Core",
         "RyanAssets.Retention",

@@ -2,6 +2,7 @@
     "name": "Universes.UniverseData.obby.Server.Tests",
     "rootNamespace": "",
     "references": [
+        "RyanAssets.Shop",
         "Universes.UniverseData.obby.Shared",
         "Universes.UniverseData.obby.Server",
         "RyanAssets.Progress",

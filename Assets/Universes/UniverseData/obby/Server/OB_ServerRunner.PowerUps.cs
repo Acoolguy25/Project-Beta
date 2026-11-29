@@ -37,7 +37,9 @@ namespace Universes.UniverseData.obby.Server {
             OB_Piece block = layout.pieces[powerBlocks[s]];
             if (!rules.IsBump(body, block.position, block.yaw)) return;
             var power = (OB_PowerUp)block.group;
-            if (!runner.power.TryUse(s, power, Time.time, rules)) return;
+            OB_AbilityEffects abilities = AbilitiesOf(connection);
+            if (!runner.power.TryUse(s, power, Time.time, rules, abilities.bootsBonusSeconds)) return;
+            if (abilities.BonusShield(power, Random.value)) runner.power.Grant(OB_PowerUp.Shield, Time.time, rules);
             retention.Count(connection, OB_Retention.PowerUpsStat);
             PlayerProgress.Modify<OB_SaveData>(connection, save => save.RecordPowerUp(power));
             BroadcastPower(connection, runner, OB_PowerEvent.Got, power, s);

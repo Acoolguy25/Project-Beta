@@ -1,13 +1,14 @@
 using System;
 using RyanAssets.Progress;
 using RyanAssets.Retention;
+using RyanAssets.Shop;
 
 namespace Universes.UniverseData.obby.Server {
     /// <summary>What Sky Obby remembers about a player between sessions. Written only by the server.</summary>
     public sealed class OB_SaveData : ProgressData {
         public const string Universe = OB_Retention.Universe;
-        /// <summary>2: retention block, stars, tier bests. 3: mechanics seen (hints shown once). 4: power-ups.</summary>
-        public override int LatestVersion => 4;
+        /// <summary>2: retention block, stars, tier bests. 3: mechanics seen (hints shown once). 4: power-ups. 5: shop purchases.</summary>
+        public override int LatestVersion => 5;
 
         /// <summary>Fastest finish in seconds (clock time, before the coin bonus); 0 until the first finish.</summary>
         public float bestFinishTime;
@@ -51,6 +52,10 @@ namespace Universes.UniverseData.obby.Server {
         public int[] powerUps = new int[PowerUpKinds];
         /// <summary>Hazards a Bubble Shield blocked.</summary>
         public int shieldSaves;
+
+        // Version 5.
+        /// <summary>What the player bought in the shop and wears (see <see cref="OB_Shop"/>); gold itself is the account's.</summary>
+        public ShopInventorySave shop = new();
 
         const int PowerUpKinds = 4;
 
@@ -157,6 +162,9 @@ namespace Universes.UniverseData.obby.Server {
             for (int i = 0; i < powerUps.Length; i++) powerUps[i] = Math.Max(0, powerUps[i]);
             powerUps[0] = 0;
             shieldSaves = Math.Max(0, shieldSaves);
+            // Version 4 saves own nothing yet.
+            shop ??= new ShopInventorySave();
+            ShopRules.Repair(OB_Shop.Catalog, shop);
         }
 
         /// <summary>An array of one entry per tier, keeping what <paramref name="values"/> already holds.</summary>

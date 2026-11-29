@@ -1,6 +1,9 @@
 {
     "name": "Universes.UniverseData.obby.Editor",
     "references": [
+        "RyanAssets.Shop.Editor",
+        "RyanAssets.Shop.Client",
+        "RyanAssets.Shop",
         "Universes.UniverseData.obby.Shared",
         "Universes.UniverseData.obby.Client",
         "Universes.UniverseData.obby.Server",

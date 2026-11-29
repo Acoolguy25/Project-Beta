@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using RyanAssets.Characters.Client;
 using RyanAssets.GameFeel;
 using RyanAssets.Retention.Client;
+using RyanAssets.Shop.Client;
 using UnityEngine;
 
 namespace Universes.UniverseData.obby.Client {
@@ -11,7 +12,7 @@ namespace Universes.UniverseData.obby.Client {
     /// retention HUD's snapshot, so it matches what the server announced. Local presentation only.
     /// </summary>
     public sealed class OB_Cosmetics : MonoBehaviour {
-        enum TrailStyle { None, Cloud, Spark, Rainbow, Comet, Champion }
+        enum TrailStyle { None, Cloud, Spark, Rainbow, Comet, Champion, Bubble, Leaf, Ember, Neon, Star }
 
         [Tooltip("The shared retention HUD; its level decides what is unlocked.")]
         public RetentionHud retentionHud;
@@ -23,6 +24,12 @@ namespace Universes.UniverseData.obby.Client {
         public Color sparkTrail = OB_Palette.Hex(0x9FE6FF);
         public Color cometTrail = OB_Palette.Hex(0xFF8A3D);
         public Color championTrail = OB_Palette.Gold;
+        [Header("Shop trails")]
+        public Color bubbleTrail = new(0.6f, 0.9f, 1f, 0.7f);
+        public Color leafTrail = new(0.45f, 0.85f, 0.35f, 0.9f);
+        public Color emberTrail = new(1f, 0.45f, 0.15f, 0.9f);
+        public Color neonTrail = new(1f, 0.3f, 0.85f, 0.9f);
+        public Color starTrail = new(1f, 0.95f, 0.6f, 0.9f);
         [Min(0f)] public float trailScale = 1.1f;
         [Tooltip("Scale of the comet and champion trails.")]
         [Min(0f)] public float bigTrailScale = 1.6f;
@@ -57,7 +64,23 @@ namespace Universes.UniverseData.obby.Client {
 
         bool Owns(string unlockId) => OB_Retention.Owns(Level, unlockId);
 
-        TrailStyle Style =>
+        /// <summary>The trail the player wears from the shop, or the level trail when they wear that one.</summary>
+        TrailStyle Style {
+            get {
+                foreach (string id in ShopState.Equipped) {
+                    switch (id) {
+                        case OB_Shop.BubbleTrail: return TrailStyle.Bubble;
+                        case OB_Shop.LeafTrail: return TrailStyle.Leaf;
+                        case OB_Shop.EmberTrail: return TrailStyle.Ember;
+                        case OB_Shop.NeonTrail: return TrailStyle.Neon;
+                        case OB_Shop.StarTrail: return TrailStyle.Star;
+                    }
+                }
+                return LevelStyle;
+            }
+        }
+
+        TrailStyle LevelStyle =>
             Owns(OB_Retention.ChampionTrailUnlock) ? TrailStyle.Champion
             : Owns(OB_Retention.CometTrailUnlock) ? TrailStyle.Comet
             : Owns(OB_Retention.RainbowTrailUnlock) ? TrailStyle.Rainbow
@@ -84,7 +107,7 @@ namespace Universes.UniverseData.obby.Client {
             }
             if (style == TrailStyle.None) return;
             if (style == TrailStyle.Rainbow) trail.SetTint(TrailColor(style));
-            if ((style is TrailStyle.Spark or TrailStyle.Champion) && Time.time >= nextSpark
+            if ((style is TrailStyle.Spark or TrailStyle.Champion or TrailStyle.Star or TrailStyle.Neon or TrailStyle.Ember) && Time.time >= nextSpark
                 && player.Body.linearVelocity.sqrMagnitude >= sparkMinimumSpeed * sparkMinimumSpeed) {
                 nextSpark = Time.time + sparkInterval;
                 GameFx.Play(FxKind.Sparks, body.TransformPoint(trailOffset), TrailColor(style), 0.6f);
@@ -97,6 +120,11 @@ namespace Universes.UniverseData.obby.Client {
             TrailStyle.Rainbow => Color.HSVToRGB(Mathf.Repeat(Time.time / rainbowSeconds, 1f), 0.65f, 1f),
             TrailStyle.Comet => cometTrail,
             TrailStyle.Champion => championTrail,
+            TrailStyle.Bubble => bubbleTrail,
+            TrailStyle.Leaf => leafTrail,
+            TrailStyle.Ember => emberTrail,
+            TrailStyle.Neon => neonTrail,
+            TrailStyle.Star => starTrail,
             _ => Color.clear
         };
 

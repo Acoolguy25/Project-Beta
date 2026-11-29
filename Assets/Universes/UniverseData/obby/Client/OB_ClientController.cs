@@ -7,6 +7,7 @@ using RyanAssets.Characters.Client;
 using RyanAssets.GameFeel;
 using RyanAssets.Platformer;
 using RyanAssets.Retention.Client;
+using RyanAssets.Shop.Client;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -93,6 +94,8 @@ namespace Universes.UniverseData.obby.Client {
         public RetentionHud retentionHud;
         [Tooltip("Level unlocks: trails, star radar, gold flags, finish fireworks.")]
         public OB_Cosmetics cosmetics;
+        [Tooltip("The shared shop window (key B): skins, trails and abilities for account gold.")]
+        public ShopPanel shopPanel;
 
         [Header("Presentation")]
         public OB_Fx fx;
@@ -184,6 +187,7 @@ namespace Universes.UniverseData.obby.Client {
 
         void OnEnable() {
             RisingLava.ChaseStarted += OnLavaChase;
+            if (shopPanel != null) shopPanel.Bind(OB_Shop.Catalog, () => retentionHud != null ? retentionHud.Level : 1);
             if (dash != null) dash.SetEnabled(true);
         }
 

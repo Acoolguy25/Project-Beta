@@ -18,6 +18,7 @@ using UnityEngine.UI;
 using RyanAssets.Characters.Client;
 using RyanAssets.Retention.Client;
 using RyanAssets.Retention.Editor;
+using RyanAssets.Shop.Editor;
 using Universes.UniverseData.obby.Client;
 #endif
 
@@ -1211,6 +1212,9 @@ namespace Universes.UniverseData.obby.Editor {
                 client.retentionHud.SetPlacement(RetentionHudPart.LevelChip, new RetentionPlacement(new Vector2(1f, 1f), new Vector2(-HudSideMargin, -LevelChipTop)));
                 client.retentionHud.SetPlacement(RetentionHudPart.ChallengesPanel, new RetentionPlacement(new Vector2(1f, 1f), new Vector2(-HudSideMargin, -ChallengesTop)));
             }
+
+            // The shared shop window (key B) and its open button.
+            client.shopPanel = ShopPanelAuthoring.AddTo(hud, OB_Shop.Catalog);
 
             // Copied onto the existing prefab when its shape is unchanged, so a rebuild keeps its fileIDs.
             return OB_StablePrefab.Save(root, ClientPrefab);

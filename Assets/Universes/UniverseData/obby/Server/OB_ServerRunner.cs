@@ -102,6 +102,7 @@ namespace Universes.UniverseData.obby.Server {
 
         const string StageColumn = "Stage";
         const string CoinColumn = "Coins";
+        /// <summary>Coin pickup reach before the Coin Magnet ability.</summary>
         const float CoinRadius = 1.7f;
         const float StarRadius = 1.9f;
         const float HazardSkin = 0.05f;
@@ -177,6 +178,7 @@ namespace Universes.UniverseData.obby.Server {
             };
             InstanceFinder.ServerManager.RegisterBroadcast<OB_CourseRequest>(OnCourseRequest);
             InstanceFinder.ServerManager.RegisterBroadcast<OB_ViewClock>(OnViewClock);
+            InitShop();
         }
 
         // ---------------------------------------------------------------- players
@@ -228,10 +230,12 @@ namespace Universes.UniverseData.obby.Server {
             added.sampleTime = 0f;
             added.power.ForgetHead();
             if (PlayerData.TryGetPlayerData(character.Owner, out var player)) PreparePlayer(player);
+            ApplySkin(character.Owner, true);
         }
 
         void OnPlayerLeft(PlayerData player) {
             runners.Remove(player.Owner);
+            wornSkin.Remove(player.Owner);
             requestTimes.Remove(player.Owner);
             viewDelays.Remove(player.Owner);
             viewClockTimes.Remove(player.Owner);
@@ -631,6 +635,7 @@ namespace Universes.UniverseData.obby.Server {
         protected override void OnDestroy() {
             PlayerData.OnPlayerRemoved -= OnPlayerLeft;
             retention?.Dispose();
+            shop?.Dispose();
             ServerPlayerCharacter.RespawnTime = previousRespawnTime;
             if (ServerPlayerCharacter.SpawnLocationFunction == SpawnPosition) ServerPlayerCharacter.SpawnLocationFunction = null;
             if (InstanceFinder.ServerManager != null) {

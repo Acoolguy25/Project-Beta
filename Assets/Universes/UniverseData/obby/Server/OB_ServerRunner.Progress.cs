@@ -59,7 +59,8 @@ namespace Universes.UniverseData.obby.Server {
             if (s < 0 || s >= layout.StageCount || s >= 64) return;
             ulong bit = 1UL << s;
             OB_Stage stage = layout.stages[s];
-            if ((runner.coins & bit) == 0 && (centre - stage.coin).sqrMagnitude <= CoinRadius * CoinRadius) {
+            float coinReach = AbilitiesOf(connection).CoinRadius(CoinRadius);
+            if ((runner.coins & bit) == 0 && (centre - stage.coin).sqrMagnitude <= coinReach * coinReach) {
                 runner.coins |= bit;
                 runner.lastEventTime = RaceTime;
                 retention.Count(connection, OB_Retention.CoinsStat);
@@ -148,6 +149,7 @@ namespace Universes.UniverseData.obby.Server {
             // A racer joining mid-race times their first tier from now.
             runner.tierStart = RaceTime;
             retention.BeginMatch(connection);
+            GrantStartPowers(connection, runner);
         }
 
         /// <summary>

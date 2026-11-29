@@ -30,6 +30,18 @@ namespace Universes.UniverseData.obby.Tests {
             Assert.AreEqual(kept, save.seenMechanics, "Validate keeps the seen mask");
         }
 
+        [Test] public void ShopPurchasesSurviveValidateAndOldSavesOwnNothing() {
+            var save = new OB_SaveData();
+            ulong gold = 1000;
+            Assert.AreEqual(RyanAssets.Shop.ShopResult.Ok, RyanAssets.Shop.ShopRules.TryBuy(OB_Shop.Catalog, save.shop, OB_AbilityIds.CoinMagnet, ref gold));
+            save.Validate();
+            Assert.AreEqual(1, RyanAssets.Shop.ShopRules.RankOf(save.shop, OB_Shop.Catalog.TryGet(OB_AbilityIds.CoinMagnet, out var item) ? item : null));
+            var old = new OB_SaveData { shop = null };
+            old.Validate();
+            Assert.IsNotNull(old.shop);
+            Assert.AreEqual(OB_Shop.RandomSkin, RyanAssets.Shop.ShopRules.Equipped(OB_Shop.Catalog, old.shop, OB_Shop.SkinSlot)[0], "the free skin is worn by default");
+        }
+
         [Test] public void OnlyTheTopThreeArePodiumsAndOnlyFirstIsAWin() {
             var save = new OB_SaveData();
             foreach (int place in new[] { 1, 2, 3, 4, 0 }) save.RecordPlace(place);

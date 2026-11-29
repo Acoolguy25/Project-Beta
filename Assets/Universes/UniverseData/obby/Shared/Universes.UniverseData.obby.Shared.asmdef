@@ -2,6 +2,8 @@
     "name": "Universes.UniverseData.obby.Shared",
     "rootNamespace": "Universes.UniverseData.obby",
     "references": [
+        "RyanAssets.Shared.Declarations",
+        "RyanAssets.Shop",
         "FishNet.Runtime",
         "RyanAssets.Core",
         "RyanAssets.Platformer",

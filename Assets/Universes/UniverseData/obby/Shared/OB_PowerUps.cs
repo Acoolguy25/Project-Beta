@@ -123,17 +123,18 @@ namespace Universes.UniverseData.obby {
         public bool HasUsed(int stage) => stage is >= 0 and < 64 && (usedBlocks & (1UL << stage)) != 0;
 
         /// <summary>Uses the block of <paramref name="stage"/> and grants its power. False when it was used already.</summary>
-        public bool TryUse(int stage, OB_PowerUp power, float now, OB_PowerUpRules rules) {
+        public bool TryUse(int stage, OB_PowerUp power, float now, OB_PowerUpRules rules, float bootsBonus = 0f) {
             if (stage is < 0 or >= 64 || HasUsed(stage)) return false;
             usedBlocks |= 1UL << stage;
-            Grant(power, now, rules);
+            Grant(power, now, rules, bootsBonus);
             return true;
         }
 
-        public void Grant(OB_PowerUp power, float now, OB_PowerUpRules rules) {
+        /// <summary>Grants a power; <paramref name="bootsBonus"/> lengthens Cloud Boots (the Long Boots ability).</summary>
+        public void Grant(OB_PowerUp power, float now, OB_PowerUpRules rules, float bootsBonus = 0f) {
             switch (power) {
                 case OB_PowerUp.Shield: shield = true; break;
-                case OB_PowerUp.Boots: bootsUntil = now + rules.bootsSeconds; break;
+                case OB_PowerUp.Boots: bootsUntil = now + rules.bootsSeconds + Mathf.Max(0f, bootsBonus); break;
                 case OB_PowerUp.Rush: rushUntil = now + rules.rushSeconds; break;
             }
         }

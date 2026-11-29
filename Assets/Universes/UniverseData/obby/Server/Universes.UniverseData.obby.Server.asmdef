@@ -2,6 +2,8 @@
     "name": "Universes.UniverseData.obby.Server",
     "rootNamespace": "Universes.UniverseData.obby.Server",
     "references": [
+        "RyanAssets.Shop.Server",
+        "RyanAssets.Shop",
         "Universes.UniverseData.obby.Shared",
         "RyanAssets.Platformer",
         "RyanAssets.Shared.Globals",
