@@ -93,8 +93,8 @@ namespace Universes.UniverseData.capture_the_flag {
                 new ShopSlot(SlotTrail, "Flags", "flag"),
             };
             var items = new List<ShopItem> {
-                new(DefaultTracer, SlotTracer, "Standard Shots", "Each gun's own colour", "", 0) { Tint = new Color(1f, 0.88f, 0.5f) },
-                new(DefaultTrail, SlotTrail, "Standard Flag", "Your team's colour", "", 0) { Tint = new Color(0.8f, 0.85f, 0.95f) },
+                new(DefaultTracer, SlotTracer, "Standard Shots", "Each gun's own colour", "", 0) { Tint = new Color(1f, 0.88f, 0.5f), EquippedByDefault = true },
+                new(DefaultTrail, SlotTrail, "Standard Flag", "Your team's colour", "", 0) { Tint = new Color(0.8f, 0.85f, 0.95f), EquippedByDefault = true },
             };
             foreach (var item in Items) {
                 string slot = item.kind switch {

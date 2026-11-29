@@ -129,7 +129,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             retention.Ready += OnRetentionReady;
             retention.Unlocked += OnUnlocked;
             loadouts = new CTF_LoadoutService(loadoutTuning, retention) { BaseHealth = characterHealth };
-            shop = new ShopService<CTF_SaveData>(CTF_ShopCatalog.Catalog, save => save.shop) { LevelOf = retention.LevelOf };
+            shop = new ShopService<CTF_SaveData>(CTF_ShopCatalog.Catalog, save => save.shop) { LevelOf = retention.LevelOf, EquipOnPurchase = true };
             loadouts.ShopOwns = (connection, id) => shop.Rank(connection, id) > 0;
             shop.Purchased += OnShopPurchased;
             shop.LoadoutChanged += OnShopLoadoutChanged;
