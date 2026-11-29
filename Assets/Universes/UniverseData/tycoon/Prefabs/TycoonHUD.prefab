@@ -15401,7 +15401,7 @@ MonoBehaviour:
   - {fileID: 7896720434302082951}
   - {fileID: 6115374958625524954}
   - {fileID: 3486201124282357868}
-  perksKey: 30
+  perksKey: 29
 --- !u!114 &2454792979175191635
 MonoBehaviour:
   m_ObjectHideFlags: 0

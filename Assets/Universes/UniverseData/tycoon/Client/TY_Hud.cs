@@ -100,7 +100,7 @@ namespace Universes.UniverseData.tycoon.Client {
         public TMP_Text perksTokens;
         public TY_PerkRow[] perkRows;
         [Tooltip("Key that opens and closes the perk shop.")]
-        public Key perksKey = Key.P;
+        public Key perksKey = Key.O;
 
         TY_WalletBroadcast wallet;
         bool hasWallet;
