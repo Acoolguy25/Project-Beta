@@ -69,7 +69,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         readonly List<Reward> rewards = new();
         readonly List<Timed> timed = new();
         readonly List<Jet> jets = new();
-        float lastShieldText = float.NegativeInfinity, lastBlockedText = float.NegativeInfinity;
+        float lastShieldText = float.NegativeInfinity, lastBlockedText = float.NegativeInfinity, lastLaunchText = float.NegativeInfinity;
         readonly Stack<Transform> jetPool = new();
         readonly Stack<LineRenderer> arcPool = new();
         readonly MaterialPropertyBlock block = new();
@@ -203,8 +203,11 @@ namespace Universes.UniverseData.tower_defense.Client {
             Color color = TD_Palette.Enemy(TD_EnemyKind.Drone);
             GameFx.Play(FxKind.ShockwaveRing, position, color, tuning.launchBurstScale);
             GameFx.Play(FxKind.Sparks, position, color, tuning.launchBurstScale * 0.5f);
-            GameSfx.PlayAt(tuning.jetSound, position);
+            GameSfx.PlayAt(tuning.launchSound, position);
             CameraShake.Kick(tuning.launchShake);
+            if (string.IsNullOrEmpty(tuning.launchText) || Time.time - lastLaunchText < tuning.launchTextGap) return;
+            lastLaunchText = Time.time;
+            Shout(position + Vector3.up * tuning.rewardPopupHeight, tuning.launchText, color, tuning.launchTextSize);
         }
 
         /// <summary>Adds to a pending popup nearby, or starts one; <see cref="ShowRewards"/> shows it when its window ends.</summary>

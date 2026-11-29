@@ -125,6 +125,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         readonly string[] abilityKeys = { "F", "V", "C", "H" };
 
         int shownCash = -1, shownBase = -1, shownBosses = -1, shownChipWave = -1, shownTitleWave = -1, myVote = -1;
+        int shownOtherBosses = -1;
         TD_EnemyKind shownBossKind = TD_EnemyKind.Boss;
         // ShowVote rebuilds its texts only when these change.
         int shownVoteLocks = -1, shownVoteChoice = -2;
@@ -295,7 +296,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             ShowSpeed(state, fastVote);
             ShowResult(state);
             ShowVote(state);
-            if (state.phase != TD_Phase.Wave) ShowBoss(0, 0f);
+            if (state.phase != TD_Phase.Wave) ShowBoss(0, 0, 0f);
         }
 
         void Status(string text, Sprite icon, float progress) {
@@ -356,18 +357,20 @@ namespace Universes.UniverseData.tower_defense.Client {
         }
 
         /// <summary>
-        /// The boss bar, in the pill row under the status bar: health of the lead boss and how many are
-        /// on the road. While it shows, the fast-forward pill steps aside to its right.
+        /// The boss bar, in the pill row under the status bar: the lead boss's name and health, how many more of
+        /// its kind are on the road ("×2") and how many other bosses ("+ 1"). While it shows, the fast-forward pill
+        /// steps aside to its right.
         /// </summary>
-        public void ShowBoss(int count, float health, TD_EnemyKind lead = TD_EnemyKind.Boss) {
-            if (count != shownBosses || lead != shownBossKind) {
+        public void ShowBoss(int count, int others, float health, TD_EnemyKind lead = TD_EnemyKind.Boss) {
+            if (count != shownBosses || others != shownOtherBosses || lead != shownBossKind) {
                 shownBosses = count;
+                shownOtherBosses = others;
                 shownBossKind = lead;
                 bossPanel.Set(count > 0);
                 if (count > 0) {
-                    // The lead boss's own name, so the final wave reads as the Sky Fortress, not one more tank.
                     string name = TD_Rules.Enemy(lead).name.ToUpperInvariant();
-                    bossLabel.text = count > 1 ? $"{name}  <color=#B4BCC8>×{count}</color>" : name;
+                    string more = (count > 1 ? $"  ×{count}" : "") + (others > 0 ? $"  + {others}" : "");
+                    bossLabel.text = more.Length > 0 ? $"{name}<color=#B4BCC8>{more}</color>" : name;
                 }
                 PlaceSpeedPill(count > 0);
             }

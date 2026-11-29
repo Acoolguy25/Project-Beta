@@ -98,9 +98,15 @@ namespace Universes.UniverseData.tower_defense.Editor {
         /// Enemies repainted from the pack's colours: the Sky Fortress's bomber is plain white in the pack, which read as
         /// an unfinished model and as one of our own jets, so its texture is tinted a dark war red.
         /// </summary>
+        /// <remarks>Every material slot of the model gets the one hull material, so only use it on models without glass or glowing parts.</remarks>
         static readonly Dictionary<TD_EnemyKind, (string texture, Color tint)> HullPaint = new() {
             [TD_EnemyKind.SkyFortress] = ("Assets/CartoonMilitaryModelPack/Textures/Bomber_Texture/Bomber_03_Texture.png", new Color(0.62f, 0.27f, 0.32f)),
         };
+
+        /// <summary>Largest boss ring radius (m): about the road's width, so a big model's ring stays a marker, not a crater.</summary>
+        const float BossRingMaxRadius = 5.5f;
+        /// <summary>Largest frost shell diameter (m).</summary>
+        const float FrostShellMaxSize = 6.5f;
 
         /// <summary>The Airstrike jet (flies along +Z over the road) and its length in metres.</summary>
         const string JetModel = "Jet_Prefebs/Jet_02_Prefeb.prefab";
@@ -645,12 +651,15 @@ namespace Universes.UniverseData.tower_defense.Editor {
             }
 
             if (TD_Rules.IsBoss(kind)) {
-                // Boss marker: a red ring on the ground around the heavy tank, readable from above.
-                var ring = FlatRing("BossRing", root.transform, size * 0.62f, 0.2f, m.bossRing, 64);
+                // Boss marker: a red ring on the ground around the boss, readable from above. A flyer's ring lies on the
+                // ground under it like its shadow (not around it in the air), and no ring outgrows a road's width.
+                float ground = (stats.flying ? -TD_Rules.FlyHeight : 0f) + 0.2f;
+                var ring = FlatRing("BossRing", root.transform, Mathf.Min(size * 0.62f, BossRingMaxRadius), ground, m.bossRing, 64);
                 ring.widthMultiplier = 0.45f;
             }
 
-            var ice = Primitive(PrimitiveType.Sphere, "FrostShell", root.transform, new Vector3(0f, size * 0.25f, 0f), Vector3.one * size * 0.9f, m.frost, false);
+            // Capped, so frost on the biggest models reads as a chill, not a glass dome hiding the whole boss.
+            var ice = Primitive(PrimitiveType.Sphere, "FrostShell", root.transform, new Vector3(0f, size * 0.25f, 0f), Vector3.one * Mathf.Min(size * 0.9f, FrostShellMaxSize), m.frost, false);
             NoShadows(ice);
             ice.SetActive(false);
             view.slowTint = ice.GetComponent<Renderer>();

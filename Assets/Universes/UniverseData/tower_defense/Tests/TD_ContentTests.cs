@@ -153,6 +153,32 @@ namespace Universes.UniverseData.tower_defense.Tests {
         }
 
         [Test]
+        public void TheEnemiesLeftCountStartsAtTheWaveTotalAndOnlyFalls([Values(11, 20)] int wave) {
+            var sim = new TD_Simulation();
+            sim.StartWave(wave);
+            Assert.AreEqual(TD_Rules.EnemyCount(wave), sim.EnemiesLeft, "carriers' drones and fortress launches are counted from the start");
+            int last = sim.EnemiesLeft;
+            for (int step = 0; step < 4000 && !sim.WaveCleared; step++) {
+                sim.Tick(0.05f);
+                // Nothing kills here, so the count can only fall by leaks; the launches never push it up.
+                Assert.LessOrEqual(sim.EnemiesLeft, last, $"step {step}");
+                last = sim.EnemiesLeft;
+                sim.Events.Clear();
+            }
+        }
+
+        [Test]
+        public void AFortressLeftAloneCostsMostOfTheBase() {
+            var sim = Sim();
+            sim.AddEnemy(TD_EnemyKind.SkyFortress, 0f, 1f);
+            for (int step = 0; step < 20000 && sim.Enemies.Count > 0; step++) { sim.Tick(0.05f); sim.Events.Clear(); }
+            var stats = TD_Rules.Enemy(TD_EnemyKind.SkyFortress);
+            Assert.LessOrEqual(sim.BaseHealth, TD_Rules.BaseHealth - stats.leakDamage - TD_Rules.Enemy(TD_EnemyKind.Drone).leakDamage * stats.deploy,
+                "the fortress and at least its first flight get through");
+            Assert.Greater(TD_Rules.BossRank(TD_EnemyKind.SkyFortress), TD_Rules.BossRank(TD_EnemyKind.Boss), "the boss bar follows the fortress");
+        }
+
+        [Test]
         public void EveryEnemyHasAReasonToBuildDifferently() {
             Assert.IsTrue(TD_Rules.Enemy(TD_EnemyKind.Drone).flying, "drones beat ground-only Cannons and Mortars");
             Assert.IsFalse(TD_Rules.CanHit(TD_TowerKind.Mortar, TD_EnemyKind.Drone));

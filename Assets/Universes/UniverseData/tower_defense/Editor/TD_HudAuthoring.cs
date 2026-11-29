@@ -37,6 +37,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
         const float ToastsTop = 260f;
         static readonly Vector2 AbilityPillSize = new(236f, 54f);
         const float InfoHeight = 334f;
+        /// <summary>The tower card's bottom edge: above the hotbar (its 18 px margin, card height and padding) plus a gap, so it never covers the last card.</summary>
+        static float InfoBottom => 18f + CardSize.y + 14f + Gap;
         const float StatusTop = -60f;
         /// <summary>Status bar backdrop opacity (times SurfaceRaised's own 0.97).</summary>
         const float StatusBarOpacity = 0.9f;
@@ -68,7 +70,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
         /// </summary>
         static readonly Dictionary<string, string> ThemeIcons = new() {
             ["tower_tesla"] = "bolt", ["tower_mortar"] = "my_location", ["tower_missile"] = "campaign", ["tower_laser"] = "radio",
-            ["enemy_raider"] = "speed", ["enemy_juggernaut"] = "templar_shield", ["enemy_gunship"] = "jet_fighter", ["enemy_skyfortress"] = "jet_fighter",
+            ["enemy_raider"] = "speed", ["enemy_juggernaut"] = "templar_shield", ["enemy_gunship"] = "jet_fighter", ["enemy_skyfortress"] = "crosshair",
             ["enemy_shield"] = "shield", ["enemy_medic"] = "favorite", ["enemy_carrier"] = "meeple_army", ["enemy_drone"] = "navigation",
             ["mode_normal"] = "flag", ["mode_hard"] = "local_fire_department", ["mode_endless"] = "hourglass_bottom",
             ["ability_airstrike"] = "jet_fighter", ["ability_emp"] = "power", ["ability_overclock"] = "speed", ["ability_repair"] = "shield", ["level"] = "military_tech",
@@ -203,6 +205,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 ricochetSound = Sound(0.22f, 2.1f, 1.5f, 0.15f, Numbered(KitAudio, "hit", 5)),
                 jetSound = Sound(0.9f, 0.75f, 0.5f, 0.3f, Numbered(KitAudio, "whoosh", 2)),
                 empSound = Sound(0.8f, 0.55f, 0.5f, 0.3f, Numbered(KitAudio, "whoosh", 2)),
+                // A fortress's hatch: a low, short thud-whoosh, quieter and lower than the Airstrike jet.
+                launchSound = Sound(0.55f, 0.6f, 1f, 0.15f, Numbered(KitAudio, "whoosh", 2)),
             };
             Debug.Assert(tuning.towers.Length == TD_Rules.Towers.Length && tuning.enemies.Length == TD_Rules.Enemies.Length, "[TowerDefense] Fx tuning arrays must match the tower and enemy kinds.");
             return tuning;
@@ -522,7 +526,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
 
         // ---------------------------------------------------------------- focus card
         static void Info(RectTransform root, TD_Hud hud) {
-            RectTransform holder = Pinned(root, "TowerInfo", new Vector2(1f, 0f), new Vector2(-18f, 18f), new Vector2(360f, InfoHeight));
+            RectTransform holder = Pinned(root, "TowerInfo", new Vector2(1f, 0f), new Vector2(-18f, InfoBottom), new Vector2(360f, InfoHeight));
             holder.gameObject.AddComponent<CanvasGroup>();
             var info = holder.gameObject.AddComponent<TD_InfoPanel>();
             info.fader = holder.gameObject.AddComponent<TD_Fader>();
@@ -719,7 +723,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             hud.abilityPills = new TD_AbilityPill[TD_Abilities.Count];
             for (int i = 0; i < hud.abilityPills.Length; i++) {
                 var ability = (TD_Ability)i;
-                float y = 18f + InfoHeight + Gap + i * (AbilityPillSize.y + 8f);
+                float y = InfoBottom + InfoHeight + Gap + i * (AbilityPillSize.y + 8f);
                 RectTransform holder = Pinned(root, TD_Abilities.Get(ability).name, new Vector2(1f, 0f), new Vector2(-18f, y), AbilityPillSize);
                 var pill = new TD_AbilityPill { group = holder.gameObject.AddComponent<CanvasGroup>() };
                 pill.group.blocksRaycasts = false;

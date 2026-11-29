@@ -703,13 +703,22 @@ namespace Universes.UniverseData.tower_defense.Client {
             GameSfx.Play(SfxCue.Go);
         }
 
+        /// <summary>The name of the highest-ranked boss <paramref name="wave"/> brings, for the wave banner ("SKY FORTRESS").</summary>
+        static string BossName(int wave) {
+            int[] counts = TD_Rules.WaveCounts(wave);
+            var lead = TD_EnemyKind.Boss;
+            for (int i = 0; i < counts.Length; i++)
+                if (counts[i] > 0 && TD_Rules.BossRank((TD_EnemyKind)i) > TD_Rules.BossRank(lead)) lead = (TD_EnemyKind)i;
+            return TD_Rules.Enemy(lead).name.ToUpperInvariant();
+        }
+
         void WaveStarted(in TD_StateBroadcast message) {
             bannerWave = message.wave;
             bool boss = TD_Rules.HasBoss(message.wave);
             string title = message.waveCount > 0 && message.wave >= message.waveCount ? "FINAL WAVE" : message.waveCount <= 0 ? $"ENDLESS WAVE {message.wave}" : $"WAVE {message.wave}";
             string fresh = NewKinds(message.wave);
             // The next-wave chips already listed the mix: the banner only calls out a boss or a new enemy.
-            hud.Banner(title, boss ? "BOSS" : fresh.Length > 0 ? $"NEW: {fresh}" : "", boss);
+            hud.Banner(title, boss ? BossName(message.wave) : fresh.Length > 0 ? $"NEW: {fresh}" : "", boss);
             GameSfx.Play(SfxCue.Horn);
             // The new-enemy card (up since the build phase, or from now for someone who just joined) stays a few seconds more.
             hud.ShowIntro(message.wave);
@@ -929,7 +938,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             seen.Clear();
             TD_EnemyView boss = null;
             TD_EnemyKind bossKind = TD_EnemyKind.Boss;
-            int bosses = 0;
+            int bosses = 0, sameKind = 0;
             if (message.enemies != null)
                 foreach (var e in message.enemies) {
                     seen.Add(e.id);
@@ -951,11 +960,17 @@ namespace Universes.UniverseData.tower_defense.Client {
                     if (view.slowTint != null && view.slowTint.gameObject.activeSelf != frosted) view.slowTint.gameObject.SetActive(frosted);
                     if (TD_Rules.IsBoss(e.kind)) {
                         bosses++;
-                        if (boss == null) { boss = view; bossKind = e.kind; } // the one furthest along the road
+                        // The highest-ranked boss leads the bar (the fortress over a tank); among equals, the first listed.
+                        if (boss == null || TD_Rules.BossRank(e.kind) > TD_Rules.BossRank(bossKind)) {
+                            boss = view;
+                            bossKind = e.kind;
+                            sameKind = 0;
+                        }
+                        if (e.kind == bossKind) sameKind++;
                     }
                 }
-            if (lastPhase != TD_Phase.Wave) bosses = 0; // the bar belongs to the fight, not the result screen
-            hud.ShowBoss(bosses, boss != null ? boss.health : 0f, bossKind);
+            if (lastPhase != TD_Phase.Wave) bosses = sameKind = 0; // the bar belongs to the fight, not the result screen
+            hud.ShowBoss(sameKind, bosses - sameKind, boss != null ? boss.health : 0f, bossKind);
 
             // Shots, chains, breaks and heals first, while the enemies they touch still have their views.
             if (message.shots != null) foreach (var shot in message.shots) DrawShot(shot);

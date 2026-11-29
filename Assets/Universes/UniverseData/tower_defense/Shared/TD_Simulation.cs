@@ -145,7 +145,25 @@ namespace Universes.UniverseData.tower_defense {
         public bool Endless => ModeStats.Endless;
         public bool Defeated => BaseHealth <= 0;
         public int PendingSpawns => schedule.Count - nextSpawn;
-        public int EnemiesLeft => PendingSpawns + Enemies.Count;
+        /// <summary>
+        /// Enemies still to beat this wave: those to spawn, those on the road, and the ones the road's enemies will
+        /// still let loose (a carrier's drones, a fortress's launches left), so the count only ever falls and
+        /// starts at <see cref="TD_Rules.EnemyCount"/>.
+        /// </summary>
+        public int EnemiesLeft {
+            get {
+                int left = 0;
+                for (int i = nextSpawn; i < schedule.Count; i++) left += Carried(schedule[i].kind, TD_Rules.Enemy(schedule[i].kind).deployTimes);
+                foreach (var e in Enemies) left += Carried(e.kind, e.deploysLeft);
+                return left;
+            }
+        }
+
+        /// <summary>One enemy of <paramref name="kind"/> plus what it releases on death and its <paramref name="launches"/> deploys.</summary>
+        static int Carried(TD_EnemyKind kind, int launches) {
+            var stats = TD_Rules.Enemy(kind);
+            return 1 + stats.splits + launches * stats.deploy;
+        }
         public bool WaveCleared => PendingSpawns == 0 && Enemies.Count == 0;
         /// <summary>The game is won once the last wave of a non-endless mode is cleared.</summary>
         public bool IsLastWave => !Endless && Wave >= WaveCount;
@@ -231,7 +249,7 @@ namespace Universes.UniverseData.tower_defense {
                 var stats = TD_Rules.Enemy(e.kind);
                 e.deploysLeft--;
                 e.nextDeploy = Time + stats.deployEvery;
-                for (int d = 0; d < stats.deploy; d++) AddEnemy(TD_EnemyKind.Drone, Mathf.Max(0f, e.distance - (d + 1) * TD_Rules.SplitSpacing));
+                for (int d = 0; d < stats.deploy; d++) AddEnemy(stats.deployKind, Mathf.Max(0f, e.distance - (d + 1) * TD_Rules.SplitSpacing));
                 Events.deployed.Add(e.id);
             }
         }

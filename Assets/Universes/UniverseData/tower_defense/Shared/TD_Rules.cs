@@ -21,8 +21,9 @@ namespace Universes.UniverseData.tower_defense {
         public readonly float heal;
         /// <summary>Drones released when this enemy is destroyed.</summary>
         public readonly int splits;
-        /// <summary>Drones it launches each time it deploys (0 = never), every <see cref="deployEvery"/> seconds, <see cref="deployTimes"/> times.</summary>
+        /// <summary>Enemies of <see cref="deployKind"/> it launches each time it deploys (0 = never), every <see cref="deployEvery"/> seconds, <see cref="deployTimes"/> times.</summary>
         public readonly int deploy;
+        public readonly TD_EnemyKind deployKind;
         public readonly float deployEvery;
         public readonly int deployTimes;
         /// <summary>A word or two for the next-wave chip on why this enemy is a threat ("Shielded").</summary>
@@ -32,14 +33,14 @@ namespace Universes.UniverseData.tower_defense {
 
         public TD_EnemyStats(string name, int health, float speed, int reward, int leakDamage, bool flying, float armor,
             float shield = 0f, float heal = 0f, int splits = 0, string trait = "", string counter = "",
-            int deploy = 0, float deployEvery = 0f, int deployTimes = 0) {
+            int deploy = 0, float deployEvery = 0f, int deployTimes = 0, TD_EnemyKind deployKind = TD_EnemyKind.Drone) {
             this.name = name; this.health = health; this.speed = speed * TD_Rules.WorldScale; this.reward = reward;
             this.leakDamage = leakDamage; this.flying = flying; this.armor = armor;
             this.shield = shield; this.heal = heal; this.splits = splits; this.trait = trait; this.counter = counter;
-            this.deploy = deploy; this.deployEvery = deployEvery; this.deployTimes = deploy > 0 ? deployTimes : 0;
+            this.deploy = deploy; this.deployEvery = deployEvery; this.deployTimes = deploy > 0 ? deployTimes : 0; this.deployKind = deployKind;
         }
 
-        /// <summary>Drones it launches over its whole life (on top of the ones a carrier releases when destroyed).</summary>
+        /// <summary>Enemies it launches over its whole life (on top of the drones a carrier releases when destroyed).</summary>
         public int DeployedTotal => deploy * deployTimes;
     }
 
@@ -340,6 +341,12 @@ namespace Universes.UniverseData.tower_defense {
 
         /// <summary>Bosses: the Heavy Tank and the Sky Fortress (the boss bar, boss stats and the boss stun rule).</summary>
         public static bool IsBoss(TD_EnemyKind kind) => kind is TD_EnemyKind.Boss or TD_EnemyKind.SkyFortress;
+
+        /// <summary>
+        /// Which boss the boss bar follows when several are on the road: the highest rank (the Sky Fortress over a
+        /// Heavy Tank), however far along the others are. 0 for anything that is not a boss.
+        /// </summary>
+        public static int BossRank(TD_EnemyKind kind) => kind switch { TD_EnemyKind.SkyFortress => 2, TD_EnemyKind.Boss => 1, _ => 0 };
 
         /// <summary>Health damage of a <paramref name="raw"/> hit on <paramref name="target"/> after armour (unless it pierces); never less than 1.</summary>
         public static float ArmorDamage(float raw, TD_EnemyKind target, bool pierce) => Mathf.Max(1f, raw - (pierce ? 0f : Enemy(target).armor));
