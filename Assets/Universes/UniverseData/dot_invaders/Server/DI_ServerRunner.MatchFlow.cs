@@ -192,6 +192,7 @@ namespace Universes.UniverseData.dot_invaders {
                     ? summary : default;
                 DI_AbilityState ability = AbilityStateOf(state.yourTeamId);
                 state.yourAbilityState = (int)ability;
+                state.yourAbilityKind = (int)AbilityKindOf(state.yourTeamId);
                 state.yourAbilitySeconds = ability == DI_AbilityState.None ? 0f : AbilitySecondsOf(state.yourTeamId, ability);
                 state.yourMatchRated = IsRated(connection.ClientId);
                 InstanceFinder.ServerManager.Broadcast(connection, state);
@@ -248,7 +249,12 @@ namespace Universes.UniverseData.dot_invaders {
                 fortressMultiplier = fortressMultiplier,
                 layoutId = layout.id,
                 npcTierName = NpcTierName,
-                overdriveTeams = OverdriveTeams(),
+                overdriveTeams = RunningTeams(DI_AbilityKind.Overdrive),
+                rallyTeams = RunningTeams(DI_AbilityKind.RallyCry),
+                bulwarkTeams = RunningTeams(DI_AbilityKind.Bulwark),
+                skinTeams = teamSkinTeams,
+                skinTrails = teamSkinTrails,
+                skinShapes = teamSkinShapes,
             };
             WriteBounty(ref state);
 

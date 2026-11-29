@@ -16,7 +16,9 @@ namespace Universes.UniverseData.dot_invaders {
         /// <summary>Shortest time between two perk requests from one client that are answered (seconds).</summary>
         const float PerkRequestInterval = 0.2f;
 
-        sealed class OverdriveState {
+        /// <summary>A team's once-per-match ability: which one, whether it was used and when it stops.</summary>
+        sealed class AbilityState {
+            public DI_AbilityKind kind = DI_AbilityKind.Overdrive;
             public bool used;
             /// <summary>Match time (<see cref="matchElapsed"/>) at which it stops.</summary>
             public float endsAt;
@@ -24,12 +26,12 @@ namespace Universes.UniverseData.dot_invaders {
 
         // Effects locked in for each player team when it entered the match.
         readonly Dictionary<int, DI_PerkEffects> teamEffects = new();
-        // Teams that have Overdrive this match.
-        readonly Dictionary<int, OverdriveState> overdrives = new();
+        // Teams that carry an ability this match.
+        readonly Dictionary<int, AbilityState> abilities = new();
         // Players whose loadout waits for their save to load.
         readonly HashSet<int> loadoutPending = new();
         readonly Dictionary<int, float> nextPerkRequestTime = new();
-        readonly List<int> overdriveTeamsScratch = new();
+        readonly List<int> runningTeamsScratch = new();
 
         DI_PerkEffects EffectsOf(int teamId) =>
             teamId >= 0 && teamEffects.TryGetValue(teamId, out DI_PerkEffects effects) ? effects : DI_PerkEffects.None;
@@ -38,8 +40,42 @@ namespace Universes.UniverseData.dot_invaders {
         float TeamProductionMultiplier(int teamId) =>
             EffectsOf(teamId).production * (OverdriveRunning(teamId) ? overdrive.productionMultiplier : 1f);
 
-        bool OverdriveRunning(int teamId) =>
-            overdrives.TryGetValue(teamId, out OverdriveState state) && state.used && matchElapsed < state.endsAt;
+        bool OverdriveRunning(int teamId) => AbilityRunning(teamId, DI_AbilityKind.Overdrive);
+
+        /// <summary>Attackers needed per defender, extra, while the team's Bulwark stands.</summary>
+        float BulwarkMultiplier(int teamId) => AbilityRunning(teamId, DI_AbilityKind.Bulwark) ? bulwark.defenceMultiplier : 1f;
+
+        bool AbilityRunning(int teamId, DI_AbilityKind kind) =>
+            abilities.TryGetValue(teamId, out AbilityState state) && state.kind == kind && state.used && matchElapsed < state.endsAt;
+
+        float LockedSecondsOf(DI_AbilityKind kind) => kind switch {
+            DI_AbilityKind.RallyCry => rally.lockedSeconds,
+            DI_AbilityKind.Bulwark => bulwark.lockedSeconds,
+            _ => overdrive.lockedSeconds,
+        };
+
+        float DurationOf(DI_AbilityKind kind) => kind switch {
+            DI_AbilityKind.RallyCry => rally.showSeconds,
+            DI_AbilityKind.Bulwark => bulwark.seconds,
+            _ => overdrive.seconds,
+        };
+
+        /// <summary>
+        /// Everything the player brings into a match: the level perks they picked (P) plus the shop perk and
+        /// ability they bought and wear. A shop ability replaces a level one (a team carries one ability).
+        /// </summary>
+        List<string> MatchLoadoutOf(NetworkConnection connection) {
+            List<string> loadout = LoadoutOf(connection);
+            if (shop == null)
+                return loadout;
+            foreach (string id in shop.Equipped(connection, DI_Shop.PerkSlot))
+                loadout.Add(id);
+            foreach (string id in shop.Equipped(connection, DI_Shop.AbilitySlot)) {
+                loadout.RemoveAll(other => DI_Perks.Find(other)?.Effects.ability is { } kind && kind != DI_AbilityKind.None);
+                loadout.Add(id);
+            }
+            return loadout;
+        }
 
         /// <summary>The player's saved loadout as their level allows it (empty while their save loads).</summary>
         List<string> LoadoutOf(NetworkConnection connection) {
@@ -55,7 +91,8 @@ namespace Universes.UniverseData.dot_invaders {
                 return;
             }
             loadoutPending.Remove(connection.ClientId);
-            DI_PerkEffects effects = DI_Perks.EffectsOf(LoadoutOf(connection));
+            ApplySkins(connection, teamId);
+            DI_PerkEffects effects = DI_Perks.EffectsOf(MatchLoadoutOf(connection));
             teamEffects[teamId] = effects;
             if (effects.startTroops > 0) {
                 foreach (BaseState state in bases)
@@ -64,10 +101,10 @@ namespace Universes.UniverseData.dot_invaders {
                         break;
                     }
             }
-            if (effects.overdrive)
-                overdrives[teamId] = new OverdriveState();
+            if (effects.ability != DI_AbilityKind.None)
+                abilities[teamId] = new AbilityState { kind = effects.ability };
             else
-                overdrives.Remove(teamId);
+                abilities.Remove(teamId);
         }
 
         /// <summary>A save that loaded just after the match began still brings its perks, inside a short window.</summary>
@@ -112,42 +149,59 @@ namespace Universes.UniverseData.dot_invaders {
         }
 
         void OnAbilityRequest(NetworkConnection connection, DI_AbilityRequest request, Channel channel) {
-            if (request.ability != DI_AbilityRequest.Overdrive || !matchInProgress || !connection.IsValid ||
-                !playerTeams.TryGetValue(connection.ClientId, out int team) || AbilityStateOf(team) != DI_AbilityState.Ready)
+            if (!matchInProgress || !connection.IsValid || !playerTeams.TryGetValue(connection.ClientId, out int team) ||
+                AbilityStateOf(team) != DI_AbilityState.Ready)
                 return;
-            OverdriveState state = overdrives[team];
+            AbilityState state = abilities[team];
             state.used = true;
-            state.endsAt = matchElapsed + overdrive.seconds;
-            // No chat line: the rings on the team's bases and the OVERDRIVE caption show it.
+            state.endsAt = matchElapsed + DurationOf(state.kind);
+            if (state.kind == DI_AbilityKind.RallyCry)
+                ReinforceTeam(team);
+            // No chat line: the rings on the team's bases and the caption show it.
             BroadcastState();
         }
 
+        /// <summary>Rally Cry: every base of the team gains a share of its garrison at once, up to its capacity.</summary>
+        void ReinforceTeam(int teamId) {
+            foreach (BaseState state in bases) {
+                if (state.teamId != teamId || state.isTurret)
+                    continue;
+                int gain = Mathf.Max(rally.minimumTroops, Mathf.RoundToInt(state.troops * rally.garrisonShare));
+                state.troops = Mathf.Max(state.troops, Mathf.Min(state.troops + gain, Capacity(state)));
+            }
+        }
+
         DI_AbilityState AbilityStateOf(int teamId) {
-            if (teamId < 0 || !overdrives.TryGetValue(teamId, out OverdriveState state))
+            if (teamId < 0 || !abilities.TryGetValue(teamId, out AbilityState state))
                 return DI_AbilityState.None;
             if (!state.used)
-                return matchElapsed < overdrive.lockedSeconds ? DI_AbilityState.Locked : DI_AbilityState.Ready;
+                return matchElapsed < LockedSecondsOf(state.kind) ? DI_AbilityState.Locked : DI_AbilityState.Ready;
             return matchElapsed < state.endsAt ? DI_AbilityState.Active : DI_AbilityState.Spent;
         }
 
+        DI_AbilityKind AbilityKindOf(int teamId) =>
+            teamId >= 0 && abilities.TryGetValue(teamId, out AbilityState state) ? state.kind : DI_AbilityKind.None;
+
         float AbilitySecondsOf(int teamId, DI_AbilityState state) => state switch {
-            DI_AbilityState.Active => Mathf.Max(0f, overdrives[teamId].endsAt - matchElapsed),
-            DI_AbilityState.Locked => Mathf.Max(0f, overdrive.lockedSeconds - matchElapsed),
+            DI_AbilityState.Active => Mathf.Max(0f, abilities[teamId].endsAt - matchElapsed),
+            DI_AbilityState.Locked => Mathf.Max(0f, LockedSecondsOf(abilities[teamId].kind) - matchElapsed),
             _ => 0f,
         };
 
-        int[] OverdriveTeams() {
-            overdriveTeamsScratch.Clear();
-            foreach (KeyValuePair<int, OverdriveState> entry in overdrives)
-                if (entry.Value.used && matchElapsed < entry.Value.endsAt)
-                    overdriveTeamsScratch.Add(entry.Key);
-            return overdriveTeamsScratch.ToArray();
+        /// <summary>Teams whose ability of <paramref name="kind"/> is running right now.</summary>
+        int[] RunningTeams(DI_AbilityKind kind) {
+            runningTeamsScratch.Clear();
+            foreach (KeyValuePair<int, AbilityState> entry in abilities)
+                if (entry.Value.kind == kind && entry.Value.used && matchElapsed < entry.Value.endsAt)
+                    runningTeamsScratch.Add(entry.Key);
+            return runningTeamsScratch.ToArray();
         }
 
         /// <summary>Forgets everything perks, rating and the kit tracked for the match that is ending.</summary>
         void ClearMatchProgression() {
             teamEffects.Clear();
-            overdrives.Clear();
+            abilities.Clear();
+            ClearSkins();
             loadoutPending.Clear();
             ClearRatingState();
         }

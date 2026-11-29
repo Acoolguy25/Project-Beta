@@ -167,9 +167,9 @@ namespace Universes.UniverseData.dot_invaders {
         float ProductionMultiplier(BaseState state) =>
             GetPlayerProductionMultiplier(state.ownerClientId) * TeamProductionMultiplier(state.teamId);
 
-        /// <summary>Attackers this garrison needs per defender: fortress and the holder's defence perk.</summary>
+        /// <summary>Attackers this garrison needs per defender: fortress, the holder's defence perk and Bulwark.</summary>
         float DefenceOf(BaseState state) =>
-            DI_Rules.DefenceMultiplier(state.isFortress, fortressMultiplier, EffectsOf(state.teamId).defence);
+            DI_Rules.DefenceMultiplier(state.isFortress, fortressMultiplier, EffectsOf(state.teamId).defence * BulwarkMultiplier(state.teamId));
 
         static void InterruptProduction(BaseState state) {
             state.uninterruptedSeconds = 0f;

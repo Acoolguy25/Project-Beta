@@ -27,15 +27,22 @@ namespace Universes.UniverseData.dot_invaders {
     public sealed class DI_MatchRewards {
         [Tooltip("Paid for every match the player is still in at the end.")]
         [Min(0)] public int matchXp = 25;
+        [Tooltip("Gold for every match the player is still in at the end, so a loss still saves toward the shop.")]
+        [Min(0)] public int matchGold = 15;
         [Min(0)] public int victoryXp = 100;
         [Min(0)] public int victoryGold = 50;
         [Tooltip("For each team the player finished ahead of.")]
         [Min(0)] public int teamBeatenXp = 15;
+        [Min(0)] public int teamBeatenGold = 8;
         [Min(0)] public int captureXp = 3;
         [Tooltip("Most XP captures pay in one match.")]
         [Min(0)] public int captureXpCap = 60;
+        [Tooltip("Gold per capture, up to this many captures.")]
+        [Min(0)] public int captureGold = 1;
+        [Min(0)] public int captureGoldCap = 20;
         [Tooltip("For each team whose last base the player took.")]
         [Min(0)] public int eliminationXp = 20;
+        [Min(0)] public int eliminationGold = 10;
         [Tooltip("For each bounty the player's troops claimed.")]
         [Min(0)] public int bountyXp = 25;
         [Min(0)] public int bountyGold = 5;
@@ -50,12 +57,13 @@ namespace Universes.UniverseData.dot_invaders {
             int beaten = Mathf.Max(0, result.teamCount - result.placement);
             // The card's title already says where you finished, so the line only counts the teams beaten.
             if (beaten > 0)
-                lines.Add(new RewardLine("Outlasted", beaten * teamBeatenXp, 0, beaten));
-            lines.Add(new RewardLine("Played", matchXp));
+                lines.Add(new RewardLine("Outlasted", beaten * teamBeatenXp, beaten * teamBeatenGold, beaten));
+            lines.Add(new RewardLine("Played", matchXp, matchGold));
             if (result.captures > 0)
-                lines.Add(new RewardLine("Captures", Mathf.Min(captureXpCap, result.captures * captureXp), 0, result.captures));
+                lines.Add(new RewardLine("Captures", Mathf.Min(captureXpCap, result.captures * captureXp),
+                    Mathf.Min(captureGoldCap, result.captures * captureGold), result.captures));
             if (result.eliminations > 0)
-                lines.Add(new RewardLine("Eliminations", result.eliminations * eliminationXp, 0, result.eliminations));
+                lines.Add(new RewardLine("Eliminations", result.eliminations * eliminationXp, result.eliminations * eliminationGold, result.eliminations));
             if (result.bounties > 0)
                 lines.Add(new RewardLine("Bounties", result.bounties * bountyXp, result.bounties * bountyGold, result.bounties));
             if (result.newRank)

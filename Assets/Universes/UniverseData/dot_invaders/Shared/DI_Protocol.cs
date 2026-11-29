@@ -330,6 +330,16 @@ namespace Universes.UniverseData.dot_invaders {
         public int bountyBaseId;
         public float bountySeconds;
         public int bountyTroops;
+        // Appended: the teams whose Rally Cry or Bulwark runs right now, and which ability you carry
+        // (a DI_AbilityKind).
+        public int[] rallyTeams;
+        public int[] bulwarkTeams;
+        public int yourAbilityKind;
+        // Appended: the troop skins of the teams in the match, as parallel arrays (team id, trail id,
+        // shape id; an empty id is the default look).
+        public int[] skinTeams;
+        public string[] skinTrails;
+        public string[] skinShapes;
     }
 
     /// <summary>One player's captures and most bases held, this match and over all saved matches.</summary>
@@ -374,7 +384,7 @@ namespace Universes.UniverseData.dot_invaders {
         public string[] perks;
     }
 
-    /// <summary>Client asks to use an ability (0 = Overdrive).</summary>
+    /// <summary>Client asks to use the ability its perks gave it (whichever it is; <see cref="Overdrive"/> is the only value sent).</summary>
     public struct DI_AbilityRequest : IBroadcast {
         public const int Overdrive = 0;
         public int ability;

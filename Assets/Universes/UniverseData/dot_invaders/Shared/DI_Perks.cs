@@ -15,16 +15,22 @@ namespace Universes.UniverseData.dot_invaders {
         public readonly string Description;
         /// <summary>Theme icon name.</summary>
         public readonly string Icon;
+        /// <summary>Level a level-unlocked perk comes with; 0 for a shop perk.</summary>
         public readonly int UnlockLevel;
+        /// <summary>Gold a shop perk costs; 0 for a perk the player's level unlocks.</summary>
+        public readonly int Price;
         public readonly DI_PerkEffects Effects;
 
-        public DI_PerkDefinition(string id, string title, string description, string icon, int unlockLevel, DI_PerkEffects effects) {
+        public bool IsShopPerk => Price > 0;
+
+        public DI_PerkDefinition(string id, string title, string description, string icon, int unlockLevel, DI_PerkEffects effects, int price = 0) {
             Id = id;
             Title = title;
             Description = description;
             Icon = icon;
             UnlockLevel = unlockLevel;
             Effects = effects;
+            Price = price;
         }
 
         public override string ToString() => Id;
@@ -44,8 +50,8 @@ namespace Universes.UniverseData.dot_invaders {
         public float siege;
         /// <summary>Damage your troops deal in road clashes.</summary>
         public float clash;
-        /// <summary>The team has the once-per-match Overdrive ability.</summary>
-        public bool overdrive;
+        /// <summary>The team's once-per-match ability (one at most; see <see cref="DI_AbilityKind"/>).</summary>
+        public DI_AbilityKind ability;
 
         public static DI_PerkEffects None => new() { moveSpeed = 1f, production = 1f, defence = 1f, siege = 1f, clash = 1f };
 
@@ -57,8 +63,44 @@ namespace Universes.UniverseData.dot_invaders {
             defence = a.defence * b.defence,
             siege = a.siege * b.siege,
             clash = a.clash * b.clash,
-            overdrive = a.overdrive || b.overdrive,
+            ability = a.ability != DI_AbilityKind.None ? a.ability : b.ability,
         };
+    }
+
+    /// <summary>The once-per-match abilities. A player carries one, chosen by the perk they equip.</summary>
+    public enum DI_AbilityKind {
+        None = 0,
+        /// <summary>Every base trains faster for a while.</summary>
+        Overdrive = 1,
+        /// <summary>Every base is reinforced at once.</summary>
+        RallyCry = 2,
+        /// <summary>Every base is much harder to take for a while.</summary>
+        Bulwark = 3,
+    }
+
+    /// <summary>Tuning of the Rally Cry ability, exposed on the server runner.</summary>
+    [Serializable]
+    public sealed class DI_RallyTuning {
+        [Tooltip("Share of each base's garrison added by the cry.")]
+        [Range(0f, 2f)] public float garrisonShare = 0.5f;
+        [Tooltip("Fewest troops a base gains, so an empty base still gets help.")]
+        [Min(0)] public int minimumTroops = 4;
+        [Tooltip("Seconds into the match before it can be used.")]
+        [Range(0f, 120f)] public float lockedSeconds = 30f;
+        [Tooltip("Seconds the cry's rings stay on the board; the troops arrive at once.")]
+        [Range(0.2f, 5f)] public float showSeconds = 1.5f;
+    }
+
+    /// <summary>Tuning of the Bulwark ability, exposed on the server runner.</summary>
+    [Serializable]
+    public sealed class DI_BulwarkTuning {
+        public const float DefaultDefence = 2f;
+        [Tooltip("Attackers needed per defender in the team's bases while it runs (on top of perks and fortresses).")]
+        [Range(1f, 5f)] public float defenceMultiplier = DefaultDefence;
+        [Tooltip("How long the bulwark stands (seconds).")]
+        [Range(1f, 60f)] public float seconds = 10f;
+        [Tooltip("Seconds into the match before it can be used.")]
+        [Range(0f, 120f)] public float lockedSeconds = 45f;
     }
 
     /// <summary>Tuning of the Overdrive ability, exposed on the server runner.</summary>
@@ -96,6 +138,13 @@ namespace Universes.UniverseData.dot_invaders {
         public const string IronWalls = "iron_walls";
         public const string SiegeBreakers = "siege_breakers";
         public const string Vanguard = "vanguard";
+        // Shop perks: bought with gold instead of unlocked by level.
+        public const string Reserves = "reserves";
+        public const string ForcedMarch = "forced_march";
+        public const string Citadel = "citadel";
+        public const string Berserker = "berserker";
+        public const string RallyCry = "rally_cry";
+        public const string Bulwark = "bulwark";
         /// <summary>Unlock id of the second perk slot (not a perk).</summary>
         public const string SecondSlot = "perk_slot_2";
         public const int SecondSlotLevel = 20;
@@ -107,6 +156,10 @@ namespace Universes.UniverseData.dot_invaders {
         const float IronWallsDefence = 1.25f;
         const float SiegeBreakersDamage = 1.3f;
         const float VanguardClash = 1.25f;
+        const int ReservesTroops = 25;
+        const float ForcedMarchSpeed = 1.3f;
+        const float CitadelDefence = 1.5f;
+        const float BerserkerClash = 1.5f;
 
         static DI_PerkEffects With(Func<DI_PerkEffects, DI_PerkEffects> change) => change(DI_PerkEffects.None);
 
@@ -119,13 +172,25 @@ namespace Universes.UniverseData.dot_invaders {
                 With(e => { e.production = SupplyLinesProduction; return e; })),
             new(Overdrive, "Overdrive",
                 $"x{DI_OverdriveTuning.DefaultProductionMultiplier:0.#} training {DI_OverdriveTuning.DefaultSeconds:0}s (X)", "bolt", 7,
-                With(e => { e.overdrive = true; return e; })),
+                With(e => { e.ability = DI_AbilityKind.Overdrive; return e; })),
             new(IronWalls, "Iron Walls", $"+{Percent(IronWallsDefence)} defence", "templar_shield", 9,
                 With(e => { e.defence = IronWallsDefence; return e; })),
             new(SiegeBreakers, "Siege Breakers", $"+{Percent(SiegeBreakersDamage)} siege damage", "battle_tank", 12,
                 With(e => { e.siege = SiegeBreakersDamage; return e; })),
             new(Vanguard, "Vanguard", $"+{Percent(VanguardClash)} road clash damage", "crossed_swords", 15,
                 With(e => { e.clash = VanguardClash; return e; })),
+            new(Reserves, "Reserves", $"+{ReservesTroops} starting troops", "barracks", 0,
+                With(e => { e.startTroops = ReservesTroops; return e; }), 250),
+            new(ForcedMarch, "Forced March", $"+{Percent(ForcedMarchSpeed)} troop speed", "sprint", 0,
+                With(e => { e.moveSpeed = ForcedMarchSpeed; return e; }), 400),
+            new(Citadel, "Citadel", $"+{Percent(CitadelDefence)} defence", "templar_shield", 0,
+                With(e => { e.defence = CitadelDefence; return e; }), 600),
+            new(Berserker, "Berserker", $"+{Percent(BerserkerClash)} road clash damage", "crossed_swords", 0,
+                With(e => { e.clash = BerserkerClash; return e; }), 700),
+            new(RallyCry, "Rally Cry", "Reinforce every base at once (X)", "rally_troops", 0,
+                With(e => { e.ability = DI_AbilityKind.RallyCry; return e; }), 450),
+            new(Bulwark, "Bulwark", "Double defence for 10s (X)", "templar_shield", 0,
+                With(e => { e.ability = DI_AbilityKind.Bulwark; return e; }), 500),
         };
 
         static string Percent(float multiplier) => $"{Mathf.RoundToInt((multiplier - 1f) * 100f)}%";
@@ -143,15 +208,19 @@ namespace Universes.UniverseData.dot_invaders {
         public static int SlotsAt(int level) {
             if (level >= SecondSlotLevel) return MaxSlots;
             foreach (DI_PerkDefinition perk in all)
-                if (level >= perk.UnlockLevel) return 1;
+                if (!perk.IsShopPerk && level >= perk.UnlockLevel) return 1;
             return 0;
         }
 
-        public static bool IsUnlockedAt(string id, int level) => Find(id) is { } perk && level >= perk.UnlockLevel;
+        /// <summary>
+        /// A perk the player can equip in the perk panel: a level perk once their level reaches it. Shop
+        /// perks are never picked there; the shop equips them.
+        /// </summary>
+        public static bool IsUnlockedAt(string id, int level) => Find(id) is { IsShopPerk: false } perk && level >= perk.UnlockLevel;
 
         /// <summary>
-        /// A valid loadout from <paramref name="requested"/>: known, unlocked at <paramref name="level"/>,
-        /// no duplicates, at most the slots the level gives, in the requested order.
+        /// A valid loadout from <paramref name="requested"/>: known level perks the player has unlocked, no
+        /// duplicates, at most the slots the level gives, in the requested order.
         /// </summary>
         public static List<string> Sanitize(IEnumerable<string> requested, int level) {
             var loadout = new List<string>();

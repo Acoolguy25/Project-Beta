@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 using RyanAssets.Retention;
 using UnityEngine;
@@ -271,6 +272,8 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             int previous = 1;
             foreach (DI_PerkDefinition perk in DI_Perks.All) {
                 Assert.That(ids.Add(perk.Id), Is.True, perk.Id);
+                if (perk.IsShopPerk)
+                    continue;
                 Assert.That(perk.UnlockLevel, Is.GreaterThan(previous), $"{perk.Id} unlocks after the one before");
                 Assert.That(perk.UnlockLevel, Is.LessThan(new RetentionTuning().levels.maxLevel));
                 previous = perk.UnlockLevel;
@@ -311,13 +314,75 @@ namespace Universes.UniverseData.dot_invaders.Tests {
         }
 
         [Test]
+        public void ShopPerksAreNeverPickedInThePerkPanel() {
+            int level = DI_Perks.SecondSlotLevel;
+            Assert.That(DI_Perks.Sanitize(new[] { DI_Perks.Citadel, DI_Perks.RallyCry }, level), Is.Empty);
+            Assert.That(DI_Perks.Toggle(new List<string>(), DI_Perks.Berserker, level), Is.Empty);
+            foreach (DI_PerkDefinition perk in DI_Perks.All)
+                Assert.That(perk.IsShopPerk, Is.EqualTo(perk.UnlockLevel == 0), perk.Id);
+            Assert.That(DI_Perks.SlotsAt(1), Is.Zero, "Shop perks do not count toward the level slots.");
+        }
+
+        [Test]
+        public void ShopCatalogSellsEveryShopPerkAndSkin() {
+            int perks = 0;
+            foreach (DI_PerkDefinition perk in DI_Perks.All) {
+                if (!perk.IsShopPerk) continue;
+                perks++;
+                Assert.That(DI_Shop.Catalog.TryGet(perk.Id, out RyanAssets.Shop.ShopItem item), Is.True, perk.Id);
+                Assert.That(item.prices, Is.EqualTo(new[] { perk.Price }));
+                Assert.That(item.slot, Is.EqualTo(perk.Effects.ability != DI_AbilityKind.None ? DI_Shop.AbilitySlot : DI_Shop.PerkSlot));
+            }
+            Assert.That(perks, Is.GreaterThan(0));
+            foreach (DI_SkinDefinition skin in DI_Skins.All) {
+                Assert.That(DI_Shop.Catalog.TryGet(skin.Id, out RyanAssets.Shop.ShopItem item), Is.True, skin.Id);
+                Assert.That(item.slot, Is.EqualTo(DI_Shop.SlotOf(skin.Slot)));
+            }
+            Assert.That(DI_Shop.Catalog.Items.Count, Is.EqualTo(perks + DI_Skins.All.Count));
+        }
+
+        [Test]
+        public void SkinsAreKnownAndPriced() {
+            var ids = new HashSet<string>();
+            foreach (DI_SkinDefinition skin in DI_Skins.All) {
+                Assert.That(ids.Add(skin.Id), Is.True, $"{skin.Id} is listed twice.");
+                Assert.That(skin.Price, Is.GreaterThan(0), skin.Id);
+                Assert.That(DI_Skins.Find(skin.Id, skin.Slot), Is.SameAs(skin));
+                if (skin.Slot == DI_SkinSlot.Trail)
+                    Assert.That(skin.Seconds, Is.GreaterThan(0f), $"{skin.Id} is a trail that never shows.");
+            }
+            Assert.That(DI_Skins.Find(DI_Skins.Comet, DI_SkinSlot.Shape), Is.Null, "A trail is not a shape.");
+            Assert.That(DI_Skins.Find("gone"), Is.Null);
+            Assert.That(DI_Skins.Find(null), Is.Null);
+            DI_SkinDefinition prism = DI_Skins.Find(DI_Skins.Prism);
+            Assert.That(DI_Skins.TrailAccent(prism, 0f), Is.Not.EqualTo(DI_Skins.TrailAccent(prism, 1f)), "A prismatic trail cycles.");
+        }
+
+        [Test]
+        public void EveryPlayerPaysGoldForAMatchAndASmallLossStillSaves() {
+            var rewards = new DI_MatchRewards();
+            List<RewardLine> lines = rewards.Lines(new DI_MatchResult { placement = 3, teamCount = 4, captures = 6 });
+            int gold = 0;
+            foreach (RewardLine line in lines) gold += line.Gold;
+            Assert.That(gold, Is.EqualTo(rewards.matchGold + rewards.teamBeatenGold + 6 * rewards.captureGold));
+            Assert.That(lines.Exists(l => l.Label == "Victory"), Is.False);
+        }
+
+        [Test]
+        public void AbilityPerksGiveTheirAbility() {
+            Assert.That(DI_Perks.EffectsOf(new[] { DI_Perks.RallyCry }).ability, Is.EqualTo(DI_AbilityKind.RallyCry));
+            Assert.That(DI_Perks.EffectsOf(new[] { DI_Perks.Bulwark }).ability, Is.EqualTo(DI_AbilityKind.Bulwark));
+            Assert.That(DI_Perks.EffectsOf(new[] { DI_Perks.Citadel }).defence, Is.GreaterThan(1f));
+        }
+
+        [Test]
         public void EffectsCombine() {
             DI_PerkEffects none = DI_Perks.EffectsOf(null);
             Assert.That(none.production, Is.EqualTo(1f));
-            Assert.That(none.overdrive, Is.False);
+            Assert.That(none.ability, Is.EqualTo(DI_AbilityKind.None));
             DI_PerkEffects both = DI_Perks.EffectsOf(new[] { DI_Perks.HeadStart, DI_Perks.Overdrive });
             Assert.That(both.startTroops, Is.GreaterThan(0));
-            Assert.That(both.overdrive, Is.True);
+            Assert.That(both.ability, Is.EqualTo(DI_AbilityKind.Overdrive));
             Assert.That(both.moveSpeed, Is.EqualTo(1f));
             Assert.That(DI_Perks.EffectsOf(new[] { DI_Perks.IronWalls }).defence, Is.GreaterThan(1f));
             Assert.That(DI_Perks.EffectsOf(new[] { DI_Perks.SiegeBreakers }).siege, Is.GreaterThan(1f));
@@ -350,7 +415,7 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             List<UnlockDefinition> unlocks = DI_Retention.Unlocks();
             Assert.That(unlocks.Count, Is.InRange(6, 10), "The kit asks for 6 to 10 unlocks.");
             foreach (DI_PerkDefinition perk in DI_Perks.All)
-                Assert.That(unlocks.Exists(u => u.id == perk.Id && u.level == perk.UnlockLevel), Is.True, perk.Id);
+                Assert.That(unlocks.Exists(u => u.id == perk.Id && u.level == perk.UnlockLevel), Is.Not.EqualTo(perk.IsShopPerk), perk.Id);
             Assert.That(unlocks.Exists(u => u.id == DI_Perks.SecondSlot && u.level == DI_Perks.SecondSlotLevel), Is.True);
         }
 

@@ -31,11 +31,12 @@ namespace Universes.UniverseData.dot_invaders {
             public const string Bounties = "bounties";
         }
 
-        /// <summary>The unlock table: one entry per perk at its level, plus the second slot.</summary>
+        /// <summary>The unlock table: one entry per level perk at its level, plus the second slot (shop perks are bought, not unlocked).</summary>
         public static List<UnlockDefinition> Unlocks() {
             var unlocks = new List<UnlockDefinition>();
             foreach (DI_PerkDefinition perk in DI_Perks.All)
-                unlocks.Add(new UnlockDefinition(perk.UnlockLevel, perk.Id, perk.Title, perk.Description, perk.Icon));
+                if (!perk.IsShopPerk)
+                    unlocks.Add(new UnlockDefinition(perk.UnlockLevel, perk.Id, perk.Title, perk.Description, perk.Icon));
             unlocks.Add(new UnlockDefinition(DI_Perks.SecondSlotLevel, DI_Perks.SecondSlot, "Second Perk Slot",
                 "Equip two commander perks at once.", "star_medal"));
             return unlocks;
@@ -56,6 +57,14 @@ namespace Universes.UniverseData.dot_invaders {
             new ChallengeDefinition("sent_600", Stats.TroopsSent, 600, 80, 15, "Send {target} troops into battle"),
             new ChallengeDefinition("defeated_400", Stats.TroopsDefeated, 400, 100, 20, "Defeat {target} enemy troops"),
             new ChallengeDefinition("bounties_2", Stats.Bounties, 2, 110, 25, "Claim {target} bounties"),
+            // Harder days that pay shop gold: the same stats at a bigger target.
+            new ChallengeDefinition("captures_150", Stats.Captures, 150, 260, 70, "Capture {target} bases"),
+            new ChallengeDefinition("win_3", Stats.Wins, 3, 320, 90, "Win {target} matches"),
+            new ChallengeDefinition("held_20", Stats.MostHeld, 20, 200, 45, "Hold {target} bases at once"),
+            new ChallengeDefinition("defeated_900", Stats.TroopsDefeated, 900, 180, 40, "Defeat {target} enemy troops"),
+            new ChallengeDefinition("sent_1500", Stats.TroopsSent, 1500, 150, 30, "Send {target} troops into battle"),
+            new ChallengeDefinition("eliminate_4", Stats.Eliminations, 4, 240, 60, "Eliminate {target} teams"),
+            new ChallengeDefinition("bounties_5", Stats.Bounties, 5, 220, 50, "Claim {target} bounties"),
         };
 
         /// <summary>The rules for <paramref name="tuning"/> (the runner's serialized kit tuning; null = kit defaults).</summary>

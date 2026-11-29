@@ -2,6 +2,9 @@
     "name": "Universes.UniverseData.dot_invaders.Editor",
     "rootNamespace": "Universes.UniverseData.dot_invaders.Editor",
     "references": [
+        "RyanAssets.Shop.Editor",
+        "RyanAssets.Shop.Client",
+        "RyanAssets.Shop",
         "Universes.UniverseData.dot_invaders.Shared",
         "Universes.UniverseData.dot_invaders.Client",
         "RyanAssets.UI",

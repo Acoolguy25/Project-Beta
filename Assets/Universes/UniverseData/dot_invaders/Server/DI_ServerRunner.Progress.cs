@@ -5,6 +5,8 @@ using FishNet.Connection;
 using RyanAssets.DataService;
 using RyanAssets.Progress;
 using RyanAssets.Retention;
+using RyanAssets.Shop;
+using RyanAssets.Shop.Server;
 using RyanAssets.Retention.Server;
 using RyanAssets.Server.ServerCore;
 using UnityEngine;
@@ -21,6 +23,7 @@ namespace Universes.UniverseData.dot_invaders {
         }
 
         RetentionService<DI_SaveData> retention;
+        ShopService<DI_SaveData> shop;
 
         /// <summary>What each player's match-over panel shows; filled when the match ends, cleared with the board.</summary>
         readonly Dictionary<int, DI_MatchSummary> matchSummaries = new();
@@ -29,9 +32,14 @@ namespace Universes.UniverseData.dot_invaders {
             retention = new RetentionService<DI_SaveData>(DI_Retention.Rules(retentionTuning), save => save.retention);
             retention.Ready += OnProgressReady;
             retention.Unlocked += OnUnlocked;
+            shop = new ShopService<DI_SaveData>(DI_Shop.Catalog, save => save.shop) {
+                LevelOf = connection => retention != null && retention.IsReady(connection) ? retention.LevelOf(connection) : 1,
+            };
         }
 
         void StopRetention() {
+            shop?.Dispose();
+            shop = null;
             if (retention == null)
                 return;
             retention.Ready -= OnProgressReady;

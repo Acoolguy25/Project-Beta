@@ -122,6 +122,13 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Range(0.1f, 1f)] float overdriveTextSize = 0.2f;
         [SerializeField, Min(0.1f)] float overdriveTextSeconds = 1.4f;
         [SerializeField] Color overdriveTextColor = new(1f, 0.82f, 0.3f);
+        [Header("Rally Cry and Bulwark")]
+        [SerializeField] string rallyText = "RALLY!";
+        [SerializeField] Color rallyColor = new(0.55f, 0.9f, 1f);
+        [SerializeField] Color rallyFlash = new(0.5f, 0.85f, 1f, 0.16f);
+        [SerializeField] string bulwarkText = "BULWARK!";
+        [SerializeField] Color bulwarkColor = new(0.6f, 0.75f, 1f);
+        [SerializeField] Color bulwarkFlash = new(0.55f, 0.7f, 1f, 0.16f);
 
         [Header("Bounties")]
         [SerializeField] Color bountyColor = new(1f, 0.79f, 0.29f);
@@ -169,7 +176,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 PresentArrivals(previous, next, views);
                 PresentCaptures(previous, next, views, teamColor);
                 PresentEliminations(previous, next, teamColor);
-                PresentOverdrive(previous, next, teamColor);
+                PresentAbility(previous.overdriveTeams, next.overdriveTeams, DI_AbilityKind.Overdrive, next, teamColor);
+                PresentAbility(previous.rallyTeams, next.rallyTeams, DI_AbilityKind.RallyCry, next, teamColor);
+                PresentAbility(previous.bulwarkTeams, next.bulwarkTeams, DI_AbilityKind.Bulwark, next, teamColor);
                 PresentBounty(previous, next, views);
             }
             if (previous.basePositions != null && !previous.matchEnded && next.matchEnded)
@@ -295,12 +304,17 @@ namespace Universes.UniverseData.dot_invaders.Client {
             }
         }
 
-        /// <summary>A team that just fired Overdrive: rings on its bases and a horn; your own also gets a caption.</summary>
-        void PresentOverdrive(in DI_StateBroadcast previous, in DI_StateBroadcast next, Func<int, Color> teamColor) {
-            if (next.overdriveTeams == null)
+        /// <summary>A team that just fired an ability: rings on its bases and a horn; your own also gets a caption.</summary>
+        void PresentAbility(int[] before, int[] after, DI_AbilityKind kind, in DI_StateBroadcast next, Func<int, Color> teamColor) {
+            if (after == null)
                 return;
-            foreach (int team in next.overdriveTeams) {
-                if (previous.overdriveTeams != null && Array.IndexOf(previous.overdriveTeams, team) >= 0)
+            (string text, Color textColor, Color flash) = kind switch {
+                DI_AbilityKind.RallyCry => (rallyText, rallyColor, rallyFlash),
+                DI_AbilityKind.Bulwark => (bulwarkText, bulwarkColor, bulwarkFlash),
+                _ => (overdriveText, overdriveTextColor, overdriveFlash),
+            };
+            foreach (int team in after) {
+                if (before != null && Array.IndexOf(before, team) >= 0)
                     continue;
                 Color ring = Color.Lerp(teamColor(team), Color.white, overdriveRingWhiten);
                 for (int i = 0, rings = 0; i < next.baseTeams.Length && rings < maxOverdriveRings; i++) {
@@ -311,8 +325,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 }
                 if (team == next.yourTeamId) {
                     GameSfx.Play(SfxCue.Horn);
-                    ScreenFx.Flash(overdriveFlash, overdriveFlashSeconds);
-                    ScreenFx.ShowText(overdriveText, overdriveTextColor, overdriveTextSeconds, overdriveTextSize);
+                    ScreenFx.Flash(flash, overdriveFlashSeconds);
+                    ScreenFx.ShowText(text, textColor, overdriveTextSeconds, overdriveTextSize);
                 } else {
                     GameSfx.Play(SfxCue.Horn, otherOverdriveVolume);
                 }

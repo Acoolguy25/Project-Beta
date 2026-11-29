@@ -9,6 +9,7 @@
         "RyanAssets.Server.ServerFeatures",
         "RyanAssets.Retention",
         "RyanAssets.Retention.Server",
+        "RyanAssets.Shop",
         "RyanAssets.Progress",
         "UniTask"
     ],

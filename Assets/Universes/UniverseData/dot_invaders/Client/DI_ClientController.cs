@@ -346,6 +346,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                         return;
                     }
                     dotViews.Add(dotId, view);
+                    DressDot(view, state.dotTeams[i]);
                 }
                 view.SetState(ToWorld(state.dotPositions[i], 0.8f), GetTeamColor(state.dotTeams[i]));
             }
@@ -360,6 +361,16 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 Destroy(dotViews[dotId].gameObject);
                 dotViews.Remove(dotId);
             }
+        }
+
+        /// <summary>Gives a new troop the trail and shape skins its team's player equipped.</summary>
+        void DressDot(DI_DotView view, int teamId) {
+            int index = state.skinTeams == null ? -1 : System.Array.IndexOf(state.skinTeams, teamId);
+            if (index < 0 || state.skinTrails == null || state.skinShapes == null || index >= state.skinTrails.Length || index >= state.skinShapes.Length) {
+                view.SetSkin(null, null);
+                return;
+            }
+            view.SetSkin(DI_Skins.Find(state.skinTrails[index], DI_SkinSlot.Trail), DI_Skins.Find(state.skinShapes[index], DI_SkinSlot.Shape));
         }
 
         /// <summary>"Cyan team" for players; "Red (Veteran NPC)" for bots, with the tier they play at this match.</summary>

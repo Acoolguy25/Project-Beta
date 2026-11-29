@@ -70,6 +70,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 return;
             rowTemplate.gameObject.SetActive(false);
             foreach (DI_PerkDefinition perk in DI_Perks.All) {
+                // Shop perks are bought and worn from the shop, not picked here.
+                if (perk.IsShopPerk)
+                    continue;
                 DI_PerkRow row = Instantiate(rowTemplate, rowTemplate.transform.parent);
                 row.gameObject.SetActive(true);
                 row.Bind(perk, IconOf(perk.Id), OnRowClicked);
@@ -162,7 +165,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         static int FirstUnlockLevel() {
             int first = int.MaxValue;
             foreach (DI_PerkDefinition perk in DI_Perks.All)
-                first = Mathf.Min(first, perk.UnlockLevel);
+                if (!perk.IsShopPerk)
+                    first = Mathf.Min(first, perk.UnlockLevel);
             return first;
         }
     }

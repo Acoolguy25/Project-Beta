@@ -84,6 +84,8 @@ namespace Universes.UniverseData.dot_invaders {
         [Tooltip("NPC difficulty ladder: each match picks the tier nearest the players' average rating.")]
         [SerializeField] DI_NpcTier[] npcTiers = DI_NpcTiers.CreateDefaults();
         [SerializeField] DI_OverdriveTuning overdrive = new();
+        [SerializeField] DI_RallyTuning rally = new();
+        [SerializeField] DI_BulwarkTuning bulwark = new();
         [Tooltip("Seconds after a match starts within which a loadout that finished loading late still applies.")]
         [SerializeField, Range(0f, 60f)] float lateLoadoutSeconds = 15f;
 

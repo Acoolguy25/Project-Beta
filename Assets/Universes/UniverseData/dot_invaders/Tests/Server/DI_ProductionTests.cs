@@ -872,11 +872,14 @@ namespace Universes.UniverseData.dot_invaders.Tests {
         void GiveTeamPerks(int team, params string[] perks) =>
             ((IDictionary)Get(runner, "teamEffects"))[team] = DI_Perks.EffectsOf(perks);
 
-        object GiveOverdrive(int team) {
-            object state = Activator.CreateInstance(typeof(DI_ServerRunner).GetNestedType("OverdriveState", Members), true);
-            ((IDictionary)Get(runner, "overdrives"))[team] = state;
+        object GiveAbility(int team, DI_AbilityKind kind) {
+            object state = Activator.CreateInstance(typeof(DI_ServerRunner).GetNestedType("AbilityState", Members), true);
+            Set(state, "kind", kind);
+            ((IDictionary)Get(runner, "abilities"))[team] = state;
             return state;
         }
+
+        object GiveOverdrive(int team) => GiveAbility(team, DI_AbilityKind.Overdrive);
 
         [Test]
         public void IronWallsMakeAGarrisonNeedMoreAttackers() {
@@ -922,6 +925,49 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             Assert.That(Call("AbilityStateOf", 0), Is.EqualTo(DI_AbilityState.Spent));
             Assert.That(Call("TeamProductionMultiplier", 0), Is.EqualTo(1f));
             Assert.That(Call("AbilityStateOf", 5), Is.EqualTo(DI_AbilityState.None), "No perk, no ability.");
+        }
+
+        [Test]
+        public void RallyCryReinforcesEveryBaseUpToItsCapacity() {
+            object small = AddBase(team: 0, troops: 2);
+            object large = AddBase(team: 0, troops: 20);
+            object full = AddBase(team: 0, troops: (int)Get(runner, "maxCapacity"));
+            object enemy = AddBase(team: 1, troops: 10);
+            GiveAbility(0, DI_AbilityKind.RallyCry);
+            var tuning = (DI_RallyTuning)Get(runner, "rally");
+            Call("ReinforceTeam", 0);
+            Assert.That(Get(small, "troops"), Is.EqualTo(2 + tuning.minimumTroops), "A small garrison gets the minimum.");
+            Assert.That(Get(large, "troops"), Is.EqualTo(20 + Mathf.RoundToInt(20 * tuning.garrisonShare)));
+            Assert.That(Get(full, "troops"), Is.EqualTo(Get(runner, "maxCapacity")), "A full base cannot grow.");
+            Assert.That(Get(enemy, "troops"), Is.EqualTo(10), "Other teams are untouched.");
+        }
+
+        [Test]
+        public void BulwarkDoublesDefenceWhileItStands() {
+            object walled = AddBase(team: 1, troops: 4);
+            object state = GiveAbility(1, DI_AbilityKind.Bulwark);
+            var tuning = (DI_BulwarkTuning)Get(runner, "bulwark");
+            Set(runner, "matchElapsed", tuning.lockedSeconds + 1f);
+            Assert.That(Call("DefenceOf", walled), Is.EqualTo(1f), "Not used yet.");
+            Set(state, "used", true);
+            Set(state, "endsAt", tuning.lockedSeconds + 1f + tuning.seconds);
+            Assert.That((float)Call("DefenceOf", walled), Is.EqualTo(tuning.defenceMultiplier).Within(1e-4f));
+            Set(runner, "matchElapsed", tuning.lockedSeconds + 2f + tuning.seconds);
+            Assert.That(Call("DefenceOf", walled), Is.EqualTo(1f), "It ends.");
+        }
+
+        [Test]
+        public void EachAbilityKeepsItsOwnWaitAndKind() {
+            GiveAbility(0, DI_AbilityKind.RallyCry);
+            GiveAbility(1, DI_AbilityKind.Bulwark);
+            var rally = (DI_RallyTuning)Get(runner, "rally");
+            var bulwark = (DI_BulwarkTuning)Get(runner, "bulwark");
+            Set(runner, "matchElapsed", Mathf.Min(rally.lockedSeconds, bulwark.lockedSeconds) - 1f);
+            Assert.That(Call("AbilityStateOf", 0), Is.EqualTo(DI_AbilityState.Locked));
+            Assert.That(Call("AbilityKindOf", 1), Is.EqualTo(DI_AbilityKind.Bulwark));
+            Set(runner, "matchElapsed", Mathf.Max(rally.lockedSeconds, bulwark.lockedSeconds) + 1f);
+            Assert.That(Call("AbilityStateOf", 0), Is.EqualTo(DI_AbilityState.Ready));
+            Assert.That(Call("AbilityStateOf", 1), Is.EqualTo(DI_AbilityState.Ready));
         }
 
         [Test]

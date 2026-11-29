@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using RyanAssets.Progress;
 using RyanAssets.Retention;
+using RyanAssets.Shop;
 
 namespace Universes.UniverseData.dot_invaders {
     /// <summary>What Dot Invaders remembers about a player between sessions. Written only by the server.</summary>
@@ -37,6 +38,10 @@ namespace Universes.UniverseData.dot_invaders {
         /// <summary>Bounties the player's troops claimed, over all matches.</summary>
         public int bountiesClaimed;
 
+        // Added with the shop; an older save owns nothing.
+        /// <summary>What the player bought and wears (shared shop kit).</summary>
+        public ShopInventorySave shop = new();
+
         public void RecordMatch(bool won) {
             matches++;
             if (won) wins++;
@@ -67,6 +72,8 @@ namespace Universes.UniverseData.dot_invaders {
             ratedMatches = Math.Max(0, ratedMatches);
             eliminations = Math.Max(0, eliminations);
             bountiesClaimed = Math.Max(0, bountiesClaimed);
+            shop ??= new ShopInventorySave();
+            ShopRules.Repair(DI_Shop.Catalog, shop);
             perks ??= new List<string>();
             perks.RemoveAll(id => DI_Perks.Find(id) == null);
             if (perks.Count > DI_Perks.MaxSlots) perks.RemoveRange(DI_Perks.MaxSlots, perks.Count - DI_Perks.MaxSlots);

@@ -1,5 +1,6 @@
 ﻿using RyanAssets.Retention.Client;
 using RyanAssets.Retention.Editor;
+using RyanAssets.Shop.Editor;
 using RyanAssets.UI;
 using RyanAssets.UI.Editor;
 using RyanAssets.UI.GameHud;
@@ -29,6 +30,9 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const string BoardPath = Prefabs + "/DI_Board.prefab";
         const string LinkPath = Prefabs + "/DI_Link.prefab";
         const string BasePath = Prefabs + "/DI_Base.prefab";
+        const string DotPath = Prefabs + "/DI_Dot.prefab";
+        const string TrailMaterialPath = Prefabs + "/DI_Trail.mat";
+        const string TrailShader = "Sprites/Default";
         const string LabelMaterialPath = Prefabs + "/DI_Label.mat";
         const string BaseMaterialPath = Prefabs + "/DI_Base.mat";
         const string RoadMaterialPath = Prefabs + "/DI_Road.mat";
@@ -49,7 +53,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const float PerkStatusWidth = 104f;
         // Above the commander cluster: three chip rows (Overdrive, send amount, perks and rank) and their spacing.
         static readonly Vector2 PerkPanelOffset = new(-16f, 168f);
-        const float PerkRowHeight = 60f;
+        const float PerkRowHeight = 48f;
         // Board vote: tile width (picture plus padding), and the card's place, a little above centre.
         const float BoardVoteTileWidth = 240f;
         static readonly Vector2 BoardVoteOffset = new(0f, 20f);
@@ -92,6 +96,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             VolumeProfile neon = BuildNeonProfile();
             ConfigureLink(road);
             ConfigureBase(road);
+            ConfigureDotSkins();
 
             GameObject board = PrefabUtility.LoadPrefabContents(BoardPath);
             try {
@@ -107,6 +112,57 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             AssetDatabase.SaveAssets();
             Debug.Log("Dot Invaders: rebuilt the HUD and the board's look.");
         }
+
+        // --- Troop skins --------------------------------------------------------------------
+
+        /// <summary>
+        /// Gives the troop prefab what the shop skins need: a trail (off until a skin turns it on) and
+        /// one mesh variant per shape skin. Safe to re-run.
+        /// </summary>
+        static void ConfigureDotSkins() {
+            Material trailMaterial = BuildMaterial(TrailMaterialPath, TrailShader);
+            EditPrefab(DotPath, dot => {
+                var view = dot.GetComponent<DI_DotView>();
+                var body = dot.GetComponentInChildren<MeshFilter>();
+                TrailRenderer trail = dot.GetComponent<TrailRenderer>();
+                if (trail == null) {
+                    trail = dot.AddComponent<TrailRenderer>();
+                    trail.emitting = false;
+                    trail.alignment = LineAlignment.TransformZ;
+                    trail.minVertexDistance = 0.4f;
+                    trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    trail.receiveShadows = false;
+                    trail.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0f));
+                }
+                trail.sharedMaterial = trailMaterial;
+                Set(view, "body", body);
+                Set(view, "trail", trail);
+                var serialized = new SerializedObject(view);
+                SerializedProperty shapes = serialized.FindProperty("shapes");
+                shapes.ClearArray();
+                foreach (DI_SkinDefinition skin in DI_Skins.All) {
+                    if (skin.Slot != DI_SkinSlot.Shape)
+                        continue;
+                    (string mesh, Vector3 scale, Vector3 euler) = ShapeOf(skin.Id);
+                    shapes.InsertArrayElementAtIndex(shapes.arraySize);
+                    SerializedProperty entry = shapes.GetArrayElementAtIndex(shapes.arraySize - 1);
+                    entry.FindPropertyRelative("id").stringValue = skin.Id;
+                    entry.FindPropertyRelative("mesh").objectReferenceValue = Resources.GetBuiltinResource<Mesh>(mesh);
+                    entry.FindPropertyRelative("scale").vector3Value = scale;
+                    entry.FindPropertyRelative("euler").vector3Value = euler;
+                }
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            });
+        }
+
+        /// <summary>The built-in mesh, scale and rotation that draw each shape skin (the default troop is a 1.6 sphere).</summary>
+        static (string mesh, Vector3 scale, Vector3 euler) ShapeOf(string id) => id switch {
+            DI_Skins.Cube => ("Cube.fbx", Vector3.one * 1.3f, new Vector3(0f, 20f, 0f)),
+            DI_Skins.Diamond => ("Cube.fbx", Vector3.one * 1.25f, new Vector3(45f, 45f, 0f)),
+            DI_Skins.Pill => ("Capsule.fbx", new Vector3(1.1f, 1.1f, 1.1f), new Vector3(90f, 0f, 0f)),
+            DI_Skins.Coin => ("Cylinder.fbx", new Vector3(1.9f, 0.14f, 1.9f), Vector3.zero),
+            _ => throw new System.ArgumentOutOfRangeException(nameof(id), id, "No mesh is defined for this shape skin."),
+        };
 
         // --- Board look ---------------------------------------------------------------------
 
@@ -499,6 +555,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
 
             BuildCommander(root, hud);
             Set(hud, "perkPanel", BuildPerkPanel(root));
+            Set(hud, "shopPanel", ShopPanelAuthoring.AddTo(root, DI_Shop.Catalog));
             Set(hud, "timeline", BuildTimeline(root));
             BuildBoardVote(root, banner);
             // The kit's level chip, challenges, toasts and summary card, at the kit's default placements.
@@ -736,6 +793,8 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             SerializedProperty icons = serialized.FindProperty("icons");
             icons.ClearArray();
             foreach (DI_PerkDefinition perk in DI_Perks.All) {
+                if (perk.IsShopPerk)
+                    continue;
                 icons.InsertArrayElementAtIndex(icons.arraySize);
                 SerializedProperty entry = icons.GetArrayElementAtIndex(icons.arraySize - 1);
                 entry.FindPropertyRelative("id").stringValue = perk.Id;

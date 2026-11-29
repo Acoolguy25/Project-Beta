@@ -153,6 +153,31 @@ namespace Universes.UniverseData.dot_invaders {
                 baseCount = 46, npcTeams = 4, matchSeconds = 720, minSpacing = 11f, linksPerBase = 5, maxLinkLength = 50f,
                 factories = 4, fortresses = 4,
             },
+            new() {
+                id = "gauntlet", title = "Gauntlet", icon = "trending_up", shape = DI_BoardShape.Lanes,
+                tagline = "Five lanes, no rest.",
+                baseCount = 40, npcTeams = 4, matchSeconds = 540, regions = 5, shapeDetail = 4, speedBases = 5,
+                turrets = 1, superBases = 1,
+            },
+            new() {
+                id = "stronghold", title = "Stronghold", icon = "castle", shape = DI_BoardShape.Islands,
+                tagline = "Every island a fortress.",
+                baseCount = 36, npcTeams = 3, matchSeconds = 540, minSpacing = 11f,
+                linksPerBase = 3, maxLinkLength = 32f, regions = 6, regionSize = 19f, maxBridgeLength = 120f,
+                superSpread = 0f, fortresses = 4, factories = 1, turrets = 2,
+            },
+            new() {
+                id = "foundry", title = "Foundry", icon = "barracks", shape = DI_BoardShape.Honeycomb,
+                tagline = "Factories feed the war.",
+                baseCount = 38, npcTeams = 4, matchSeconds = 540, regionSize = 24f,
+                linksPerBase = 6, maxLinkLength = 45f, factories = 4, fortresses = 1,
+            },
+            new() {
+                id = "duel", title = "Duel", icon = "crossed_swords", shape = DI_BoardShape.Rings,
+                tagline = "One rival, one core.",
+                baseCount = 24, npcTeams = 1, matchSeconds = 240, shapeDetail = 3, superSpread = 0f,
+                turrets = 1, superBases = 1, speedBases = 2, factories = 1, fortresses = 1,
+            },
         };
 
         public static IReadOnlyList<DI_BoardLayout> All => all;

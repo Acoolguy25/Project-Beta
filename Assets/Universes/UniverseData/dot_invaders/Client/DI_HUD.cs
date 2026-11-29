@@ -3,6 +3,7 @@ using System;
 using RyanAssets.GameFeel;
 using RyanAssets.Input;
 using RyanAssets.Retention.Client;
+using RyanAssets.Shop.Client;
 using RyanAssets.UI.GameHud;
 using TMPro;
 using UnityEngine;
@@ -33,6 +34,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] HudChip perks;
         [SerializeField] Button perksButton;
         [SerializeField] DI_PerkPanel perkPanel;
+        [Tooltip("The shared shop window (key B); built by DI_Authoring from DI_Shop.")]
+        [SerializeField] ShopPanel shopPanel;
         [SerializeField] InputAction perksInput = new("Perks", InputActionType.Button, "<Keyboard>/p");
         [Tooltip("{0} equipped perks, {1} slots.")]
         [SerializeField] string perksFormat = "{0}/{1}";
@@ -84,6 +87,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [Tooltip("Label alpha while Overdrive charges, so the chip reads as not usable yet.")]
         [SerializeField, Range(0f, 1f)] float abilityChargingLabelAlpha = 0.5f;
         [SerializeField] string abilityName = "Overdrive";
+        [SerializeField] string rallyName = "Rally";
+        [SerializeField] string bulwarkName = "Bulwark";
+        [Tooltip("Label while Bulwark stands. {0} the defence multiplier.")]
+        [SerializeField] string bulwarkActiveFormat = "{0:0.#}x def";
         [Tooltip("Label while Overdrive runs. {0} the training multiplier.")]
         [SerializeField] string abilityBoostFormat = "x{0:0.#}";
         [SerializeField, Min(0f)] float abilityReadyPunch = 0.18f;
@@ -113,6 +120,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         bool hasProfile;
         DI_ProfileBroadcast profile;
         DI_AbilityState abilityState = DI_AbilityState.None;
+        DI_AbilityKind abilityKind = DI_AbilityKind.None;
         // The sweep runs on a local clock between snapshots; the total is the longest wait seen in this state.
         float abilitySecondsLeft, abilityPhaseSeconds;
         float rankUpAt = -1f;
@@ -141,6 +149,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
             RefreshSendAmount(false);
             if (perkPanel != null)
                 perkPanel.LoadoutRequested += OnLoadoutRequested;
+            if (shopPanel != null)
+                shopPanel.Bind(DI_Shop.Catalog, () => Level);
             if (retention != null)
                 retention.LevelChanged += OnLevelChanged;
             if (rank != null)
@@ -265,7 +275,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
             bases.Text = baseCount.ToString();
             troops.Text = troopCount.ToString("N0");
             controls.SetVisible(!state.matchEnded);
-            SetAbility(state.matchEnded ? DI_AbilityState.None : (DI_AbilityState)state.yourAbilityState, state.yourAbilitySeconds);
+            SetAbility(state.matchEnded ? DI_AbilityState.None : (DI_AbilityState)state.yourAbilityState, state.yourAbilitySeconds, (DI_AbilityKind)state.yourAbilityKind);
 
             if (state.matchEnded && !matchEnded) {
                 bool draw = state.winningTeamId < 0;
@@ -336,11 +346,13 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 AbilityPressed?.Invoke();
         }
 
-        void SetAbility(DI_AbilityState state, float seconds) {
+        void SetAbility(DI_AbilityState state, float seconds, DI_AbilityKind kind) {
             if (ability == null)
                 return;
             DI_AbilityState previous = abilityState;
+            bool kindChanged = kind != abilityKind;
             abilityState = state;
+            abilityKind = kind;
             // Once Overdrive is spent the button has nothing left to say, so it leaves the screen.
             if (state is DI_AbilityState.None or DI_AbilityState.Spent) {
                 if (ability.Visible)
@@ -352,14 +364,12 @@ namespace Universes.UniverseData.dot_invaders.Client {
 
             abilitySecondsLeft = Mathf.Max(0f, seconds);
             abilityPhaseSeconds = state != previous ? abilitySecondsLeft : Mathf.Max(abilityPhaseSeconds, abilitySecondsLeft);
-            if (state == previous)
+            if (state == previous && !kindChanged)
                 return;
 
             // Ready shows the key to press; charging and running show the bolt under a sweep instead of a number.
             bool ready = state == DI_AbilityState.Ready;
-            abilityLabel.text = state == DI_AbilityState.Active
-                ? string.Format(abilityBoostFormat, DI_OverdriveTuning.DefaultProductionMultiplier)
-                : abilityName;
+            abilityLabel.text = AbilityLabel(state, kind);
             abilityLabel.alpha = state == DI_AbilityState.Locked ? abilityChargingLabelAlpha : 1f;
             abilityKey.color = state switch {
                 DI_AbilityState.Locked => abilityChargingColor,
@@ -376,6 +386,16 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (ready)
                 Punch.Scale(ability.transform, abilityReadyPunch, abilityReadyPunchSeconds);
         }
+
+        string AbilityLabel(DI_AbilityState state, DI_AbilityKind kind) => kind switch {
+            DI_AbilityKind.RallyCry => rallyName,
+            DI_AbilityKind.Bulwark => state == DI_AbilityState.Active
+                ? string.Format(bulwarkActiveFormat, DI_BulwarkTuning.DefaultDefence)
+                : bulwarkName,
+            _ => state == DI_AbilityState.Active
+                ? string.Format(abilityBoostFormat, DI_OverdriveTuning.DefaultProductionMultiplier)
+                : abilityName,
+        };
 
         /// <summary>Charging, the shade shrinks as Overdrive fills up; running, it grows as the boost drains.</summary>
         void TickAbilitySweep() {
