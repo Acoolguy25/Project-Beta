@@ -13,7 +13,7 @@ murderer is shot or the clock runs out with anyone left.
 |---|---|---|
 | Role reveal | 6 s | Roles are dealt (`MM_Roles.DealClassic`), everyone is invulnerable, each player sees a private role card with their goal. |
 | Hunt | 180 s | The murderer stabs up close or throws the knife (**E**). The sheriff has one bullet at a time (2.2 s reload). Coins spawn round the house for everyone to collect. The top bar shows how many innocents are left and the clock. |
-| Results | 12 s | "Innocents win" or "Murderer wins", who stopped the murderer, the cast (murderer, sheriff, hero), your own round (win or loss, coins, XP), progress to the next knife skin, every character's role, fate, kills and coins, and your odds for the next round. |
+| Results | 12 s | "Innocents win" or "Murderer wins", who stopped the murderer, the cast (murderer, sheriff, hero), your own round (win or loss, coins, XP), progress to the next knife skin, every character's role, fate, kills and coins, and your odds for the next round (a dagger and a badge, each with a percentage). Your own row is highlighted, so name colours stay neutral. |
 
 The round fills to 18 characters with NPCs (at least 4). One murderer and one sheriff per 24 characters.
 Players start each round in the open and in light (`MM_ServerRunner` spawn settings): of `spawnSamples` (24)
@@ -130,7 +130,7 @@ does nothing in builds.
 | Coin | A spinning gold coin with a star on each face (shared coin prefab) that bursts on pickup, a coin sound that climbs in pitch while you pick them up in a row, a floating +1 over your head (at the coin it was hidden behind your own character), the bag chip pops; "BAG FULL" when it is. |
 | Smoke bomb | A pop and a whoosh, a thick grey cloud (`MM_SmokeFx`: a poof, a ring and a column of the kit's smoke, topped up five times so it hangs about 3 s), a smoke trail behind the runner, speed lines on the thrower's screen for the burst. |
 | Sheriff down | A horn and alarm, a blue flash, "The sheriff is down" with what it means for you; the floating gun is shown larger with a blue glow (`Prefabs/MM_GunGlow.prefab`), a beam, and a compass chip for living innocents. |
-| Gun taken, last survivor, wrong shot | A banner at the top for everyone ("It's you" for the last survivor). Each banner stays at least `announcementMinSeconds` (2.5 s); one that arrives sooner waits its turn, and a waiting one older than `announcementMaxWaitSeconds` (6 s) is dropped. |
+| Gun taken, last survivor, wrong shot | A banner at the top for everyone ("It's you" for the last survivor, whose screen edge also pulses amber, stronger when it is you). Each banner stays at least `announcementMinSeconds` (2.5 s); one that arrives sooner waits its turn, and a waiting one older than `announcementMaxWaitSeconds` (6 s) is dropped. |
 | Final 10 s | A beep every second, higher for the last three. |
 | Murderer cooldowns | The dagger chip counts the kill cooldown down, the throw prompt counts the throw down; a beep when the knife is ready. |
 | After death | The camera follows the character you spectate at `spectateCameraPitch` (20°), set once per new target. The shared spectate bar (themed for every game, `SpectateBarAuthoring`) says "Spectating", the name in a softened team colour, the level for players, and health only when hurt. |

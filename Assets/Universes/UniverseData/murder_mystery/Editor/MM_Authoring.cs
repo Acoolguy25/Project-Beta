@@ -4,6 +4,7 @@ using System.Linq;
 using RyanAssets.GameFeel;
 using RyanAssets.UI;
 using RyanAssets.UI.Editor;
+using RyanAssets.UI.GameHud;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -77,6 +78,12 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const float AnnouncementMinTitleScale = 0.7f;
         // Opacity of the bottom-left panels (role chip, perk card) over the lit rooms.
         const float CornerPanelOpacity = 0.88f;
+        /// <summary>The perk badge's size in the role chip, in px.</summary>
+        const float ActivePerkIconSize = 30f;
+        /// <summary>The coin bag's icon in the role chip, in px.</summary>
+        const float CoinBagIconSize = 24f;
+        /// <summary>The E prompt's bottom edge above the screen's bottom (the hotbar takes the ~100 below it).</summary>
+        const float ThrowPromptHeight = 116f;
         /// <summary>The results card is one name column wide: the row icon carries the role.</summary>
         const float ResultsCardWidth = 540f;
         const string StartScene = Root + "/murder_mystery_start.unity";
@@ -1015,12 +1022,11 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             BuildPerks(root);
 
             // Between rounds, where the role chip sits during a round: your odds for the next one.
-            hud.oddsChip = HudKit.Chip(root, "Odds", "dagger", "Odds", RoleColor(MM_Role.Murderer), 40f, UIText.Small);
-            RectTransform odds = (RectTransform)hud.oddsChip.transform;
-            odds.anchorMin = odds.anchorMax = odds.pivot = Vector2.zero;
-            odds.anchoredPosition = new Vector2(20f, 200f);
-            hud.oddsChip.label.richText = true;
-            hud.oddsChip.label.font = UIKit.Theme.semiBoldFont;
+            RectTransform odds = UIKit.Pinned(root, "Odds", Vector2.zero, new Vector2(20f, 200f), new Vector2(200f, 40f));
+            UIKit.Row(odds.gameObject, 8f, null, TextAnchor.MiddleLeft);
+            UIKit.FitContent(odds.gameObject, true, false);
+            OddsChips(odds, 40f, out hud.oddsMurderer, out hud.oddsSheriff);
+            hud.oddsRow = odds.gameObject;
 
             // Just above: your knife skin and the coins to the next one (between rounds and on the role card).
             hud.skinChip = HudKit.Chip(root, "Skin", "dagger", "Plain", Gold, 40f, UIText.Small);
@@ -1113,6 +1119,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
             hud.coinChip = HudKit.Chip(chip, "Coins", "coins", "0/40", Gold, 30f);
             hud.coinChip.background.enabled = false;
+            // The chip's default 56% made the coins glyph a speck beside the role name.
+            UIKit.Size(hud.coinChip.icon, CoinBagIconSize, CoinBagIconSize);
             hud.roleChip = HudKit.Popup(chip, false);
         }
 
@@ -1137,6 +1145,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             perks.activeChip = HudKit.Chip(roleChip != null ? roleChip : root, "ActivePerk", "eye", string.Empty,
                 RoleColor(MM_Role.Murderer), 40f, UIText.Small); // taller than the coin chip: perk glyphs have more padding
             perks.activeChip.background.enabled = false;
+            // Perk glyphs carry wide padding: at the chip's default 56% the badge read as a dot next to the coins.
+            UIKit.Size(perks.activeChip.icon, ActivePerkIconSize, ActivePerkIconSize);
             perks.activeChip.label.richText = true;
 
             perks.perkIcons = new Sprite[MM_Perks.All.Length];
@@ -1188,7 +1198,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         static void BuildThrowPrompt(RectTransform root, MM_ClientHUD hud) {
             RectTransform prompt = HudKit.KeyPrompt(root, "ThrowPrompt", "E", "Throw", RoleColor(MM_Role.Murderer), out hud.throwText, out hud.throwKey, 48f);
             prompt.anchorMin = prompt.anchorMax = prompt.pivot = new Vector2(0.5f, 0f);
-            prompt.anchoredPosition = new Vector2(0f, 230f);
+            // Just above the hotbar, below the player's character (higher, it sat across the robot's legs).
+            prompt.anchoredPosition = new Vector2(0f, ThrowPromptHeight);
             HudKit.Icon(prompt, "dagger", 26f, new Color(1f, 1f, 1f, 0.7f)).transform.SetSiblingIndex(prompt.childCount - 2);
             hud.throwPrompt = HudKit.Popup(prompt, false);
         }
@@ -1241,9 +1252,27 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
             RectTransform footer = UIKit.Node(card, "Footer");
             UIKit.Row(footer.gameObject, 10f, new RectOffset(0, 0, 6, 0), TextAnchor.MiddleCenter);
-            hud.resultsOdds = HudKit.Chip(footer, "Odds", "dagger", "Odds", RoleColor(MM_Role.Murderer), 32f, UIText.Small);
-            hud.resultsOdds.label.richText = true;
-            hud.results = card.GetComponent<RyanAssets.UI.GameHud.HudPopup>();
+            OddsChips(footer, 32f, out hud.resultsOddsMurderer, out hud.resultsOddsSheriff);
+            hud.results = card.GetComponent<HudPopup>();
+        }
+
+        /// <summary>
+        /// Next round's odds as two icon chips in a row: a dagger with the murderer chance and a badge with the
+        /// sheriff chance, each number in its role's colour. No words: the icons are the roles' own.
+        /// <paramref name="parent"/> lays them out (a row).
+        /// </summary>
+        static void OddsChips(RectTransform parent, float height, out HudChip murderer, out HudChip sheriff) {
+            murderer = OddsChip(parent, "Murderer", "dagger", RoleColor(MM_Role.Murderer), height);
+            sheriff = OddsChip(parent, "Sheriff", "sheriff", RoleColor(MM_Role.Sheriff), height);
+        }
+
+        static HudChip OddsChip(RectTransform parent, string name, string icon, Color color, float height) {
+            HudChip chip = HudKit.Chip(parent, name, icon, "0%", color, height, UIText.Small);
+            chip.label.font = UIKit.Theme.semiBoldFont;
+            // A fixed role colour: the theme must not repaint it.
+            Object.DestroyImmediate(chip.label.GetComponent<UIThemeColor>());
+            chip.SetTint(color, Color.Lerp(color, Color.white, 0.2f));
+            return chip;
         }
 
         static void AddHudToStartScene() {
