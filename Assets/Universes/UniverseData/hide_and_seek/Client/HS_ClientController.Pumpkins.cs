@@ -43,8 +43,9 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         [Min(0f)] public float goldenWarmRange = 60f;
         [Tooltip("COLD on the chip, and the Freeze event's colour.")]
         public Color coldColor = new(0.55f, 0.8f, 1f, 1f);
-        [Tooltip("The gold take's burst, relative to an ordinary pumpkin's.")]
+        [Tooltip("The gold take's burst, relative to an ordinary pumpkin's, as others see it; the taker stands in it, so theirs is smaller.")]
         [Min(0.1f)] public float goldenBurstScale = 1.8f;
+        [Min(0.1f)] public float goldenTakerBurstScale = 0.7f;
         [Tooltip("The taker's screen flash (alpha is its strength), shake and the big word over the view.")]
         public Color goldenTakerFlash = new(1f, 0.82f, 0.25f, 0.35f);
         [Range(0f, 1f)] public float goldenTakerShake = 0.22f;
@@ -102,10 +103,11 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         void OnGoldenTaken(HS_PumpkinBroadcast message) {
             Vector3 burst = message.position + Vector3.up * pumpkinBurstHeight;
             bool grabbed = message.take == HS_PumpkinTake.Collected;
-            GameFx.Play(grabbed ? FxKind.CoinBurst : FxKind.Smoke, burst, goldenColor, pumpkinBurstScale * goldenBurstScale);
-            if (message.clientId == MyId) {
+            bool mine = message.clientId == MyId;
+            GameFx.Play(grabbed ? FxKind.CoinBurst : FxKind.Smoke, burst, goldenColor, pumpkinBurstScale * (mine ? goldenTakerBurstScale : goldenBurstScale));
+            if (mine) {
                 // The round's biggest single payout: a word across the view as well as the points popup.
-                GameSfx.Play(goldenGrabSound);
+                GameSfx.Play(grabbed ? goldenGrabSound : pumpkinSnuffSound);
                 ScreenFx.Flash(goldenTakerFlash, flashSeconds);
                 CameraShake.Kick(goldenTakerShake, goldenTakerShakeSeconds);
                 ScreenFx.ShowText(grabbed ? goldenGrabWord : goldenSnuffWord, goldenColor, goldenGrabWordSeconds);

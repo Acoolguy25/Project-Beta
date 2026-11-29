@@ -200,7 +200,7 @@ namespace Universes.UniverseData.hide_and_seek {
         [Min(0.1f)] public float freezeMoveTolerance = 2.5f;
         [Tooltip("Holding still only pays when a seeker came this close (world units) during the Freeze: nerve near danger earns " +
                  "it, a hider tucked away across the map does not.")]
-        [Min(0f)] public float freezeNearRange = 40f;
+        [Min(0f)] public float freezeNearRange = 25f;
         [Tooltip("Gold Rush: one gold pumpkin lights up far from everyone until a hider grabs it, a seeker snuffs it or time runs out.")]
         [Min(5)] public int goldenSeconds = 25;
         [Tooltip("The gold pumpkin never lights up closer than this to a player (fewer when the map has no such spot).")]

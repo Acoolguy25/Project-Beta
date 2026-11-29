@@ -24,6 +24,7 @@ namespace Universes.UniverseData.hide_and_seek.Tests {
 
         [Test]
         public void ASeekerIsNearWithinTheRangeOnly() {
+            Assert.That(new HS_EventTuning().freezeNearRange, Is.LessThanOrEqualTo(30f), "near means a room or so, not across the house");
             var hider = new Vector3(0f, 0f, 0f);
             Assert.That(HS_RoundEnd.AnyWithin(hider, new List<Vector3>(), 40f), Is.False, "no seekers");
             Assert.That(HS_RoundEnd.AnyWithin(hider, new List<Vector3> { new(100f, 0f, 0f), new(30f, 0f, 20f) }, 40f), Is.True);

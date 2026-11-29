@@ -138,7 +138,11 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         /// </summary>
         void DropEventFeedback(HS_RoundEvent ended) {
             if (ended == HS_RoundEvent.None) return;
-            if (alertAt >= 0f && alertLabel.text == EventTitle(ended)) alertUntil = Time.unscaledTime;
+            if (alertAt >= 0f && alertLabel.text == EventTitle(ended)) {
+                // Cut at once: the take's own word (GOLD!) is about to fill the same spot.
+                Show(alert, false, 0f);
+                alertAt = -1f;
+            }
             if (eventToastKind == ended) eventToastAt = -1f;
             if (toastEvent == ended && toast.isVisible) {
                 toastUntil = Time.unscaledTime;
