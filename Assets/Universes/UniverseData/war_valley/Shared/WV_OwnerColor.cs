@@ -6,12 +6,12 @@ namespace Universes.UniverseData.war_valley.Shared {
     /// <summary>
     /// Applies ownership colours to units and structures, together with structure damage tint.
     /// <para>
-    /// The building keeps the Cartoon Military art's own colour scheme. Only its primary part - the
-    /// surface that reads as its main body, found by <see cref="MeshPrimaryRegion"/> - is painted in
-    /// its commander's colour (<see cref="WV_Rules.GetCommanderUIColor"/>, derived from the owning
-    /// client id so every machine agrees without a replicated palette). The part is chosen once,
-    /// across all of the building's renderers, so a multi-piece model gets one coloured body rather
-    /// than a coloured patch on every piece.
+    /// A building is drawn in olive-drab concrete (<see cref="WV_Rules.GetStructurePaletteColor"/>)
+    /// with its roofs painted in its commander's colour (<see cref="WV_Rules.GetCommanderPaintColor"/>,
+    /// derived from the owning client id so every machine agrees without a replicated palette), since
+    /// roofs are what the commander camera sees (<see cref="WV_RoofRegion"/>). The paint multiplies the
+    /// art's grey shading, so panel lines, windows and doors stay visible. A building without roofs
+    /// has its largest part painted instead (<see cref="MeshPrimaryRegion"/>).
     /// </para>
     /// <para>
     /// Battle damage is layered on top: once the structure is finished and falls below
@@ -30,8 +30,6 @@ namespace Universes.UniverseData.war_valley.Shared {
     public sealed class WV_OwnerColor : MonoBehaviour {
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         static readonly int ColorId = Shader.PropertyToID("_Color");
-        static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
-        static readonly int MainTexId = Shader.PropertyToID("_MainTex");
 
         [Tooltip("The building's own renderers. Authored on the prefab so decals, effects, and the " +
                  "construction hoarding keep their own colours. The primary part is chosen among these.")]
@@ -168,12 +166,8 @@ namespace Universes.UniverseData.war_valley.Shared {
                 for (int slot = 0; slot < colors.Length; slot++) {
                     properties.Clear();
                     if (paintedSubmeshes.TryGetValue(renderer, out int paintedSlot) && (paintedSlot < 0 || slot == paintedSlot)) {
-                        // A split structure atlas region uses flat paint. Explicit unit bodies
-                        // retain their authored textures through the Team Color Lit shader.
-                        if (paintedSlot >= 0) {
-                            properties.SetTexture(BaseMapId, Texture2D.whiteTexture);
-                            properties.SetTexture(MainTexId, Texture2D.whiteTexture);
-                        }
+                        // The paint multiplies the authored texture, so the body keeps its panel
+                        // lines, windows and doors instead of turning into a flat coloured box.
                         SetColor(paint);
                     } else {
                         Color authored = palette
@@ -207,7 +201,7 @@ namespace Universes.UniverseData.war_valley.Shared {
                     if (body != null)
                         paintedSubmeshes[body] = -1; // All slots: the authored shader preserves texture detail.
                 }
-            } else if (!isWall) {
+            } else if (!isWall && !PaintRoofs()) {
                 float bestArea = 0f;
                 Renderer primaryRenderer = null;
                 MeshFilter bestFilter = null;
@@ -238,6 +232,34 @@ namespace Universes.UniverseData.war_valley.Shared {
                 for (int slot = 0; slot < materials.Length; slot++)
                     authoredColors[r][slot] = AuthoredColor(materials[slot]);
             }
+        }
+
+        /// <summary>
+        /// Paints every roof of the building: the faces turned to the sky, which are what the commander
+        /// camera sees of a base (<see cref="WV_RoofRegion"/>). Each renderer draws a shared split copy
+        /// of its mesh with one more material slot, the last one, for its roofs. False when no part of
+        /// the building has a roof, so the caller falls back to painting its largest part.
+        /// </summary>
+        bool PaintRoofs() {
+            bool painted = false;
+            foreach (Renderer renderer in tintedRenderers) {
+                if (renderer == null || !renderer.TryGetComponent(out MeshFilter filter))
+                    continue;
+                Vector3 localUp = renderer.transform.InverseTransformDirection(Vector3.up);
+                if (!WV_RoofRegion.TrySplit(filter.sharedMesh, localUp, out Mesh split))
+                    continue;
+                Material[] source = renderer.sharedMaterials;
+                if (source.Length == 0)
+                    continue;
+                var materials = new Material[split.subMeshCount];
+                for (int slot = 0; slot < materials.Length; slot++)
+                    materials[slot] = source[Mathf.Min(slot, source.Length - 1)];
+                filter.sharedMesh = split;
+                renderer.sharedMaterials = materials;
+                paintedSubmeshes[renderer] = WV_RoofRegion.RoofSubmesh(split);
+                painted = true;
+            }
+            return painted;
         }
 
         void PrepareBody(Renderer renderer, MeshFilter filter, MeshPrimaryRegion.Result region) {

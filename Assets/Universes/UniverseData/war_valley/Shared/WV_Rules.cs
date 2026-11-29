@@ -221,27 +221,29 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// </summary>
         public const float WallPaletteStrength = 0.28f;
 
-        /// <summary>Saturation share of the commander's colour at the bright end of the structure ramp.</summary>
-        public const float StructureTintSaturation = 0.85f;
+        /// <summary>
+        /// What a building is made of, under its painted body: a warm olive-drab concrete. A neutral
+        /// military base colour contrasts with every commander colour, so the painted body reads as
+        /// theirs instead of the whole building turning one pastel shade.
+        /// </summary>
+        public static readonly Color StructureBaseColor = new(0.56f, 0.55f, 0.44f);
 
-        /// <summary>Brightness at the bright end of the structure ramp; below 1 so panels are not paper white.</summary>
-        public const float StructureTintValue = 0.68f;
+        /// <summary>How much of the commander's colour washes into <see cref="StructureBaseColor"/>.</summary>
+        public const float StructureBaseHueShare = 0.14f;
 
         /// <summary>
         /// <paramref name="authored"/> moved onto <paramref name="clientId"/>'s colour scheme: a ramp
-        /// from a deep shade of their colour through the colour itself to a pale tint of it. The
-        /// authored brightness picks the step, so dark trim stays dark, panels stay light, and the
-        /// model keeps its shape while taking the commander's hue.
+        /// from a deep shade of their colour to olive-drab concrete faintly washed with it. The authored
+        /// brightness picks the step, so dark trim stays dark and the model keeps its shape. The pack's
+        /// textures are grey shading (panel lines, windows, doors), so the concrete is what most of a
+        /// building shows, and its main body is painted in <see cref="GetCommanderPaintColor"/> on top.
         /// </summary>
         public static Color GetStructurePaletteColor(Color authored, int clientId, float strength) {
             Color hue = GetCommanderUIColor(clientId);
             Color.RGBToHSV(hue, out float h, out float s, out float v);
             Color shade = Color.HSVToRGB(h, s * 0.55f, 0.22f);
-            Color mid = Color.HSVToRGB(h, s * 0.65f, Mathf.Max(0.55f, v * 0.8f));
-            // The pack's textures carry the detail on near-white material colours, so the bright end of
-            // the ramp is what most of a building shows: a soft but clear wash of the commander's hue,
-            // not a pale tint, so a base reads as theirs and not as white boxes.
-            Color tint = Color.HSVToRGB(h, s * StructureTintSaturation, StructureTintValue);
+            Color tint = Color.Lerp(StructureBaseColor, hue, StructureBaseHueShare);
+            Color mid = Color.Lerp(shade, tint, 0.6f);
 
             float luminance = Mathf.Clamp01(authored.r * 0.299f + authored.g * 0.587f + authored.b * 0.114f);
             Color ramp = luminance < 0.5f
