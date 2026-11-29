@@ -147,12 +147,8 @@ namespace RyanAssets.Shop.Server {
         // ---------------------------------------------------------------- sending
 
         void SendInventory(NetworkConnection conn) {
-            if (!PlayerProgress.TryGet(conn, out TSave data)) {
-                InstanceFinder.ServerManager.Broadcast(conn, new ShopInventoryBroadcast {
-                    ids = Array.Empty<string>(), ranks = Array.Empty<byte>(), equipped = Array.Empty<string>()
-                }, true);
-                return;
-            }
+            // The save may still be loading right after connect: stay silent and the client asks again.
+            if (!PlayerProgress.TryGet(conn, out TSave data)) return;
             ShopInventorySave save = select(data);
             var ids = new List<string>();
             var ranks = new List<byte>();

@@ -28,7 +28,7 @@ namespace RyanAssets.Shop.Editor {
         const float WindowWidth = 900f;
         const float WindowHeight = 620f;
         const float CardWidth = 190f;
-        const float CardHeight = 226f;
+        const float CardHeight = 264f;
         const float ButtonHeight = 34f;
         const string OpenIcon = "coins";
         const string GoldIcon = "paid";
