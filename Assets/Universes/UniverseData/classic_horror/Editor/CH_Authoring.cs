@@ -509,10 +509,19 @@ namespace Universes.UniverseData.classic_horror.Editor {
         // as "something to pick up".
         const float ItemIdleRim = 0.65f;
 
-        /// <summary>The amber glow light and CH_ItemGlow (with its code defaults) on an item.</summary>
-        static void AddGlow(GameObject root, float range, float idleRim = ItemIdleRim) {
-            var light = root.GetComponent<Light>();
-            if (light == null) light = root.AddComponent<Light>();
+        /// <summary>
+        /// The amber glow light and CH_ItemGlow (with its code defaults) on an item. With <paramref name="lightHeight"/> the
+        /// light sits that far above the item on a child, for flat items that a light at ground level would only graze.
+        /// </summary>
+        static void AddGlow(GameObject root, float range, float idleRim = ItemIdleRim, float lightHeight = 0f) {
+            GameObject holder = root;
+            if (lightHeight > 0f) {
+                holder = new GameObject("Glow light");
+                holder.transform.SetParent(root.transform, false);
+                holder.transform.localPosition = Vector3.up * lightHeight;
+            }
+            var light = holder.GetComponent<Light>();
+            if (light == null) light = holder.AddComponent<Light>();
             light.type = LightType.Point;
             light.color = Amber; light.range = range; light.shadows = LightShadows.None;
             // Re-added so the prefab takes the glow's current defaults (a faint idle edge, a strong focus).

@@ -223,7 +223,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             base.OnCharacterAdded(character);
             reviving.Remove(character.Owner);
             character.Init();
-            character.SetEffect(CharacterEffect.Invul, 8f);
+            character.SetEffect(CharacterEffect.Invul, CH_Night.RespawnShieldSeconds);
             character.SetScale(Vector3.one * 1.05f);
             character.CanSpectate.Value = true;
             if (PlayerData.TryGetPlayerData(character.Owner, out var player)) PreparePlayer(player);
@@ -669,7 +669,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             if (target == CH_Target.Item) {
                 CH_Night.Item item = night.GetItem(id);
                 if (item == null || item.State != CH_ItemState.Resting) return false;
-                point = item.Position + Vector3.up * 0.3f;
+                point = CH_Night.ItemReachPoint(item.Kind, item.Position);
                 return true;
             }
             CH_Night.Slot slot = night.GetSlot(id);

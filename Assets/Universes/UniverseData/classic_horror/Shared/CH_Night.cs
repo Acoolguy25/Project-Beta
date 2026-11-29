@@ -59,6 +59,9 @@ namespace Universes.UniverseData.classic_horror {
             public int Mistakes;
         }
 
+        /// <summary>Seconds a (re)spawned investigator cannot be caught: the start of a night, or coming back after a catch.</summary>
+        public const float RespawnShieldSeconds = 8f;
+
         /// <summary>
         /// Lives each investigator starts a night with: <paramref name="perPlayer"/> in a crew, at least
         /// <paramref name="solo"/> alone, since a lone player has nobody to pass the bell to or draw Crane off them.
@@ -329,6 +332,13 @@ namespace Universes.UniverseData.classic_horror {
         /// <summary>Slots aboard the ferry (its parts and the bell). Their markers and items sit on the boat's boards.</summary>
         public static bool IsAboard(CH_SlotKind kind) =>
             kind is CH_SlotKind.BoatFuel or CH_SlotKind.BoatToolbox or CH_SlotKind.BoatLantern or CH_SlotKind.BoatBell;
+
+        /// <summary>Height above a resting item that investigators reach for; the sermon page is nailed to a stake at chest height.</summary>
+        public const float ItemReachLift = 0.3f, SermonPageReachLift = 0.75f;
+
+        /// <summary>The point the client focuses and the server checks reach and line of sight to, for a resting item.</summary>
+        public static Vector3 ItemReachPoint(CH_ItemKind kind, Vector3 position) =>
+            position + Vector3.up * (kind == CH_ItemKind.SermonPage ? SermonPageReachLift : ItemReachLift);
 
         /// <summary>Height above a slot that investigators reach for. Aboard it clears the gunwale, which would otherwise hide the boards from the jetty.</summary>
         public const float ReachLiftAshore = 0.9f, ReachLiftAboard = 1.6f;

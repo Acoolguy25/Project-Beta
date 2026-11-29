@@ -42,7 +42,9 @@ namespace Universes.UniverseData.classic_horror.Server {
             }
             foreach (Transform spot in pool) Consider(spot);
             if (map.musicBoxSpots != null) foreach (Transform bedroom in map.musicBoxSpots) Consider(bedroom);
-            return candidates.Count > 0 ? candidates[random.Next(candidates.Count)] : null;
+            if (candidates.Count > 0) return candidates[random.Next(candidates.Count)];
+            Debug.LogWarning("[Drowned Choir] no search spot or bedroom is free for tonight's sermon page; the night has none. Lower sermonPageMinimumSpread or add spots.");
+            return null;
         }
 
         /// <summary>Someone reads tonight's page: it is gone, every journal gets it, every save keeps it, and he knows.</summary>

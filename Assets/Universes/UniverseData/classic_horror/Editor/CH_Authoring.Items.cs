@@ -31,7 +31,11 @@ namespace Universes.UniverseData.classic_horror.Editor {
         static readonly Color FuelRed = new(0.5f, 0.07f, 0.05f), ToolboxGreen = new(0.14f, 0.22f, 0.18f), SteelGrey = new(0.25f, 0.26f, 0.27f);
         static readonly Color BellBronze = new(0.36f, 0.24f, 0.1f), BellYoke = new(0.2f, 0.12f, 0.07f), FlameColour = new(1f, 0.55f, 0.2f);
         static readonly Color HymnalLeather = new(0.32f, 0.1f, 0.08f), FrameWood = new(0.3f, 0.22f, 0.15f), MusicBoxPaint = new(0.78f, 0.72f, 0.82f);
-        static readonly Color PagePaper = new(0.84f, 0.74f, 0.5f), PageInk = new(0.16f, 0.12f, 0.1f), PageStain = new(0.48f, 0.4f, 0.27f);
+        static readonly Color PagePaper = new(0.72f, 0.6f, 0.4f), PageInk = new(0.14f, 0.1f, 0.08f), PageStain = new(0.45f, 0.35f, 0.22f), PageStake = new(0.17f, 0.12f, 0.08f);
+        /// <summary>The page's glow light sits this high, above the nailed sheet: at its root it only grazed the paper into a bright band.</summary>
+        const float PageGlowHeight = 1.3f;
+        /// <summary>A thin sheet shows little edge to outline, so its idle rim is brighter than other items' to be found from 6-8 m.</summary>
+        const float PageIdleRim = 1f;
 
         /// <summary>The file name of each item's prefab, in <see cref="CH_ItemKind"/> order.</summary>
         static readonly string[] ItemPrefabNames = { "FuelCan", "Toolbox", "FerryLantern", "Hymnal", "Photograph", "VigilCandle", "MusicBox", "CranesBell", "SermonPage" };
@@ -64,7 +68,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
                     case CH_ItemKind.SermonPage: BuildSermonPage(visual.transform); break;
                 }
                 foreach (var collider in root.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(collider);
-                AddGlow(root, ItemLightRange);
+                if (kind == CH_ItemKind.SermonPage) AddGlow(root, ItemLightRange, PageIdleRim, PageGlowHeight);
+                else AddGlow(root, ItemLightRange);
                 PrefabUtility.SaveAsPrefabAsset(root, ItemPrefabPath(kind));
             } finally { Object.DestroyImmediate(root); }
         }
@@ -88,30 +93,45 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>
-        /// A torn page of Crane's sermon book, lying where the water left it: a sheet of yellowed paper curled at one end, a
-        /// tide-mark stain, and lines of his hand in brown ink. Thin, so it reads as paper; the item glow does the finding.
+        /// A torn page of Crane's sermon book, nailed to a leaning stake in the mud the way he posted his notices: a sheet of
+        /// yellowed paper curled at the top, a tide-mark stain, and lines of his hand in brown ink. Lying flat it was lost in
+        /// the village's grass beyond a few metres; at chest height on its stake it stands above the grass and catches a
+        /// beam from across a yard. The sheet is built flat at A4 proportions, then stood up and scaled by <c>PageScale</c>.
         /// </summary>
         static void BuildSermonPage(Transform parent) {
-            const float Width = 0.2f, Length = 0.27f, Thickness = 0.003f;
+            const float Width = 0.2f, Length = 0.27f, Thickness = 0.003f, PageScale = 1.5f;
+            const float StakeHeight = 1.05f, StakeLean = 8f, PageHeight = 0.72f, PageTilt = 87f;
             Material paper = Material("ItemPagePaper", PagePaper);
-            paper.SetFloat("_Smoothness", 0.15f);
+            // Matte: wet paper has no sheen, and a smooth sheet clipped to white in the torch beam.
+            paper.SetFloat("_Smoothness", 0f);
             Material ink = Material("ItemPageInk", PageInk);
             Material stain = Material("ItemPageStain", PageStain);
+            Material wood = Material("ItemPageStake", PageStake);
+            Material iron = Material("ItemSteel", SteelGrey);
+
+            var stake = new GameObject("Stake").transform;
+            stake.SetParent(parent, false);
+            stake.localRotation = Quaternion.Euler(-StakeLean, 0f, 0f);
+            Shape("Post", PrimitiveType.Cube, stake, new Vector3(0f, StakeHeight * 0.5f, 0f), new Vector3(0.05f, StakeHeight, 0.05f), wood);
+            Shape("Split top", PrimitiveType.Cube, stake, new Vector3(0.008f, StakeHeight + 0.02f, 0f), new Vector3(0.03f, 0.05f, 0.04f), wood, new Vector3(0f, 0f, 14f));
+
+            // The sheet hangs on the stake's front (+z, the item's forward), facing out and leaning back with the stake.
             var sheet = new GameObject("Sheet").transform;
-            sheet.SetParent(parent, false);
-            sheet.localRotation = Quaternion.Euler(0f, 17f, 0f);
-            // Flat body, then the curled top edge in two short facets lifting off the ground.
-            Shape("Body", PrimitiveType.Cube, sheet, new Vector3(0f, Thickness * 0.5f, -0.03f), new Vector3(Width, Thickness, Length - 0.06f), paper);
-            Shape("Curl A", PrimitiveType.Cube, sheet, new Vector3(0f, 0.006f, Length * 0.5f - 0.04f), new Vector3(Width, Thickness, 0.04f), paper, new Vector3(-14f, 0f, 0f));
-            Shape("Curl B", PrimitiveType.Cube, sheet, new Vector3(0f, 0.019f, Length * 0.5f - 0.007f), new Vector3(Width, Thickness, 0.03f), paper, new Vector3(-38f, 0f, 0f));
-            Shape("Tide mark", PrimitiveType.Cylinder, sheet, new Vector3(-0.04f, Thickness + 0.0005f, -0.07f), new Vector3(0.12f, 0.0005f, 0.09f), stain);
+            sheet.SetParent(stake, false);
+            // Flush with the post's face (half its 5 cm), so no part of the sheet sinks into the wood.
+            sheet.localPosition = new Vector3(0f, PageHeight, 0.035f);
+            sheet.localRotation = Quaternion.Euler(-PageTilt, 180f, 4f);
+            sheet.localScale = Vector3.one * PageScale;
+            Shape("Body", PrimitiveType.Cube, sheet, new Vector3(0f, 0f, -0.03f), new Vector3(Width, Thickness, Length - 0.06f), paper);
+            Shape("Curl A", PrimitiveType.Cube, sheet, new Vector3(0f, -0.004f, Length * 0.5f - 0.04f), new Vector3(Width, Thickness, 0.04f), paper, new Vector3(14f, 0f, 0f));
+            Shape("Curl B", PrimitiveType.Cube, sheet, new Vector3(0f, -0.016f, Length * 0.5f - 0.007f), new Vector3(Width, Thickness, 0.03f), paper, new Vector3(36f, 0f, 0f));
+            Shape("Tide mark", PrimitiveType.Cylinder, sheet, new Vector3(-0.04f, Thickness * 0.5f + 0.0005f, -0.07f), new Vector3(0.12f, 0.0005f, 0.09f), stain);
             for (int line = 0; line < 7; line++) {
                 float z = 0.07f - line * 0.026f, width = line == 6 ? 0.07f : 0.15f - (line % 3) * 0.012f;
-                Shape("Ink " + (line + 1), PrimitiveType.Cube, sheet, new Vector3(-0.012f - (0.15f - width) * 0.5f, Thickness + 0.001f, z),
+                Shape("Ink " + (line + 1), PrimitiveType.Cube, sheet, new Vector3(-0.012f - (0.15f - width) * 0.5f, Thickness * 0.5f + 0.001f, z),
                     new Vector3(width, 0.001f, 0.005f), ink);
             }
-            // A second, smaller scrap half under it: a page torn out, not a clean leaf.
-            Shape("Scrap", PrimitiveType.Cube, parent, new Vector3(0.09f, Thickness * 0.3f, -0.06f), new Vector3(0.09f, Thickness * 0.6f, 0.07f), paper, new Vector3(0f, -31f, 0f));
+            Shape("Nail", PrimitiveType.Cylinder, sheet, new Vector3(0f, Thickness * 0.5f + 0.004f, Length * 0.5f - 0.05f), new Vector3(0.014f, 0.004f, 0.014f), iron);
         }
 
         /// <summary>A red jerrycan: pressed steel body with the cross emboss, three-bar handle and a capped spout.</summary>

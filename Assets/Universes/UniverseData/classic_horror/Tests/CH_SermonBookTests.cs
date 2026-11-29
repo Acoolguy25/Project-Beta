@@ -58,6 +58,12 @@ namespace Universes.UniverseData.classic_horror.Tests {
             Assert.AreEqual(CH_ItemState.Hidden, page.State, "No act brings it back.");
         }
 
+        [Test] public void ThePageIsReachedAtItsStakeNotAtItsFoot() {
+            Vector3 foot = new(3f, 1f, 2f);
+            Assert.AreEqual(foot.y + CH_Night.SermonPageReachLift, CH_Night.ItemReachPoint(CH_ItemKind.SermonPage, foot).y, 1e-4f);
+            Assert.AreEqual(foot.y + CH_Night.ItemReachLift, CH_Night.ItemReachPoint(CH_ItemKind.Fuel, foot).y, 1e-4f, "Other items are reached as before.");
+        }
+
         [Test] public void OnlyAPageCanBeRead() {
             CH_Night night = Night(0);
             CH_Night.Item fuel = night.Items.First(item => item.Kind == CH_ItemKind.Fuel);

@@ -90,6 +90,10 @@ namespace Universes.UniverseData.classic_horror.Client {
         [Header("Sermon pages")]
         [Tooltip("The callout over a page as it is read, and the dust it crumbles into.")]
         [SerializeField] Color sermonPageColor = new(0.86f, 0.8f, 0.62f);
+        [Tooltip("The page crumbling where it lay, heard by everyone near it (the journal's page turn plays as well).")]
+        [SerializeField] SfxCue sermonPageCue = SfxCue.Whoosh;
+        [SerializeField, Range(0f, 1f)] float sermonPageVolume = 0.5f;
+        [SerializeField, Range(0.3f, 2f)] float sermonPagePitch = 0.55f;
 
         [Header("Icons")]
         public Sprite boatIcon;
@@ -139,6 +143,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         readonly List<Transform> placedItems = new();
         /// <summary>Sermon pages read tonight, newest first: they head the journal until the night ends (the save keeps them after).</summary>
         readonly List<string> nightPages = new();
+        readonly HashSet<int> nightPagesShown = new();
 
         bool NightOver => hasState && state.phase is CH_Phase.Complete or CH_Phase.Failed;
         bool InCutscene => hasState && CH_Story.IsCutscene(state.phase);
@@ -278,6 +283,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             if (!fresh && next.phase != previous && CH_Story.ActCard(next.phase, (CH_NightVariant)next.variant) is string card)
                 ScreenFx.ShowText(card, actTitleColor, actTitleSeconds, actTitleSize);
             items.Apply(next, LocalCharacterId(), LocalCarried(), fresh);
+            KeepReadPages(next);
             UpdateStations(next);
             UpdateHiddenCharacters(next);
             UpdateBoarding(next);
@@ -294,6 +300,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             apparitions.ResetNight();
             voice.ResetNight();
             nightPages.Clear();
+            nightPagesShown.Clear();
             items.ResetNight();
             cutscenes.Stop();
             puzzle.ForceClose();
@@ -349,11 +356,27 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         /// <summary>Someone read the night's sermon page: it crumbles where it lay, and its words head everyone's journal.</summary>
         void OnPage(CH_PageBroadcast page, Channel channel) {
-            if (!hasState || page.seed != state.seed || CH_SermonBook.Entry(page.page) is not string entry) return;
-            nightPages.Insert(0, entry);
+            if (!hasState || page.seed != state.seed || !CH_SermonBook.IsValid(page.page)) return;
+            AddNightPage(page.page);
+            Vector3 sheet = CH_Night.ItemReachPoint(CH_ItemKind.SermonPage, page.position);
+            GameFx.Poof(sheet, 0.4f, sermonPageColor, 0.5f);
+            GameSfx.PlayAt(sermonPageCue, sheet, sermonPageVolume, sermonPagePitch);
+            FloatingText.Callout(sheet + Vector3.up * 0.6f, $"Page {CH_SermonBook.Numeral(page.page)}", sermonPageColor);
+        }
+
+        /// <summary>
+        /// A page that is gone from the night's items was read: someone who joined after it was read (and so never got its
+        /// broadcast) still finds it in the journal. Without the crumble, which already happened.
+        /// </summary>
+        void KeepReadPages(CH_StateBroadcast next) {
+            foreach (CH_ItemView item in next.items)
+                if (item.kind == CH_ItemKind.SermonPage && item.state == CH_ItemState.Hidden && CH_SermonBook.IsValid(item.page)) AddNightPage(item.page);
+        }
+
+        void AddNightPage(int page) {
+            if (!nightPagesShown.Add(page)) return;
+            nightPages.Insert(0, CH_SermonBook.Entry(page));
             journal.SetEntries(TranscriptEntries(), false);
-            GameFx.Poof(page.position, 0.4f, sermonPageColor, 0.5f);
-            FloatingText.Callout(page.position + Vector3.up * 0.9f, $"Page {CH_SermonBook.Numeral(page.page)}", sermonPageColor);
         }
 
         void OnScare(CH_ScareBroadcast scare, Channel channel) {
@@ -604,7 +627,7 @@ namespace Universes.UniverseData.classic_horror.Client {
                 CH_ItemView item = state.items[i];
                 if (item.state != CH_ItemState.Resting || (pendingKind == FocusKind.Item && item.id == pendingId)) continue;
                 if (item.kind == CH_ItemKind.Bell && !BellUnchained(state)) continue; // chained to the altar
-                Consider(FocusKind.Item, i, item.position + Vector3.up * 0.3f);
+                Consider(FocusKind.Item, i, CH_Night.ItemReachPoint(item.kind, item.position));
             }
             if (carried.HasValue) {
                 for (int i = 0; i < state.slots.Length; i++)

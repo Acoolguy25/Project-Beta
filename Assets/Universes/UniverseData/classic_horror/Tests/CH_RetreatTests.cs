@@ -19,9 +19,9 @@ namespace Universes.UniverseData.classic_horror.Tests {
 
         [Test] public void TheBreatherOutlastsTheRespawnShield() {
             var tuning = new CH_MonsterTuning();
-            // A caught investigator comes back with 8 s of protection (CH_ServerRunner.OnCharacterAdded); the calm has to
-            // cover that and the walk back to the crew, or he is waiting for them again.
-            Assert.Greater(tuning.calmAfterCatchSeconds, 8f + tuning.feedSeconds);
+            // A caught investigator comes back shielded (CH_ServerRunner.OnCharacterAdded); the calm has to cover that and the
+            // walk back to the crew, or he is waiting for them again.
+            Assert.Greater(tuning.calmAfterCatchSeconds, CH_Night.RespawnShieldSeconds + tuning.feedSeconds);
             Assert.Greater(tuning.retreatMinimumDistance, tuning.sprintHearingRange, "He comes up out of earshot of a sprint.");
         }
 

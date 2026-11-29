@@ -393,6 +393,10 @@ namespace Universes.UniverseData.classic_horror.Server {
         /// <see cref="CH_MonsterTuning.calmAfterCatchSeconds"/> he patrols the village at random instead of towards the crew.
         /// Without this he walked from the catch straight to the respawn and caught the same player again and again.
         /// </summary>
+        /// <remarks>
+        /// Runs once per catch, not per frame: a NavMesh sample and an <see cref="AnyoneCanSee"/> sight test (a raycast per
+        /// living investigator) for each search spot, a few dozen spots in all.
+        /// </remarks>
         void RetreatAfterCatch() {
             calmUntil = Time.time + tuning.calmAfterCatchSeconds;
             retreatCandidates.Clear();
