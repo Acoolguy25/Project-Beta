@@ -1,0 +1,22 @@
+{
+    "name": "RyanAssets.Shop.Server",
+    "rootNamespace": "RyanAssets.Shop.Server",
+    "references": [
+        "RyanAssets.Shop",
+        "RyanAssets.Server.ServerCore",
+        "RyanAssets.DataService",
+        "RyanAssets.Progress",
+        "FishNet.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "UNITY_SERVER"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
