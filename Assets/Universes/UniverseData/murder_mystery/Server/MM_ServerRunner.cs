@@ -105,7 +105,7 @@ namespace Universes.murder_mystery.Server {
             base.Awake();
             current = this;
             if (InstanceFinder.ServerManager != null)
-                Shop = new ShopService<MM_SaveData>(MM_ShopCatalog.Catalog, save => save.shop);
+                Shop = new ShopService<MM_SaveData>(MM_ShopCatalog.Catalog, save => save.shop) { EquipOnPurchase = true };
             classic = new MM_ClassicRound(this, classicTuning);
             classic.EndgameStarted += OnClassicEndgame;
             if (InstanceFinder.ServerManager != null) {
