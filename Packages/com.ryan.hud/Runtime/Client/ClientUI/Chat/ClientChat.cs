@@ -55,6 +55,21 @@ namespace RyanAssets.Client.ClientUI.Chat {
         bool pointerInside;
         float lastActivityTime = float.NegativeInfinity;
 
+        /// <summary>
+        /// How visible messages stay while the chat is idle (0 = they fade out until the next hover, "/" or
+        /// message). A game whose HUD shares the corner can lower it while it runs and restore it afterwards.
+        /// </summary>
+        public float IdleMessagesAlpha {
+            get => idleMessagesAlpha;
+            set => idleMessagesAlpha = Mathf.Clamp01(value);
+        }
+
+        /// <summary>
+        /// Whether a system line (a join, a level-up) wakes the chat like a player's message does. A game that
+        /// keeps its corner quiet turns it off, so only players' messages, a hover or "/" bring the chat back.
+        /// </summary>
+        public bool SystemMessagesWake { get; set; } = true;
+
         bool IsActive => pointerInside || (chatBox != null && chatBox.isFocused) || Time.unscaledTime - lastActivityTime < idleDelay;
 
         void Awake() => Instance = this;
@@ -136,7 +151,7 @@ namespace RyanAssets.Client.ClientUI.Chat {
                     : "Player";
                 text.text = ClientChatHelper.FormatPlayerMessage(username, message.message);
             }
-            MarkActivity();
+            if (message.player != null || SystemMessagesWake) MarkActivity();
         }
 
         // --- Input ------------------------------------------------------------------

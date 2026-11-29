@@ -9,7 +9,8 @@
         "RyanAssets.Platformer",
         "RyanAssets.Items.Platform",
         "RyanAssets.Characters.Shared",
-        "RyanAssets.Retention"
+        "RyanAssets.Retention",
+        "Unity.TextMeshPro"
     ],
     "autoReferenced": true
 }

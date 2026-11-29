@@ -11,6 +11,8 @@ namespace Universes.UniverseData.obby.Editor {
     public static partial class OB_Authoring {
         /// <summary>How far (block sizes) and how long (s) a "?" block hops when bumped.</summary>
         const float PowerBlockHop = 0.2f, PowerBlockHopSeconds = 0.28f;
+        /// <summary>Opacity of a fresh "?" block while it sits behind the top HUD.</summary>
+        const float PowerBlockGhostAlpha = 0.45f;
 
         /// <summary>
         /// "?" block: a unit cube (OB_Course scales it to the rules' block size), origin at its centre. The solid
@@ -19,6 +21,7 @@ namespace Universes.UniverseData.obby.Editor {
         static GameObject BuildPowerBlock(FontSet font) {
             var fresh = BlockMat("PowerBlock", OB_Palette.Gold, 0.05f, 0.3f, smoothness: 0.55f);
             var used = BlockMat("PowerBlockUsed", OB_Palette.WoodDark, 0.05f, smoothness: 0.2f);
+            var ghost = Mat("PowerBlockGhost", OB_Palette.Gold, emission: 0.3f, alpha: PowerBlockGhostAlpha, smoothness: 0.55f);
             var root = new GameObject("PowerBlock");
             root.AddComponent<BoxCollider>().size = Vector3.one;
             var visual = new GameObject("Visual").transform;
@@ -48,6 +51,7 @@ namespace Universes.UniverseData.obby.Editor {
             view.body = body.GetComponent<Renderer>();
             view.freshMaterial = fresh;
             view.usedMaterial = used;
+            view.ghostMaterial = ghost;
             view.marks = marks;
             view.bumpHeight = PowerBlockHop;
             view.bumpSeconds = PowerBlockHopSeconds;
@@ -80,7 +84,8 @@ namespace Universes.UniverseData.obby.Editor {
             var powers = root.AddComponent<OB_PowerUps>();
             powers.bubblePrefab = BuildPowerBubble();
             powers.shieldIcon = SpriteAt(Icons + "icon_shield.png");
-            powers.bootsIcon = SpriteAt(Icons + "icon_flight.png");
+            // Cloud Boots give a jump in mid-air: an up chevron says "jump again" (the plane read as flying).
+            powers.bootsIcon = SpriteAt(ThemeIcons + "icon_keyboard_arrow_up.png");
             powers.rushIcon = SpriteAt(Icons + "icon_bolt.png");
 
             Vector2 topLeft = new(0f, 1f);

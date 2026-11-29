@@ -423,15 +423,20 @@ namespace RyanAssets.Retention.Client {
                 if (hasReward || (showInfoLines && !string.IsNullOrEmpty(reward.detail))) shownLines.Add(reward);
             }
             if (maxLines <= 0 || shownLines.Count <= maxLines) return;
-            // Keep the (maxLines - 1) biggest rewards where they are; merge the rest at the end.
-            int keep = Mathf.Max(1, maxLines - 1);
+            // Headlines (pinned lines: a finish, a medal) always stay; of the rest, keep the biggest rewards that
+            // fit in (maxLines - 1) and merge the others into one line at the end.
+            var kept = new bool[shownLines.Count];
+            int pinnedCount = 0;
             var order = new System.Collections.Generic.List<int>(shownLines.Count);
-            for (int i = 0; i < shownLines.Count; i++) order.Add(i);
+            for (int i = 0; i < shownLines.Count; i++) {
+                if (shownLines[i].pinned) { kept[i] = true; pinnedCount++; }
+                else order.Add(i);
+            }
             order.Sort((a, b) => {
                 int byValue = Value(shownLines[b]).CompareTo(Value(shownLines[a]));
                 return byValue != 0 ? byValue : a.CompareTo(b);
             });
-            var kept = new bool[shownLines.Count];
+            int keep = Mathf.Min(order.Count, Mathf.Max(0, maxLines - 1 - pinnedCount));
             for (int i = 0; i < keep; i++) kept[order[i]] = true;
             var merged = new RetentionRewardView();
             var result = new System.Collections.Generic.List<RetentionRewardView>(maxLines);
@@ -445,9 +450,11 @@ namespace RyanAssets.Retention.Client {
                 merged.gold += Mathf.Max(0, line.gold);
                 merged.count += Mathf.Max(1, line.count);
             }
-            merged.label = Format(otherLinesFormat, merged.count);
-            merged.count = 1;
-            result.Add(merged);
+            if (merged.count > 0) {
+                merged.label = Format(otherLinesFormat, merged.count);
+                merged.count = 1;
+                result.Add(merged);
+            }
             shownLines.Clear();
             shownLines.AddRange(result);
         }

@@ -108,6 +108,11 @@ MonoBehaviour:
   - {fileID: 3473453960846270177}
   - {fileID: 689879230217343670}
   - {fileID: 2810768708202511257}
+  ghostMaterial: {fileID: 2100000, guid: f59877736c83210dbb8989bf8fa86715, type: 2}
+  hudBandBottom: 0.8
+  hudBandHysteresis: 0.04
+  hudBandWidth: 0.32
+  ghostFadeSeconds: 0.25
   bumpHeight: 0.2
   bumpSeconds: 0.28
   idleSpin: 40

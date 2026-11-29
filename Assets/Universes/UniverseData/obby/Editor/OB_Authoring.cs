@@ -51,6 +51,10 @@ namespace Universes.UniverseData.obby.Editor {
         // HUD placement (1080-high reference, the canvas scales with the window). The race row
         // hugs the top edge just under the shared topbar; the bottom elements clear the bottom edge by 136 px (12.6% of the screen).
         const float HudTopInset = 100f, HudSideMargin = 24f;
+        /// <summary>Diameter of the dark disc behind the countdown digits.</summary>
+        const float CountdownDisc = 150f;
+        /// <summary>Screen height (0 bottom, 1 top) of the countdown digit: above the start pad's sign, under the top pills.</summary>
+        const float CountdownHeight = 0.76f;
         // Everything that used to sit along the bottom now hangs from the top (1080 reference units from the top edge): the stage card
         // under the chat line, the level chip under the shared PLAYERS panel, the hint under the race-time row, the results board
         // under the split line. Only the dash meter stays low, raised to about a fifth of the height (action feedback near the character).
@@ -1177,8 +1181,14 @@ namespace Universes.UniverseData.obby.Editor {
                 client.toastLabel.fontSizeMin = 16f;
                 client.toastLabel.fontSizeMax = 24f;
             }
-            {   // Countdown and GO!, in the free sky between the clock/toast rows and the character's head.
-                client.centerLabel = Label(Box("Center", hud, new Vector2(0.5f, 0.64f), centre, Vector2.zero, new Vector2(600f, 150f)), bold, bold.outline, 104, OB_Palette.Paper, TextAlignmentOptions.Center);
+            {   // Countdown and GO!, in the free sky between the clock/toast rows and the character's head, on a dark
+                // disc so a digit stays readable over the lobby sign or a bright sky.
+                var backing = Box("CenterBacking", hud, new Vector2(0.5f, CountdownHeight), centre, Vector2.zero, new Vector2(CountdownDisc, CountdownDisc));
+                Shadow(backing, CountdownDisc * 0.5f, shadow);
+                Panel(Stretch("Disc", backing, Vector2.zero, Vector2.one), new Color(OB_Palette.Ink.r, OB_Palette.Ink.g, OB_Palette.Ink.b, 0.85f), CountdownDisc * 0.5f);
+                client.centerBacking = backing;
+                backing.gameObject.SetActive(false);
+                client.centerLabel = Label(Box("Center", hud, new Vector2(0.5f, CountdownHeight), centre, Vector2.zero, new Vector2(600f, 150f)), bold, bold.outline, 112, OB_Palette.Paper, TextAlignmentOptions.Center);
                 client.centerLabel.textWrappingMode = TextWrappingModes.NoWrap;
             }
             {   // Results board.

@@ -4,6 +4,7 @@ using FishNet;
 using FishNet.Managing.Client;
 using FishNet.Transporting;
 using RyanAssets.Characters.Client;
+using RyanAssets.Client.ClientUI.Chat;
 using RyanAssets.GameFeel;
 using RyanAssets.Platformer;
 using RyanAssets.Retention.Client;
@@ -79,6 +80,7 @@ namespace Universes.UniverseData.obby.Client {
         public GameObject resultsPanel;
         public TMP_Text resultsBody;
         public TMP_Text resultsFooter;
+        [Tooltip("Shortest time the board stays up; through the Results phase it stays until the next countdown.")]
         [Min(1f)] public float resultsSeconds = 9f;
         [Tooltip("Most rows the board lists. With more racers it lists the leaders and always your own row.")]
         [Min(1)] public int resultsMaxRows = 8;
@@ -122,6 +124,13 @@ namespace Universes.UniverseData.obby.Client {
         [Min(0.01f)] public float centerPopSeconds = 0.45f;
         public float centerPopFrom = 1.8f;
 
+        [Tooltip("Dark disc behind the countdown digits (hidden for GO! and when nothing is counting).")]
+        public RectTransform centerBacking;
+
+        [Header("Chat")]
+        [Tooltip("How visible chat lines stay once the chat goes idle during the obby (0: they fade out until a hover, \"/\" or a new message).")]
+        [Range(0f, 1f)] public float idleChatAlpha = 0f;
+
         OB_Course course;
         ClientManager manager;
         // The course is keyed on seed, stage count and rules: the same seed with another count or other
@@ -135,6 +144,8 @@ namespace Universes.UniverseData.obby.Client {
         float roundReceivedAt, toastShownAt, toastUntil, resultsUntil, nextRequest, splitUntil, nextViewClock;
         /// <summary>Seconds between view-clock samples (the server judges lasers and crushers at the moment this client saw).</summary>
         const float ViewClockInterval = 0.2f;
+        /// <summary>Toast colours brighter than this get Ink text, darker ones (lava, rush pink) white text.</summary>
+        const float ToastInkAbove = 0.68f;
         float progressShown, progressTarget, progressVelocity, hintShownAt;
         int hintStage = -1;
         // Mechanics whose hint this session already showed, and the hint text for the current stage part ("" = none).
@@ -194,6 +205,33 @@ namespace Universes.UniverseData.obby.Client {
         void OnDisable() {
             RisingLava.ChaseStarted -= OnLavaChase;
             if (dash != null) dash.SetEnabled(false);
+            RestoreChat();
+        }
+
+        // The chat shares the top-left corner with the stage card: in the obby its lines fade out once the chat
+        // goes idle (a hover, "/" or a player's message brings them back) instead of sitting over the course all
+        // race, and system lines (joins, level-ups) no longer wake it over the results.
+        ClientChat quietedChat;
+        float chatIdleAlpha;
+        bool chatSystemWakes;
+
+        void QuietChat() {
+            ClientChat chat = ClientChat.Instance;
+            if (chat == null || chat == quietedChat) return;
+            RestoreChat();
+            quietedChat = chat;
+            chatIdleAlpha = chat.IdleMessagesAlpha;
+            chatSystemWakes = chat.SystemMessagesWake;
+            chat.IdleMessagesAlpha = idleChatAlpha;
+            chat.SystemMessagesWake = false;
+        }
+
+        void RestoreChat() {
+            if (quietedChat != null) {
+                quietedChat.IdleMessagesAlpha = chatIdleAlpha;
+                quietedChat.SystemMessagesWake = chatSystemWakes;
+            }
+            quietedChat = null;
         }
 
         void OnLavaChase(RisingLava lava) => Toast("LAVA RISING!", OB_Palette.Lava, 2.5f);
@@ -209,6 +247,7 @@ namespace Universes.UniverseData.obby.Client {
         }
 
         void Update() {
+            QuietChat();
             if (manager == null && InstanceFinder.ClientManager != null) {
                 manager = InstanceFinder.ClientManager;
                 manager.RegisterBroadcast<OB_CourseBroadcast>(OnCourse);
@@ -225,7 +264,7 @@ namespace Universes.UniverseData.obby.Client {
                 nextViewClock = Time.unscaledTime + ViewClockInterval;
                 manager.Broadcast(new OB_ViewClock { time = PlatformerClock.Now }, Channel.Unreliable);
             }
-            if (resultsPanel.activeSelf && Time.unscaledTime > resultsUntil) resultsPanel.SetActive(false);
+            if (resultsPanel.activeSelf && Time.unscaledTime > resultsUntil && round.phase != OB_Phase.Results) resultsPanel.SetActive(false);
             if (headline != Headline.None && Time.unscaledTime >= toastUntil) ReleaseHeadline();
             RefreshTimer();
             AnimateHud();
@@ -411,7 +450,15 @@ namespace Universes.UniverseData.obby.Client {
 
         // ---------------------------------------------------------------- round
         void OnRound(OB_RoundBroadcast message, Channel channel) {
+            OB_Phase previousPhase = round.phase;
             round = message;
+            // A new course's countdown closes last race's summary card and board. Through Results the board stands alone (the
+            // stage card under it only repeated the medal and place the board lists).
+            if (message.phase == OB_Phase.Countdown && previousPhase != OB_Phase.Countdown) {
+                if (retentionHud != null) retentionHud.DismissSummary();
+                resultsPanel.SetActive(false);
+            }
+            if (stageCard != null) stageCard.gameObject.SetActive(message.phase != OB_Phase.Results);
             roundReceivedAt = Time.unscaledTime;
             if (course != null) course.SetGateClosed(message.phase is OB_Phase.Waiting or OB_Phase.Countdown or OB_Phase.Results);
             CatchUp(message.seed, channel);
@@ -423,6 +470,11 @@ namespace Universes.UniverseData.obby.Client {
             if (center != centerLabel.text) {
                 bool go = center == "GO!";
                 centerLabel.text = center;
+                bool counting = center.Length > 0 && !go;
+                if (centerBacking != null) {
+                    centerBacking.gameObject.SetActive(counting);
+                    if (counting) Punch.Pop(centerBacking, centerPopFrom, centerPopSeconds);
+                }
                 centerLabel.color = go ? OB_Palette.Go : OB_Palette.Paper;
                 if (center.Length > 0) {
                     Punch.Pop(centerLabel.rectTransform, centerPopFrom, centerPopSeconds);
@@ -510,8 +562,8 @@ namespace Universes.UniverseData.obby.Client {
                 rows.Append($"<alpha=#99>{Mathf.Min(entry.stage + 1, StageCount)}/{StageCount}<alpha=#FF>");
             }
             // The medal, one small word in its colour at the row's end (colour alone is lost on a silver time).
-            // Your own medal is already on the stage card, so your row keeps only its time.
-            if (entry.medal != OB_Medal.None && !mine) rows.Append("<pos=84%><size=70%>").Append(MedalWord(entry.medal)).Append("</size>");
+            // Every row names its medal, so all racers read the same board (the stage card is hidden during results).
+            if (entry.medal != OB_Medal.None) rows.Append("<pos=84%><size=70%>").Append(MedalWord(entry.medal)).Append("</size>");
             rows.Append('\n');
         }
 
@@ -789,7 +841,7 @@ namespace Universes.UniverseData.obby.Client {
             float width = toastLabel.GetPreferredValues(message, toastMaxWidth, 0f).x + toastPadding;
             toast.sizeDelta = new Vector2(Mathf.Clamp(width, toastMinWidth, Mathf.Max(toastMinWidth, toastMaxWidth)), toast.sizeDelta.y);
             toastBackground.color = accent.WithAlpha(toastOpacity);
-            toastLabel.color = accent.grayscale > 0.55f ? OB_Palette.Ink : OB_Palette.Paper;
+            toastLabel.color = accent.grayscale > ToastInkAbove ? OB_Palette.Ink : OB_Palette.Paper;
             toastShownAt = Time.unscaledTime;
             toastUntil = Time.unscaledTime + (seconds > 0f ? seconds : toastSeconds);
             Punch.Pop(toast, toastPopFrom, toastPopSeconds);

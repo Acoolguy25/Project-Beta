@@ -158,7 +158,6 @@ namespace Universes.UniverseData.obby {
             return digits;
         }
 
-        /// <summary>A race clock: "m:ss", or "m:ss.t" with <paramref name="tenths"/>.</summary>
         /// <summary>
         /// Seconds the others get after the first finish: the nearest racer still on the course
         /// (<paramref name="stagesLeft"/>, negative when nobody is) gets time to finish at gold pace,
@@ -169,6 +168,7 @@ namespace Universes.UniverseData.obby {
             return Mathf.Clamp(stagesLeft * goldPerStage, min, Mathf.Max(min, max));
         }
 
+        /// <summary>A race clock: "m:ss", or "m:ss.t" with <paramref name="tenths"/>.</summary>
         public static string Clock(float seconds, bool tenths = false) {
             seconds = Mathf.Max(0f, seconds);
             int minutes = (int)(seconds / 60f);

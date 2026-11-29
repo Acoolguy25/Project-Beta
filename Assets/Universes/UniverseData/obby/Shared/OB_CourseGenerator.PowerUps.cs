@@ -1,7 +1,7 @@
 using UnityEngine;
 
 namespace Universes.UniverseData.obby {
-    // "?" blocks: one floats over every few checkpoint pads, beside the respawn point, high enough that only a
+    // "?" blocks: one floats over every few checkpoint pads, ahead of and beside the respawn point, high enough that only a
     // jump bumps it. They use their own random stream, so adding or tuning them never changes the stages.
     public sealed partial class OB_CourseGenerator {
         /// <summary>Mixed into the seed for the power-up stream, so it is independent of the stage stream.</summary>
@@ -27,7 +27,7 @@ namespace Universes.UniverseData.obby {
                 Quaternion turn = Quaternion.Euler(0f, pad.yaw, 0f);
                 Vector3 padTop = pad.position + Vector3.up * (pad.size.y * 0.5f);
                 float side = Roll() < 0.5f ? -1f : 1f;
-                Vector3 centre = padTop + turn * new Vector3(side * p.sideOffset, height, 0f);
+                Vector3 centre = padTop + turn * new Vector3(side * p.sideOffset, height, p.forwardOffset);
                 OB_Stage info = layout.stages[s];
                 OB_PowerUp power = p.Pick(info.tier, Roll());
                 layout.pieces.Add(new OB_Piece {

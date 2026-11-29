@@ -182,8 +182,9 @@ namespace Universes.UniverseData.obby.Server {
                     : RewardLine.Info("Stage", $"{runner.checkpoint + 1} / {layout.StageCount}"));
                 if (layout.StarCount > 0) lines.Add(RewardLine.Info("Stars", $"{stars} / {layout.StarCount}"));
                 if (coins > 0) lines.Add(new RewardLine("Coins", 0, coinGold * coins, coins));
-                if (runner.finished) lines.Add(new RewardLine("Finished", finishXP, finishGold));
-                if (runner.medal != OB_Medal.None) lines.Add(new RewardLine($"{runner.medal} medal", MedalXp(runner.medal)));
+                // The finish and the medal are what the race was about: headlines, never folded into "Bonuses".
+                if (runner.finished) lines.Add(RewardLine.Headline("Finished", finishXP, finishGold));
+                if (runner.medal != OB_Medal.None) lines.Add(RewardLine.Headline($"{runner.medal} medal", MedalXp(runner.medal)));
                 if (contest && runner.finished && runner.place >= 1 && runner.place <= podiumGold.Length)
                     lines.Add(new RewardLine(runner.place == 1 ? "Race won" : $"{OB_Scoring.Ordinal(runner.place)} place", 0, podiumGold[runner.place - 1]));
                 string title = !runner.finished ? $"Stage {runner.checkpoint + 1} / {layout.StageCount}"

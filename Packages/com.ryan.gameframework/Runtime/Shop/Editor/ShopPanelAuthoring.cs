@@ -28,7 +28,8 @@ namespace RyanAssets.Shop.Editor {
         const float WindowWidth = 900f;
         const float WindowHeight = 620f;
         const float CardWidth = 190f;
-        const float CardHeight = 264f;
+        // Two full rows of cards fit the window's grid without scrolling (the third row scrolls in).
+        const float CardHeight = 240f;
         const float ButtonHeight = 34f;
         const string OpenIcon = "coins";
         const string GoldIcon = "paid";
@@ -206,6 +207,10 @@ namespace RyanAssets.Shop.Editor {
             Size(title, -1f, 24f, 1f);
             TextMeshProUGUI rank = Text(rect, "Rank", "1/3", UIText.Small, UIColorRole.TextMuted, TextAlignmentOptions.Center);
             Size(rank, -1f, 18f, 1f);
+            TextMeshProUGUI description = Text(rect, "Description", "What it does", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Top);
+            Size(description, -1f, 34f, 1f);
+            description.textWrappingMode = TextWrappingModes.Normal;
+            description.overflowMode = TextOverflowModes.Ellipsis;
 
             RectTransform spacer = Node(rect, "Spacer");
             Size(spacer, 1f, 1f, 0f).flexibleHeight = 1f;
@@ -226,6 +231,7 @@ namespace RyanAssets.Shop.Editor {
             SerializedFields.Set(card, "equipIcon", equipIcon);
             SerializedFields.Set(card, "equipLabel", equipLabel);
             SerializedFields.Set(card, "hover", hover);
+            SerializedFields.Set(card, "descriptionLabel", description);
             SetColor(card, "affordableColor", Theme.currency);
             SetColor(card, "brokeColor", Theme.surfaceHover);
             SetColor(card, "equipColor", Theme.accent);

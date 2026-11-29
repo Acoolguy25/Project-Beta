@@ -36,11 +36,14 @@ namespace Universes.UniverseData.obby {
         [Tooltip("Rainbow Rush (hazard-proof) only appears from this tier on, where the hazards are worth skipping.")]
         public OB_Tier rushFromTier = OB_Tier.Medium;
         [Tooltip("Side length of the block, metres.")]
-        [Min(0.5f)] public float blockSize = 2.4f;
+        [Min(0.5f)] public float blockSize = 1.8f;
         [Tooltip("How far beside the pad's centre (the respawn point) the block floats, metres.")]
         [Min(0f)] public float sideOffset = 1.5f;
+        [Tooltip("How far ahead of the respawn point (along the course) the block floats, metres; it must stay over the pad. The chase " +
+                 "camera still puts it high on screen, where OB_PowerBlock fades it while it sits behind the top HUD.")]
+        [Min(0f)] public float forwardOffset = 1.6f;
         [Tooltip("Height of the block's underside above standing head height, as a share of the jump height: a jump bumps it, standing never does.")]
-        [Range(0.3f, 0.95f)] public float bumpReach = 0.7f;
+        [Range(0.3f, 0.95f)] public float bumpReach = 0.5f;
         [Tooltip("How far below the block's underside a head still counts as a bump (server tolerance for replicated positions), metres.")]
         [Min(0.1f)] public float bumpDepth = 0.9f;
         [Tooltip("Most a head may rise between two server samples and still count as jumping into a block (more is a teleport, such as a respawn above the pad).")]

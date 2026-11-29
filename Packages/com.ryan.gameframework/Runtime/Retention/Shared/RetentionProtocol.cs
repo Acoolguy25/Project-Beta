@@ -37,6 +37,9 @@ namespace RyanAssets.Retention {
         // ---- added in kit v2
         /// <summary>Short text shown with the line ("3 stars"); null or empty when none. A line with no XP and no gold is an info line.</summary>
         public string detail;
+        // ---- added in kit v3
+        /// <summary>A headline line (<see cref="RewardLine.Pinned"/>): the card never folds it into the merged line.</summary>
+        public bool pinned;
     }
 
     /// <summary>

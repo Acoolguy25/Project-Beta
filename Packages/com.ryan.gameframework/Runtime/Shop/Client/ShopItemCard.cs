@@ -25,6 +25,8 @@ namespace RyanAssets.Shop.Client {
         public Image equipIcon;
         public TMP_Text equipLabel;
         public HoverItem hover;
+        [Tooltip("The item's one-line description under its name (hidden when the item has none).")]
+        public TMP_Text descriptionLabel;
 
         [Header("Look")]
         public Color affordableColor = new(0.96f, 0.72f, 0.18f);
@@ -45,7 +47,12 @@ namespace RyanAssets.Shop.Client {
             glyph.sprite = icons.Get(item.icon);
             glyph.enabled = glyph.sprite != null && !string.IsNullOrEmpty(item.icon);
             glyph.color = Luminance(item.Tint) > 0.55f ? new Color(0.1f, 0.1f, 0.14f) : Color.white;
-            if (hover != null) hover.SetText(item.description);
+            // A card that prints its description needs no tooltip repeating it.
+            if (hover != null) hover.SetText(descriptionLabel != null ? null : item.description);
+            if (descriptionLabel != null) {
+                descriptionLabel.text = item.description ?? string.Empty;
+                descriptionLabel.gameObject.SetActive(!string.IsNullOrEmpty(item.description));
+            }
 
             rankLabel.gameObject.SetActive(item.Ranked && rank > 0);
             if (item.Ranked) rankLabel.text = $"{rank}/{item.MaxRank}";

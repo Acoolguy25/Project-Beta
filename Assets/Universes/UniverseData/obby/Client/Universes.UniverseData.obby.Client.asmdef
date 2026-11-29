@@ -20,6 +20,8 @@
         "GUID:a9a368f3b7a10d5408abfd2672fc801f",
         "GUID:e7e4dbfbc34d5f14994d531945dbd3e4",
         "RyanAssets.UI",
+        "RyanAssets.Client.ClientUI.Chat",
+        "RyanAssets.UI.ListGrid",
         "RyanAssets.GameFeel",
         "Unity.RenderPipelines.Universal.Runtime",
         "RyanAssets.Retention",

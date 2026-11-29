@@ -34,6 +34,10 @@ namespace Universes.UniverseData.obby.Server {
         [SerializeField, Min(5)] int closingSeconds = 45;
         [Tooltip("The closing window stretches to give the nearest racer behind time to finish at gold pace, up to this long.")]
         [SerializeField, Min(5)] int maxClosingSeconds = 150;
+        [Tooltip("Side-by-side gap (metres) between racers' spawn slots at a checkpoint, across the way on to the next one.")]
+        [SerializeField, Min(0f)] float spawnSpacing = 1.6f;
+        [Tooltip("Spawn slots per checkpoint, alternating either side of the respawn point; racers take them by connection id.")]
+        [SerializeField, Min(1)] int spawnSlots = 4;
         [SerializeField, Min(1)] int countdownSeconds = 5;
         [SerializeField, Min(3)] int resultsSeconds = 10;
         [Tooltip("Zero makes a fresh course each race. Nonzero reproduces one course for testing.")]
@@ -220,12 +224,13 @@ namespace Universes.UniverseData.obby.Server {
             standingsDirty = true;
             LoadSave(player).Forget();
             retention.PlayerJoined(player);
+            // The player list shows the stage from the first frame, not 0 until the first checkpoint.
+            if (layout != null) WriteLeaderboard(player);
             // Joining a race under way: the end-of-race card covers the rest of it.
             if (!RaceUnderWay) return;
             if (rejoined) {
                 // Same race, new connection: a new summary card, but no second set of start powers.
                 retention.BeginMatch(player.Owner);
-                WriteLeaderboard(player);
                 BroadcastPower(player.Owner, runner, OB_PowerEvent.Sync, OB_PowerUp.None, -1);
             } else {
                 BeginMatch(player.Owner, runner);
@@ -279,12 +284,24 @@ namespace Universes.UniverseData.obby.Server {
 
         Vector3 SpawnPosition(NetworkConnection connection) {
             Vector3 top = course != null ? course.LobbySpawn : Vector3.up * 101f;
-            if (layout != null && runners.TryGetValue(connection, out Runner runner)) {
-                int stage = Mathf.Clamp(runner.checkpoint, 0, layout.StageCount - 1);
-                top = runner.finished ? layout.finishTop : layout.stages[stage].spawn;
+            Vector3 ahead = Vector3.forward;
+            if (layout != null) {
+                int stage = 0;
+                bool finished = false;
+                if (runners.TryGetValue(connection, out Runner runner)) {
+                    stage = Mathf.Clamp(runner.checkpoint, 0, layout.StageCount - 1);
+                    finished = runner.finished;
+                    top = finished ? layout.finishTop : layout.stages[stage].spawn;
+                }
+                Vector3 next = !finished && stage + 1 < layout.StageCount ? layout.stages[stage + 1].spawn : layout.finishTop;
+                ahead = Vector3.ProjectOnPlane(next - top, Vector3.up);
+                if (ahead.sqrMagnitude < 0.01f) ahead = Vector3.forward;
             }
-            Vector2 scatter = UnityEngine.Random.insideUnitCircle * 1.5f;
-            return top + new Vector3(scatter.x, 1.2f, scatter.y);
+            // Each racer has its own slot across the way on (left, right, further left, ...), so racers never land inside
+            // each other and the chase camera, looking along the course, sees them side by side.
+            int slot = connection.ClientId % spawnSlots;
+            float side = (slot % 2 == 0 ? -1f : 1f) * (slot / 2 + 0.5f) * spawnSpacing;
+            return top + Vector3.up * 1.2f + Vector3.Cross(Vector3.up, ahead.normalized) * side;
         }
 
         // ---------------------------------------------------------------- round
@@ -521,10 +538,6 @@ namespace Universes.UniverseData.obby.Server {
         }
 
         /// <summary>
-        /// Returns a player to their checkpoint. Falls teleport at once; after a hazard the client first
-        /// shows the character knocked limp, so the teleport waits <see cref="hazardRespawnDelay"/>.
-        /// </summary>
-        /// <summary>
         /// How long the others get once someone finishes: enough for the nearest racer still on the course to
         /// finish at gold pace, between <see cref="closingSeconds"/> and <see cref="maxClosingSeconds"/>. A close race
         /// stays a race; a runaway win does not keep everyone waiting.
@@ -540,6 +553,10 @@ namespace Universes.UniverseData.obby.Server {
             return OB_Scoring.ClosingWindow(nearestLeft, goldPerStage, closingSeconds, maxClosingSeconds);
         }
 
+        /// <summary>
+        /// Returns a player to their checkpoint. Falls teleport at once; after a hazard the client first
+        /// shows the character knocked limp, so the teleport waits <see cref="hazardRespawnDelay"/>.
+        /// </summary>
         void SendBack(LocalCharacter character, Runner runner, OB_ProgressReason reason) {
             runner.tierClean = false;
             if (reason == OB_ProgressReason.Hazard && hazardRespawnDelay > 0f) runner.respawnAt = Time.time + hazardRespawnDelay;

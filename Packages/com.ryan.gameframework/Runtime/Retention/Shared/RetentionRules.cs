@@ -359,7 +359,7 @@ namespace RyanAssets.Retention {
             var lines = new RetentionRewardView[summary.Lines.Count];
             for (int i = 0; i < lines.Length; i++) {
                 RewardLine line = summary.Lines[i];
-                lines[i] = new RetentionRewardView { label = line.Label, xp = line.Xp, gold = line.Gold, count = line.Count, detail = line.Detail };
+                lines[i] = new RetentionRewardView { label = line.Label, xp = line.Xp, gold = line.Gold, count = line.Count, detail = line.Detail, pinned = line.Pinned };
             }
             var unlocks = new RetentionUnlockView[summary.Unlocks.Count];
             for (int i = 0; i < unlocks.Length; i++) unlocks[i] = View(summary.Unlocks[i]);

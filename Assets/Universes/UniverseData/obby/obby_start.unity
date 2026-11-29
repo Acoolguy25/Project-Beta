@@ -1137,9 +1137,10 @@ MonoBehaviour:
       spacing: {x: 2, y: 4}
       weights: {x: 0.45, y: 0.35, z: 0.2}
       rushFromTier: 2
-      blockSize: 2.4
+      blockSize: 1.8
       sideOffset: 1.5
-      bumpReach: 0.7
+      forwardOffset: 1.6
+      bumpReach: 0.5
       bumpDepth: 0.9
       bumpMaxRise: 1
       shieldGraceSeconds: 1.5

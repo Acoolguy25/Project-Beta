@@ -65,14 +65,14 @@ namespace Universes.UniverseData.obby {
             var items = new System.Collections.Generic.List<ShopItem> {
                 new(RandomSkin, SkinSlot, "Surprise", "A new colour every race.", "help", 0) { Tint = OB_Palette.Paper, EquippedByDefault = true },
             };
-            foreach (Colour c in Colours) items.Add(new ShopItem(c.id, SkinSlot, c.title, "", "", c.price) { Tint = c.tint });
+            foreach (Colour c in Colours) items.Add(new ShopItem(c.id, SkinSlot, c.title, $"{c.title} paint for your robot.", "person", c.price) { Tint = c.tint });
 
             items.Add(new ShopItem(LevelTrail, TrailSlot, "Best unlocked", "Your highest level trail.", "military_tech", 0) { Tint = OB_Palette.Gold, EquippedByDefault = true });
-            items.Add(new ShopItem(BubbleTrail, TrailSlot, "Bubbles", "", "hub", 250) { Tint = new Color(0.6f, 0.9f, 1f) });
-            items.Add(new ShopItem(LeafTrail, TrailSlot, "Leaves", "", "nature_people", 250) { Tint = new Color(0.45f, 0.85f, 0.35f) });
-            items.Add(new ShopItem(EmberTrail, TrailSlot, "Embers", "", "local_fire_department", 400) { Tint = new Color(1f, 0.45f, 0.15f), MinLevel = 5 });
-            items.Add(new ShopItem(NeonTrail, TrailSlot, "Neon", "", "bolt", 400) { Tint = new Color(1f, 0.3f, 0.85f), MinLevel = 5 });
-            items.Add(new ShopItem(StarTrail, TrailSlot, "Stardust", "", "star", 600) { Tint = new Color(1f, 0.95f, 0.6f), MinLevel = 10 });
+            items.Add(new ShopItem(BubbleTrail, TrailSlot, "Bubbles", "Bubbles drift behind you.", "hub", 250) { Tint = new Color(0.6f, 0.9f, 1f) });
+            items.Add(new ShopItem(LeafTrail, TrailSlot, "Leaves", "A swirl of leaves on the run.", "nature_people", 250) { Tint = new Color(0.45f, 0.85f, 0.35f) });
+            items.Add(new ShopItem(EmberTrail, TrailSlot, "Embers", "Sparks fly off your heels.", "local_fire_department", 400) { Tint = new Color(1f, 0.45f, 0.15f), MinLevel = 5 });
+            items.Add(new ShopItem(NeonTrail, TrailSlot, "Neon", "A bright neon streak.", "bolt", 400) { Tint = new Color(1f, 0.3f, 0.85f), MinLevel = 5 });
+            items.Add(new ShopItem(StarTrail, TrailSlot, "Stardust", "Glittering stars behind you.", "star", 600) { Tint = new Color(1f, 0.95f, 0.6f), MinLevel = 10 });
 
             items.Add(new ShopItem(OB_AbilityIds.HeadStart, AbilitySlot, "Head Start", "Start every race with a bubble.", "shield", 150) { Tint = OB_Palette.Gravity });
             items.Add(new ShopItem(OB_AbilityIds.LongBoots, AbilitySlot, "Long Boots", "Cloud Boots last longer.", "directions_run", 200, 400, 700) { Tint = OB_Palette.Cloud });
