@@ -116,7 +116,12 @@ namespace RyanAssets.Authentication {
                     return;
                 }
                 res = null;
-                json = new JObject { ["player_id"] = token, ["data"] = NetworkSettings.CreateEditorPlayerProfile(token) };
+                // Loopback-only Editor testing (never in release builds): every tester is an admin.
+                json = new JObject {
+                    ["player_id"] = token,
+                    ["is_admin"] = true,
+                    ["data"] = NetworkSettings.CreateEditorPlayerProfile(token)
+                };
             } else {
                 (res, json) = await BackendNetwork.PostRequest("/api/internal/v1/user/add", accessToken: token);
             }

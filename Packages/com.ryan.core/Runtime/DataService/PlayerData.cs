@@ -17,6 +17,8 @@ namespace RyanAssets.DataService {
         // Player Settings
         readonly public SyncVar<string> player_id = new();
         readonly public SyncVar<string> username = new();
+        // May this player run admin chat commands? Set by the backend on join; only the owner sees it.
+        readonly public SyncVar<bool> isAdmin = new(new SyncTypeSettings(ReadPermission.OwnerOnly));
 
         // Savable Data
         readonly public SyncVar<ulong> xp = new();
@@ -177,6 +179,7 @@ namespace RyanAssets.DataService {
             if (JoinDateTime == default)
                 JoinDateTime = DateTime.UtcNow;
             player_id.Value = (string)json["player_id"];
+            isAdmin.Value = json.Value<bool?>("is_admin") ?? false; // missing (older backend) = not an admin
 
             JObject data = (JObject)json["data"];
             if (data == null)
@@ -221,6 +224,7 @@ public class PlayerDataEditor : Editor {
 
         EditorGUILayout.TextField("Player ID", data.player_id.Value);
         EditorGUILayout.TextField("Username", data.username.Value);
+        EditorGUILayout.Toggle("Admin", data.isAdmin.Value);
 
         EditorGUILayout.LongField("XP", (long)data.xp.Value);
         EditorGUILayout.LongField("Gold", (long)data.gold.Value);

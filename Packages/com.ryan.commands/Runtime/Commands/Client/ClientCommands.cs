@@ -10,6 +10,7 @@ namespace RyanAssets.Commands.Client {
             new() {
                 commandType = "environment",
                 commandName = "help",
+                permission = CommandPermission.Player,
                 description = "Lists available commands and their descriptions. Pass a command name for its details.",
                 arguments = new[] {
                     new CommandArgumentConfig {
@@ -22,6 +23,7 @@ namespace RyanAssets.Commands.Client {
             new() {
                 commandType = "environment",
                 commandName = "clear",
+                permission = CommandPermission.Player,
                 description = "Clears the chat.",
                 arguments = Array.Empty<CommandArgumentConfig>()
             }

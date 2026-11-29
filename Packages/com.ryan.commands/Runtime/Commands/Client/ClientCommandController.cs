@@ -96,7 +96,17 @@ namespace RyanAssets.Commands.Client {
             Refresh();
         }
 
+        /// <summary>
+        /// The commands the local player may run. The server re-checks every command, so this only keeps
+        /// admin commands out of autocomplete and /help for everyone else.
+        /// </summary>
         IReadOnlyDictionary<string, CommandConfig> GetCommands() {
+            bool isAdmin = PlayerData.localData != null && PlayerData.localData.isAdmin.Value;
+            return CommandPermissions.Runnable(GetAllCommands().Values, isAdmin)
+                .ToDictionary(config => config.commandName, StringComparer.OrdinalIgnoreCase);
+        }
+
+        IReadOnlyDictionary<string, CommandConfig> GetAllCommands() {
             Dictionary<string, CommandConfig> configs = new(StringComparer.OrdinalIgnoreCase);
             if (SharedGlobalEvents.Instance != null) {
                 foreach (CommandConfig config in SharedGlobalEvents.Instance.Commands)
@@ -121,6 +131,11 @@ namespace RyanAssets.Commands.Client {
             }
 
             IReadOnlyDictionary<string, CommandConfig> commands = GetCommands();
+            if (!commands.ContainsKey(commandName) && GetAllCommands().TryGetValue(commandName, out CommandConfig denied)) {
+                ShowCommandError(CommandPermissions.DeniedMessage(denied.commandName));
+                return true;
+            }
+
             if (commands.TryGetValue(commandName, out CommandConfig commandConfig)
                 && commandConfig.arguments != null
                 && commandConfig.arguments.Length > 0

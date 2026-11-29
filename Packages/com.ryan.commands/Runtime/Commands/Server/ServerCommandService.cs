@@ -83,8 +83,15 @@ namespace RyanAssets.Commands.Server {
 
         static void OnClientCommand(NetworkConnection conn, CommandBroadcast msg, Channel channel) {
             string[] args = msg.args ?? Array.Empty<string>();
-            if (!Commands.TryGetValue(msg.command, out CommandRegistration registration)) {
+            if (string.IsNullOrWhiteSpace(msg.command) || !Commands.TryGetValue(msg.command, out CommandRegistration registration)) {
                 SendCommandError(conn, $"Command '{msg.command}' does not exist.");
+                return;
+            }
+
+            // Checked before the arguments so a denied caller learns nothing about valid input.
+            if (!CommandPermissions.CanRun(registration.Config, IsAdmin(conn))) {
+                Debug.LogWarning($"[Commands] Denied /{registration.Config.commandName} from {DescribeCaller(conn)}: not an admin.");
+                SendCommandError(conn, CommandPermissions.DeniedMessage(registration.Config.commandName));
                 return;
             }
 
@@ -100,6 +107,18 @@ namespace RyanAssets.Commands.Server {
                 registration.Handler(conn, registration.Config.commandName, args);
             }
         }
+
+        /// <summary>
+        /// Whether the backend marked this connection's player as an admin when they joined. A connection
+        /// without player data (still joining, or already leaving) is never an admin.
+        /// </summary>
+        public static bool IsAdmin(NetworkConnection conn) =>
+            conn != null && PlayerData.TryGetPlayerData(conn, out PlayerData player) && player.isAdmin.Value;
+
+        static string DescribeCaller(NetworkConnection conn) =>
+            PlayerData.TryGetPlayerData(conn, out PlayerData player)
+                ? $"{player.username.Value} ({player.player_id.Value})"
+                : $"connection {conn?.ClientId.ToString(CultureInfo.InvariantCulture) ?? "null"}";
 
         static void SyncCommandConfig(CommandConfig config) {
             if (SharedGlobalEvents.Instance == null)
