@@ -12,7 +12,7 @@
         "FishNet.Runtime",
         "Unity.TextMeshPro",
         "Unity.ugui",
-        "Unity.InputSystem",
+        "Unity.InputSystem", "RyanAssets.Input",
         "RyanAssets.UI",
         "RyanAssets.Retention", "RyanAssets.Shop", "RyanAssets.Shop.Client",
         "RyanAssets.Retention.Client"

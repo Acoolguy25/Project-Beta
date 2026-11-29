@@ -30,6 +30,9 @@ namespace RyanAssets.UI.Hover
         [SerializeField, Min(1f)] float maximumWidth = 420f;
         [SerializeField, Min(1f)] float fontSize = 22f;
 
+        [Tooltip("Higher = smaller corner radius on the tooltip's rounded background.")]
+        [SerializeField, Min(0.1f)] float roundedCornerScale = 2f;
+
         [Header("World Objects")]
         [SerializeField] LayerMask hoverLayers = ~0;
 
@@ -339,9 +342,17 @@ namespace RyanAssets.UI.Hover
             boxRect.anchorMax = new Vector2(0.5f, 0.5f);
             boxRect.pivot = new Vector2(0.5f, 0.5f);
 
+            // Painted from the active UITheme (rounded raised surface, primary text), like the rest of the HUD.
+            UITheme theme = UITheme.Active;
             UnityEngine.UI.Image background = boxObject.GetComponent<UnityEngine.UI.Image>();
-            background.color = Color.black;
             background.raycastTarget = false;
+            if (theme.roundedSprite != null)
+            {
+                background.sprite = theme.roundedSprite;
+                background.type = UnityEngine.UI.Image.Type.Sliced;
+                background.pixelsPerUnitMultiplier = roundedCornerScale;
+            }
+            boxObject.AddComponent<UIThemeColor>().Role = UIColorRole.SurfaceRaised;
 
             GameObject textObject = new("Text", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
             textObject.transform.SetParent(boxObject.transform, false);
@@ -352,7 +363,9 @@ namespace RyanAssets.UI.Hover
             textRect.offsetMax = new Vector2(-horizontalPadding, -verticalPadding);
 
             label = textObject.GetComponent<TextMeshProUGUI>();
-            label.color = Color.white;
+            if (theme.regularFont != null)
+                label.font = theme.regularFont;
+            textObject.AddComponent<UIThemeColor>().Role = UIColorRole.TextPrimary;
             label.fontSize = fontSize;
             label.alignment = TextAlignmentOptions.TopLeft;
             label.textWrappingMode = TextWrappingModes.Normal;

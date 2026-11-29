@@ -117,6 +117,8 @@ namespace Universes.UniverseData.tycoon.Client {
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         void Start() {
+            // Tycoon places nothing: the shared Build menu would also open on B, the shop's key.
+            RyanAssets.Input.StructureControls.onToggleStructureMenuEvent = null;
             preview = gameObject.AddComponent<TY_BuildPreview>();
             preview.Setup(map.ghostMaterial, PadLanes.Length);
             Canvas hudCanvas = hud.GetComponentInParent<Canvas>();
