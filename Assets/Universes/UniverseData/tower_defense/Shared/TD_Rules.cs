@@ -120,40 +120,77 @@ namespace Universes.UniverseData.tower_defense {
         /// <summary>Fast forward runs while more than half of the players vote for it.</summary>
         public static bool FastVotePasses(int votes, int players) => players > 0 && votes * 2 > players;
 
-        /// <summary>
-        /// The road from the dark tunnel the enemies drive out of to the base, on flat ground (y = 0). The
-        /// first point is deep inside the tunnel (enemies start there, out of sight) and the second is its mouth.
-        /// </summary>
-        public static readonly Vector3[] Lane = Scaled(
-            new Vector3(-70f, 0f, -70f), new Vector3(-70f, 0f, -48f), new Vector3(-70f, 0f, 28f), new Vector3(-36f, 0f, 28f), new Vector3(-36f, 0f, -30f), new Vector3(0f, 0f, -30f),
-            new Vector3(0f, 0f, 40f), new Vector3(34f, 0f, 40f), new Vector3(34f, 0f, -44f), new Vector3(70f, 0f, -44f), new Vector3(70f, 0f, 10f));
-
         /// <summary>Road width in metres; towers stay off it.</summary>
         public const float RoadWidth = 9f * WorldScale;
-        /// <summary>The rectangle (x, z min and max) cells may cover.</summary>
-        public static readonly Vector4 BuildArea = new(-54f, -40f, 54f, 34f);
         /// <summary>Cells reach at most this far from the road: placing out of range of everything is a choice too.</summary>
         const float CellMaxRoadDistance = 18f;
+        /// <summary>The most cells any map has: per-slot arrays are sized to it, and slot numbers travel as bytes.</summary>
+        public const int MaxSlots = 255;
 
-        /// <summary>
-        /// Every tower cell: a grid anywhere beside the road (off the road, the enemy tunnel and the base), so
-        /// where a tower goes is the player's choice. The index of a cell is its slot number on the wire.
-        /// </summary>
-        public static readonly Vector3[] Slots = BuildCells();
+        /// <summary>One battlefield: the road enemies drive and the grid of cells beside it.</summary>
+        sealed class Layout {
+            public readonly Vector3[] lane;
+            public readonly Vector4 area;
+            public readonly Vector3[] slots;
+            PathTrack track;
+            public PathTrack Track => track ??= new PathTrack(lane);
 
-        static Vector3[] Scaled(params Vector3[] design) {
-            var result = new Vector3[design.Length];
-            for (int i = 0; i < design.Length; i++) result[i] = design[i] * WorldScale;
-            return result;
+            public Layout(Vector4 area, params Vector3[] designLane) {
+                lane = new Vector3[designLane.Length];
+                for (int i = 0; i < designLane.Length; i++) lane[i] = designLane[i] * WorldScale;
+                this.area = area;
+                slots = BuildCells(lane, area);
+            }
         }
 
-        static Vector3[] BuildCells() {
+        // The road runs from the dark tunnel the enemies drive out of to the base, on flat ground (y = 0). The
+        // first point is deep inside the tunnel (enemies start there, out of sight) and the second is its mouth.
+        // The build area is the rectangle (x, z min and max) cells may cover.
+        static readonly Layout[] Layouts = {
+            // Meadow: the original zigzag across the field.
+            new(new Vector4(-54f, -40f, 54f, 34f),
+                new Vector3(-70f, 0f, -70f), new Vector3(-70f, 0f, -48f), new Vector3(-70f, 0f, 28f), new Vector3(-36f, 0f, 28f), new Vector3(-36f, 0f, -30f), new Vector3(0f, 0f, -30f),
+                new Vector3(0f, 0f, 40f), new Vector3(34f, 0f, 40f), new Vector3(34f, 0f, -44f), new Vector3(70f, 0f, -44f), new Vector3(70f, 0f, 10f)),
+            // Switchback: long horizontal legs stacked like a snake, so one tower covers two or three of them.
+            new(new Vector4(-52f, -36f, 38f, 34f),
+                new Vector3(-90f, 0f, 44f), new Vector3(-70f, 0f, 44f), new Vector3(50f, 0f, 44f), new Vector3(50f, 0f, 12f), new Vector3(-50f, 0f, 12f),
+                new Vector3(-50f, 0f, -20f), new Vector3(50f, 0f, -20f), new Vector3(50f, 0f, -48f), new Vector3(0f, 0f, -48f)),
+        };
+
+        static Layout current = Layouts[0];
+        static TD_MapId currentId;
+
+        /// <summary>How many maps there are (<see cref="TD_MapId"/>).</summary>
+        public static int MapCount => Layouts.Length;
+        /// <summary>The map the road, cells and lane track describe now.</summary>
+        public static TD_MapId Map => currentId;
+
+        /// <summary>Switches the road and cells every other member reads. The server picks a map per game; clients follow its state.</summary>
+        public static void UseMap(TD_MapId id) {
+            int index = (int)id;
+            if (index < 0 || index >= Layouts.Length) index = 0;
+            currentId = (TD_MapId)index;
+            current = Layouts[index];
+        }
+
+        /// <summary>The road of the current map, in world metres.</summary>
+        public static Vector3[] Lane => current.lane;
+        /// <summary>The rectangle (x, z min and max) the current map's cells may cover.</summary>
+        public static Vector4 BuildArea => current.area;
+
+        /// <summary>
+        /// Every tower cell of the current map: a grid anywhere beside the road (off the road, the enemy tunnel and
+        /// the base), so where a tower goes is the player's choice. The index of a cell is its slot number on the wire.
+        /// </summary>
+        public static Vector3[] Slots => current.slots;
+
+        static Vector3[] BuildCells(Vector3[] lane, Vector4 area) {
             var cells = new List<Vector3>();
-            Vector3 mouth = Lane[1], end = Lane[^1];
-            for (float x = BuildArea.x; x <= BuildArea.z + 0.01f; x += CellSize)
-                for (float z = BuildArea.y; z <= BuildArea.w + 0.01f; z += CellSize) {
+            Vector3 mouth = lane[1], end = lane[^1];
+            for (float x = area.x; x <= area.z + 0.01f; x += CellSize)
+                for (float z = area.y; z <= area.w + 0.01f; z += CellSize) {
                     var cell = new Vector3(x, 0f, z);
-                    float road = DistanceToLane(cell);
+                    float road = DistanceToLane(lane, cell);
                     if (road < RoadWidth * 0.5f + 1.7f || road > CellMaxRoadDistance) continue;
                     if (FlatDistance(cell, mouth) < 12f || FlatDistance(cell, end) < 20f) continue;
                     cells.Add(cell);
@@ -164,10 +201,12 @@ namespace Universes.UniverseData.tower_defense {
         static float FlatDistance(Vector3 a, Vector3 b) => Mathf.Sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
 
         /// <summary>Metres from <paramref name="p"/> to the nearest point of the road's centre line.</summary>
-        public static float DistanceToLane(Vector3 p) {
+        public static float DistanceToLane(Vector3 p) => DistanceToLane(Lane, p);
+
+        static float DistanceToLane(Vector3[] lane, Vector3 p) {
             float best = float.MaxValue;
-            for (int i = 0; i + 1 < Lane.Length; i++) {
-                Vector3 a = Lane[i], ab = Lane[i + 1] - a;
+            for (int i = 0; i + 1 < lane.Length; i++) {
+                Vector3 a = lane[i], ab = lane[i + 1] - a;
                 float t = Mathf.Clamp01(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / (ab.x * ab.x + ab.z * ab.z));
                 best = Mathf.Min(best, FlatDistance(p, a + ab * t));
             }
@@ -234,8 +273,7 @@ namespace Universes.UniverseData.tower_defense {
             new("Laser", 400, 22f, 22f, 2.4f, 0f, 0f, true, "Beam ignores armour", unlockId: TD_Retention.LaserUnlock),
         };
 
-        static PathTrack lane;
-        public static PathTrack LaneTrack => lane ??= new PathTrack(Lane);
+        public static PathTrack LaneTrack => current.Track;
 
         public static TD_EnemyStats Enemy(TD_EnemyKind kind) => Enemies[(int)kind];
         public static TD_TowerStats Tower(TD_TowerKind kind) => Towers[(int)kind];

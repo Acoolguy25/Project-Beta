@@ -31,21 +31,44 @@ namespace Universes.UniverseData.tower_defense.Editor {
         const float VergeExtra = 3f;
         const int Seed = 1337;
 
-        /// <summary>The lane and cells in design metres (the world root scales them down again).</summary>
+        /// <summary>The current map's lane in design metres (the world root scales them down again).</summary>
         static Vector3[] DesignLane => System.Array.ConvertAll(TD_Rules.Lane, p => p / TD_Rules.WorldScale);
 
-        /// <summary>Builds the map into the open scene and returns the defended base (it flashes when hit).</summary>
-        public static Transform Build(TD_Authoring.Materials m) {
+        /// <summary>What <see cref="Build"/> made: each map's own root (road, tunnel, base, scenery) and its base and spawn.</summary>
+        public readonly struct Result {
+            public readonly GameObject[] roots;
+            public readonly Transform[] bases;
+            public readonly Vector3[] spawns;
+            public Result(GameObject[] roots, Transform[] bases, Vector3[] spawns) { this.roots = roots; this.bases = bases; this.spawns = spawns; }
+        }
+
+        /// <summary>
+        /// Builds the battlefield into the open scene: one shared ground, village, backdrop and boundary, plus a
+        /// root per <see cref="TD_MapId"/> holding that map's road, tunnel, base camp and copses. The caller shows one.
+        /// </summary>
+        public static Result Build(TD_Authoring.Materials m) {
             var world = new GameObject("World");
             var random = new System.Random(Seed);
             Ground(world.transform, random);
-            Road(world.transform);
-            var baseModel = Landmarks(world.transform);
-            Scenery(world.transform, random);
+            Village(world.transform);
+            var roots = new GameObject[TD_Rules.MapCount];
+            var bases = new Transform[TD_Rules.MapCount];
+            var spawns = new Vector3[TD_Rules.MapCount];
+            for (int i = 0; i < roots.Length; i++) {
+                TD_Rules.UseMap((TD_MapId)i);
+                var root = Empty($"Map_{(TD_MapId)i}", world.transform);
+                Road(root.transform);
+                bases[i] = Landmarks(root.transform);
+                Scenery(root.transform, i == 0 ? random : new System.Random(Seed + 101 * i));
+                roots[i] = root;
+                spawns[i] = TD_Rules.Lane[^1] + new Vector3(-8f, 0f, -12f) * TD_Rules.WorldScale;
+                if (i == 0) Backdrop(world.transform, random); // after map 0's copses: keeps that map's seeded layout as it was
+            }
             Boundary(world.transform);
+            TD_Rules.UseMap(TD_MapId.Meadow);
             // Scaled last: the pack models are fitted to their design sizes in unscaled space, then the whole world shrinks.
             world.transform.localScale = Vector3.one * TD_Rules.WorldScale;
-            return baseModel;
+            return new Result(roots, bases, spawns);
         }
 
         // ---------------------------------------------------------------- ground
@@ -226,7 +249,6 @@ namespace Universes.UniverseData.tower_defense.Editor {
             Kay(Props + "sack", parent, b + new Vector3(-16.5f, 0f, -12f), 1.4f, 0f);
             Kay(Props + "resource_stone", parent, b + new Vector3(16f, 0f, -14f), 3f, 40f);
             Kay(Props + "wheelbarrow", parent, b + new Vector3(19f, 0f, -9f), 2.4f, 210f);
-            Village(parent);
             return baseModel.transform;
         }
 
@@ -356,6 +378,18 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 Kay(Nature + (tree ? Pick(placed % 2 == 0 ? trees : small) : Pick(rocks)), parent, p, tree ? Range(6f, 10f) : Range(1.6f, 3.2f), Range(0f, 360f), solid: true);
                 placed++;
             }
+
+        }
+
+        /// <summary>The terraced hills, forest and mountains around the field and the clouds over it (shared by every map).</summary>
+        static void Backdrop(Transform world, System.Random random) {
+            var parent = Empty("Backdrop", world).transform;
+            float Range(float a, float b) => a + (float)random.NextDouble() * (b - a);
+            T Pick<T>(T[] items) => items[random.Next(items.Length)];
+            string[] trees = { "trees_A_large", "trees_A_medium", "trees_B_large", "trees_B_medium", "tree_single_A", "tree_single_B" };
+            string[] rocks = { "rock_single_A", "rock_single_B", "rock_single_C", "rock_single_D", "rock_single_E" };
+            string[] hills = { "hills_A_trees", "hills_B_trees", "hills_C_trees", "hill_single_A", "hill_single_B", "hill_single_C" };
+            string[] mountains = { "mountain_A_grass_trees", "mountain_B_grass_trees", "mountain_C_grass_trees", "mountain_A_grass", "mountain_B" };
 
             // Terraces: hills and forest on the first rings, mountains on the outer one.
             float LiftAt(Vector3 p) {

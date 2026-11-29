@@ -104,7 +104,7 @@ namespace Universes.UniverseData.tower_defense {
 
         public readonly List<TD_SimEnemy> Enemies = new();
         /// <summary>The tower on each pad (index = slot), or null.</summary>
-        public readonly TD_SimTower[] Towers = new TD_SimTower[TD_Rules.Slots.Length];
+        public readonly TD_SimTower[] Towers = new TD_SimTower[TD_Rules.MaxSlots];
         public readonly TD_SimEvents Events = new();
 
         public TD_Difficulty Mode { get; private set; }

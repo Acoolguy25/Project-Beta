@@ -98,7 +98,12 @@ namespace Universes.UniverseData.tower_defense {
         public int waveCount;
         /// <summary>The day's modifier this game plays (or, in the vote, today's). Appended in try 2.</summary>
         public TD_Modifier modifier;
+        /// <summary>The battlefield this game is on (clients follow it). Appended 2026-11-29 with the second map.</summary>
+        public TD_MapId map;
     }
+
+    /// <summary>The battlefields. A wire enum: APPEND-ONLY (an index into the rules' layouts).</summary>
+    public enum TD_MapId : byte { Meadow, Switchback }
 
     /// <summary>Build (on an empty slot) or upgrade (on a tower).</summary>
     public struct TD_BuildRequest : IBroadcast {

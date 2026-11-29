@@ -49,6 +49,8 @@ namespace Universes.UniverseData.tower_defense.Server {
         [SerializeField, Range(0f, 3f)] float airstrikeDelay = 1.1f;
         [Tooltip("Every game of the day plays the day's modifier (TD_Daily); off = the plain game.")]
         [SerializeField] bool dailyModifier = true;
+        [Tooltip("Pin every game to one battlefield (a TD_MapId index); -1 rotates through the maps, one per game.")]
+        [SerializeField, Min(-1)] int pinnedMap = -1;
 
         [Header("Retention (levels, unlocks, daily challenges, streak)")]
         [SerializeField] RetentionTuning retentionTuning = new();
@@ -88,7 +90,8 @@ namespace Universes.UniverseData.tower_defense.Server {
 
         readonly TD_Simulation sim = new();
         readonly Dictionary<NetworkConnection, Run> runs = new();
-        readonly string[] ownerNames = new string[TD_Rules.Slots.Length];
+        int gamesPlayed;
+        readonly string[] ownerNames = new string[TD_Rules.MaxSlots];
         readonly HashSet<NetworkConnection> ready = new();
         readonly HashSet<NetworkConnection> fastVotes = new();
         readonly Dictionary<NetworkConnection, float> requestTimes = new();
@@ -197,6 +200,7 @@ namespace Universes.UniverseData.tower_defense.Server {
             SetLeaderboardEnabled(KillsColumn, true);
             SetLeaderboardEnabled(BuiltColumn, true);
             SetMusic(MusicSelection.GameMusic);
+            map.ShowMap(NextMap());
             sim.Reset(TD_Difficulty.Normal);
             System.Array.Clear(ownerNames, 0, ownerNames.Length);
             fastVotes.Clear();
@@ -260,6 +264,12 @@ namespace Universes.UniverseData.tower_defense.Server {
             foreach (var player in GetActivePlayers())
                 if (runs.TryGetValue(player.Owner, out var run) && !run.abstains && run.vote >= 0) votes[run.vote]++;
             return votes;
+        }
+
+        /// <summary>The battlefield of the coming game: the one the server is pinned to, else the next of the rotation.</summary>
+        TD_MapId NextMap() {
+            if (pinnedMap >= 0) return (TD_MapId)pinnedMap;
+            return (TD_MapId)(gamesPlayed++ % TD_Rules.MapCount);
         }
 
         TD_Modifier TodaysModifier() => dailyModifier ? TD_Daily.Today(DateTime.UtcNow) : TD_Modifier.None;
@@ -784,6 +794,7 @@ namespace Universes.UniverseData.tower_defense.Server {
                 modeVotes = votes.Select(v => (byte)Mathf.Min(255, v)).ToArray(),
                 waveCount = sim.Endless ? 0 : Mathf.Min(sim.WaveCount, waveCount),
                 modifier = phase is TD_Phase.Waiting or TD_Phase.Vote ? modifier : sim.Modifier,
+                map = TD_Rules.Map,
             };
         }
 

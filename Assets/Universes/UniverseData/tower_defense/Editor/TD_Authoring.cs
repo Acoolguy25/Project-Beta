@@ -92,7 +92,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             ("Chopper_Prefebs/Chopper_01_Prefeb.prefab", 6f), ("Tank_Prefebs/Tank_05_Prefeb.prefab", 8.5f),
             ("Tank_Prefebs/Tank_03_Prefeb.prefab", 5.6f), ("APC_Prefebs/APC_02_Prefeb.prefab", 4.8f),
             ("HoverCraft_Prefeb/HoverCraft_Prefeb.prefab", 6.8f), ("UAV_Prefebs/UAV_01_Prefeb.prefab", 2.8f),
-            ("Tank_Prefebs/Tank_02_Prefeb.prefab", 4.2f), ("Tank_Prefebs/Tank_04_Prefeb.prefab", 7.2f), ("Chopper_Prefebs/Chopper_02_Prefeb.prefab", 6.6f),
+            ("MLRS_Prefebs/MLRS_01_Prefeb.prefab", 5f), ("Tank_Prefebs/Tank_04_Prefeb.prefab", 7.2f), ("Chopper_Prefebs/Chopper_02_Prefeb.prefab", 6.6f),
         };
 
         /// <summary>The Airstrike jet (flies along +Z over the road) and its length in metres.</summary>
@@ -703,15 +703,16 @@ namespace Universes.UniverseData.tower_defense.Editor {
             RenderSettings.ambientEquatorColor = new Color(0.62f, 0.66f, 0.62f);
             RenderSettings.ambientGroundColor = new Color(0.36f, 0.4f, 0.3f);
             AddPostProcessing();
-            var baseModel = TD_MapAuthoring.Build(m);
+            var battlefield = TD_MapAuthoring.Build(m);
 
             var mapGo = new GameObject("TowerDefenseMap");
             var map = mapGo.AddComponent<TD_Map>();
-            Vector3 end = TD_Rules.Lane[^1];
-            map.playerSpawn = Empty("PlayerSpawn", mapGo.transform, end + new Vector3(-8f, 0f, -12f) * TD_Rules.WorldScale).transform;
+            map.mapRoots = battlefield.roots;
+            map.mapBases = battlefield.bases;
+            map.mapSpawns = battlefield.spawns.Select((at, i) => Empty($"PlayerSpawn_{(TD_MapId)i}", mapGo.transform, at).transform).ToArray();
             map.towerPrefabs = towers;
             map.ghostPrefabs = ghosts;
-            map.baseModel = baseModel;
+            map.ShowMap(TD_MapId.Meadow);
             map.enemyPrefabs = enemies;
             map.slotPrefab = slot;
             map.effects = effects;

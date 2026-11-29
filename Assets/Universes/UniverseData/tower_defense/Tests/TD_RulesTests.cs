@@ -16,6 +16,39 @@ namespace Universes.UniverseData.tower_defense.Tests {
         }
 
         [Test]
+        public void EveryMapIsPlayable() {
+            try {
+                Assert.GreaterOrEqual(TD_Rules.MapCount, 2);
+                for (int m = 0; m < TD_Rules.MapCount; m++) {
+                    TD_Rules.UseMap((TD_MapId)m);
+                    string name = ((TD_MapId)m).ToString();
+                    Assert.AreEqual((TD_MapId)m, TD_Rules.Map);
+                    Assert.LessOrEqual(TD_Rules.Slots.Length, TD_Rules.MaxSlots, $"{name}: slot numbers travel as bytes");
+                    Assert.Greater(TD_Rules.Slots.Length, 120, $"{name}: the grid should give players real choices");
+                    Assert.Less(TD_Rules.LaneTrack.Length, 520f, $"{name}: the road should be short enough to read at a glance");
+                    Assert.Greater(TD_Rules.LaneTrack.Length, 250f, $"{name}: the road should give towers time to work");
+                    for (int i = 0; i < TD_Rules.Slots.Length; i++)
+                        Assert.Greater(TD_Rules.DistanceToLane(TD_Rules.Slots[i]), TD_Rules.RoadWidth * 0.5f + 1.6f, $"{name}: cell {i} is on the road");
+                    var sim = new TD_Simulation();
+                    var e = sim.AddEnemy(TD_EnemyKind.Scout, 5f, 1f);
+                    Assert.IsNotNull(e);
+                    Assert.AreEqual(TD_Rules.LaneTrack.Evaluate(5f), TD_Rules.EnemyPosition(TD_EnemyKind.Scout, 5f));
+                }
+                Assert.AreNotEqual(TD_Rules.Slots.Length, 0);
+            }
+            finally { TD_Rules.UseMap(TD_MapId.Meadow); }
+        }
+
+        [Test]
+        public void UnknownMapFallsBackToTheFirst() {
+            try {
+                TD_Rules.UseMap((TD_MapId)200);
+                Assert.AreEqual(TD_MapId.Meadow, TD_Rules.Map);
+            }
+            finally { TD_Rules.UseMap(TD_MapId.Meadow); }
+        }
+
+        [Test]
         public void TheDefenceIsOneTightSize() {
             var lane = TD_Rules.LaneTrack;
             Assert.Less(lane.Length, 520f, "the road should be short enough to read at a glance");

@@ -96,12 +96,12 @@ namespace Universes.UniverseData.tower_defense.Client {
         readonly HashSet<ushort> killedIds = new();
         readonly HashSet<ushort> leakedIds = new();
         readonly List<ushort> gone = new();
-        readonly TD_TowerView[] towerViews = new TD_TowerView[TD_Rules.Slots.Length];
-        readonly TD_TowerSnap[] towerSnaps = new TD_TowerSnap[TD_Rules.Slots.Length];
-        readonly float[] towerLastShot = new float[TD_Rules.Slots.Length];
-        readonly bool[] pendingPop = new bool[TD_Rules.Slots.Length];
-        readonly bool[] present = new bool[TD_Rules.Slots.Length];
-        readonly TD_SlotView[] slotViews = new TD_SlotView[TD_Rules.Slots.Length];
+        readonly TD_TowerView[] towerViews = new TD_TowerView[TD_Rules.MaxSlots];
+        readonly TD_TowerSnap[] towerSnaps = new TD_TowerSnap[TD_Rules.MaxSlots];
+        readonly float[] towerLastShot = new float[TD_Rules.MaxSlots];
+        readonly bool[] pendingPop = new bool[TD_Rules.MaxSlots];
+        readonly bool[] present = new bool[TD_Rules.MaxSlots];
+        readonly TD_SlotView[] slotViews = new TD_SlotView[TD_Rules.MaxSlots];
         readonly List<int> shownGrid = new();
         readonly Stack<TD_SlotView> padPool = new();
         float padTop;
@@ -673,6 +673,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             lastBase = message.baseHealth;
             lastPhase = message.phase;
             lastSecondsLeft = message.secondsLeft;
+            if (message.map != TD_Rules.Map) ChangeMap(message.map);
             ApplyTowers(message.towers);
             if (first || message.phase != previousPhase) RefreshFocusCard(); // the card hides outside build and wave
             hud.ShowState(message, ready, fastVote);
@@ -680,6 +681,18 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (hasAbilities && message.phase != previousPhase) hud.ShowAbilities(abilities, message.phase, Level);
             if (focusedSlot >= 0) Highlight(focusedSlot, true); // affordability may have changed the ring colours
             RefreshFocusCard();
+        }
+
+        /// <summary>The server moved to another battlefield: swaps the road and scene, and drops every tower and pad of the old one.</summary>
+        void ChangeMap(TD_MapId id) {
+            for (int i = 0; i < towerViews.Length; i++) {
+                if (towerViews[i] != null) Destroy(towerViews[i].gameObject);
+                towerViews[i] = null;
+                ReleasePad(i);
+            }
+            System.Array.Clear(present, 0, present.Length);
+            focusedSlot = -1;
+            map.ShowMap(id);
         }
 
         /// <summary>The vote is over: a banner names the mode everyone plays.</summary>
