@@ -91,6 +91,10 @@ namespace Universes.UniverseData.classic_horror {
         [Min(0.1f)] public float attackCooldown = 1.2f;
         [Tooltip("Seconds he stands over a catch before moving on: the rest of the team's moment to get away.")]
         [Min(0f)] public float feedSeconds = 4f;
+        [Tooltip("After a catch he takes the voice back to the choir: for this long (seconds) he neither patrols towards anyone nor rises closer to them. 0 turns the breather off.")]
+        [Min(0f)] public float calmAfterCatchSeconds = 25f;
+        [Tooltip("...and he comes up again at the search spot furthest from everyone, if one is at least this far (metres) from them all.")]
+        [Min(0f)] public float retreatMinimumDistance = 60f;
 
         [Header("Director")]
         [Tooltip("With nobody sensed for this long, he rises out of the water closer to someone.")]

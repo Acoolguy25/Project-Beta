@@ -30,11 +30,18 @@ namespace Universes.UniverseData.classic_horror {
         Arrival = 11
     }
 
-    /// <summary>Everything an investigator can pick up. Items never vanish: they rest, are carried, or are placed.</summary>
-    public enum CH_ItemKind : byte { Fuel = 0, Toolbox = 1, Lantern = 2, Hymnal = 3, Photograph = 4, Candle = 5, MusicBox = 6, Bell = 7 }
+    /// <summary>
+    /// Everything an investigator can pick up. Items never vanish: they rest, are carried, or are placed. The one exception
+    /// is a sermon page, which is read where it lies and then leaves the night.
+    /// </summary>
+    public enum CH_ItemKind : byte {
+        Fuel = 0, Toolbox = 1, Lantern = 2, Hymnal = 3, Photograph = 4, Candle = 5, MusicBox = 6, Bell = 7,
+        /// <summary>A torn page of Crane's sermon book (<see cref="CH_SermonBook"/>): read where it lies, never carried.</summary>
+        SermonPage = 8
+    }
 
     public enum CH_ItemState : byte {
-        /// <summary>Not part of the night yet (a later act's item).</summary>
+        /// <summary>Not part of the night yet (a later act's item), or gone from it (a sermon page that was read).</summary>
         Hidden = 0,
         /// <summary>Lying in the world where it was found or dropped.</summary>
         Resting = 1,
@@ -135,6 +142,8 @@ namespace Universes.UniverseData.classic_horror {
         /// <summary>The drowned singer a relic belonged to (<see cref="CH_Story.Singers"/>), or -1.</summary>
         public sbyte singer;
         public string title;
+        /// <summary>For a sermon page, which page it is (<see cref="CH_SermonBook"/>); otherwise -1 (appended last).</summary>
+        public sbyte page;
     }
 
     public struct CH_SlotView {
@@ -231,5 +240,16 @@ namespace Universes.UniverseData.classic_horror {
         public int bestSeconds;
         /// <summary>Minigames finished across all nights, and hymns among them.</summary>
         public int puzzlesSolved, hymnsSung;
+        /// <summary>Bit per page of Crane's sermon book they have read (<see cref="CH_SermonBook"/>; appended last).</summary>
+        public int sermonPages;
+    }
+
+    /// <summary>Someone read tonight's sermon page aloud: everyone hears it, and it goes into every journal.</summary>
+    public struct CH_PageBroadcast : IBroadcast {
+        public int seed;
+        public int page;
+        public Vector3 position;
+        /// <summary>The reader's character (network object id).</summary>
+        public int readerId;
     }
 }

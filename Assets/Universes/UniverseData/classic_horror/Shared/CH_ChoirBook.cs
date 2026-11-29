@@ -3,9 +3,10 @@ using System.Collections.Generic;
 namespace Universes.UniverseData.classic_horror {
     /// <summary>
     /// The Choir Book: what an investigator has learned about Hollowmere over every night they have played, kept in their
-    /// save (<see cref="CH_ProgressBroadcast.singersMet"/>, <see cref="CH_ProgressBroadcast.endingsSeen"/>) and read in the
-    /// field journal after the night's own pages. A singer's page opens when their hymn has been sung; an unread page says
-    /// whose it is, never what it holds.
+    /// save (<see cref="CH_ProgressBroadcast.singersMet"/>, <see cref="CH_ProgressBroadcast.endingsSeen"/>,
+    /// <see cref="CH_ProgressBroadcast.sermonPages"/>) and read in the field journal after the night's own pages. A singer's
+    /// page opens when their hymn has been sung; an unread page says whose it is, never what it holds. Crane's own sermon
+    /// pages follow (<see cref="CH_SermonBook"/>).
     /// </summary>
     public static class CH_ChoirBook {
         /// <summary>One page per singer, in <see cref="CH_Story.Singers"/> order. A page is "HEADING / text" as the journal draws it.</summary>
@@ -25,17 +26,21 @@ namespace Universes.UniverseData.classic_horror {
             "THE CHOIR SINGS ON / The water keeps its voices. Count them in the morning: there is always one more."
         };
 
-        /// <summary>Pages the journal shows after the night's own: one for each singer (read or sealed) and each ending seen.</summary>
-        public static List<string> Pages(int singersMet, int endingsSeen) {
-            var pages = new List<string>(CH_Story.SingerCount + CH_Story.EndingCount);
+        /// <summary>
+        /// Pages the journal shows after the night's own: one for each singer (read or sealed), each ending seen, then the
+        /// sermon pages read and a line on how many are left.
+        /// </summary>
+        public static List<string> Pages(int singersMet, int endingsSeen, int sermonPages = 0) {
+            var pages = new List<string>(CH_Story.SingerCount + CH_Story.EndingCount + CH_SermonBook.Count + 1);
             for (int singer = 0; singer < CH_Story.SingerCount; singer++)
                 pages.Add(IsMet(singersMet, singer) ? SingerPages[singer] : $"{CH_Story.Singers[singer].ToUpperInvariant()} / Sing for them to read this page.");
             for (int ending = CH_Story.EndingTrue; ending < CH_Story.EndingCount; ending++)
                 if ((endingsSeen & (1 << ending)) != 0) pages.Add(EndingPages[ending]);
+            CH_SermonBook.AddChoirBookPages(pages, sermonPages);
             return pages;
         }
 
-        /// <summary>How many of the book's pages are open.</summary>
+        /// <summary>How many of the book's pages are open (singers and endings; the sermon pages count on their own).</summary>
         public static int PagesRead(int singersMet, int endingsSeen) {
             int read = 0;
             for (int singer = 0; singer < CH_Story.SingerCount; singer++) if (IsMet(singersMet, singer)) read++;

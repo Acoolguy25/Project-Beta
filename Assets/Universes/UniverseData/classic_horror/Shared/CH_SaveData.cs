@@ -10,7 +10,7 @@ namespace Universes.UniverseData.classic_horror {
     /// </summary>
     public sealed class CH_SaveData : ProgressData {
         public const string Universe = "classic_horror";
-        public override int LatestVersion => 3;
+        public override int LatestVersion => 4;
 
         /// <summary>Nights the player saw through to an ending (escaped or drowned).</summary>
         public int nightsPlayed;
@@ -36,6 +36,8 @@ namespace Universes.UniverseData.classic_horror {
         public int hymnsSung;
         /// <summary>Wrong notes, missed strikes and wrong locks: each one he heard (version 3).</summary>
         public int mistakesMade;
+        /// <summary>Bit per page of Crane's sermon book the player has read (<see cref="CH_SermonBook"/>; version 4).</summary>
+        public int sermonPages;
         /// <summary>What the investigator bought from the shop and wears (perks, beam colour).</summary>
         public ShopInventorySave shop = new();
 
@@ -54,11 +56,18 @@ namespace Universes.UniverseData.classic_horror {
             if (kind == CH_PuzzleKind.Hymn) hymnsSung++;
         }
 
+        /// <summary>Keeps a sermon page. Returns whether it is new to this player (only a new page pays).</summary>
+        public bool ReadSermonPage(int page) {
+            if (!CH_SermonBook.IsValid(page) || CH_SermonBook.Has(sermonPages, page)) return false;
+            sermonPages |= 1 << page;
+            return true;
+        }
+
         /// <summary>The record as the ending card shows it.</summary>
         public CH_ProgressBroadcast ToBroadcast() => new() {
             nightsPlayed = nightsPlayed, escapes = escapes, trueEndings = trueEndings,
             endingsSeen = endingsSeen, singersMet = singersMet, bestSeconds = fastestEscapeSeconds,
-            puzzlesSolved = puzzlesSolved, hymnsSung = hymnsSung
+            puzzlesSolved = puzzlesSolved, hymnsSung = hymnsSung, sermonPages = sermonPages
         };
 
         /// <summary>Version 1 was the investigation game: its closed cases count as escapes, its fastest case as the record.</summary>
@@ -83,6 +92,7 @@ namespace Universes.UniverseData.classic_horror {
             puzzlesSolved = Math.Max(0, puzzlesSolved);
             hymnsSung = Math.Clamp(hymnsSung, 0, puzzlesSolved);
             mistakesMade = Math.Max(0, mistakesMade);
+            sermonPages &= CH_SermonBook.AllPages;
             shop ??= new ShopInventorySave();
             ShopRules.Repair(CH_Shop.Catalog, shop);
         }

@@ -22,6 +22,8 @@ namespace Universes.UniverseData.classic_horror {
             public int Slot = -1;
             /// <summary>The drowned singer a relic belonged to (<see cref="CH_Story.Singers"/>), or -1.</summary>
             public int Singer = -1;
+            /// <summary>For a sermon page, which page of the book it is (<see cref="CH_SermonBook"/>), or -1.</summary>
+            public int Page = -1;
             /// <summary>Has anyone picked it up yet (its first pick-up line plays once).</summary>
             public bool Touched;
         }
@@ -83,6 +85,10 @@ namespace Universes.UniverseData.classic_horror {
             public Pose engine;
             /// <summary>The locks that chain the bell to the altar.</summary>
             public Pose bellLock;
+            /// <summary>Tonight's page of Crane's sermon book (<see cref="CH_SermonBook.PageForTonight"/>), or null for a night without one.</summary>
+            public int? sermonPage;
+            /// <summary>Where the sermon page lies, off the objective routes.</summary>
+            public Pose sermonPageSpot;
         }
 
         public readonly int Seed;
@@ -120,6 +126,8 @@ namespace Universes.UniverseData.classic_horror {
                 AddItem(CH_Story.Relics[i], layout.relicSpots[i], CH_ItemState.Hidden).Singer = Singers[i];
             AddItem(CH_ItemKind.MusicBox, layout.musicBoxSpot, CH_ItemState.Hidden);
             AddItem(CH_ItemKind.Bell, layout.bellSpot, CH_ItemState.Hidden);
+            if (layout.sermonPage is int page && CH_SermonBook.IsValid(page))
+                AddItem(CH_ItemKind.SermonPage, layout.sermonPageSpot, CH_ItemState.Resting).Page = page;
 
             for (int i = 0; i < CH_Story.BoatParts.Length; i++)
                 AddSlot((CH_SlotKind)i, CH_Story.BoatParts[i], layout.boatSlots[i]);
@@ -231,7 +239,29 @@ namespace Universes.UniverseData.classic_horror {
         public const float BellLockLift = 1.2f;
 
         /// <summary>Whether <paramref name="item"/> may be picked up now: the bell stays chained to the altar until its locks are open.</summary>
-        public bool CanTake(Item item) => item != null && (item.Kind != CH_ItemKind.Bell || BellUnchained);
+        public bool CanTake(Item item) => item != null && item.Kind != CH_ItemKind.SermonPage && (item.Kind != CH_ItemKind.Bell || BellUnchained);
+
+        /// <summary>The sermon page lying out tonight, read or not, or null.</summary>
+        public Item SermonPage {
+            get {
+                foreach (Item item in Items) if (item.Kind == CH_ItemKind.SermonPage) return item;
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Reads the sermon page where it lies. It falls apart in the reader's hands and leaves the night (it goes back to
+        /// <see cref="CH_ItemState.Hidden"/>, which no act reveals again). Returns the page's index through <paramref name="page"/>.
+        /// </summary>
+        public bool TryRead(int itemId, out int page) {
+            page = -1;
+            Item item = GetItem(itemId);
+            if (item == null || item.Kind != CH_ItemKind.SermonPage || item.State != CH_ItemState.Resting || !CH_Story.IsPlayable(Phase)) return false;
+            item.State = CH_ItemState.Hidden;
+            item.Touched = true;
+            page = item.Page;
+            return true;
+        }
 
         /// <summary>For a hymn, how many singers were set free before this one: each hymn is one note longer than the last.</summary>
         public int HymnOrder(Station station) => station.Kind == CH_PuzzleKind.Hymn ? SingersFreed : 0;

@@ -31,9 +31,10 @@ namespace Universes.UniverseData.classic_horror.Editor {
         static readonly Color FuelRed = new(0.5f, 0.07f, 0.05f), ToolboxGreen = new(0.14f, 0.22f, 0.18f), SteelGrey = new(0.25f, 0.26f, 0.27f);
         static readonly Color BellBronze = new(0.36f, 0.24f, 0.1f), BellYoke = new(0.2f, 0.12f, 0.07f), FlameColour = new(1f, 0.55f, 0.2f);
         static readonly Color HymnalLeather = new(0.32f, 0.1f, 0.08f), FrameWood = new(0.3f, 0.22f, 0.15f), MusicBoxPaint = new(0.78f, 0.72f, 0.82f);
+        static readonly Color PagePaper = new(0.84f, 0.74f, 0.5f), PageInk = new(0.16f, 0.12f, 0.1f), PageStain = new(0.48f, 0.4f, 0.27f);
 
         /// <summary>The file name of each item's prefab, in <see cref="CH_ItemKind"/> order.</summary>
-        static readonly string[] ItemPrefabNames = { "FuelCan", "Toolbox", "FerryLantern", "Hymnal", "Photograph", "VigilCandle", "MusicBox", "CranesBell" };
+        static readonly string[] ItemPrefabNames = { "FuelCan", "Toolbox", "FerryLantern", "Hymnal", "Photograph", "VigilCandle", "MusicBox", "CranesBell", "SermonPage" };
 
         public static string ItemPrefabPath(CH_ItemKind kind) => ItemFolder + ItemPrefabNames[(int)kind] + ".prefab";
 
@@ -60,6 +61,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
                     case CH_ItemKind.Candle: BuildVigilCandle(visual.transform); break;
                     case CH_ItemKind.MusicBox: FitLargest(Model(KayKitDungeon + "box_small_decorated.fbx", visual.transform, "ItemMusicBox", MusicBoxPaint), 0.28f); break;
                     case CH_ItemKind.Bell: BuildBell(visual.transform); FitHeight(visual, 0.5f); break;
+                    case CH_ItemKind.SermonPage: BuildSermonPage(visual.transform); break;
                 }
                 foreach (var collider in root.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(collider);
                 AddGlow(root, ItemLightRange);
@@ -83,6 +85,33 @@ namespace Universes.UniverseData.classic_horror.Editor {
             visual.transform.localScale *= size / Mathf.Max(0.001f, largest);
             Bounds after = BoundsOf(visual);
             visual.transform.position += Vector3.up * (visual.transform.parent.position.y - after.min.y);
+        }
+
+        /// <summary>
+        /// A torn page of Crane's sermon book, lying where the water left it: a sheet of yellowed paper curled at one end, a
+        /// tide-mark stain, and lines of his hand in brown ink. Thin, so it reads as paper; the item glow does the finding.
+        /// </summary>
+        static void BuildSermonPage(Transform parent) {
+            const float Width = 0.2f, Length = 0.27f, Thickness = 0.003f;
+            Material paper = Material("ItemPagePaper", PagePaper);
+            paper.SetFloat("_Smoothness", 0.15f);
+            Material ink = Material("ItemPageInk", PageInk);
+            Material stain = Material("ItemPageStain", PageStain);
+            var sheet = new GameObject("Sheet").transform;
+            sheet.SetParent(parent, false);
+            sheet.localRotation = Quaternion.Euler(0f, 17f, 0f);
+            // Flat body, then the curled top edge in two short facets lifting off the ground.
+            Shape("Body", PrimitiveType.Cube, sheet, new Vector3(0f, Thickness * 0.5f, -0.03f), new Vector3(Width, Thickness, Length - 0.06f), paper);
+            Shape("Curl A", PrimitiveType.Cube, sheet, new Vector3(0f, 0.006f, Length * 0.5f - 0.04f), new Vector3(Width, Thickness, 0.04f), paper, new Vector3(-14f, 0f, 0f));
+            Shape("Curl B", PrimitiveType.Cube, sheet, new Vector3(0f, 0.019f, Length * 0.5f - 0.007f), new Vector3(Width, Thickness, 0.03f), paper, new Vector3(-38f, 0f, 0f));
+            Shape("Tide mark", PrimitiveType.Cylinder, sheet, new Vector3(-0.04f, Thickness + 0.0005f, -0.07f), new Vector3(0.12f, 0.0005f, 0.09f), stain);
+            for (int line = 0; line < 7; line++) {
+                float z = 0.07f - line * 0.026f, width = line == 6 ? 0.07f : 0.15f - (line % 3) * 0.012f;
+                Shape("Ink " + (line + 1), PrimitiveType.Cube, sheet, new Vector3(-0.012f - (0.15f - width) * 0.5f, Thickness + 0.001f, z),
+                    new Vector3(width, 0.001f, 0.005f), ink);
+            }
+            // A second, smaller scrap half under it: a page torn out, not a clean leaf.
+            Shape("Scrap", PrimitiveType.Cube, parent, new Vector3(0.09f, Thickness * 0.3f, -0.06f), new Vector3(0.09f, Thickness * 0.6f, 0.07f), paper, new Vector3(0f, -31f, 0f));
         }
 
         /// <summary>A red jerrycan: pressed steel body with the cross emboss, three-bar handle and a capped spout.</summary>

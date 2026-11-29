@@ -398379,6 +398379,7 @@ MonoBehaviour:
   - {fileID: 6336134798137398427, guid: 3dec400872a5b28d4acfffc59856549a, type: 3}
   - {fileID: 4547011776239750348, guid: a0ad19c585f1221afb828e9c2358541f, type: 3}
   - {fileID: 7560167897378594829, guid: 22f64ea3908a317a59b818684186ec13, type: 3}
+  - {fileID: 1781277612499978605, guid: dedaf4bf7066af175b5aca205882c20f, type: 3}
   slotMarkerPrefab: {fileID: 1118298344403200855, guid: 0828f5c6d3fac652a81d38105284ad7b, type: 3}
   graveCandlesPrefab: {fileID: 15171718187125674, guid: b06f69c284ce8c753b7393a5f963b4ca, type: 3}
   clientPrefab: {fileID: 8195923228770934759, guid: 476bf86cb3ebd71409619041984d48f1, type: 3}

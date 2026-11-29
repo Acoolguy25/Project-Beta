@@ -87,6 +87,10 @@ namespace Universes.UniverseData.classic_horror.Client {
         [SerializeField] Color solvedAccent = new(0.94f, 0.68f, 0.32f);
         [SerializeField] Color failedAccent = new(0.86f, 0.24f, 0.2f);
 
+        [Header("Sermon pages")]
+        [Tooltip("The callout over a page as it is read, and the dust it crumbles into.")]
+        [SerializeField] Color sermonPageColor = new(0.86f, 0.8f, 0.62f);
+
         [Header("Icons")]
         public Sprite boatIcon;
         public Sprite choirIcon, bellIcon, solvedIcon, failedIcon;
@@ -133,6 +137,8 @@ namespace Universes.UniverseData.classic_horror.Client {
         CH_ProgressBroadcast progress;
         CH_Phase cutscenePhase = CH_Phase.Waiting;
         readonly List<Transform> placedItems = new();
+        /// <summary>Sermon pages read tonight, newest first: they head the journal until the night ends (the save keeps them after).</summary>
+        readonly List<string> nightPages = new();
 
         bool NightOver => hasState && state.phase is CH_Phase.Complete or CH_Phase.Failed;
         bool InCutscene => hasState && CH_Story.IsCutscene(state.phase);
@@ -195,6 +201,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             manager.UnregisterBroadcast<CH_VoiceBroadcast>(OnVoice);
             manager.UnregisterBroadcast<CH_ProgressBroadcast>(OnProgress);
             manager.UnregisterBroadcast<CH_PuzzleBroadcast>(OnPuzzle);
+            manager.UnregisterBroadcast<CH_PageBroadcast>(OnPage);
         }
 
         void Update() {
@@ -209,6 +216,7 @@ namespace Universes.UniverseData.classic_horror.Client {
                 manager.RegisterBroadcast<CH_VoiceBroadcast>(OnVoice);
                 manager.RegisterBroadcast<CH_ProgressBroadcast>(OnProgress);
                 manager.RegisterBroadcast<CH_PuzzleBroadcast>(OnPuzzle);
+                manager.RegisterBroadcast<CH_PageBroadcast>(OnPage);
                 items.Bind(map, manager);
             }
             if (manager != null && manager.Started && Time.unscaledTime > nextSnapshot && !hasState) {
@@ -285,6 +293,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             jumpscare.ResetCase();
             apparitions.ResetNight();
             voice.ResetNight();
+            nightPages.Clear();
             items.ResetNight();
             cutscenes.Stop();
             puzzle.ForceClose();
@@ -336,6 +345,15 @@ namespace Universes.UniverseData.classic_horror.Client {
             journal.SetEntries(TranscriptEntries(), false, false);
             // The card may already be up when the record arrives (it is sent once the night's ending is saved).
             if (endingShown) ShowTonight(state);
+        }
+
+        /// <summary>Someone read the night's sermon page: it crumbles where it lay, and its words head everyone's journal.</summary>
+        void OnPage(CH_PageBroadcast page, Channel channel) {
+            if (!hasState || page.seed != state.seed || CH_SermonBook.Entry(page.page) is not string entry) return;
+            nightPages.Insert(0, entry);
+            journal.SetEntries(TranscriptEntries(), false);
+            GameFx.Poof(page.position, 0.4f, sermonPageColor, 0.5f);
+            FloatingText.Callout(page.position + Vector3.up * 0.9f, $"Page {CH_SermonBook.Numeral(page.page)}", sermonPageColor);
         }
 
         void OnScare(CH_ScareBroadcast scare, Channel channel) {
@@ -644,6 +662,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         string PromptFor(FocusKind kind, int index, CH_ItemKind? carried) {
             switch (kind) {
                 case FocusKind.Item:
+                    if (state.items[index].kind == CH_ItemKind.SermonPage) return "Read";
                     return (carried.HasValue ? "Swap for " : "Take ") + CH_Story.ItemInPrompt(state.items[index].kind);
                 case FocusKind.Slot:
                     return SlotPrompt(state.slots[index], carried ?? CH_ItemKind.Fuel);
@@ -708,11 +727,15 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         string[] TranscriptEntries() {
             var lines = voice.Transcript;
-            // The night's own pages first (they are what the "new entry" badge announces), then the Choir Book from the save.
-            var entries = new List<string>(lines.Count + CH_Story.SingerCount + CH_Story.EndingCount);
-            if (lines.Count == 0) entries.Add($"{CH_Story.Title.ToUpperInvariant()} / Nothing yet.");
+            // The night's own pages first (they are what the "new entry" badge announces): a sermon page read tonight, then
+            // what was said; then the Choir Book from the save.
+            var entries = new List<string>(nightPages.Count + lines.Count + CH_Story.SingerCount + CH_Story.EndingCount + CH_SermonBook.Count + 1);
+            entries.AddRange(nightPages);
+            if (lines.Count == 0 && nightPages.Count == 0) entries.Add($"{CH_Story.Title.ToUpperInvariant()} / Nothing yet.");
             for (int i = 0; i < lines.Count; i++) entries.Add(lines[i]);
-            if (hasProgress) entries.AddRange(CH_ChoirBook.Pages(progress.singersMet, progress.endingsSeen));
+            if (hasProgress)
+                foreach (string page in CH_ChoirBook.Pages(progress.singersMet, progress.endingsSeen, progress.sermonPages))
+                    if (!nightPages.Contains(page)) entries.Add(page); // tonight's page already heads the journal
             return entries.ToArray();
         }
 

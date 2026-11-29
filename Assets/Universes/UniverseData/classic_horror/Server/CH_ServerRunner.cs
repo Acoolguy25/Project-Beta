@@ -617,6 +617,10 @@ namespace Universes.UniverseData.classic_horror.Server {
             if (!CanReach(character, point)) { Reject(connection, request.target, "Move closer."); return; }
 
             int key = CarrierKey(connection);
+            if (request.target == CH_Target.Item && night.GetItem(request.id)?.Kind == CH_ItemKind.SermonPage) {
+                ReadSermonPage(connection, character, request.id);
+                return;
+            }
             if (request.target == CH_Target.Item) {
                 if (!night.CanTake(night.GetItem(request.id))) { Reject(connection, request.target, "Locked."); return; }
                 if (!night.TryPickUp(key, request.id, out CH_Night.Item swapped, out bool firstTouch)) { Reject(connection, request.target, "Not now."); return; }
@@ -1040,6 +1044,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             Pose PoseOf(Transform t) => new(t.position, t.rotation);
             Transform musicBox = map.musicBoxSpots != null && map.musicBoxSpots.Length > 0
                 ? map.musicBoxSpots[random.Next(map.musicBoxSpots.Length)] : pool[pool.Count - 1];
+            Transform pageSpot = SermonPageSpot(random, pool, new List<Transform>(chosen) { musicBox });
             return new CH_Night.Layout {
                 boatPartSpots = new[] { PoseOf(chosen[0]), PoseOf(chosen[2]), PoseOf(chosen[4]) },
                 relicSpots = new[] { PoseOf(chosen[1]), PoseOf(chosen[3]), PoseOf(chosen[5 % chosen.Count]) },
@@ -1049,7 +1054,9 @@ namespace Universes.UniverseData.classic_horror.Server {
                 graves = Array.ConvertAll(map.graves, PoseOf),
                 lilyMarker = PoseOf(map.lilyMarker),
                 engine = PoseOf(map.engineStation),
-                bellLock = PoseOf(map.bellLockStation)
+                bellLock = PoseOf(map.bellLockStation),
+                sermonPage = pageSpot != null ? (int?)SermonPageTonight(seed) : null,
+                sermonPageSpot = pageSpot != null ? PoseOf(pageSpot) : default
             };
         }
 
@@ -1091,6 +1098,13 @@ namespace Universes.UniverseData.classic_horror.Server {
         public void OnRelocated(Vector3 position, bool fromWater) {
             Debug.Log($"[Drowned Choir] the priest {(fromWater ? "rose from the water" : "stepped out of the dark")} at {position}");
             if (fromWater && UnityEngine.Random.value < 0.5f) Broadcast("rise_1", CH_VoiceMode.World, position + Vector3.up * 1.5f);
+        }
+
+        /// <summary>He took a voice back to the choir: the chapel bell tolls once, so the crew know they have a moment.</summary>
+        public void OnRetreated(Vector3 position, bool moved) {
+            Debug.Log($"[Drowned Choir] the priest took the voice to the choir{(moved ? $" and rose again at {position}" : " (nowhere far enough to rise; he stays)")}");
+            if (night == null || !CH_Story.IsPlayable(night.Phase)) return;
+            InstanceFinder.ServerManager.Broadcast(new CH_AmbientScareBroadcast { seed = night.Seed, kind = CH_AmbientScare.ChapelBell, position = map.altar.position });
         }
 
         public void SpeakFromMonster(string line) => SpeakFromMonster(line, false);
@@ -1242,7 +1256,9 @@ namespace Universes.UniverseData.classic_horror.Server {
             itemTitles = new string[night.Items.Count];
             for (int i = 0; i < itemTitles.Length; i++) {
                 CH_Night.Item item = night.Items[i];
-                itemTitles[i] = item.Singer >= 0 ? $"{CH_Story.SingerName(item.Singer)}'s {CH_Story.ItemName(item.Kind).ToLowerInvariant()}" : CH_Story.ItemName(item.Kind);
+                itemTitles[i] = item.Singer >= 0 ? $"{CH_Story.SingerName(item.Singer)}'s {CH_Story.ItemName(item.Kind).ToLowerInvariant()}"
+                    : item.Page >= 0 ? $"{CH_Story.ItemName(item.Kind)} {CH_SermonBook.Numeral(item.Page)}"
+                    : CH_Story.ItemName(item.Kind);
             }
             slotTitles = new string[night.Slots.Count];
             for (int i = 0; i < slotTitles.Length; i++) slotTitles[i] = SlotTitle(night.Slots[i]);
@@ -1257,7 +1273,7 @@ namespace Universes.UniverseData.classic_horror.Server {
                 itemViews[i] = new CH_ItemView {
                     id = item.Id, kind = item.Kind, state = item.State, position = item.Position, yaw = item.Yaw,
                     carrierId = item.State == CH_ItemState.Carried ? CarrierObjectId(item.Carrier) : -1,
-                    objective = night.IsObjective(item), singer = (sbyte)item.Singer, title = itemTitles[i]
+                    objective = night.IsObjective(item), singer = (sbyte)item.Singer, title = itemTitles[i], page = (sbyte)item.Page
                 };
             }
             for (int i = 0; i < slotViews.Length; i++) {

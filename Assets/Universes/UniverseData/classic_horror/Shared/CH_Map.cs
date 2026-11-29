@@ -44,7 +44,7 @@ namespace Universes.UniverseData.classic_horror {
         [Tooltip("Mara, the ferry's skipper, as a client-only puppet for the cutscenes.")]
         public GameObject maraActorPrefab;
         [Tooltip("What each item looks like, in CH_ItemKind order. The same prefab lies in the world, is carried and is placed.")]
-        public GameObject[] itemPrefabs = new GameObject[8];
+        public GameObject[] itemPrefabs = new GameObject[9];
         [Tooltip("A faint marker shown where a carried item belongs.")]
         public GameObject slotMarkerPrefab;
         [Tooltip("Lit when a singer's grave receives their relic.")]

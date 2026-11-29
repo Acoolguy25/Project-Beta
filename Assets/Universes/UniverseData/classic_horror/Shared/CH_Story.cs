@@ -21,9 +21,9 @@ namespace Universes.UniverseData.classic_horror {
         public const int SingerCount = 5;
 
         /// <summary>Item names, in <see cref="CH_ItemKind"/> order.</summary>
-        public static readonly string[] ItemNames = { "Fuel can", "Ferryman's toolbox", "Ferry lantern", "Hymnal", "Photograph", "Vigil candle", "Lily's music box", "Crane's bell" };
+        public static readonly string[] ItemNames = { "Fuel can", "Ferryman's toolbox", "Ferry lantern", "Hymnal", "Photograph", "Vigil candle", "Lily's music box", "Crane's bell", "Sermon page" };
         /// <summary>Each item as it reads mid-sentence ("Take ..."): an article where it needs one, names kept capitalised.</summary>
-        public static readonly string[] ItemsInSentence = { "the fuel can", "the ferryman's toolbox", "the ferry lantern", "the hymnal", "the photograph", "the vigil candle", "Lily's music box", "Crane's bell" };
+        public static readonly string[] ItemsInSentence = { "the fuel can", "the ferryman's toolbox", "the ferry lantern", "the hymnal", "the photograph", "the vigil candle", "Lily's music box", "Crane's bell", "the sermon page" };
 
         /// <summary>The three boat parts, in the order the boat's slots are authored.</summary>
         public static readonly CH_ItemKind[] BoatParts = { CH_ItemKind.Fuel, CH_ItemKind.Toolbox, CH_ItemKind.Lantern };
@@ -76,7 +76,7 @@ namespace Universes.UniverseData.classic_horror {
         public static readonly string[] HushLines = { "hush_1", "hush_2" };
 
         /// <summary>Items as the take/swap prompt names them, short and in sentence case ("Take fuel", "Take Lily's music box").</summary>
-        public static readonly string[] ItemsInPrompt = { "fuel", "toolbox", "lantern", "hymnal", "photo", "candle", "Lily's music box", "Crane's bell" };
+        public static readonly string[] ItemsInPrompt = { "fuel", "toolbox", "lantern", "hymnal", "photo", "candle", "Lily's music box", "Crane's bell", "page" };
 
         public static string ItemInPrompt(CH_ItemKind kind) => ItemsInPrompt[(int)kind];
 

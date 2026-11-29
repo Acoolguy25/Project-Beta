@@ -80,7 +80,9 @@ namespace Universes.UniverseData.classic_horror.Server {
         public int ChasesEscaped { get; private set; }
 
         Vector3 lastKnownPosition, lastKnownVelocity, patrolPoint;
-        float lostAt = -1f, searchUntil, heldUntil, feedUntil, nextThink, lastThink;
+        float lostAt = -1f, searchUntil, heldUntil, feedUntil, calmUntil, nextThink, lastThink;
+        /// <summary>He has caught someone and will take the voice back to the choir once he has stood over them.</summary>
+        bool retreatPending;
         float lungeUntil, nextLunge, nextAttack, nextTaunt, nextRepath, lastSensedAnyone, nextRelocate, patrolUntil;
         float progressCheckAt;
         Vector3 progressPosition;
@@ -138,6 +140,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             ForgetQuarry();
             targetHidingPlace = null;
             hidingQuarry = null;
+            retreatPending = false;
             State = Mode.Patrol;
             patrolUntil = 0f;
         }
@@ -204,6 +207,11 @@ namespace Universes.UniverseData.classic_horror.Server {
                 if (Time.time < feedUntil) { Stop(); return; }
                 State = Mode.Patrol;
                 patrolUntil = 0f;
+            }
+            // Checked apart from the Feed state: a scare's Hold can replace that state while he stands over the catch.
+            if (retreatPending && Time.time >= feedUntil) {
+                retreatPending = false;
+                RetreatAfterCatch();
             }
 
             TrackMovement(elapsed);
@@ -373,8 +381,36 @@ namespace Universes.UniverseData.classic_horror.Server {
             ForgetQuarry();
             State = Mode.Feed;
             feedUntil = Time.time + tuning.feedSeconds;
+            retreatPending = tuning.calmAfterCatchSeconds > 0f;
             Stop();
         }
+
+        /// <summary>He is calm after a catch: he wanders the village rather than heading for anyone (he still hunts whoever he senses).</summary>
+        public bool IsCalm => Time.time < calmUntil;
+
+        /// <summary>
+        /// He has taken a voice: he sinks and comes up at the search spot furthest from everyone (out of their sight), and for
+        /// <see cref="CH_MonsterTuning.calmAfterCatchSeconds"/> he patrols the village at random instead of towards the crew.
+        /// Without this he walked from the catch straight to the respawn and caught the same player again and again.
+        /// </summary>
+        void RetreatAfterCatch() {
+            calmUntil = Time.time + tuning.calmAfterCatchSeconds;
+            retreatCandidates.Clear();
+            Transform[] spots = runner.Map.searchLocations;
+            if (spots != null)
+                foreach (Transform spot in spots)
+                    if (spot != null && NavMesh.SamplePosition(spot.position, out NavMeshHit hit, SamplePositionRadius, agent.areaMask) && !AnyoneCanSee(hit.position))
+                        retreatCandidates.Add(hit.position);
+            retreatInvestigators.Clear();
+            foreach (var character in LocalCharacter.Characters.Values)
+                if (character != null && !character.IsDead) retreatInvestigators.Add(character.transform.position);
+            int pick = CH_Retreat.Pick(retreatCandidates, retreatInvestigators, tuning.retreatMinimumDistance);
+            if (pick < 0) { runner.OnRetreated(transform.position, false); return; }
+            Warp(retreatCandidates[pick]);
+            runner.OnRetreated(retreatCandidates[pick], true);
+        }
+
+        readonly List<Vector3> retreatCandidates = new(), retreatInvestigators = new();
 
         /// <summary>He has lost every sense of them: he keeps going where they were heading, then sweeps.</summary>
         void Pursue() {
@@ -515,7 +551,7 @@ namespace Universes.UniverseData.classic_horror.Server {
         void PickPatrolPoint() {
             patrolUntil = Time.time + PatrolLegSeconds;
             Vector3 candidate;
-            LocalCharacter someone = RandomLivingInvestigator();
+            LocalCharacter someone = IsCalm ? null : RandomLivingInvestigator();
             if (someone != null && random.NextDouble() < tuning.patrolTowardInvestigators) {
                 Vector2 offset = RandomInCircle() * PatrolScatter;
                 candidate = someone.transform.position + new Vector3(offset.x, 0f, offset.y);
@@ -530,7 +566,7 @@ namespace Universes.UniverseData.classic_horror.Server {
 
         /// <summary>Nobody near for a long while: he rises out of the water closer to someone, out of their sight.</summary>
         bool TryRelocate() {
-            if (Time.time < nextRelocate || Time.time - lastSensedAnyone < tuning.relocateAfterSeconds) return false;
+            if (IsCalm || Time.time < nextRelocate || Time.time - lastSensedAnyone < tuning.relocateAfterSeconds) return false;
             LocalCharacter someone = RandomLivingInvestigator();
             if (someone == null || NearestInvestigatorDistance(transform.position) < tuning.relocateWhenFurtherThan) return false;
             nextRelocate = Time.time + tuning.relocateCooldown;

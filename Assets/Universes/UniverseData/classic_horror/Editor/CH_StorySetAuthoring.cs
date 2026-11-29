@@ -68,13 +68,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         [MenuItem("Ryan/Classic Horror/Build Story Set")]
         public static void Build() {
             if (Application.isPlaying) throw new System.InvalidOperationException("Stop play mode before building the story set.");
-            Scene previous = SceneManager.GetActiveScene();
-            Scene scene = SceneManager.GetSceneByPath(ScenePath);
-            bool opened = !scene.IsValid() || !scene.isLoaded;
-            if (opened) scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
-            try {
-                SceneManager.SetActiveScene(scene);
-                CH_Map map = FindMap(scene);
+            EditMapScene(map => {
                 mask = CH_Reach.Mask;
                 waterLevel = map.waterLevel;
                 lakeSurface = WaterSurface(ShoreHint);
@@ -98,19 +92,48 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 BuildLakeMist(set, harbour);
 
                 map.voices = AssetDatabase.LoadAssetAtPath<CH_VoiceBank>(CH_VoiceAuthoring.BankPath) ?? CH_VoiceAuthoring.Build();
-                var prefabs = new GameObject[System.Enum.GetValues(typeof(CH_ItemKind)).Length];
-                for (int i = 0; i < prefabs.Length; i++) prefabs[i] = Load(CH_Authoring.ItemPrefabPath((CH_ItemKind)i));
-                map.itemPrefabs = prefabs;
+                WireItemPrefabs(map);
                 map.slotMarkerPrefab = Load(CH_Authoring.SlotMarkerPath);
                 map.graveCandlesPrefab = Load(CH_Authoring.GraveCandlesPath);
                 map.priestActorPrefab = Load(CH_Authoring.PriestActorPath);
                 map.maraActorPrefab = Load(CH_Authoring.MaraActorPath);
-                EditorUtility.SetDirty(map);
                 if (!map.IsConfigured) throw new System.InvalidOperationException("The story set is incomplete; see the warnings above.");
-                EditorSceneManager.MarkSceneDirty(scene);
-                EditorSceneManager.SaveScene(scene);
                 Debug.Log($"Classic Horror: story set built. Boat at {harbour.hull.position}, {map.hidingSpots.Length} hiding places, "
                     + $"{map.musicBoxSpots.Length} music box spots.");
+            });
+        }
+
+        /// <summary>
+        /// Points the map at every item's prefab without rebuilding the set (whose cover and NavMesh would move): run after
+        /// adding an item kind and Rebuild Item Prefabs. Build Story Set does the same as part of its run.
+        /// </summary>
+        [MenuItem("Ryan/Classic Horror/Wire Item Prefabs")]
+        public static void WireItemPrefabsInScene() {
+            if (Application.isPlaying) throw new System.InvalidOperationException("Stop play mode before wiring the item prefabs.");
+            EditMapScene(map => Debug.Log($"Classic Horror: map wired to {WireItemPrefabs(map)} item prefabs."));
+        }
+
+        /// <summary>One prefab per <see cref="CH_ItemKind"/>, in its order. Returns how many were wired.</summary>
+        static int WireItemPrefabs(CH_Map map) {
+            var prefabs = new GameObject[System.Enum.GetValues(typeof(CH_ItemKind)).Length];
+            for (int i = 0; i < prefabs.Length; i++) prefabs[i] = Load(CH_Authoring.ItemPrefabPath((CH_ItemKind)i));
+            map.itemPrefabs = prefabs;
+            return prefabs.Length;
+        }
+
+        /// <summary>Opens the horror scene (if it is not open already), lets <paramref name="edit"/> change its map, then saves it.</summary>
+        static void EditMapScene(System.Action<CH_Map> edit) {
+            Scene previous = SceneManager.GetActiveScene();
+            Scene scene = SceneManager.GetSceneByPath(ScenePath);
+            bool opened = !scene.IsValid() || !scene.isLoaded;
+            if (opened) scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+            try {
+                SceneManager.SetActiveScene(scene);
+                CH_Map map = FindMap(scene);
+                edit(map);
+                EditorUtility.SetDirty(map);
+                EditorSceneManager.MarkSceneDirty(scene);
+                EditorSceneManager.SaveScene(scene);
             } finally {
                 if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous);
                 if (opened) EditorSceneManager.CloseScene(scene, true);
