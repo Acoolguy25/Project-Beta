@@ -89,6 +89,8 @@ namespace Universes.UniverseData.tycoon.Client {
         public ShopPanel shopPanel;
         [Tooltip("The retention kit: its level unlocks the shop's locked items.")]
         public RetentionHud retentionHud;
+        [Tooltip("Keys of the bought Dash and Overdrive, with their recharge (TY_AbilityBarAuthoring adds it).")]
+        public TY_AbilityBar abilityBar;
 
         [Header("Perk shop")]
         public Button perksButton;
@@ -249,6 +251,7 @@ namespace Universes.UniverseData.tycoon.Client {
             SetCash(ShownCash(w.cash));
             wallet = w;
             hasWallet = true;
+            if (abilityBar != null) abilityBar.Show(w);
             perksButtonTokens.text = w.tokens.ToString();
             if (perksButtonTokenPill != null) perksButtonTokenPill.SetActive(w.tokens > 0);
             RefreshPerks();
@@ -348,6 +351,8 @@ namespace Universes.UniverseData.tycoon.Client {
             if (e.kind == TY_EventKind.RushHour) return;
             // A hatch already names the pet and its bonus over the crate (or in a banner, TY_Feedback.PetHatched): no toast as well.
             if (e.kind == TY_EventKind.PetHatched) return;
+            // A lucky brick's pay pops up over the furnace; only the rare Cosmic one is worth a toast as well.
+            if (e.kind == TY_EventKind.LuckyBrick && e.item != (int)TY_LuckyTier.Cosmic) return;
             // Earnings while away get their own card instead of a toast.
             if (e.kind == TY_EventKind.OfflineEarnings) {
                 offlineCard.Show(e.amount, e.extra, e.text);
@@ -365,6 +370,7 @@ namespace Universes.UniverseData.tycoon.Client {
                 TY_EventKind.RushHourOver => (iconRush, toastRush, toastRushOverSeconds),
                 TY_EventKind.Goal => (iconGoal, toastGoal, toastGoalSeconds),
                 TY_EventKind.DailyChest => (iconChest, toastGold, toastChestSeconds),
+                TY_EventKind.LuckyBrick => (iconGolden, toastRebirth, toastGoldSeconds),
                 _ => (iconInfo, toastCash, toastDefaultSeconds),
             };
             bool keep = e.kind is TY_EventKind.Goal or TY_EventKind.DailyChest or TY_EventKind.Rebirth or TY_EventKind.Perk;

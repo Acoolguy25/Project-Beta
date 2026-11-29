@@ -39,13 +39,24 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("+1 or -1: whichever makes the belt's arrows move with the bricks.")]
         [SerializeField] float beltScrollDirection = 1f;
 
+        [Header("Lucky bricks")]
+        [Tooltip("Size of a lucky brick against a plain one at the same stage.")]
+        [SerializeField, Min(1f)] float luckyScale = 1.3f;
+        [Tooltip("Degrees a lucky brick turns per second as it rides.")]
+        [SerializeField] float luckySpinSpeed = 120f;
+
         [Header("Auto-collector")]
         [Tooltip("Seconds between the '+$' popups of an auto-collecting plot.")]
         [SerializeField, Min(0.5f)] float autoPopupSeconds = 3f;
 
         static TY_ItemKind[] PadLanes => TY_Lanes.PadLanes;
 
-        sealed class Ore { public Transform t; public TY_OreView view; public float distance; public int stage; public float scale; }
+        sealed class Ore {
+            public Transform t; public TY_OreView view; public float distance; public int stage; public float scale;
+            /// <summary>A lucky brick's tier (None for a plain brick) and its sparkle trail.</summary>
+            public TY_LuckyTier lucky;
+            public FxHandle sparkle;
+        }
 
         sealed class PlotVisual {
             public TY_PlotState state;
@@ -128,6 +139,7 @@ namespace Universes.UniverseData.tycoon.Client {
             trails = gameObject.AddComponent<TY_TrailFollowers>();
             trails.Setup(map.PlotCount);
             abilityInput = gameObject.AddComponent<TY_AbilityInput>();
+            if (hud.abilityBar != null) hud.abilityBar.Bind(abilityInput);
             visuals = new PlotVisual[map.PlotCount];
             for (int i = 0; i < visuals.Length; i++) {
                 var v = visuals[i] = new PlotVisual();
@@ -172,6 +184,7 @@ namespace Universes.UniverseData.tycoon.Client {
             manager.UnregisterBroadcast<TY_PlotsBroadcast>(OnPlots);
             manager.UnregisterBroadcast<TY_WalletBroadcast>(OnWallet);
             manager.UnregisterBroadcast<TY_EventBroadcast>(OnEvent);
+            manager.UnregisterBroadcast<TY_LuckyBrickBroadcast>(OnLuckyBrick);
         }
 
         void Update() {
@@ -180,6 +193,7 @@ namespace Universes.UniverseData.tycoon.Client {
                 manager.RegisterBroadcast<TY_PlotsBroadcast>(OnPlots);
                 manager.RegisterBroadcast<TY_WalletBroadcast>(OnWallet);
                 manager.RegisterBroadcast<TY_EventBroadcast>(OnEvent);
+                manager.RegisterBroadcast<TY_LuckyBrickBroadcast>(OnLuckyBrick);
             }
             if (manager != null && manager.Started && !hasPlots && Time.unscaledTime > nextRequest) {
                 nextRequest = Time.unscaledTime + 2f;
@@ -255,6 +269,12 @@ namespace Universes.UniverseData.tycoon.Client {
                     hud.PunchCash();
                     break;
                 case TY_EventKind.OfflineEarnings: feedback.WelcomeBack(); break;
+                case TY_EventKind.LuckyBrick when onPlot:
+                    feedback.LuckyBrickSold(map.World(e.plot, TY_Catalog.FurnacePosition), (TY_LuckyTier)e.item, e.amount);
+                    hud.PunchCash();
+                    // Already shown: keep it out of the auto-collector's next popup.
+                    if (TY_Catalog.AutoCollects(visuals[e.plot].state.purchased)) autoEarned -= e.amount;
+                    break;
                 case TY_EventKind.PetHatched when onPlot:
                     feedback.PetHatched(visuals[e.plot].crate, map.PetPrefab(e.item), e.item, (int)e.amount, e.extra);
                     break;
@@ -415,7 +435,7 @@ namespace Universes.UniverseData.tycoon.Client {
             if (!v.hasState || v.state.ownerId < 0 || map.orePrefab == null) return;
             var plot = map.plots[index].transform;
             DropBricks(v, plot, dt, mine);
-            float end = TY_Catalog.BeltEndX - TY_Catalog.BeltStartX + 1.5f;
+            float end = TY_Catalog.BeltExit;
             for (int i = v.ores.Count - 1; i >= 0; i--) {
                 var ore = v.ores[i];
                 ore.distance += TY_Catalog.BeltSpeed * dt;
@@ -426,34 +446,23 @@ namespace Universes.UniverseData.tycoon.Client {
                     // Each upgrader passed: the brick takes the next stage's colour and glow, grows, and sparkles.
                     bool upgraded = ore.stage >= 0 && stage > ore.stage;
                     ore.stage = stage;
-                    int look = oreTints.Length > 0 ? Mathf.Min(stage, oreTints.Length - 1) : -1;
-                    if (look >= 0) ore.view.body.sharedMaterial = map.oreMaterials[look];
-                    Color tint = look >= 0 ? oreTints[look] : Color.white;
-                    bool skinned = TY_Cosmetics.OverridesBricks(v.state.brick);
-                    TY_BrickSkin skin = TY_Cosmetics.Brick(v.state.brick);
-                    if (skinned) {
-                        tint = skin.Stage(stage);
-                        skinBlock ??= new MaterialPropertyBlock();
-                        ore.view.body.GetPropertyBlock(skinBlock);
-                        skinBlock.SetColor(BaseColor, tint);
-                        ore.view.body.SetPropertyBlock(skinBlock);
-                    } else {
-                        ore.view.body.SetPropertyBlock(null);
-                    }
                     ore.scale = 1f + brickGrowthPerStage * stage;
-                    ore.t.localScale = Vector3.one * ore.scale;
-                    SetGlow(ore, stage, look, skinned ? tint : null, skinned ? skin.emission : 0f);
+                    Color tint = ore.lucky != TY_LuckyTier.None ? StyleLucky(ore) : StyleStage(ore, v.state.brick);
                     if (upgraded && mine) feedback.BrickUpgraded(ore.t.position, tint);
                 }
                 if (ore.distance >= end) {
-                    ore.t.gameObject.SetActive(false);
-                    orePool.Push(ore);
+                    if (ore.lucky != TY_LuckyTier.None) feedback.LuckyBrickBurned(ore.t.position, ore.lucky);
+                    RecycleOre(ore);
                     v.ores.RemoveAt(i);
                     continue;
                 }
                 // The brick grows about its centre, so lift it with its size: its bottom (and the light under it) stays on the belt.
-                ore.t.position = plot.TransformPoint(new Vector3(TY_Catalog.BeltStartX + ore.distance, TY_Catalog.BeltTop + brickHalfHeight * ore.scale, TY_Catalog.BeltZ));
-                ore.t.rotation = plot.rotation;
+                float size = ore.t.localScale.y;
+                ore.t.position = plot.TransformPoint(new Vector3(TY_Catalog.BeltStartX + ore.distance, TY_Catalog.BeltTop + brickHalfHeight * size, TY_Catalog.BeltZ));
+                // A lucky brick turns as it rides, so it reads as special even from far away.
+                ore.t.rotation = ore.lucky != TY_LuckyTier.None
+                    ? plot.rotation * Quaternion.Euler(0f, ore.distance / TY_Catalog.BeltSpeed * luckySpinSpeed, 0f)
+                    : plot.rotation;
             }
         }
 
@@ -537,6 +546,42 @@ namespace Universes.UniverseData.tycoon.Client {
             }
         }
 
+        /// <summary>The look of a plain brick at <see cref="Ore.stage"/>: that stage's material and glow, or the owner's brick skin. Returns its tint.</summary>
+        Color StyleStage(Ore ore, byte brickSkin) {
+            int look = oreTints.Length > 0 ? Mathf.Min(ore.stage, oreTints.Length - 1) : -1;
+            if (look >= 0) ore.view.body.sharedMaterial = map.oreMaterials[look];
+            Color tint = look >= 0 ? oreTints[look] : Color.white;
+            bool skinned = TY_Cosmetics.OverridesBricks(brickSkin);
+            TY_BrickSkin skin = TY_Cosmetics.Brick(brickSkin);
+            if (skinned) {
+                tint = skin.Stage(ore.stage);
+                SetBodyColor(ore, tint);
+            } else {
+                ore.view.body.SetPropertyBlock(null);
+            }
+            ore.t.localScale = Vector3.one * ore.scale;
+            SetGlow(ore, ore.stage, look, skinned ? tint : null, skinned ? skin.emission : 0f);
+            return tint;
+        }
+
+        /// <summary>The look of a lucky brick: its tier's colour on the top stage's material, a full glow and a bigger body. Returns its tint.</summary>
+        Color StyleLucky(Ore ore) {
+            Color tint = feedback.LuckyColor(ore.lucky);
+            if (map.oreMaterials != null && map.oreMaterials.Length > 0) ore.view.body.sharedMaterial = map.oreMaterials[^1];
+            SetBodyColor(ore, tint);
+            ore.t.localScale = Vector3.one * (ore.scale * luckyScale);
+            ore.view.glow.enabled = true;
+            ore.view.glow.color = tint;
+            return tint;
+        }
+
+        void SetBodyColor(Ore ore, Color color) {
+            skinBlock ??= new MaterialPropertyBlock();
+            ore.view.body.GetPropertyBlock(skinBlock);
+            skinBlock.SetColor(BaseColor, color);
+            ore.view.body.SetPropertyBlock(skinBlock);
+        }
+
         Ore SpawnOre(Transform plot, float distance) {
             Ore ore = orePool.Count > 0 ? orePool.Pop() : null;
             if (ore == null) {
@@ -546,14 +591,49 @@ namespace Universes.UniverseData.tycoon.Client {
             ore.distance = distance;
             ore.stage = -1;
             ore.scale = 1f;
+            ore.lucky = TY_LuckyTier.None;
             ore.t.gameObject.SetActive(true);
             ore.t.position = plot.TransformPoint(new Vector3(TY_Catalog.BeltStartX + distance, TY_Catalog.BeltTop + brickDropHeight, TY_Catalog.BeltZ));
             return ore;
         }
 
+        /// <summary>Hides a brick and returns it to the pool (a lucky brick stops its sparkles).</summary>
+        void RecycleOre(Ore ore) {
+            ore.sparkle.Stop(true);
+            ore.sparkle = default;
+            ore.lucky = TY_LuckyTier.None;
+            ore.t.gameObject.SetActive(false);
+            orePool.Push(ore);
+        }
+
         void ClearOre(PlotVisual v) {
-            foreach (var ore in v.ores) { ore.t.gameObject.SetActive(false); orePool.Push(ore); }
+            foreach (var ore in v.ores) RecycleOre(ore);
             v.ores.Clear();
+        }
+
+        /// <summary>
+        /// A lucky brick dropped on a plot: the brick just dropped under that dropper turns lucky (or a new one drops
+        /// there), so it never overlaps a plain brick. It is paid by the server when it reaches the furnace.
+        /// </summary>
+        void OnLuckyBrick(TY_LuckyBrickBroadcast message, Channel channel) {
+            if (visuals == null || message.plot >= visuals.Length || message.dropper >= TY_Catalog.Count || map.orePrefab == null) return;
+            var v = visuals[message.plot];
+            if (!v.hasState || v.state.ownerId < 0) return;
+            Transform plot = map.plots[message.plot].transform;
+            float drop = TY_Catalog.BeltDistance(TY_Catalog.Items[message.dropper].itemPosition);
+            Ore ore = null;
+            foreach (var candidate in v.ores)
+                if (candidate.lucky == TY_LuckyTier.None && Mathf.Abs(candidate.distance - drop) < minBrickSpacing) { ore = candidate; break; }
+            if (ore == null) {
+                ore = SpawnOre(plot, drop);
+                v.ores.Add(ore);
+            }
+            ore.lucky = message.tier;
+            // Restyled on the next frame by the stage check (as a lucky brick), whatever stage it had reached.
+            ore.stage = -1;
+            ore.sparkle = feedback.StartLuckySparkle(ore.t, message.tier);
+            bool mine = v.state.ownerId == LocalClientId;
+            feedback.LuckyBrickDropped(plot.TransformPoint(TY_Catalog.Items[message.dropper].itemPosition + Vector3.up * (TY_Catalog.BeltTop + brickDropHeight)), message.tier, mine);
         }
 
         // ---------------------------------------------------------------- belt texture

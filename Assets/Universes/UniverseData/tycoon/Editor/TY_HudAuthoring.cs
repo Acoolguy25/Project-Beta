@@ -235,6 +235,7 @@ namespace Universes.UniverseData.tycoon.Editor {
             BuildPerkShop(root, hud);
             BuildWelcomeBack(root, hud);
             AddRetentionHud(root, m, hud);
+            TY_AbilityBarAuthoring.AddTo(root, hud, m, LeftStackWidth);
 
             return UIKit.SavePrefab(root.gameObject, PrefabPath);
         }

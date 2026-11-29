@@ -1,3 +1,4 @@
+using System;
 using FishNet;
 using RyanAssets.GameFeel;
 using UnityEngine;
@@ -10,6 +11,11 @@ namespace Universes.UniverseData.tycoon.Client {
     /// </summary>
     public sealed class TY_AbilityInput : MonoBehaviour {
         public Key dashKey = Key.Q, overdriveKey = Key.E;
+
+        /// <summary>A bought ability's key was pressed: true when it was ready (and asked for), false while it recharges.</summary>
+        public event Action<TY_AbilityId, bool> Pressed;
+
+        public Key KeyOf(TY_AbilityId ability) => ability == TY_AbilityId.Dash ? dashKey : overdriveKey;
 
         TY_WalletBroadcast wallet;
         bool hasWallet;
@@ -40,8 +46,11 @@ namespace Universes.UniverseData.tycoon.Client {
         }
 
         void Use(TY_AbilityId ability) {
-            if (Remaining(ability) > 0f) return;
-            InstanceFinder.ClientManager.Broadcast(new TY_AbilityRequest { ability = ability });
+            float remaining = Remaining(ability);
+            if (float.IsPositiveInfinity(remaining)) return;
+            bool ready = remaining <= 0f;
+            if (ready) InstanceFinder.ClientManager.Broadcast(new TY_AbilityRequest { ability = ability });
+            Pressed?.Invoke(ability, ready);
         }
     }
 }

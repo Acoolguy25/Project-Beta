@@ -15,6 +15,8 @@ namespace Universes.UniverseData.tycoon {
         PetHatched,
         /// <summary>An ability was used or ran out. item = <see cref="TY_AbilityId"/>, amount = its level, extra = 1 started / 0 ended.</summary>
         Ability,
+        /// <summary>A lucky brick reached the furnace and paid. item = <see cref="TY_LuckyTier"/>, amount = cash paid.</summary>
+        LuckyBrick,
     }
 
     public struct TY_PlotState {
@@ -92,6 +94,19 @@ namespace Universes.UniverseData.tycoon {
         public string text;
         /// <summary>A second number for some kinds (see <see cref="TY_EventKind"/>); appended.</summary>
         public long extra;
+    }
+
+    /// <summary>
+    /// A lucky brick dropped on a plot (sent to every player, so everyone sees it shine on the belt). The owner is paid
+    /// when it reaches the furnace (<see cref="TY_LuckyBricks.TravelSeconds"/>), by a <see cref="TY_EventKind.LuckyBrick"/> event.
+    /// </summary>
+    public struct TY_LuckyBrickBroadcast : IBroadcast {
+        public byte plot;
+        /// <summary>Catalog index of the dropper it falls from.</summary>
+        public byte dropper;
+        public TY_LuckyTier tier;
+        /// <summary>Cash it pays the owner.</summary>
+        public long value;
     }
 
     /// <summary>A client that has just loaded asks for the plots and its wallet.</summary>

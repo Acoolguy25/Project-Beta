@@ -63,6 +63,21 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Height above the ground where the landing confetti bursts.")]
         [Min(0f)] public float confettiHeight = 1f;
 
+        [Header("Lucky bricks")]
+        [Tooltip("Body, glow and sparkle colour of a Gold, Diamond and Cosmic brick.")]
+        public Color luckyGold = new(1f, 0.8f, 0.2f), luckyDiamond = new(0.45f, 0.92f, 1f), luckyCosmic = new(0.82f, 0.42f, 1f);
+        [Tooltip("Size of the sparkle trail behind a lucky brick (rarer tiers get a little more).")]
+        [Min(0f)] public float luckySparkleScale = 0.55f;
+        [Tooltip("Size of the burst when a lucky brick falls into the furnace.")]
+        [Min(0f)] public float luckyBurstScale = 1.2f;
+        [Tooltip("Pitch of the owner's chime when their lucky brick drops, per tier above the pickup cue (Gold, Diamond, Cosmic).")]
+        public Vector3 luckyDropSemitones = new(5f, 9f, 12f);
+        [Range(0f, 1f)] public float luckyDropVolume = 0.7f;
+        [Tooltip("Size of the '+$' popup of a sold lucky brick, relative to popupSize (per tier).")]
+        public Vector3 luckyPopupScale = new(1f, 1.25f, 1.6f);
+        [Tooltip("Screen flash when a Cosmic brick pays its owner.")]
+        public Color cosmicFlash = new(0.82f, 0.42f, 1f, 0.22f);
+
         [Header("Gold coin")]
         [Tooltip("Tint of the light pillar over your gold coin, so you can find it.")]
         public Color beaconColor = new(1f, 0.68f, 0.12f);
@@ -244,6 +259,53 @@ namespace Universes.UniverseData.tycoon.Client {
             GameFx.Play(FxKind.CoinBurst, coin + Vector3.up, goldColor, coinBurstScale);
             GameSfx.PlayAt(SfxCue.Pickup, coin);
             StartCoroutine(RegisterRun(coin, coinRegisterCoins));
+        }
+
+        // ---------------------------------------------------------------- lucky bricks
+        public Color LuckyColor(TY_LuckyTier tier) => tier switch {
+            TY_LuckyTier.Diamond => luckyDiamond,
+            TY_LuckyTier.Cosmic => luckyCosmic,
+            _ => luckyGold,
+        };
+
+        static float PerTier(Vector3 values, TY_LuckyTier tier) => tier switch {
+            TY_LuckyTier.Diamond => values.y,
+            TY_LuckyTier.Cosmic => values.z,
+            _ => values.x,
+        };
+
+        /// <summary>A sparkle trail that follows a lucky brick; stop the handle when the brick goes.</summary>
+        public FxHandle StartLuckySparkle(Transform brick, TY_LuckyTier tier) =>
+            GameFx.Attach(FxKind.Trail, brick, Vector3.zero, LuckyColor(tier), luckySparkleScale * (1f + 0.25f * ((int)tier - 1)));
+
+        /// <summary>
+        /// A lucky brick dropped. Everyone sees a burst at the dropper; the owner also hears a chime (higher for rarer
+        /// tiers) and, for Diamond and Cosmic, sees the tier's name pop up, so they can watch it ride to the furnace.
+        /// </summary>
+        public void LuckyBrickDropped(Vector3 dropper, TY_LuckyTier tier, bool mine) {
+            Color color = LuckyColor(tier);
+            GameFx.Play(FxKind.Sparks, dropper, color, luckyBurstScale * 0.6f);
+            if (!mine) return;
+            GameSfx.PlayAt(SfxCue.Pickup, dropper, luckyDropVolume, GameSfx.Semitones(PerTier(luckyDropSemitones, tier)));
+            if (tier != TY_LuckyTier.Gold) FloatingText.Callout(dropper + Vector3.up * popupHeight, TY_LuckyBricks.Name(tier).ToUpperInvariant() + "!", color);
+        }
+
+        /// <summary>A lucky brick fell into the furnace (any plot): a burst in its colour. The owner's pay comes with <see cref="LuckyBrickSold"/>.</summary>
+        public void LuckyBrickBurned(Vector3 brick, TY_LuckyTier tier) => GameFx.Play(FxKind.Sparks, brick, LuckyColor(tier), luckyBurstScale);
+
+        /// <summary>The server paid the owner for a lucky brick: a "+$" popup over the furnace and a register run; a Cosmic brick also flashes.</summary>
+        public void LuckyBrickSold(Vector3 furnace, TY_LuckyTier tier, long amount) {
+            Vector3 at = furnace + Vector3.up * 1.5f;
+            MoneyPopup(at, amount, popupSize * PerTier(luckyPopupScale, tier));
+            // Gold coins for the money (the kit's coin burst reads oddly in other colours), sparks in the tier's colour.
+            GameFx.Play(FxKind.CoinBurst, at, goldColor, luckyBurstScale);
+            if (tier != TY_LuckyTier.Gold) GameFx.Play(FxKind.Sparks, at, LuckyColor(tier), luckyBurstScale * 1.4f);
+            if (tier == TY_LuckyTier.Cosmic) {
+                GameFx.Play(FxKind.Confetti, at, LuckyColor(tier), luckyBurstScale);
+                ScreenFx.Flash(cosmicFlash);
+                GameSfx.PlayAt(SfxCue.Win, furnace);
+            }
+            StartCoroutine(RegisterRun(furnace, (int)tier + 1));
         }
 
         // ---------------------------------------------------------------- building

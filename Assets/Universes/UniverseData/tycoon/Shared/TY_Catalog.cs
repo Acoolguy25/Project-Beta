@@ -93,6 +93,8 @@ namespace Universes.UniverseData.tycoon {
     public static class TY_Catalog {
         public const float PlotSize = 40f;
         public const float BeltZ = -4f, BeltStartX = -17f, BeltEndX = 15f, BeltSpeed = 4f, BeltTop = 0.9f;
+        /// <summary>Distance along the belt (from its start) where a brick falls into the furnace and is gone.</summary>
+        public const float BeltExit = BeltEndX - BeltStartX + 1.5f;
         /// <summary>Income multiplier each rebirth adds.</summary>
         public const float RebirthBonus = 0.5f;
         /// <summary>Each rebirth costs this many times the one before (the first costs the REBIRTH item's price).</summary>

@@ -8,7 +8,7 @@ using RyanAssets.Retention;
 namespace Universes.UniverseData.tycoon.Tests {
     // How fast the level track fills against what the tycoon pays: a model player from a fresh save,
     // day by day, with the numbers the server uses (TY_Retention.DefaultTuning, TY_RewardTuning,
-    // TY_DailyChest, TY_GoldCoins, TY_Goals, the challenge pool).
+    // TY_DailyChest, TY_GoldCoins, TY_LuckyBricks, TY_Goals, the challenge pool).
     public class TY_PacingTests {
         // The model player: plays an hour on day 1 and 40 minutes on every later day, buys the cheapest
         // thing it can (rebirths as soon as it can), grabs most gold coins, empties its collector now and
@@ -57,6 +57,8 @@ namespace Universes.UniverseData.tycoon.Tests {
             var rewards = new TY_RewardTuning();
             var chest = new TY_DailyChest();
             var coins = new TY_GoldCoins();
+            // Lucky bricks pay on their own (no walking): on average a steady share on top of the factory, once they are unlocked.
+            var luckyBricks = new TY_LuckyBricks();
             var unlocks = new TY_UnlockTuning();
             var offline = new TY_OfflineEarnings();
             ChallengeDefinition[] pool = TY_Retention.ChallengePool();
@@ -80,6 +82,7 @@ namespace Universes.UniverseData.tycoon.Tests {
             }
 
             double Income() => TY_Catalog.Income(purchased, rebirths, perks) * (level >= UnlockLevel(TY_Retention.Legend) ? unlocks.legendIncome : 1f);
+            double LuckyShare() => luckyBricks.UnlockedAt(rebirths) ? luckyBricks.IncomeShare : 0d;
             double CoinRate() => CoinsGrabbed / (coins.MeanInterval * (level >= UnlockLevel(TY_Retention.CoinRain) ? unlocks.coinRainInterval : 1f));
             float Lucky() => level >= UnlockLevel(TY_Retention.LuckyCoins) ? unlocks.luckyCoinsMultiplier : 1f;
 
@@ -97,11 +100,11 @@ namespace Universes.UniverseData.tycoon.Tests {
                 }
             }
 
-            // Earns for dt seconds: the factory plus the coins grabbed in that time.
+            // Earns for dt seconds: the factory (lucky bricks included) plus the coins grabbed in that time.
             void Earn(double dt, int day) {
                 double income = Income();
                 double coinsGot = CoinRate() * dt;
-                double factory = income * dt, bonus = coinsGot * coins.Reward(income, Lucky());
+                double factory = income * (1 + LuckyShare()) * dt, bonus = coinsGot * coins.Reward(income, Lucky());
                 cash += factory + bonus; lifetime += factory + bonus;
                 run.factoryCash += factory; run.coinCash += bonus;
                 if (level >= UnlockLevel(TY_Retention.CoinRain)) { run.factoryCashLate += factory; run.coinCashLate += bonus; }
@@ -148,7 +151,7 @@ namespace Universes.UniverseData.tycoon.Tests {
                     int next = TY_Catalog.AvailableItems(purchased, rebirths).Where(i => TY_Catalog.Items[i].kind != TY_ItemKind.Decor).OrderBy(i => TY_Catalog.Price(i, rebirths)).First();
                     long price = TY_Catalog.Price(next, rebirths);
                     if (cash < price) {
-                        double rate = Income() * (1 + CoinRate() * coins.incomeSeconds * Lucky());
+                        double rate = Income() * (1 + LuckyShare() + CoinRate() * coins.incomeSeconds * Lucky());
                         double dt = Math.Min((price - cash) / rate, (sessionEnd - minutes) * 60d);
                         // Small steps, so goals and coins land on time.
                         Earn(Math.Min(dt, 30d) + 1e-6, day);

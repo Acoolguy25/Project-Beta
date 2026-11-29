@@ -74,5 +74,15 @@ namespace Universes.UniverseData.tycoon {
         public static float RadarFactor(int level) => 1f - 0.12f * Mathf.Clamp(level, 0, 3);
 
         public static float Cooldown(TY_AbilityId id, int level) => id == TY_AbilityId.Dash ? DashCooldown(level) : OverdriveCooldown(level);
+
+        /// <summary>Seconds a triggered ability runs once used (Dash's burst, Overdrive's boost).</summary>
+        public static float ActiveSeconds(TY_AbilityId id, int level) => id == TY_AbilityId.Dash ? DashSeconds(level) : OverdriveSeconds(level);
+
+        /// <summary>
+        /// Seconds the triggered ability still runs, from the seconds until it is ready again: it was used
+        /// <c>Cooldown - readyIn</c> seconds ago, and runs for <see cref="ActiveSeconds"/> of those.
+        /// </summary>
+        public static float ActiveLeft(TY_AbilityId id, int level, float readyIn) =>
+            level <= 0 || readyIn <= 0f ? 0f : Mathf.Max(0f, ActiveSeconds(id, level) - (Cooldown(id, level) - readyIn));
     }
 }

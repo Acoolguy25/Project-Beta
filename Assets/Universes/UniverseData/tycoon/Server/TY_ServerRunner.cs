@@ -72,6 +72,8 @@ namespace Universes.UniverseData.tycoon.Server {
             public bool golden;
             public Vector3 goldenPosition;
             public float goldenUntil, nextGolden;
+            /// <summary>When the plot's next lucky brick drops (see the LuckyBricks partial).</summary>
+            public float nextLucky;
         }
 
         sealed class Tycooner {
@@ -96,6 +98,8 @@ namespace Universes.UniverseData.tycoon.Server {
             /// <summary>Level of every pet (saved, kept through rebirths), crates opened, and crates since the last Epic or better.</summary>
             public byte[] pets = new byte[TY_Pets.Count];
             public int hatches, sinceEpic;
+            /// <summary>Lucky bricks sold, lifetime (saved).</summary>
+            public int luckyBricks;
             public bool onCrate;
             /// <summary>Equipped look, bought abilities and their live state (see TY_ServerRunner.Abilities).</summary>
             public readonly Loadout loadout = new();
@@ -140,6 +144,7 @@ namespace Universes.UniverseData.tycoon.Server {
             CreateShop();
             rushHour.Validate();
             petCrate.Validate();
+            luckyBricks.Validate();
             ValidateRetentionTuning();
             retention = new RetentionService<TY_SaveData>(TY_Retention.Rules(retentionTuning, unlockTuning, offline), save => save.retention);
             retention.Ready += OnRetentionReady;
@@ -148,6 +153,7 @@ namespace Universes.UniverseData.tycoon.Server {
         void OnValidate() {
             rushHour?.Validate();
             petCrate?.Validate();
+            luckyBricks?.Validate();
             ValidateRetentionTuning();
         }
 
@@ -317,11 +323,13 @@ namespace Universes.UniverseData.tycoon.Server {
                 plotsDirty = true;
                 Event(plot.owner, TY_EventKind.Info, t.plot, -1, 0, "Gold coin on your plot!");
             }
+            TickLuckyBrick(plot, t, now);
         }
 
         // ---------------------------------------------------------------- rules
         void FixedUpdate() {
             if (map == null) return;
+            PayArrivedLuckyBricks(Time.time);
             foreach (var pair in LocalCharacter.Characters) {
                 LocalCharacter character = pair.Value;
                 if (character == null || character.IsDead || !character.IsSpawned) continue;
@@ -361,7 +369,8 @@ namespace Universes.UniverseData.tycoon.Server {
         void Claim(NetworkConnection connection, Tycooner t, int index) {
             plots[index] = new Plot {
                 owner = connection, purchased = TY_Catalog.StarterMask,
-                nextGolden = Time.time + GoldenWait(connection) * 0.5f
+                nextGolden = Time.time + GoldenWait(connection) * 0.5f,
+                nextLucky = Time.time + LuckyWait() * 0.5f,
             };
             t.plot = index;
             RestoreBuild(connection, index);
@@ -472,6 +481,7 @@ namespace Universes.UniverseData.tycoon.Server {
             plot.bank = 0;
             t.statsFrame = -1;
             string opened = result.landmark >= 0 ? $"  ·  {TY_Catalog.Items[result.landmark].name} unlocked" : "";
+            if (t.rebirths == luckyBricks.rebirths) opened += "  ·  Lucky bricks!";
             Event(connection, TY_EventKind.Rebirth, t.plot, TY_Catalog.RebirthIndex, t.rebirths,
                 $"REBIRTH {t.rebirths}! x{TY_Catalog.RebirthMultiplier(t.rebirths):0.#} income{opened}");
             ServerChat.SendSystemMessage(new($"{PlayerData.GetPlayerName(connection)}: rebirth {t.rebirths}!", SystemMessageSource.CustomMessage));

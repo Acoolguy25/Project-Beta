@@ -44,6 +44,12 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Extra room (pixels) around the open sign within which other pads' price tags fold away.")]
         [SerializeField, Min(0f)] float tagClearancePixels = 12f;
 
+        [Header("Price tags")]
+        [Tooltip("Camera distance (metres) up to which a pad's small price tag keeps its authored size; farther away it grows, so the price stays readable zoomed out.")]
+        [SerializeField, Min(1f)] float tagScaleDistance = 22f;
+        [Tooltip("Largest growth of a price tag over its authored size (reached at tagScaleDistance × this; the camera zooms out to about 45 m).")]
+        [SerializeField, Min(1f)] float tagMaxScale = 2.8f;
+
         [Header("HUD")]
         [Tooltip("Extra room (pixels) around HUD panels within which price tags fold away, so none peeks out between two panels.")]
         [SerializeField, Min(0f)] float hudClearancePixels = 10f;
@@ -58,7 +64,7 @@ namespace Universes.UniverseData.tycoon.Client {
             public int item = -1;
             public Transform pad;
             public TY_ButtonView view;
-            public Vector3 signScale;
+            public Vector3 signScale, tagScale;
             public SpriteRenderer signBack, tagBack;
             public float signSide = 1f;
             public Bounds ghostBounds;
@@ -106,6 +112,7 @@ namespace Universes.UniverseData.tycoon.Client {
             slot.pad = pad;
             slot.view = pad != null ? pad.GetComponent<TY_ButtonView>() : null;
             if (slot.view != null && slot.view.fullSign != null) slot.signScale = slot.view.fullSign.transform.localScale;
+            if (slot.view != null && slot.view.compactSign != null) slot.tagScale = slot.view.compactSign.transform.localScale;
             slot.signBack = slot.view != null ? Back(slot.view.fullSign) : null;
             slot.tagBack = slot.view != null ? Back(slot.view.compactSign) : null;
             if (item < 0 || prefab == null || template == null) return;
@@ -157,6 +164,7 @@ namespace Universes.UniverseData.tycoon.Client {
                 if (slot.view != null) {
                     slot.view.SetNear(near);
                     if (near) PlaceSign(slot, player);
+                    else if (view != null) ScaleTag(slot, view);
                 }
                 if (slot.ghost == null) continue;
                 if (slot.ghost.activeSelf != near) slot.ghost.SetActive(near);
@@ -263,15 +271,15 @@ namespace Universes.UniverseData.tycoon.Client {
             if (Mathf.Abs(across) > signSwapMargin) slot.signSide = Mathf.Sign(across);
             Place(slot, view, height, right, slot.signSide, 1f);
             // Seen from behind the player, both sides are about equally far from them and the card can land on their
-            // head. Then try the other side, then each side a little further out, and only as a last resort lift the
+            // head (or, up close, under a HUD panel). Then try the other side, then each side a little further out, and only as a last resort lift the
             // card over them (a lifted card drifts away from its pad on screen).
-            if (!CoversPlayer(slot, view, player)) return;
+            if (!Blocked(slot, view, player)) return;
             foreach (float reach in SignReaches)
                 for (int flip = 0; flip < 2; flip++) {
                     float side = flip == 0 ? slot.signSide : -slot.signSide;
                     if (reach == 1f && flip == 0) continue;
                     Place(slot, view, height, right, side, reach);
-                    if (CoversPlayer(slot, view, player)) continue;
+                    if (Blocked(slot, view, player)) continue;
                     slot.signSide = side;
                     return;
                 }
@@ -279,7 +287,7 @@ namespace Universes.UniverseData.tycoon.Client {
             int steps = Mathf.CeilToInt(PlayerTop(player) / SignLiftStep);
             for (int step = 1; step <= steps; step++) {
                 Place(slot, view, height + step * SignLiftStep, right, slot.signSide, 1f);
-                if (!CoversPlayer(slot, view, player)) return;
+                if (!Blocked(slot, view, player)) return;
             }
         }
 
@@ -288,6 +296,14 @@ namespace Universes.UniverseData.tycoon.Client {
             sign.position = slot.pad.position + Vector3.up * height + right * (side * signSideOffset * reach);
             float grow = Mathf.Clamp(Vector3.Distance(view.transform.position, sign.position) / signScaleDistance, 1f, signMaxScale);
             sign.localScale = slot.signScale * grow;
+        }
+
+        /// <summary>Grows the pad's small price tag with camera distance (past <see cref="tagScaleDistance"/>), so it stays readable.</summary>
+        void ScaleTag(Slot slot, Camera view) {
+            if (slot.view.compactSign == null) return;
+            Transform tag = slot.view.compactSign.transform;
+            float grow = Mathf.Clamp(Vector3.Distance(view.transform.position, tag.position) / tagScaleDistance, 1f, tagMaxScale);
+            tag.localScale = slot.tagScale * grow;
         }
 
         /// <summary>How far out (times <see cref="signSideOffset"/>) the card may move sideways to clear the player before it lifts.</summary>
@@ -305,6 +321,10 @@ namespace Universes.UniverseData.tycoon.Client {
         float PlayerTop(Transform player) => PlayerBody(player).max.y - player.position.y;
 
         /// <summary>Whether the open sign of <paramref name="slot"/> sits over the player's body on screen.</summary>
+        /// <summary>The open sign lands on the player's body or under a HUD panel (both hide it), on screen.</summary>
+        bool Blocked(Slot slot, Camera view, Transform player) =>
+            CoversPlayer(slot, view, player) || (ScreenRect(view, slot.signBack, out Rect sign) && UnderHud(sign));
+
         bool CoversPlayer(Slot slot, Camera view, Transform player) {
             if (!ScreenRect(view, slot.signBack, out Rect sign)) return false;
             Bounds body = PlayerBody(player);
@@ -340,6 +360,7 @@ namespace Universes.UniverseData.tycoon.Client {
             if (slot.view != null) {
                 slot.view.SetNear(false);
                 slot.view.SetTagCovered(false);
+                if (slot.view.compactSign != null) slot.view.compactSign.transform.localScale = slot.tagScale;
             }
             slot.view = null;
             slot.signBack = null;

@@ -39,6 +39,8 @@ namespace Universes.UniverseData.tycoon {
         public const string StatIncome = "income";
         /// <summary>A pet crate opened.</summary>
         public const string StatHatch = "hatch";
+        /// <summary>A lucky brick reached the furnace.</summary>
+        public const string StatLucky = "lucky";
 
         /// <summary>The level unlocks, worded from <paramref name="tuning"/> and <paramref name="offline"/>.</summary>
         public static UnlockDefinition[] Unlocks(TY_UnlockTuning tuning, TY_OfflineEarnings offline) {
@@ -71,6 +73,8 @@ namespace Universes.UniverseData.tycoon {
             new ChallengeDefinition("minutes_30", StatMinutes, 30, 300, 45, "Run your tycoon for {target} minutes"),
             new ChallengeDefinition("earn_50k", StatEarn, 50_000, 240, 35, "Earn $50K"),
             new ChallengeDefinition("hatch_3", StatHatch, 3, 230, 30, "Open {target} pet crates"),
+            new ChallengeDefinition("lucky_8", StatLucky, 8, 230, 30, "Sell {target} lucky bricks"),
+            new ChallengeDefinition("lucky_20", StatLucky, 20, 330, 45, "Sell {target} lucky bricks"),
             new ChallengeDefinition("income_500", StatIncome, 500, 250, 35, "Reach $500/s income"),
         };
 
