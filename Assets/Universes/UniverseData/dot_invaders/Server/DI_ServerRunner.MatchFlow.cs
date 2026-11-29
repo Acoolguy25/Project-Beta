@@ -257,6 +257,7 @@ namespace Universes.UniverseData.dot_invaders {
                 skinShapes = teamSkinShapes,
                 baseWarpPartners = warpPartners,
                 dotWarpGates = new int[dotCount],
+                matchElapsed = matchElapsed,
             };
             WriteBounty(ref state);
 

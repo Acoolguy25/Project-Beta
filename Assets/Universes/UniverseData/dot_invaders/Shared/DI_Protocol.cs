@@ -387,6 +387,9 @@ namespace Universes.UniverseData.dot_invaders {
         // a road). Troops inside a warp are drawn hidden.
         public int[] baseWarpPartners;
         public int[] dotWarpGates;
+        // Appended: seconds since this board started, so a client that joins can tell a fresh board from one
+        // under way whatever the match length was set to.
+        public float matchElapsed;
     }
 
     /// <summary>One player's captures and most bases held, this match and over all saved matches.</summary>

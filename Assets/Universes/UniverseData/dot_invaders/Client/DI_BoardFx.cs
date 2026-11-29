@@ -165,7 +165,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Min(1)] int warpIntroPulses = 12;
         [SerializeField, Min(0.05f)] float warpIntroSeconds = 0.9f;
         [SerializeField, Min(0f)] float warpIntroPulseScale = 3f;
-        [Tooltip("A player whose first snapshot comes this many seconds or less into a board still gets the WARP intro.")]
+        [Tooltip("A player whose first snapshot comes this many seconds or less into a board still gets the warp intro.")]
         [SerializeField, Min(0f)] float warpIntroJoinSeconds = 5f;
 
         [Header("Placement")]
@@ -180,6 +180,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         float[] nextWarpFlashTime = Array.Empty<float>();
         // Troops inside a warp right now, by dot id, and the gate each one stepped into.
         readonly Dictionary<int, (int gate, bool yours)> warpEntries = new();
+        readonly List<Coroutine> warpIntroPulseRuns = new();
         readonly List<int> warpExits = new();
         // Recent clash rings (position, unscaled time) in a small ring buffer; see clashRingCooldown.
         const int RecentClashRings = 16;
@@ -497,10 +498,14 @@ namespace Universes.UniverseData.dot_invaders.Client {
         }
 
         /// <summary>
-        /// A ring and a floating WARP at each gate as a board with warps starts, placed toward the middle of the
-        /// board so it never runs into the HUD over the top edge.
+        /// A ring at each gate as a board with warps starts, then small portal rings running from both gates of each
+        /// warp to meet in the middle. Pulses still running from the previous board stop.
         /// </summary>
         void IntroduceWarps(in DI_StateBroadcast next) {
+            foreach (Coroutine pulse in warpIntroPulseRuns)
+                if (pulse != null)
+                    StopCoroutine(pulse);
+            warpIntroPulseRuns.Clear();
             int[] partners = next.baseWarpPartners;
             if (partners == null)
                 return;
@@ -512,7 +517,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 Color ring = Color.Lerp(DI_WarpStyle.PortalColor, Color.white, warpRingWhiten);
                 GameFx.Play(FxKind.ShockwaveRing, position, ring, warpIntroRingScale);
                 Vector2 middle = (board + next.basePositions[partners[i]]) * 0.5f;
-                StartCoroutine(PulseAlong(board, middle));
+                warpIntroPulseRuns.Add(StartCoroutine(PulseAlong(board, middle)));
             }
         }
 
@@ -536,8 +541,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 return false;
             if (previous.basePositions != null)
                 return true;
-            DI_BoardLayout layout = DI_BoardLayouts.Find(next.layoutId);
-            return layout != null && next.secondsRemaining >= layout.matchSeconds - warpIntroJoinSeconds;
+            return next.matchElapsed <= warpIntroJoinSeconds;
         }
 
         void FlashGate(in DI_StateBroadcast next, IReadOnlyList<DI_BaseView> views, int gate, bool yours, float scale) {

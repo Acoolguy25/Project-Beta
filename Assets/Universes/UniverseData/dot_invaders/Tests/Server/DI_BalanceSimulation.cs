@@ -20,6 +20,8 @@ namespace Universes.UniverseData.dot_invaders.Tests {
         // the harness plays to that cap so a slow board still finishes.
         const int MatchSeconds = 1200;
         const int MatchesPerCase = 5;
+        const int WormholeSeeds = 16;
+        const int WormholeTimeoutMs = 30 * 60 * 1000;
         const int SampleEverySeconds = 60;
         // Who held the factories this early is the cleaner signal: by the late minutes the leader holds everything.
         const int EarlyHolderMinute = 2;
@@ -88,20 +90,21 @@ namespace Universes.UniverseData.dot_invaders.Tests {
         }
 
         /// <summary>
-        /// The Wormhole board only: which corner each match's winner started in, who held the warp gates and how
-        /// many troops warped. A corner that wins far more than its share, or gates nobody uses, need retuning.
+        /// The Wormhole board only, at its real match length over many seeds: which corner each winner started in,
+        /// whether holding gates early predicts the win, and how many troops warped. A corner that wins far more
+        /// than its share, or gates nobody uses, need retuning.
         /// </summary>
-        [Test]
+        [Test, Timeout(WormholeTimeoutMs)]
         public void WormholeMatches() {
             DI_BoardLayout layout = DI_BoardLayouts.Find("wormhole");
             float step = (float)typeof(DI_ServerRunner).GetField("SimulationStep", Members).GetValue(null);
             int stepsPerSample = Mathf.RoundToInt(SampleEverySeconds / step);
-            var report = new StringBuilder($"Wormhole, {MatchesPerCase} NPC-only matches\n");
+            var report = new StringBuilder($"Wormhole, {WormholeSeeds} NPC-only matches of {layout.matchSeconds} s\n");
             var cornerWins = new Dictionary<string, int>();
-            int decided = 0, totalWarped = 0;
+            int decided = 0, totalWarped = 0, gateLeaderWon = 0, gateLeaderMatches = 0;
 
-            for (int match = 1; match <= MatchesPerCase; match++) {
-                StartBoard(layout, match);
+            for (int match = 1; match <= WormholeSeeds; match++) {
+                StartBoard(layout, match, layout.matchSeconds);
                 IList bases = (IList)Get("bases");
                 IList dots = (IList)Get("dots");
                 var gates = new List<int>();
@@ -116,12 +119,15 @@ namespace Universes.UniverseData.dot_invaders.Tests {
                 }
                 var warped = new HashSet<object>();
                 var timeline = new StringBuilder();
-                int elapsedSteps = 0, survivor = -2, maxSteps = Mathf.RoundToInt(MatchSeconds / step);
+                int elapsedSteps = 0, survivor = -2, maxSteps = Mathf.RoundToInt(layout.matchSeconds / step);
+                string earlyGates = string.Empty;
                 while (elapsedSteps < maxSteps && survivor == -2) {
                     Call("RefreshTeamSpeedBases");
                     Call("UpdateNpcTeams", step);
                     Call("UpdateBases", step);
                     Call("UpdateDots", step);
+                    if (elapsedSteps == Mathf.RoundToInt(EarlyHolderMinute * 60f / step))
+                        earlyGates = Holders(bases, gates);
                     foreach (object dot in dots)
                         if ((bool)Call("IsWarping", dot))
                             warped.Add(dot);
@@ -137,6 +143,12 @@ namespace Universes.UniverseData.dot_invaders.Tests {
                     decided++;
                     cornerWins.TryGetValue(corner, out int wins);
                     cornerWins[corner] = wins + 1;
+                    int leader = MostCommon(earlyGates);
+                    if (leader >= 0) {
+                        gateLeaderMatches++;
+                        if (leader == winner)
+                            gateLeaderWon++;
+                    }
                 }
                 totalWarped += warped.Count;
                 report.Append($"Match {match}: winner team {winner} from {corner} by {(eliminated ? "elimination" : "time")} after " +
@@ -145,18 +157,36 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             }
             foreach (var pair in cornerWins)
                 report.Append($"{pair.Key}: {pair.Value} wins\n");
-            report.Append($"{totalWarped} warp crossings in {MatchesPerCase} matches.\n");
+            report.Append($"The team holding most gates at {EarlyHolderMinute} min won {gateLeaderWon} of {gateLeaderMatches} decided matches.\n");
+            report.Append($"{totalWarped} warp crossings in {WormholeSeeds} matches.\n");
             TestContext.WriteLine(report.ToString());
             Assert.That(decided, Is.GreaterThan(0), "No match produced a winner.");
             Assert.That(totalWarped, Is.GreaterThan(0), "Bots never used a warp.");
+        }
+
+        /// <summary>The team id appearing most often in a comma list of holders (-1 when no team holds any).</summary>
+        static int MostCommon(string holders) {
+            var counts = new Dictionary<int, int>();
+            int best = -1, bestCount = 0;
+            foreach (string part in holders.Split(',')) {
+                if (!int.TryParse(part, out int team) || team < 0)
+                    continue;
+                counts.TryGetValue(team, out int count);
+                counts[team] = ++count;
+                if (count > bestCount) {
+                    best = team;
+                    bestCount = count;
+                }
+            }
+            return best;
         }
 
         static string Corner(Vector2 position) => (position.y >= 0f ? "top" : "bottom") + (position.x >= 0f ? "-right" : "-left");
 
         static object Field(object target, string name) => target.GetType().GetField(name, Members).GetValue(target);
 
-        void StartBoard(DI_BoardLayout layout, int seed) {
-            Set("matchDurationSeconds", MatchSeconds);
+        void StartBoard(DI_BoardLayout layout, int seed, int seconds = MatchSeconds) {
+            Set("matchDurationSeconds", seconds);
             foreach (string list in new[] { "bases", "links", "dots", "npcTeams", "dotInvadersTeams", "clashPositions" })
                 Get(list).GetType().GetMethod("Clear").Invoke(Get(list), null);
             Set("nextTeamId", 0);

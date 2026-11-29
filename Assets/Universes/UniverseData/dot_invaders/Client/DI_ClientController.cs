@@ -45,6 +45,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Min(1f)] float dragRoadWidthFactor = 1.3f;
         [Tooltip("A warp between two gates: a nearly invisible line in the portal colour (DI_WarpStyle) carrying a stream of dots, so it never reads as a road across the board.")]
         [SerializeField, Range(0f, 1f)] float warpLineAlpha = 0.05f;
+        [Tooltip("The warp line's alpha while an order runs through it; its dots also take the order's colour.")]
+        [SerializeField, Range(0f, 1f)] float warpLitLineAlpha = 0.3f;
+        [Tooltip("Board units of order arrow drawn into the exit gate when an order ends at the far side of a warp.")]
+        [SerializeField, Min(1f)] float warpLandingArrowLength = 24f;
         [SerializeField, Min(0.05f)] float warpLineWidth = 0.45f;
         [SerializeField, Min(0f)] float warpLinePulseStrength = 0.6f;
         [Tooltip("The warp line's dots: board units apart, share of the gap each covers, and how thin (0-1).")]
@@ -105,6 +109,11 @@ namespace Universes.UniverseData.dot_invaders.Client {
         int dragSource = -1;
         int hoveredBase = -1;
         int[] previewRoute = System.Array.Empty<int>();
+        // The part of previewRoute the order arrow draws (after its last warp); refreshed with previewRoute.
+        int[] arrowRoute = System.Array.Empty<int>();
+        // Two points the landing arrow runs between when an order ends at the exit gate of a warp.
+        readonly Vector2[] landingArrow = new Vector2[2];
+        static readonly int[] LandingArrowRoute = { 0, 1 };
         int routeTarget = -1;
         bool manualRoute;
         bool registered;
@@ -469,7 +478,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     selectedBases.Add(dragSource);
                 }
                 manualRoute = InputService.characterControls.RouteModifier;
-                previewRoute = new[] { dragSource };
+                previewRoute = arrowRoute = new[] { dragSource };
                 routeTarget = -1;
                 source.SetSelected(true);
                 if (dragLink != null)
@@ -486,7 +495,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
             Vector3 end = TryGetBoardPoint(screenPosition, out Vector3 boardPoint) ? boardPoint : start;
             if (InputService.characterControls.RouteModifier && !manualRoute) {
                 manualRoute = true;
-                previewRoute = new[] { dragSource };
+                previewRoute = arrowRoute = new[] { dragSource };
                 routeTarget = -1;
             }
             bool validTarget = TryFindBase(screenPosition, out DI_BaseView hovered, false, !manualRoute);
@@ -498,6 +507,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                         state.baseWarpPartners)
                     : DI_Rules.FindRoute(state.basePositions, state.linkSources, state.linkTargets, dragSource, targetId,
                         warpPartners: state.baseWarpPartners);
+                arrowRoute = AfterLastWarp(previewRoute);
             }
             validTarget = previewRoute.Length >= 2 && (manualRoute || validTarget);
             if (validTarget)
@@ -508,15 +518,24 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (dragLink != null) {
                 // A valid order shows chevrons marching to the target; aiming shows a plain line.
                 Color team = GetTeamColor(state.baseTeams[dragSource]);
-                // Through a warp the arrow starts at the far gate: the dotted warp line (lit for the route) and
-                // the route's roads show the way there, and no fat arrow runs over the bases a warp flies past.
-                int[] arrowRoute = validTarget ? AfterLastWarp(previewRoute) : previewRoute;
-                dragLink.gameObject.SetActive(!validTarget || arrowRoute.Length >= 2);
-                if (validTarget && arrowRoute.Length >= 2)
-                    dragLink.SetRoute(state.basePositions, arrowRoute, Color.Lerp(team, Color.white, orderArrowWhiten),
-                        orderArrowWidth, orderArrowHeight);
-                else if (!validTarget)
+                // Through a warp the arrow starts at the far gate: the dotted warp line (lit in the order's colour)
+                // and the route's roads show the way there, and no fat arrow runs over the bases a warp flies past.
+                // An order that ends at the exit gate gets a short arrow landing on it along the warp.
+                Color arrow = Color.Lerp(team, Color.white, orderArrowWhiten);
+                if (validTarget && arrowRoute.Length >= 2) {
+                    dragLink.SetRoute(state.basePositions, arrowRoute, arrow, orderArrowWidth, orderArrowHeight);
+                } else if (validTarget) {
+                    int exitGate = previewRoute[^1];
+                    Vector2 exit = state.basePositions[exitGate];
+                    Vector2 back = (state.basePositions[previewRoute[^2]] - exit).normalized;
+                    // From further up the warp to the gate's rim, so the head shows beside the gate, not under it.
+                    float rim = exitGate < baseViews.Count && baseViews[exitGate] != null ? baseViews[exitGate].PickRadius : 0f;
+                    landingArrow[0] = exit + back * (rim + warpLandingArrowLength);
+                    landingArrow[1] = exit + back * rim;
+                    dragLink.SetRoute(landingArrow, LandingArrowRoute, arrow, orderArrowWidth, orderArrowHeight);
+                } else {
                     dragLink.SetLine(start, end, aimingLineColor, aimingLineWidth);
+                }
                 dragLink.SetPulse(Color.Lerp(team, Color.white, orderChevronWhiten), 1f, validTarget ? orderArrowPulseStrength : 0f);
                 dragLink.SetChevrons(validTarget ? orderArrowChevrons : 0f);
             }
@@ -739,7 +758,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
             hoveredBase = -1;
             routeTarget = -1;
             manualRoute = false;
-            previewRoute = System.Array.Empty<int>();
+            previewRoute = arrowRoute = System.Array.Empty<int>();
             if (dragLink != null)
                 dragLink.gameObject.SetActive(false);
             RefreshInteraction();
@@ -772,8 +791,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     bool lit = onRoute || queued || highlighted;
                     Color portal = DI_WarpStyle.PortalColor;
                     linkViews[i].SetPulseShape(warpDotSpacing, warpDotLength, warpDotThin);
-                    linkViews[i].SetLine(start, end, new Color(portal.r, portal.g, portal.b, warpLineAlpha), warpLineWidth);
-                    linkViews[i].SetPulse(pulsing ? linkPulseColors[i] : onRoute ? routeRoadColor : portal,
+                    linkViews[i].SetLine(start, end,
+                        new Color(portal.r, portal.g, portal.b, onRoute ? warpLitLineAlpha : warpLineAlpha), warpLineWidth);
+                    linkViews[i].SetPulse(pulsing ? linkPulseColors[i] : onRoute ? OrderColor() : portal,
                         pulsing ? linkPulseDirections[i] : 1f,
                         pulsing || lit ? routePulseStrength : warpLinePulseStrength);
                     continue;
@@ -786,6 +806,11 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     pulsing ? linkPulseDirections[i] : 1f, pulsing ? routePulseStrength : 0f);
             }
         }
+
+        /// <summary>The colour an order being dragged is drawn in: its team's, whitened like the order arrow.</summary>
+        Color OrderColor() => dragSource >= 0 && dragSource < state.baseTeams.Length
+            ? Color.Lerp(GetTeamColor(state.baseTeams[dragSource]), Color.white, orderArrowWhiten)
+            : routeRoadColor;
 
         /// <summary><paramref name="route"/> from the exit gate of its last warp on (the whole route when it has none).</summary>
         int[] AfterLastWarp(int[] route) {

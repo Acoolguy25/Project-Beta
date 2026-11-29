@@ -314,6 +314,12 @@ namespace Universes.UniverseData.dot_invaders {
         // Board units of objective distance one unit of clearance is worth when picking gates.
         const float WarpClearanceWeight = 3f;
         const float BlockedWarpPenalty = 10000f;
+        // Clearance from a base's centre that keeps a warp line off its drawn rim.
+        const float WarpRimClearance = 7f;
+        /// <summary>A warp is at least this long when the board allows it (most of a board's width).</summary>
+        public const float MinWarpLength = DI_Arena.HalfWidth * 1.05f;
+        // Board units of objective distance one unit of turret-circle crossing costs.
+        const float WarpTurretWeight = 1.5f;
         static readonly Vector2[][] WarpObjectives = {
             new[] { Objective(-WarpCornerX, WarpCornerY), Objective(WarpCornerX, -WarpCornerY) },
             new[] { Objective(-WarpCornerX, -WarpCornerY), Objective(WarpCornerX, WarpCornerY) },
@@ -809,10 +815,15 @@ namespace Universes.UniverseData.dot_invaders {
                     foreach (int b in nearB) {
                         if (a == b) continue;
                         float clearance = Clearance(points, a, b);
-                        // A line through a base reads as a road into it: any clear pair beats every blocked one.
+                        // A line through a base reads as a road into it: any clear pair beats every blocked one,
+                        // and a line clear of the drawn base rims beats one that only misses their centres.
                         float score = Mathf.Min(WarpClearance, clearance) * WarpClearanceWeight -
                             Vector2.Distance(points[a], objectiveA) - Vector2.Distance(points[b], objectiveB) -
-                            (clearance < RoadClearance ? BlockedWarpPenalty : 0f);
+                            TurretCrossing(kinds, a, b) * WarpTurretWeight -
+                            (clearance < RoadClearance ? BlockedWarpPenalty : 0f) -
+                            (clearance < WarpRimClearance ? BlockedWarpPenalty * 0.5f : 0f) -
+                            // A warp is a shortcut across the board; a short one is just a road with a gate on it.
+                            (Vector2.Distance(points[a], points[b]) < MinWarpLength ? BlockedWarpPenalty * 0.75f : 0f);
                         if (score > bestScore) {
                             bestScore = score;
                             bestA = a;
@@ -820,6 +831,22 @@ namespace Universes.UniverseData.dot_invaders {
                         }
                     }
                 return bestA >= 0;
+            }
+
+            /// <summary>
+            /// How deep the line from <paramref name="a"/> to <paramref name="b"/> cuts into turret circles, summed
+            /// over turrets: a warp drawn across a turret's ring reads as running through its fire.
+            /// </summary>
+            float TurretCrossing(DI_BaseKind[] kinds, int a, int b) {
+                Vector2 start = points[a], direction = points[b] - start;
+                float depth = 0f;
+                for (int i = 0; i < points.Count; i++) {
+                    if (kinds[i] != DI_BaseKind.Turret)
+                        continue;
+                    float along = Mathf.Clamp01(Vector2.Dot(points[i] - start, direction) / Mathf.Max(0.001f, direction.sqrMagnitude));
+                    depth += Mathf.Max(0f, DI_Rules.DefaultTurretRange - Vector2.Distance(points[i], start + direction * along));
+                }
+                return depth;
             }
 
             /// <summary>Up to <see cref="WarpCandidates"/> plain bases, nearest <paramref name="objective"/> first.</summary>
