@@ -188,11 +188,15 @@ namespace Universes.UniverseData.war_valley.Client {
                 return;
             // Short on purpose: the tier names itself in the kicker, the front's rules are the one line.
             string xp = briefing.xpBonusPercent > 0 ? $"+{briefing.xpBonusPercent}% XP" : string.Empty;
+            // A round on a new map opens with this banner, which would cover the map's own at once:
+            // the map's name rides in the kicker instead.
+            string map = TakeAnnouncedMap();
             if (roundFront == WV_Front.None) {
-                SetKicker(string.Empty, WV_TierStyle.Accent(roundTier));
+                SetKicker(map, WV_TierStyle.Accent(roundTier));
                 banner.Show(waveIcon, WV_TierStyle.Accent(roundTier), roundTierName.ToUpperInvariant(), xp, briefingSeconds);
             } else {
-                SetKicker(roundTierName.ToUpperInvariant(), WV_TierStyle.Accent(roundTier));
+                SetKicker(string.IsNullOrEmpty(map) ? roundTierName.ToUpperInvariant() : $"{map}  ·  {roundTierName.ToUpperInvariant()}",
+                    WV_TierStyle.Accent(roundTier));
                 Sprite icon = icons != null ? icons.Get(WV_TierStyle.FrontIcon(roundFront)) : waveIcon;
                 banner.Show(icon, WV_TierStyle.FrontAccent(roundFront), WV_DailyFront.Title(roundFront).ToUpperInvariant(),
                     Capitalise(briefing.frontRules), briefingSeconds);
@@ -203,12 +207,31 @@ namespace Universes.UniverseData.war_valley.Client {
         /// <summary>Accent of the map banner: a warm gold, apart from every tier and front colour.</summary>
         static readonly Color BattlefieldAccent = new(0.96f, 0.76f, 0.32f);
 
-        /// <summary>A new map for the coming round: its name as the banner title, its one line under it.</summary>
+        /// <summary>How long after a map is announced the round's briefing still names it.</summary>
+        const float MapKickerWindowSeconds = 3f;
+        string announcedMap;
+        float announcedMapAt = float.NegativeInfinity;
+
+        /// <summary>
+        /// A new map for the coming round: its name as the banner title, its one line under it. When
+        /// the round's briefing follows straight after, it takes over the banner and carries the map's
+        /// name in its kicker (<see cref="TakeAnnouncedMap"/>).
+        /// </summary>
         public void ShowBattlefield(WV_Battlefield battlefield) {
             if (banner == null || battlefield == null)
                 return;
+            announcedMap = battlefield.DisplayName.ToUpperInvariant();
+            announcedMapAt = Time.unscaledTime;
             SetKicker(string.Empty, BattlefieldAccent);
-            banner.Show(waveIcon, BattlefieldAccent, battlefield.DisplayName.ToUpperInvariant(), battlefield.Tagline, briefingSeconds);
+            banner.Show(waveIcon, BattlefieldAccent, announcedMap, battlefield.Tagline, briefingSeconds);
+        }
+
+        /// <summary>The map announced just now, once, or empty when none was.</summary>
+        string TakeAnnouncedMap() {
+            string map = Time.unscaledTime - announcedMapAt <= MapKickerWindowSeconds ? announcedMap : string.Empty;
+            announcedMap = null;
+            announcedMapAt = float.NegativeInfinity;
+            return map ?? string.Empty;
         }
 
         static string Capitalise(string text) =>

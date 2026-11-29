@@ -31,6 +31,8 @@ namespace Universes.UniverseData.war_valley.Client {
             public Image cooldownFill;
             public TMP_Text cooldownLabel;
             public TMP_Text keyLabel;
+            /// <summary>The slot's authored surface colour, shown whenever it is not armed.</summary>
+            [NonSerialized] public Color readyColor;
         }
 
         [SerializeField] Slot[] slots = new Slot[WV_ShopCatalog.AbilitySlots];
@@ -40,7 +42,6 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField] WV_RangeIndicator ringPrefab;
         [Tooltip("Theme icons by name; shared with the shop panel.")]
         [SerializeField] ShopIcons icons;
-        [SerializeField] Color readyTint = Color.white;
         [SerializeField] Color coolingTint = new(0.55f, 0.58f, 0.66f);
         [Tooltip("Ring colour while armed.")]
         [SerializeField] Color armedTint = new(0.45f, 0.85f, 1f);
@@ -65,6 +66,7 @@ namespace Universes.UniverseData.war_valley.Client {
             for (int i = 0; i < slots.Length; i++) {
                 int index = i;
                 if (slots[i]?.button != null) slots[i].button.onClick.AddListener(() => Use(index));
+                if (slots[i]?.background != null) slots[i].readyColor = slots[i].background.color;
             }
             if (slots.Length > 0 && slots[0].keyLabel != null) slots[0].keyLabel.text = firstInput.GetBindingDisplayString(0);
             if (slots.Length > 1 && slots[1].keyLabel != null) slots[1].keyLabel.text = secondInput.GetBindingDisplayString(0);
@@ -149,7 +151,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 slot.cooldownFill.enabled = cooling;
                 if (cooling) slot.cooldownFill.fillAmount = Mathf.Clamp01(left / total);
                 slot.cooldownLabel.text = cooling ? Mathf.CeilToInt(left).ToString() : string.Empty;
-                slot.background.color = armed == ability ? armedTint : readyTint;
+                slot.background.color = armed == ability ? armedTint : slot.readyColor;
                 slot.icon.color = cooling ? coolingTint : ability.Tint;
             }
         }

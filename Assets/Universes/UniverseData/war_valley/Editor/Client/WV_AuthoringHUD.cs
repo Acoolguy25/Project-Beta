@@ -243,8 +243,10 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
 
             BuildWaveDrama(root.transform, hud);
             // Levels, challenges, the round summary, the doctrine hand and the campaign card.
+            // The ability keys sit beside the economy card, in the gap before the toolbar.
             WV_AuthoringCampaignHUD.Build(root.transform, hud, Margin,
-                doctrineBottom: HintBottom + HintPillHeight + StackGap, levelChipBottom: LevelChipBottom);
+                doctrineBottom: HintBottom + HintPillHeight + StackGap, levelChipBottom: LevelChipBottom,
+                abilityBarPosition: new Vector2(Margin + CardWidth + StackGap, Margin));
 
             Wire(hud,
                 ("donatePanel", donatePanel), ("selectionBox", selectionBox),

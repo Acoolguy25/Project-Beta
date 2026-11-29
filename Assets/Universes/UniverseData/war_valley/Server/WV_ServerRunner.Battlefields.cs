@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using FishNet.Connection;
+using FishNet.Object;
 using RyanAssets.Server.ServerCore;
 using UnityEngine;
 using Universes.UniverseData.war_valley.Shared;
@@ -26,8 +28,8 @@ namespace Universes.UniverseData.war_valley.Server {
         private bool battlefieldChosen;
 
         /// <summary>
-        /// Picks this round's map and moves the commanders onto it when it changed. Runs at the top of
-        /// every round, after the last round's structures and troops were cleared away.
+        /// Picks this round's map and, when it changed, clears the bases left on the old one and moves
+        /// the commanders onto the new one. Runs at the top of every round.
         /// </summary>
         private void PrepareBattlefield() {
             WV_Battlefield current = WV_Battlefield.Active;
@@ -44,8 +46,29 @@ namespace Universes.UniverseData.war_valley.Server {
                 next = current.Id;
             }
             BroadcastToAll(new WV_BattlefieldShown { battlefield = (byte)next });
-            if (WV_Battlefield.Active != current)
+            if (WV_Battlefield.Active != current) {
+                ClearAbandonedBases();
                 ServerPlayerCharacter.Instance.SpawnAllPlayerCharacters();
+            }
+        }
+
+        /// <summary>
+        /// Takes every commander's buildings, vehicles and troops off the map the rounds just left.
+        /// Bases carry over between rounds on one map, but on a new map they would sit out of reach
+        /// in the old one, still counted against the build cap and still paying income. Each round
+        /// opens with fresh funds, so nothing is owed for them.
+        /// </summary>
+        private static void ClearAbandonedBases() {
+            var abandoned = new List<NetworkObject>();
+            foreach (WV_Owned owned in WV_Owned.All) {
+                if (owned != null && owned.OwnerClientId != WV_Owned.NoOwner && owned.NetworkObject != null && owned.NetworkObject.IsSpawned)
+                    abandoned.Add(owned.NetworkObject);
+            }
+            // Despawning edits WV_Owned.All, so the sweep works from its own copy.
+            foreach (NetworkObject networkObject in abandoned)
+                networkObject.Despawn();
+            if (abandoned.Count > 0)
+                Debug.Log($"{nameof(WV_ServerRunner)}: cleared {abandoned.Count} buildings and units left on the previous map.");
         }
 
         /// <summary>Tells a commander who just joined which map they are on.</summary>

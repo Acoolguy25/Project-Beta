@@ -76,6 +76,7 @@ namespace RyanAssets.Shared.Combat {
             debris.name = $"{source.name} Debris";
             debris.transform.localScale = source.lossyScale;
             Strip(debris);
+            CopyPropertyBlocks(renderers, debris.GetComponentsInChildren<Renderer>(true));
 
             // The original is only hidden, never destroyed: the server may still be running its
             // despawn delay, and a client that hid a live object would be guessing.
@@ -112,6 +113,32 @@ namespace RyanAssets.Shared.Combat {
             foreach (Renderer renderer in debris.GetComponentsInChildren<Renderer>(true)) {
                 renderer.enabled = true;
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+
+        /// <summary>
+        /// Carries every per-renderer colour over to the copy. Instantiate copies materials but not
+        /// MaterialPropertyBlocks, so a building painted through blocks (team colour, battle damage)
+        /// turned back into its bare white material the moment it was wrecked. The copy's renderers
+        /// come in the same order as the source's, since it is an exact clone of the hierarchy.
+        /// </summary>
+        static void CopyPropertyBlocks(Renderer[] source, Renderer[] copy) {
+            if (source.Length != copy.Length)
+                return;
+            var block = new MaterialPropertyBlock();
+            for (int r = 0; r < source.Length; r++) {
+                if (source[r] == null || copy[r] == null)
+                    continue;
+                int slots = source[r].sharedMaterials.Length;
+                for (int slot = 0; slot < slots; slot++) {
+                    source[r].GetPropertyBlock(block, slot);
+                    if (!block.isEmpty)
+                        copy[r].SetPropertyBlock(block, slot);
+                }
+                // A block set on the whole renderer (no slot) applies under the per-slot ones.
+                source[r].GetPropertyBlock(block);
+                if (!block.isEmpty && slots <= 1 && !copy[r].HasPropertyBlock())
+                    copy[r].SetPropertyBlock(block);
             }
         }
 

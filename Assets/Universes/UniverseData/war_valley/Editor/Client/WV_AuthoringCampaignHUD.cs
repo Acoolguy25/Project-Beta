@@ -60,9 +60,11 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         /// <summary>
         /// Builds every campaign piece under <paramref name="root"/>. The doctrine hand sits on top of
         /// <paramref name="doctrineBottom"/> (canvas units from the bottom edge, above the hint pill),
-        /// and the level chip at <paramref name="levelChipBottom"/>, above the funds card.
+        /// and the level chip at <paramref name="levelChipBottom"/>, above the funds card. The ability bar's
+        /// bottom-left corner goes at <paramref name="abilityBarPosition"/>.
         /// </summary>
-        public static void Build(Transform root, WV_HUD hud, float margin, float doctrineBottom, float levelChipBottom) {
+        public static void Build(Transform root, WV_HUD hud, float margin, float doctrineBottom, float levelChipBottom,
+            Vector2 abilityBarPosition) {
             // Nested first so its icon table can be shared; moved last so its toasts and summary
             // draw over War Valley's panels.
             RetentionHud retention = RetentionHudAuthoring.AddTo(root);
@@ -71,7 +73,7 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
 
             ShopPanel shop = ShopPanelAuthoring.AddTo(root, WV_ShopCatalog.Catalog);
             shop.SetOpenButtonPlacement(Vector2.zero, new Vector2(margin, levelChipBottom + LevelChipHeight + 62f));
-            WV_AbilityBar abilityBar = WV_AuthoringAbilityBar.Build(root, shop.GetComponent<ShopIcons>(), new Vector2(1f, 0f), new Vector2(-margin, 330f));
+            WV_AbilityBar abilityBar = WV_AuthoringAbilityBar.Build(root, shop.GetComponent<ShopIcons>(), Vector2.zero, abilityBarPosition);
             EditorUtility.SetDirty(shop);
 
             WV_DoctrineOfferPanel panel = BuildDoctrinePanel(root, icons, doctrineBottom);

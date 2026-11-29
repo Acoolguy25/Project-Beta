@@ -15,8 +15,11 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
     /// player has equipped in the shop.
     /// </summary>
     public static class WV_AuthoringAbilityBar {
-        const float SlotSize = 76f;
-        const float Gap = 10f;
+        /// <summary>The height of the economy card's neighbour, the toolbar, so the bottom row lines up.</summary>
+        const float SlotSize = 68f;
+        const float Gap = 8f;
+        const float IconSize = 38f;
+        const float KeyCapSize = 20f;
 
         /// <summary>Builds the bar under <paramref name="root"/>, pinned at <paramref name="anchor"/>.</summary>
         public static WV_AbilityBar Build(Transform root, ShopIcons icons, Vector2 anchor, Vector2 offset) {
@@ -51,14 +54,16 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2(SlotSize, SlotSize);
             rect.anchoredPosition = new Vector2((index - (count - 1) * 0.5f) * (SlotSize + Gap), 0f);
-            Image background = Rounded(rect, UIColorRole.SurfaceRaised, 16f);
+            // The toolbar's dark key colour, baked in: the bar tints it at runtime (ready, armed), so it
+            // cannot keep the theme binding that would repaint it.
+            Image background = Rounded(rect, UIColorRole.SurfaceRaised, 12f);
             Free(background);
-            background.color = Color.white;
+            background.color = Theme.Get(UIColorRole.SurfaceRaised);
 
-            Image icon = RyanAssets.UI.Editor.UIKit.Icon(rect, "star", 44f);
+            Image icon = RyanAssets.UI.Editor.UIKit.Icon(rect, "star", IconSize);
             Free(icon);
             Center(icon.rectTransform);
-            icon.rectTransform.sizeDelta = new Vector2(44f, 44f);
+            icon.rectTransform.sizeDelta = new Vector2(IconSize, IconSize);
             icon.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
 
             // The cooldown sweep: a dark layer that drains from the top as the ability recharges.
@@ -78,13 +83,20 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             seconds.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             seconds.overflowMode = TextOverflowModes.Overflow;
 
-            RectTransform key = KeyHint(rect, index == 0 ? "Q" : "E");
+            RectTransform key = KeyHint(rect, index == 0 ? "Q" : "E", UIColorRole.TextPrimary);
             key.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            // Outside a layout nothing sizes the cap, so it would keep a new rect's 100x100 and spill
+            // over the next slot as a grey square. The keys are single letters: a square cap fits them.
+            // The cap's own row layout would squeeze the letter out of so small a square, so the letter
+            // simply fills it, centred.
+            key.sizeDelta = new Vector2(KeyCapSize, KeyCapSize);
+            Object.DestroyImmediate(key.GetComponent<HorizontalLayoutGroup>());
+            Stretch((RectTransform)key.GetComponentInChildren<TMP_Text>().transform);
             key.anchorMin = key.anchorMax = new Vector2(0f, 1f);
             key.pivot = new Vector2(0f, 1f);
-            key.anchoredPosition = new Vector2(6f, -6f);
+            key.anchoredPosition = new Vector2(3f, -3f);
 
-            Button button = Clickable(rect, 16f);
+            Button button = Clickable(rect, 12f);
             return new WV_AbilityBar.Slot {
                 root = rect.gameObject, button = button, background = background, icon = icon, cooldownFill = fill,
                 cooldownLabel = seconds, keyLabel = key.GetComponentInChildren<TMP_Text>(),
