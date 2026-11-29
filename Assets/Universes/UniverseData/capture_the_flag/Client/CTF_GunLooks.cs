@@ -56,7 +56,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public CTF_GunLook[] looks = new CTF_GunLook[0];
         [Tooltip("A shot's muzzle within this many metres of a gun's muzzle is that gun's shot.")]
         [Min(0.01f)] public float muzzleMatch = 0.25f;
-        [Tooltip("Gold Tracers (level 27): the colour every shot of that player draws, on every client.")]
+        [Tooltip("A worn tracer skin (Gold Tracers at level 27, or one bought in the shop): the colour every shot of that player draws, on every client.")]
         public Color goldTracerColor = new(1f, 0.78f, 0.18f, 1f);
         [Tooltip("Gold Tracers: width multiplier over the gun's own tracer.")]
         [Min(1f)] public float goldTracerWidth = 1.6f;
@@ -78,7 +78,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         readonly List<Worn> worn = new();
         readonly Dictionary<int, CTF_Weapon> weaponByBody = new();
         /// <summary>Bodies whose player unlocked Gold Tracers (level 27): their shots draw gold for everyone.</summary>
-        readonly HashSet<int> goldBodies = new();
+        readonly Dictionary<int, CTF_TracerSkin> skinByBody = new();
         readonly Stack<LineRenderer> tracerPool = new();
         readonly List<(LineRenderer line, float start, float end, Color color)> tracers = new();
         ClientManager manager;
@@ -175,7 +175,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         void OnRoster(CTF_RosterBroadcast message, Channel channel) {
             weaponByBody.Clear();
-            goldBodies.Clear();
+            skinByBody.Clear();
             Note(message.bots);
             Note(message.players);
             foreach (var w in worn) if (w.gun != null && !w.gun.IsOwner) Refresh(w);
@@ -186,7 +186,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             foreach (var view in views) {
                 if (view.objectId < 0) continue;
                 weaponByBody[view.objectId] = view.weapon;
-                if (view.goldTracers) goldBodies.Add(view.objectId);
+                var skin = view.tracerSkin != CTF_TracerSkin.Default ? view.tracerSkin : view.goldTracers ? CTF_TracerSkin.Gold : CTF_TracerSkin.Default;
+                if (skin != CTF_TracerSkin.Default) skinByBody[view.objectId] = skin;
             }
         }
 
@@ -244,7 +245,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         // ---------------------------------------------------------------- shots
         void OnShotShown(Vector3 muzzle, Vector3 impact, Vector3 normal, bool hasImpact) {
-            var look = ShotLook(muzzle, out bool own, out bool gold);
+            var look = ShotLook(muzzle, out bool own, out CTF_TracerSkin skin);
             if (look == null) return;
             Vector3 aim = impact - muzzle;
             Camera cam = Camera.main;
@@ -254,12 +255,13 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 if (look.flashSmoke) GameFx.Play(FxKind.Smoke, muzzle, look.flashScale * 0.5f);
             }
             if (own && look.ownShotLayer) GameSfx.Play(look.ownShotCue, look.ownShotCueVolume);
-            Tracer(muzzle, impact, look, gold);
+            Tracer(muzzle, impact, look, skin);
         }
 
         /// <summary>Which gun fired a shot that left from <paramref name="muzzle"/>: the gun tool whose muzzle is there.</summary>
-        CTF_GunLook ShotLook(Vector3 muzzle, out bool own, out bool gold) {
-            own = gold = false;
+        CTF_GunLook ShotLook(Vector3 muzzle, out bool own, out CTF_TracerSkin skin) {
+            own = false;
+            skin = CTF_TracerSkin.Default;
             float best = muzzleMatch * muzzleMatch;
             Worn match = null;
             foreach (var w in worn) {
@@ -272,11 +274,12 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (match == null) return null;
             own = match.gun.IsOwner;
             var holder = match.gun.connectedCharacter;
-            gold = holder != null && goldBodies.Contains(holder.ObjectId);
+            if (holder != null) skinByBody.TryGetValue(holder.ObjectId, out skin);
             return Look(match.weapon);
         }
 
-        void Tracer(Vector3 from, Vector3 to, CTF_GunLook look, bool gold) {
+        void Tracer(Vector3 from, Vector3 to, CTF_GunLook look, CTF_TracerSkin skin) {
+            bool skinned = skin != CTF_TracerSkin.Default;
             if (tracerMaterial == null) {
                 var shader = Shader.Find("Sprites/Default");
                 if (shader == null) return;
@@ -297,13 +300,13 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             line.gameObject.SetActive(true);
             line.SetPosition(0, from);
             line.SetPosition(1, to);
-            // Gold Tracers keep the gun's shape (width, length of life) and swap its colour.
-            Color color = gold ? goldTracerColor : look.tracerColor;
-            float width = gold ? look.tracerWidth * goldTracerWidth : look.tracerWidth;
+            // A tracer skin keeps the gun's shape (width, length of life) and swaps its colour.
+            Color color = skin == CTF_TracerSkin.Gold ? goldTracerColor : CTF_ShopCatalog.TracerColor(skin, look.tracerColor);
+            float width = skinned ? look.tracerWidth * goldTracerWidth : look.tracerWidth;
             line.startWidth = width;
             line.endWidth = width * 0.5f;
             line.startColor = line.endColor = color;
-            tracers.Add((line, Time.time, Time.time + look.tracerSeconds * (gold ? 1.3f : 1f), color));
+            tracers.Add((line, Time.time, Time.time + look.tracerSeconds * (skinned ? 1.3f : 1f), color));
         }
 
         void FadeTracers() {

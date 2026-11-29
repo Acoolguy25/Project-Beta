@@ -119,7 +119,7 @@ namespace Universes.UniverseData.capture_the_flag {
         /// The first not-yet-owned entry of a gun or perk table and the level that unlocks it, given a
         /// mask of owned entries and each entry's unlock id; false when everything is owned.
         /// </summary>
-        public static bool NextLocked(byte owned, string[] unlockIds, out int index, out int level) {
+        public static bool NextLocked(ushort owned, string[] unlockIds, out int index, out int level) {
             index = -1;
             level = int.MaxValue;
             for (int i = 0; unlockIds != null && i < unlockIds.Length; i++) {

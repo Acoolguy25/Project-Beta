@@ -9,7 +9,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
     /// </summary>
     [Serializable]
     public sealed class CTF_LoadoutTuning {
-        [Tooltip("Stats per gun, in CTF_Weapon order (Sidearm, Burst Rifle, Scattergun, Marksman). A missing entry uses the built-in table.")]
+        [Tooltip("Stats per gun, in CTF_Weapon order (Sidearm, Burst Rifle, Scattergun, Marksman, Assault Rifle, Machine Pistol). A missing entry uses the built-in table.")]
         public CTF_GunStats[] weapons = DefaultWeapons();
         [Tooltip("Second Wind: health restored on every elimination.")]
         [Min(0)] public long secondWindHeal = 50;
@@ -23,6 +23,12 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         [Min(0.5f)] public float adrenalineSeconds = 4f;
         [Tooltip("Guardian: reach for sending your own dropped flag home, times the normal pickup reach.")]
         [Range(1f, 5f)] public float guardianReturnReach = 3f;
+        [Tooltip("Quick Hands: reload time multiplier.")]
+        [Range(0.3f, 1f)] public float quickHandsReload = 0.65f;
+        [Tooltip("Iron Skin: extra health on top of the character's.")]
+        [Min(0)] public long ironSkinHealth = 60;
+        [Tooltip("Long Shot: range multiplier.")]
+        [Range(1f, 2f)] public float longShotRange = 1.4f;
         [Tooltip("Shortest time between two loadout changes from one player (seconds).")]
         [Min(0f)] public float requestCooldown = 0.15f;
 
@@ -38,8 +44,13 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             int i = (int)weapon;
             CTF_GunStats stats = weapons != null && i >= 0 && i < weapons.Length ? weapons[i] : CTF_Loadouts.Get(weapon).stats;
             if (perk == CTF_Perk.SteadyAim) stats = stats.WithAccuracyBonus(steadyAimAccuracy);
+            if (perk == CTF_Perk.QuickHands) stats.reloadSeconds *= quickHandsReload;
+            if (perk == CTF_Perk.LongShot) stats.range *= longShotRange;
             return stats.Validated();
         }
+
+        /// <summary>Health of a body wearing <paramref name="perk"/> given the character's base health.</summary>
+        public long HealthFor(CTF_Perk perk, long baseHealth) => perk == CTF_Perk.IronSkin ? baseHealth + ironSkinHealth : baseHealth;
 
         public float SpeedPerk(CTF_Perk perk) => perk == CTF_Perk.FleetFoot ? fleetFootSpeed : 1f;
 

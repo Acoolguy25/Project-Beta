@@ -8,8 +8,8 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
         // ---------------------------------------------------------------- loadouts
         [Test]
         public void ANewPlayerOwnsOnlyTheSidearmAndNoPerk() {
-            byte guns = CTF_Loadouts.OwnedWeapons(_ => false);
-            byte perks = CTF_Loadouts.OwnedPerks(_ => false);
+            ushort guns = CTF_Loadouts.OwnedWeapons(_ => false);
+            ushort perks = CTF_Loadouts.OwnedPerks(_ => false);
             Assert.That(CTF_Loadouts.CountOwned(guns, CTF_Loadouts.Weapons.Length), Is.EqualTo(1));
             Assert.That(CTF_Loadouts.Has(guns, (int)CTF_Weapon.Sidearm), Is.True);
             Assert.That(CTF_Loadouts.CountOwned(perks, CTF_Loadouts.Perks.Length), Is.EqualTo(1));
@@ -18,12 +18,12 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
 
         [Test]
         public void CyclingSkipsLockedGunsAndWraps() {
-            byte owned = CTF_Loadouts.OwnedWeapons(id => id == CTF_Retention.UnlockMarksman);
+            ushort owned = CTF_Loadouts.OwnedWeapons(id => id == CTF_Retention.UnlockMarksman);
             int count = CTF_Loadouts.Weapons.Length;
             Assert.That(CTF_Loadouts.Cycle((int)CTF_Weapon.Sidearm, 1, owned, count), Is.EqualTo((int)CTF_Weapon.Marksman));
             Assert.That(CTF_Loadouts.Cycle((int)CTF_Weapon.Marksman, 1, owned, count), Is.EqualTo((int)CTF_Weapon.Sidearm));
             Assert.That(CTF_Loadouts.Cycle((int)CTF_Weapon.Sidearm, -1, owned, count), Is.EqualTo((int)CTF_Weapon.Marksman));
-            byte onlySidearm = CTF_Loadouts.OwnedWeapons(_ => false);
+            ushort onlySidearm = CTF_Loadouts.OwnedWeapons(_ => false);
             Assert.That(CTF_Loadouts.Cycle((int)CTF_Weapon.Sidearm, 1, onlySidearm, count), Is.EqualTo((int)CTF_Weapon.Sidearm));
         }
 
@@ -32,12 +32,12 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             for (int i = 0; i < CTF_Loadouts.Weapons.Length; i++) {
                 Assert.That((int)CTF_Loadouts.Weapons[i].weapon, Is.EqualTo(i));
                 string unlock = CTF_Loadouts.Weapons[i].unlockId;
-                if (unlock != null) Assert.That(CTF_Retention.LevelOf(unlock), Is.GreaterThan(1), unlock);
+                if (unlock != null && CTF_ShopCatalog.Find(unlock) == null) Assert.That(CTF_Retention.LevelOf(unlock), Is.GreaterThan(1), unlock);
             }
             for (int i = 0; i < CTF_Loadouts.Perks.Length; i++) {
                 Assert.That((int)CTF_Loadouts.Perks[i].perk, Is.EqualTo(i));
                 string unlock = CTF_Loadouts.Perks[i].unlockId;
-                if (unlock != null) Assert.That(CTF_Retention.LevelOf(unlock), Is.GreaterThan(1), unlock);
+                if (unlock != null && CTF_ShopCatalog.Find(unlock) == null) Assert.That(CTF_Retention.LevelOf(unlock), Is.GreaterThan(1), unlock);
             }
             Assert.That(CTF_Loadouts.WeaponById("nope"), Is.EqualTo(CTF_Weapon.Sidearm));
             Assert.That(CTF_Loadouts.PerkById(null), Is.EqualTo(CTF_Perk.None));
@@ -95,11 +95,11 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
 
         [Test]
         public void TheLockedKeyNamesTheNextUnlock() {
-            byte none = CTF_Loadouts.OwnedWeapons(_ => false);
+            ushort none = CTF_Loadouts.OwnedWeapons(_ => false);
             Assert.That(CTF_Retention.NextLocked(none, CTF_Loadouts.WeaponUnlockIds(), out int index, out int level), Is.True);
             Assert.That((CTF_Weapon)index, Is.EqualTo(CTF_Weapon.BurstRifle));
             Assert.That(level, Is.EqualTo(CTF_Retention.LevelOf(CTF_Retention.UnlockBurstRifle)));
-            byte all = CTF_Loadouts.OwnedWeapons(_ => true);
+            ushort all = CTF_Loadouts.OwnedWeapons(_ => true);
             Assert.That(CTF_Retention.NextLocked(all, CTF_Loadouts.WeaponUnlockIds(), out _, out _), Is.False);
         }
 

@@ -28,8 +28,8 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
 
         [Test]
         public void ALoanDayLendsOnlyItsGunAndPaysForItsKills() {
-            byte sidearmOnly = CTF_Loadouts.OwnedWeapons(_ => false);
-            byte loaned = CTF_Daily.WithLoan(sidearmOnly, CTF_DailyTwist.MarksmanDay);
+            ushort sidearmOnly = CTF_Loadouts.OwnedWeapons(_ => false);
+            ushort loaned = CTF_Daily.WithLoan(sidearmOnly, CTF_DailyTwist.MarksmanDay);
             Assert.That(CTF_Loadouts.Has(loaned, (int)CTF_Weapon.Marksman), Is.True);
             Assert.That(CTF_Loadouts.CountOwned(loaned, CTF_Loadouts.Weapons.Length), Is.EqualTo(2));
             Assert.That(CTF_Daily.WithLoan(sidearmOnly, CTF_DailyTwist.FlagFrenzy), Is.EqualTo(sidearmOnly));
@@ -97,11 +97,11 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
 
         [Test]
         public void EveryGunAndPerkHasAnUnlockOnTheTrackAndPerksFitTheOwnedMask() {
-            Assert.That(CTF_Loadouts.Perks.Length, Is.LessThanOrEqualTo(8), "owned perks travel as a byte");
-            Assert.That(CTF_Loadouts.Weapons.Length, Is.LessThanOrEqualTo(8), "owned guns travel as a byte");
+            Assert.That(CTF_Loadouts.Perks.Length, Is.LessThanOrEqualTo(16), "owned perks travel as a ushort");
+            Assert.That(CTF_Loadouts.Weapons.Length, Is.LessThanOrEqualTo(16), "owned guns travel as a ushort");
             var ids = CTF_Retention.Unlocks.Select(u => u.id).ToHashSet();
-            foreach (var weapon in CTF_Loadouts.Weapons.Where(w => w.unlockId != null)) Assert.That(ids, Does.Contain(weapon.unlockId), weapon.title);
-            foreach (var perk in CTF_Loadouts.Perks.Where(p => p.unlockId != null)) Assert.That(ids, Does.Contain(perk.unlockId), perk.title);
+            foreach (var weapon in CTF_Loadouts.Weapons.Where(w => w.unlockId != null)) Assert.That(ids.Contains(weapon.unlockId) || CTF_ShopCatalog.Find(weapon.unlockId) != null, Is.True, weapon.title);
+            foreach (var perk in CTF_Loadouts.Perks.Where(p => p.unlockId != null)) Assert.That(ids.Contains(perk.unlockId) || CTF_ShopCatalog.Find(perk.unlockId) != null, Is.True, perk.title);
             for (int i = 0; i < CTF_Loadouts.Perks.Length; i++) Assert.That((int)CTF_Loadouts.Perks[i].perk, Is.EqualTo(i), "perk table in enum order");
         }
 

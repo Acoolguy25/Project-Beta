@@ -35,11 +35,22 @@ namespace Universes.UniverseData.capture_the_flag.Server {
 
         public CTF_LoadoutTuning Tuning => tuning;
 
+        /// <summary>The character's health with no perk (the runner's setting), which Iron Skin adds to.</summary>
+        public long BaseHealth { get; set; } = 200;
+
+        /// <summary>
+        /// Extra ownership beyond level unlocks: true when the player bought the item with this id in the
+        /// shop. Null = nothing is sold.
+        /// </summary>
+        public Func<NetworkConnection, string, bool> ShopOwns { get; set; }
+
+        bool Owns(NetworkConnection c, string id) => retention.IsUnlocked(c, id) || (ShopOwns != null && ShopOwns(c, id));
+
         /// <summary>Today's twist: a gun it lends counts as owned by everyone (set by the runner each match).</summary>
         public CTF_DailyTwist Twist { get; set; }
 
-        byte OwnedWeapons(NetworkConnection c) => CTF_Daily.WithLoan(CTF_Loadouts.OwnedWeapons(id => retention.IsUnlocked(c, id)), Twist);
-        byte OwnedPerks(NetworkConnection c) => CTF_Loadouts.OwnedPerks(id => retention.IsUnlocked(c, id));
+        ushort OwnedWeapons(NetworkConnection c) => CTF_Daily.WithLoan(CTF_Loadouts.OwnedWeapons(id => Owns(c, id)), Twist);
+        ushort OwnedPerks(NetworkConnection c) => CTF_Loadouts.OwnedPerks(id => Owns(c, id));
 
         /// <summary>The player's level is known: read their saved pick, keep only what they own, tell them.</summary>
         public void Ready(CTF_Actor actor) {
@@ -114,6 +125,8 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             var pick = PickOf(actor.Connection);
             actor.LiveWeapon = pick.weapon;
             actor.LivePerk = pick.perk;
+            long health = tuning.HealthFor(pick.perk, BaseHealth);
+            if (actor.Character.MaxHealth.Value != health) actor.Character.Init(health);
             ArmBody(actor.Character, tuning.StatsFor(pick.weapon, pick.perk));
             Send(actor, false, CTF_LoadoutSlot.Weapon);
         }
@@ -144,7 +157,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
                 changed = changed,
                 changedSlot = slot,
                 twist = Twist,
-                weaponLoaned = !CTF_Loadouts.Has(CTF_Loadouts.OwnedWeapons(id => retention.IsUnlocked(connection, id)), (int)pick.weapon),
+                weaponLoaned = !CTF_Loadouts.Has(CTF_Loadouts.OwnedWeapons(id => Owns(connection, id)), (int)pick.weapon),
             }, true, Channel.Reliable);
         }
     }

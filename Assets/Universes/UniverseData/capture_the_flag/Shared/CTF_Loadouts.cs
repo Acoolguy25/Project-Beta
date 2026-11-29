@@ -3,10 +3,10 @@ using UnityEngine;
 
 namespace Universes.UniverseData.capture_the_flag {
     /// <summary>The gun a player carries. Saved by id and sent over the wire: only ever append.</summary>
-    public enum CTF_Weapon : byte { Sidearm, BurstRifle, Scattergun, Marksman }
+    public enum CTF_Weapon : byte { Sidearm, BurstRifle, Scattergun, Marksman, AssaultRifle, MachinePistol }
 
     /// <summary>A passive bonus a player picks for each life. Saved by id and sent over the wire: only ever append.</summary>
-    public enum CTF_Perk : byte { None, SecondWind, FleetFoot, FlagRunner, SteadyAim, Adrenaline, Guardian, FieldMedic }
+    public enum CTF_Perk : byte { None, SecondWind, FleetFoot, FlagRunner, SteadyAim, Adrenaline, Guardian, FieldMedic, QuickHands, IronSkin, LongShot }
 
     /// <summary>Which half of the loadout a request changes.</summary>
     public enum CTF_LoadoutSlot : byte { Weapon, Perk }
@@ -136,6 +136,16 @@ namespace Universes.UniverseData.capture_the_flag {
             new(CTF_Weapon.Marksman, "marksman", "Marksman Rifle", "Two shots, any range", "crosshair", CTF_Retention.UnlockMarksman,
                 new CTF_GunStats { damage = 150, clipShots = 2, reloadSeconds = 2.3f, fireInterval = 0.85f, roundsPerShot = 1, roundInterval = 0.1f,
                     worstAccuracy = 350, bestAccuracy = 360, range = 140f }),
+            // Shop guns (CTF_ShopCatalog): no level unlock, bought with gold. Ids double as shop item ids.
+            // Assault rifle: a steady stream, 10 hits to drop anyone, so only close to the sidearm's
+            // time-to-kill when most rounds land; its long clip makes it the choice for open ground.
+            new(CTF_Weapon.AssaultRifle, "assault_rifle", "Assault Rifle", "Steady stream of fire", "bolt", CTF_ShopCatalog.AssaultRifle,
+                new CTF_GunStats { damage = 22, clipShots = 10, reloadSeconds = 1.9f, fireInterval = 0.16f, roundsPerShot = 1, roundInterval = 0.1f,
+                    worstAccuracy = 255, bestAccuracy = 315, range = 75f }),
+            // Machine pistol: very fast and loose, deadly at a corner, useless across the arena.
+            new(CTF_Weapon.MachinePistol, "machine_pistol", "Machine Pistol", "Fast and close", "sprint", CTF_ShopCatalog.MachinePistol,
+                new CTF_GunStats { damage = 14, clipShots = 14, reloadSeconds = 1.3f, fireInterval = 0.09f, roundsPerShot = 1, roundInterval = 0.1f,
+                    worstAccuracy = 215, bestAccuracy = 285, range = 38f }),
         };
 
         public static readonly CTF_PerkDefinition[] Perks = {
@@ -147,6 +157,10 @@ namespace Universes.UniverseData.capture_the_flag {
             new(CTF_Perk.Adrenaline, "adrenaline", "Adrenaline", "Speed on kill", "bolt", CTF_Retention.UnlockAdrenaline),
             new(CTF_Perk.Guardian, "guardian", "Guardian", "Return flag from 3x range", "shield", CTF_Retention.UnlockGuardian),
             new(CTF_Perk.FieldMedic, "field_medic", "Field Medic", "Flag plays heal you", "flag", CTF_Retention.UnlockFieldMedic),
+            // Shop perks (CTF_ShopCatalog): bought with gold, no level unlock.
+            new(CTF_Perk.QuickHands, "quick_hands", "Quick Hands", "Faster reload", "bolt", CTF_ShopCatalog.QuickHands),
+            new(CTF_Perk.IronSkin, "iron_skin", "Iron Skin", "More health", "shield", CTF_ShopCatalog.IronSkin),
+            new(CTF_Perk.LongShot, "long_shot", "Long Shot", "Longer range", "my_location", CTF_ShopCatalog.LongShot),
         };
 
         public static CTF_WeaponDefinition Get(CTF_Weapon weapon) {
@@ -218,18 +232,18 @@ namespace Universes.UniverseData.capture_the_flag {
         }
 
         /// <summary>Bit i set = weapon (or perk) i is owned, given an "is this unlock owned" test.</summary>
-        public static byte OwnedWeapons(Func<string, bool> owns) {
-            byte mask = 0;
+        public static ushort OwnedWeapons(Func<string, bool> owns) {
+            ushort mask = 0;
             for (int i = 0; i < Weapons.Length; i++)
-                if (Weapons[i].unlockId == null || (owns != null && owns(Weapons[i].unlockId))) mask |= (byte)(1 << i);
+                if (Weapons[i].unlockId == null || (owns != null && owns(Weapons[i].unlockId))) mask |= (ushort)(1 << i);
             return mask;
         }
 
         /// <inheritdoc cref="OwnedWeapons"/>
-        public static byte OwnedPerks(Func<string, bool> owns) {
-            byte mask = 0;
+        public static ushort OwnedPerks(Func<string, bool> owns) {
+            ushort mask = 0;
             for (int i = 0; i < Perks.Length; i++)
-                if (Perks[i].unlockId == null || (owns != null && owns(Perks[i].unlockId))) mask |= (byte)(1 << i);
+                if (Perks[i].unlockId == null || (owns != null && owns(Perks[i].unlockId))) mask |= (ushort)(1 << i);
             return mask;
         }
 
@@ -245,10 +259,10 @@ namespace Universes.UniverseData.capture_the_flag {
             return ids;
         }
 
-        public static bool Has(byte mask, int index) => index >= 0 && index < 8 && (mask & (1 << index)) != 0;
+        public static bool Has(ushort mask, int index) => index >= 0 && index < 16 && (mask & (1 << index)) != 0;
 
         /// <summary>How many of the <paramref name="count"/> entries a mask owns.</summary>
-        public static int CountOwned(byte mask, int count) {
+        public static int CountOwned(ushort mask, int count) {
             int owned = 0;
             for (int i = 0; i < count; i++) if (Has(mask, i)) owned++;
             return owned;
@@ -258,7 +272,7 @@ namespace Universes.UniverseData.capture_the_flag {
         /// The next owned entry after <paramref name="current"/> going <paramref name="step"/> (+1 or -1),
         /// wrapping around; <paramref name="current"/> itself when nothing else is owned.
         /// </summary>
-        public static int Cycle(int current, int step, byte owned, int count) {
+        public static int Cycle(int current, int step, ushort owned, int count) {
             if (count <= 0) return 0;
             int direction = step < 0 ? -1 : 1;
             for (int i = 1; i <= count; i++) {

@@ -116,6 +116,11 @@ namespace Universes.UniverseData.capture_the_flag {
         public bool alive;
         /// <summary>A player's late unlocks others see: the carried flag's trail and gold tracers.</summary>
         public bool flagTrail, goldTracers;
+        // ---- shop cosmetics (appended)
+        /// <summary>The shot colour the player wears (Gold for the level-27 unlock); <see cref="CTF_TracerSkin.Default"/> = the gun's own.</summary>
+        public CTF_TracerSkin tracerSkin;
+        /// <summary>The carried flag's trail colour (<see cref="flagTrail"/> is set whenever this is not Default).</summary>
+        public CTF_TrailSkin trailSkin;
     }
 
     /// <summary>
@@ -162,8 +167,8 @@ namespace Universes.UniverseData.capture_the_flag {
         /// <summary>Stats of <see cref="liveWeapon"/>, with perks applied.</summary>
         public CTF_GunStats liveStats;
         /// <summary>Bit i = <see cref="CTF_Weapon"/> i owned (see <see cref="CTF_Loadouts.OwnedWeapons"/>).</summary>
-        public byte ownedWeapons;
-        public byte ownedPerks;
+        public ushort ownedWeapons;
+        public ushort ownedPerks;
         /// <summary>The player changed a slot (show what changed), rather than a respawn re-sending it.</summary>
         public bool changed;
         public CTF_LoadoutSlot changedSlot;

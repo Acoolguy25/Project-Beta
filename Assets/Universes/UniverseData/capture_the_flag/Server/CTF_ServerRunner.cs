@@ -126,7 +126,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
                 () => daily.Now(DateTime.UtcNow));
             retention.Ready += OnRetentionReady;
             retention.Unlocked += OnUnlocked;
-            loadouts = new CTF_LoadoutService(loadoutTuning, retention);
+            loadouts = new CTF_LoadoutService(loadoutTuning, retention) { BaseHealth = characterHealth };
             squad = new CTF_BotSquad(this, bots, botBrain);
             var server = InstanceFinder.ServerManager;
             server.RegisterBroadcast<CTF_StateRequest>(OnStateRequest);

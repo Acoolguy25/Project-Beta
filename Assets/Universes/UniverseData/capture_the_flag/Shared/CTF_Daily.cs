@@ -47,8 +47,8 @@ namespace Universes.UniverseData.capture_the_flag {
         }
 
         /// <summary><paramref name="owned"/> with today's loaned gun added.</summary>
-        public static byte WithLoan(byte owned, CTF_DailyTwist twist) =>
-            LoanedWeapon(twist, out var weapon) ? (byte)(owned | (1 << (int)weapon)) : owned;
+        public static ushort WithLoan(ushort owned, CTF_DailyTwist twist) =>
+            LoanedWeapon(twist, out var weapon) ? (ushort)(owned | (1 << (int)weapon)) : owned;
 
         /// <summary>
         /// XP for an elimination: <paramref name="multiplier"/> times when it was made with today's loaned gun.

@@ -450,14 +450,26 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             }
             // No beacons over the results: the flags are home and the banner has the stage.
             if (state.phase == CTF_Phase.Results) beacons.Stop(i);
-            else beacons.Refresh(i, snap.state, shown[i], carrier, CTF_Rules.Color(team), carrier != null && HasFlagTrail(snap.carrierId));
+            else {
+                Color? trailTint = null;
+                bool trail = carrier != null && HasFlagTrail(snap.carrierId, out trailTint);
+                beacons.Refresh(i, snap.state, shown[i], carrier, CTF_Rules.Color(team), trail, trailTint);
+            }
         }
 
-        /// <summary>Whether player <paramref name="actorId"/> unlocked Flag Trail (level 24), from the last roster.</summary>
-        bool HasFlagTrail(int actorId) {
+        /// <summary>
+        /// Whether player <paramref name="actorId"/> wears a flag trail (the level-24 unlock or a shop skin),
+        /// from the last roster; <paramref name="tint"/> is the shop skin's colour (null = the default blaze).
+        /// </summary>
+        bool HasFlagTrail(int actorId, out Color? tint) {
+            tint = null;
             var players = lastRoster.players;
             if (players == null) return false;
-            foreach (var p in players) if (p.actorId == actorId) return p.flagTrail;
+            foreach (var p in players) {
+                if (p.actorId != actorId) continue;
+                if (p.trailSkin != CTF_TrailSkin.Default) tint = CTF_ShopCatalog.TrailColor(p.trailSkin, default);
+                return p.flagTrail || p.trailSkin != CTF_TrailSkin.Default;
+            }
             return false;
         }
 

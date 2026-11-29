@@ -135,11 +135,11 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             Assert.That(CTF_Goals.Next(2500, CTF_Goals.WinSteps), Is.EqualTo(3000));
             var career = new CTF_CareerBroadcast {
                 level = 30, maxLevel = 30, wins = 34, mvps = 2, bestStreak = 7, captures = 48, matches = 80, kills = 400,
-                gunKills = new[] { 60, 12, 49, 3 },
+                gunKills = new[] { 60, 12, 49, 3, 0, 0 },
             };
             var goals = new List<CTF_Goal>();
             CTF_Goals.All(career, goals);
-            Assert.That(goals.Select(g => g.label), Is.EqualTo(new[] { "Wins", "MVPs", "Best streak", "Captures", "Burst Rifle mastery", "Scattergun mastery", "Marksman Rifle mastery" }));
+            Assert.That(goals.Select(g => g.label), Is.EqualTo(new[] { "Wins", "MVPs", "Best streak", "Captures", "Burst Rifle mastery", "Scattergun mastery", "Marksman Rifle mastery", "Assault Rifle mastery", "Machine Pistol mastery" }));
             var nearest = CTF_Goals.Nearest(career, goals);
             Assert.That(nearest.ToString(), Is.EqualTo("Scattergun mastery 49/50"));
             string card = CTF_Goals.CardLines(career, goals, "#FFCC40", new StringBuilder());

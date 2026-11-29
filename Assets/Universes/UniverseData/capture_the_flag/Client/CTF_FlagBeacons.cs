@@ -36,6 +36,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         readonly FxHandle[] trails = new FxHandle[2];
         readonly Transform[] trailTargets = new Transform[2];
         readonly bool[] trailBlazing = new bool[2];
+        readonly Color?[] trailTints = new Color?[2];
         readonly float[] nextSpark = new float[2];
         MaterialPropertyBlock block;
         Transform parent;
@@ -53,20 +54,21 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         /// Call every frame per flag (0 red, 1 blue) with where it is shown right now. <paramref name="blazing"/>:
         /// the carrier unlocked Flag Trail, so the trail is bigger, hotter and throws sparks.
         /// </summary>
-        public void Refresh(int index, CTF_FlagState state, Vector3 position, Transform carrier, Color color, bool blazing = false) {
+        public void Refresh(int index, CTF_FlagState state, Vector3 position, Transform carrier, Color color, bool blazing = false, Color? blazeTint = null) {
             if (state == CTF_FlagState.Carried && carrier != null) {
                 StopBeam(index);
                 if (blazing && Time.time >= nextSpark[index]) {
                     nextSpark[index] = Time.time + blazeSparkInterval;
-                    GameFx.Play(FxKind.Sparks, carrier.TransformPoint(trailOffset), -carrier.forward, Blaze(color), blazeSparkScale);
+                    GameFx.Play(FxKind.Sparks, carrier.TransformPoint(trailOffset), -carrier.forward, Blaze(color, blazeTint), blazeSparkScale);
                 }
-                if (trailTargets[index] == carrier && trailBlazing[index] == blazing && trails[index].IsPlaying) return;
+                if (trailTargets[index] == carrier && trailBlazing[index] == blazing && trailTints[index] == blazeTint && trails[index].IsPlaying) return;
                 trails[index].Stop();
                 trails[index] = blazing
-                    ? GameFx.Attach(FxKind.Trail, carrier, trailOffset, Blaze(color), blazeScale)
+                    ? GameFx.Attach(FxKind.Trail, carrier, trailOffset, Blaze(color, blazeTint), blazeScale)
                     : GameFx.Attach(FxKind.Trail, carrier, trailOffset, color, trailScale);
                 trailTargets[index] = carrier;
                 trailBlazing[index] = blazing;
+                trailTints[index] = blazeTint;
                 return;
             }
             if (trailTargets[index] != null) {
@@ -96,7 +98,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             }
         }
 
-        Color Blaze(Color team) => Color.Lerp(team, blazeColor, blazeBlend);
+        Color Blaze(Color team, Color? tint) => Color.Lerp(team, tint ?? blazeColor, blazeBlend);
 
         void StopBeam(int index) {
             var beam = beams[index];

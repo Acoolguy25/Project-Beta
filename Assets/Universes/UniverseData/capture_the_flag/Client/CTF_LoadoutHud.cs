@@ -81,7 +81,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         }
 
         void Ask(CTF_LoadoutSlot slot, int step) {
-            byte owned = slot == CTF_LoadoutSlot.Weapon ? shown.ownedWeapons : shown.ownedPerks;
+            ushort owned = slot == CTF_LoadoutSlot.Weapon ? shown.ownedWeapons : shown.ownedPerks;
             int count = slot == CTF_LoadoutSlot.Weapon ? CTF_Loadouts.Weapons.Length : CTF_Loadouts.Perks.Length;
             if (CTF_Loadouts.CountOwned(owned, count) <= 1) {
                 // Nothing else to pick yet: say what unlocks next instead of a silent key.

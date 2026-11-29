@@ -9,7 +9,7 @@ using Universes.UniverseData.capture_the_flag.Client;
 
 namespace Universes.UniverseData.capture_the_flag.Editor {
     /// <summary>
-    /// The four guns' looks (<see cref="CTF_GunLooks"/>): a held model per gun built from the shared gun
+    /// The guns' looks (<see cref="CTF_GunLooks"/>): a held model per gun built from the shared gun
     /// pack in com.ryan.gameframework (PolyOne Studio: M16A1, HK MP5, Barrett M82A1), posed in the pistol
     /// tool's weapon-root space so it sits where the pistol sat, plus each gun's shot pitch, tracer and
     /// flash. The pack has no shotgun: the Scattergun is the MP5 with an authored wide muzzle (the missing
@@ -39,6 +39,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             new() { weapon = CTF_Weapon.BurstRifle, prefab = Pack + "SM_M16A1.prefab", length = 0.78f },
             new() { weapon = CTF_Weapon.Scattergun, prefab = Pack + "SM_HK_MP5.prefab", length = 0.6f, wideMuzzle = true },
             new() { weapon = CTF_Weapon.Marksman, prefab = Pack + "SM_Barrett_M82A1.prefab", length = 0.98f },
+            new() { weapon = CTF_Weapon.AssaultRifle, prefab = Pack + "SM_Ak47.prefab", length = 0.8f },
+            new() { weapon = CTF_Weapon.MachinePistol, prefab = Pack + "SM_HK_MP5.prefab", length = 0.38f },
         };
 
         public static CTF_GunLooks AddTo(GameObject hud) {
@@ -78,6 +80,18 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
                 tracerColor = new Color(1f, 0.3f, 0.95f, 1f), tracerWidth = 0.06f, tracerSeconds = 0.22f,
                 flashTint = new Color(1f, 0.5f, 0.95f), flashScale = 0.9f, flashSmoke = true,
                 firstPersonOffset = new Vector3(0.25f, -0.26f, 0.4f), firstPersonScale = 0.55f,
+            },
+            CTF_Weapon.AssaultRifle => new CTF_GunLook {
+                weapon = weapon, shotPitch = 0.9f, shotVolume = 0.9f,
+                tracerColor = new Color(1f, 0.8f, 0.35f, 0.95f), tracerWidth = 0.028f, tracerSeconds = 0.07f,
+                flashTint = new Color(1f, 0.75f, 0.35f), flashScale = 0.55f,
+                firstPersonOffset = new Vector3(0.26f, -0.27f, 0.42f), firstPersonScale = 0.62f,
+            },
+            CTF_Weapon.MachinePistol => new CTF_GunLook {
+                weapon = weapon, shotPitch = 1.55f, shotVolume = 0.65f,
+                tracerColor = new Color(0.8f, 1f, 0.55f, 0.9f), tracerWidth = 0.02f, tracerSeconds = 0.05f,
+                flashTint = new Color(0.8f, 1f, 0.55f), flashScale = 0.35f,
+                firstPersonOffset = new Vector3(0.3f, -0.28f, 0.5f), firstPersonScale = 0.7f,
             },
             _ => new CTF_GunLook {
                 weapon = weapon, shotPitch = 1f, shotVolume = 1f,
