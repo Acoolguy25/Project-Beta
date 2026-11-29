@@ -354,6 +354,10 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 var actor = root.AddComponent<CH_Puppet>();
                 actor.animator = animator;
                 actor.footstep = Sound(0.3f, 1.25f, 1.5f, 18f, AudioFolder + "wood-thud.ogg");
+                // At the helm her hand closes round the tiller extension's grip.
+                var serialized = new SerializedObject(actor);
+                serialized.FindProperty("gripRadius").floatValue = TillerExtensionGripRadius;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
                 // Her head torch.
                 actor.faceLight = FaceLight(root.transform, new Color(1f, 0.85f, 0.6f), 1f);
                 PrefabUtility.SaveAsPrefabAsset(root, MaraActorPath);
@@ -380,7 +384,10 @@ namespace Universes.UniverseData.classic_horror.Editor {
             public const float ShoulderCap = 0.08f, ElbowCap = 0.07f, UpperSleeve = 0.068f, LowerSleeve = 0.062f, Cuff = 0.07f, CuffLength = 0.03f;
             // Bare hands: a palm, four fingers and a thumb.
             public static readonly Vector3 Palm = new(0.05f, 0.05f, 0.022f);
-            public const float FingerWidth = 0.0125f, FingerSpacing = 0.0115f, FingerStart = 0.05f, FingerLength = 0.05f;
+            public const float FingerWidth = 0.0125f, FingerSpacing = 0.0115f, FingerStart = 0.05f, FingerLength = 0.05f, ThumbWidth = 0.017f;
+            public const float ThumbStart = 0.018f, ThumbOut = 0.022f, ThumbIn = 0.008f, ThumbLength = 0.034f;
+            // Where a finger bends (fraction of its length from the knuckle), and how much thinner it is past the bend.
+            public const float FingerJoint = 0.55f, FingerTaper = 0.9f;
             // Legs: overalls under the coat, rubber boots to mid-calf.
             public const float Thigh = 0.08f, Shin = 0.064f, Boot = 0.072f, BootFoot = 0.058f, BootTopDown = 0.45f;
         }
@@ -479,16 +486,36 @@ namespace Universes.UniverseData.classic_horror.Editor {
                     new Vector3(SkipperCut.Cuff, SkipperCut.CuffLength * 0.5f, SkipperCut.Cuff), oilskin, 0f, PrimitiveType.Cylinder);
                 cuff.transform.rotation = Quaternion.FromToRotation(up, towardHand) * Quaternion.LookRotation(forward, up);
                 // A bare hand, so she has fingers to hold a tiller with: palm, four fingers (the middle two longest) and a thumb.
-                var palm = Ball(hand + " palm", wrist, wrist.position + towardHand * (SkipperCut.Palm.y * 0.5f * height), SkipperCut.Palm, skin);
-                palm.transform.rotation = Quaternion.FromToRotation(up, towardHand) * Quaternion.LookRotation(right * (upper == HumanBodyBones.LeftUpperArm ? -1f : 1f), up);
+                var palm = Ball(hand + CH_Puppet.PalmSuffix, wrist, wrist.position + towardHand * (SkipperCut.Palm.y * 0.5f * height), SkipperCut.Palm, skin);
                 Vector3 across = Vector3.Cross(towardHand, forward).normalized;
+                // Long toward the fingers, flat across the knuckles, thin toward the palm's inside (its front, the thumb's side).
+                palm.transform.rotation = Quaternion.LookRotation(Vector3.Cross(across, towardHand), towardHand);
                 for (int finger = 0; finger < 4; finger++) {
-                    float length = SkipperCut.FingerLength * (finger == 1 || finger == 2 ? 1f : 0.86f);
+                    float length = SkipperCut.FingerLength * (finger == 1 || finger == 2 ? 1f : 0.86f) * height;
                     Vector3 knuckle = wrist.position + towardHand * (SkipperCut.FingerStart * height) + across * ((finger - 1.5f) * SkipperCut.FingerSpacing * height);
-                    Piece($"{hand} finger {finger + 1}", wrist, knuckle, knuckle + towardHand * (length * height), SkipperCut.FingerWidth, skin);
+                    Digit($"{hand}{CH_Puppet.FingerKnuckle}{finger + 1}", wrist, knuckle, towardHand, length, SkipperCut.FingerWidth);
                 }
-                Piece(hand + " thumb", wrist, wrist.position + forward * (0.012f * height) + towardHand * (0.018f * height),
-                    wrist.position + forward * (0.03f * height) + towardHand * (0.05f * height), 0.017f, skin);
+                // The thumb from the outer edge of the palm (the first finger's side), a little to the inside, pointing on down and out.
+                Vector3 outer = right * (upper == HumanBodyBones.LeftUpperArm ? -1f : 1f);
+                Vector3 thumbBase = wrist.position + towardHand * (SkipperCut.ThumbStart * height) + outer * (SkipperCut.ThumbOut * height) + forward * (SkipperCut.ThumbIn * height);
+                Vector3 thumbTip = thumbBase + (towardHand * SkipperCut.ThumbLength + outer * (SkipperCut.ThumbLength * 0.4f) + forward * (SkipperCut.ThumbLength * 0.3f)) * height;
+                Digit(hand + CH_Puppet.ThumbKnuckle, wrist, thumbBase, (thumbTip - thumbBase).normalized, Vector3.Distance(thumbBase, thumbTip), SkipperCut.ThumbWidth);
+            }
+            // A finger (or thumb) that can bend: a knuckle at its root and a joint part-way along, each with its bone under it, and a
+            // tip mark at its end, so CH_Puppet can close the hand round a tiller.
+            void Digit(string name, Transform wrist, Vector3 root, Vector3 along, float length, float width) {
+                Transform Joint(string jointName, Transform parent, Vector3 at) {
+                    var joint = new GameObject(jointName).transform;
+                    joint.SetPositionAndRotation(at, Quaternion.LookRotation(forward, up));
+                    joint.SetParent(parent, true);
+                    return joint;
+                }
+                Vector3 bend = root + along * (length * SkipperCut.FingerJoint), end = root + along * length;
+                Transform knuckle = Joint(name, wrist, root);
+                Piece("Phalanx", knuckle, root, bend, width, skin);
+                Transform middle = Joint(CH_Puppet.FingerJoint, knuckle, bend);
+                Piece("Phalanx", middle, bend, end, width * SkipperCut.FingerTaper, skin);
+                Joint(CH_Puppet.FingerTip, middle, end);
             }
             Arm(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
             Arm(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);

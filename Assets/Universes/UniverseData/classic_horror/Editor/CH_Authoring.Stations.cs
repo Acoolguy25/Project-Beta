@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
+using Universes.UniverseData.classic_horror.Client;
 
 namespace Universes.UniverseData.classic_horror.Editor {
     /// <summary>
@@ -10,6 +11,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
     /// </summary>
     public static partial class CH_Authoring {
         static readonly Color CordGrip = new(0.85f, 0.5f, 0.12f), EngineRubber = new(0.04f, 0.04f, 0.045f);
+        /// <summary>The starter cord is pale, weathered rope, so it reads against the black cowl in a lantern's light.</summary>
+        static readonly Color CordRope = new(0.72f, 0.66f, 0.52f), ExtensionWood = new(0.34f, 0.23f, 0.14f);
         static readonly Color ChainIron = new(0.17f, 0.17f, 0.18f), LockBrass = new(0.62f, 0.45f, 0.18f);
 
         /// <summary>
@@ -20,12 +23,21 @@ namespace Universes.UniverseData.classic_horror.Editor {
             public static readonly Vector3 CordAnchor = new(0.05f, 2.22f, -0.75f);
             /// <summary>Where the grip hangs, from the fairlead: below it and a little further out.</summary>
             public static readonly Vector3 CordDrop = new(0f, -0.26f, -0.1f);
-            public const float CordLength = 0.3f, CordRadius = 0.009f, CordStandOff = 0.1f, GripLength = 0.11f, GripRadius = 0.02f;
+            public const float CordLength = 0.3f, CordRadius = 0.011f, CordStandOff = 0.1f, GripLength = 0.13f, GripRadius = 0.024f;
             public const float FairleadRadius = 0.028f, FairleadDepth = 0.02f;
             public const int CordSegments = 6;
             /// <summary>The tiller arm: the part of the mesh above this height and aft of <see cref="TillerSearchFrom"/>; its forward-most vertices are the grip.</summary>
             public const float TillerAbove = 1.6f, TillerSearchFrom = -2f, TillerGripSpan = 0.18f;
+            /// <summary>
+            /// The tiller extension, from the tiller's end: how far toward the bow, how high and how far inboard its top is (so
+            /// a skipper standing beside it holds it at her hip), its pole's radius, and its rubber grip's length and radius.
+            /// </summary>
+            public const float ExtensionForward = 0.35f, ExtensionRise = 0.3f, ExtensionInboard = 0.03f, ExtensionRadius = 0.013f;
+            public const float ExtensionGripLength = 0.16f, ExtensionGripRadius = 0.018f, ExtensionHingeRadius = 0.024f;
         }
+
+        /// <summary>How thick (radius, metres) the tiller extension's grip is: Mara's fingers close round this.</summary>
+        internal const float TillerExtensionGripRadius = Outboard.ExtensionGripRadius;
 
         /// <summary>Sizes of the chains and padlocks on the bell.</summary>
         static class BellLocks {
@@ -116,6 +128,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             root.SetParent(ferry, false);
             root.localPosition = Outboard.CordAnchor;
             Material rubber = Metal("EngineRubber", EngineRubber, 0f, 0.3f), grip = Metal("EngineCord", CordGrip, 0f, 0.4f);
+            Material rope = Metal("EngineRope", CordRope, 0f, 0.15f);
             Mesh run = Turned("CHEngineCord", new Vector3(0f, Outboard.CordRadius, Outboard.CordRadius), new Vector3(Outboard.CordLength, Outboard.CordRadius, Outboard.CordRadius));
             // A round fairlead on the cowl's face (-z is outboard), where the cord comes out.
             Piece("Cord fairlead", root, Turned("CHEngineFairlead", new Vector3(-0.012f, Outboard.FairleadRadius, Outboard.FairleadRadius),
@@ -128,7 +141,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             for (int i = 1; i <= Outboard.CordSegments; i++) {
                 Vector3 next = Bezier(start, outOfCowl, intoGrip, handle, i / (float)Outboard.CordSegments);
                 Vector3 span = next - previous;
-                Piece($"Cord {i}", root, run, rubber, previous, Quaternion.FromToRotation(Vector3.up, span).eulerAngles, new Vector3(1f, span.magnitude / Outboard.CordLength, 1f));
+                Piece($"Cord {i}", root, run, rope, previous, Quaternion.FromToRotation(Vector3.up, span).eulerAngles, new Vector3(1f, span.magnitude / Outboard.CordLength, 1f));
                 previous = next;
             }
             Piece("Cord grip", root, Turned("CHEngineGrip", new Vector3(0f, 0.006f, 0.006f), new Vector3(0.008f, Outboard.GripRadius * 0.9f, Outboard.GripRadius * 0.9f),
@@ -144,18 +157,49 @@ namespace Universes.UniverseData.classic_horror.Editor {
 
         /// <summary>
         /// Where the pack outboard's tiller grip is, in the boat mesh's own frame (Mara's right hand goes here at the helm):
-        /// the middle of the tiller arm's free end, found from the mesh as its forward-most vertices above the gunwale.
+        /// the middle of the tiller arm's free end.
         /// </summary>
-        internal static Vector3 TillerGrip(Mesh hull) {
+        internal static Vector3 TillerGrip(Mesh hull) => TillerGripBounds(hull).center;
+
+        /// <summary>
+        /// A tiller extension on the outboard's tiller: a varnished pole on a rubber hinge at the tiller's end, rising toward the
+        /// bow to a rubber grip at hip height, so the skipper steers standing (the tiller itself is down at her knee). Built in
+        /// the world at <paramref name="tip"/> and then put on <paramref name="ferry"/>, so it sails with her. Returns the middle
+        /// of the grip and the pole's direction (up it), where Mara's right hand holds it.
+        /// </summary>
+        internal static (Vector3 grip, Vector3 along) BuildTillerExtension(Transform ferry, Vector3 tip, Vector3 bow, Vector3 right) {
+            Vector3 top = tip + bow * Outboard.ExtensionForward + Vector3.up * Outboard.ExtensionRise - right * Outboard.ExtensionInboard;
+            Vector3 along = (top - tip).normalized;
+            float length = Vector3.Distance(tip, top), pole = length - Outboard.ExtensionGripLength;
+            Vector3 angles = Quaternion.FromToRotation(Vector3.up, along).eulerAngles;
+            Material wood = Metal("TillerExtensionWood", ExtensionWood, 0f, 0.35f), rubber = Metal("EngineRubber", EngineRubber, 0f, 0.3f);
+            var root = new GameObject("Tiller extension").transform;
+            root.position = tip;
+            float r = Outboard.ExtensionRadius, g = Outboard.ExtensionGripRadius, h = Outboard.ExtensionHingeRadius;
+            Piece("Hinge", root, Turned("CHTillerHinge", new Vector3(-h, 0.004f, 0.004f), new Vector3(-h * 0.6f, h * 0.8f, h * 0.8f), new Vector3(0f, h, h),
+                new Vector3(h * 0.6f, h * 0.8f, h * 0.8f), new Vector3(h, r, r)), rubber, Vector3.zero, angles);
+            Piece("Pole", root, Turned("CHTillerExtensionPole", new Vector3(0f, r, r), new Vector3(pole, r, r)), wood, Vector3.zero, angles);
+            Piece("Grip", root, Turned("CHTillerExtensionGrip", new Vector3(0f, g * 0.85f, g * 0.85f), new Vector3(0.01f, g, g),
+                new Vector3(Outboard.ExtensionGripLength - 0.012f, g, g), new Vector3(Outboard.ExtensionGripLength, g * 0.6f, g * 0.6f),
+                new Vector3(Outboard.ExtensionGripLength + 0.004f, 0.004f, 0.004f)), rubber, along * pole, angles);
+            root.SetParent(ferry, true);
+            return (tip + along * (pole + Outboard.ExtensionGripLength * 0.5f), along);
+        }
+
+        /// <summary>The tiller arm's free end, found from the mesh as its forward-most vertices above the gunwale (mesh frame).</summary>
+        static Bounds TillerGripBounds(Mesh hull) {
             Vector3[] vertices = hull.vertices;
+            bool OnTiller(Vector3 v) => v.y > Outboard.TillerAbove && v.x > Outboard.TillerSearchFrom;
             float tip = float.MaxValue;
-            foreach (Vector3 v in vertices) if (v.y > Outboard.TillerAbove && v.x > Outboard.TillerSearchFrom) tip = Mathf.Min(tip, v.x);
+            foreach (Vector3 v in vertices) if (OnTiller(v)) tip = Mathf.Min(tip, v.x);
             if (tip == float.MaxValue) throw new System.InvalidOperationException($"{hull.name} has no tiller above {Outboard.TillerAbove} m.");
-            Vector3 sum = Vector3.zero;
-            int count = 0;
-            foreach (Vector3 v in vertices)
-                if (v.y > Outboard.TillerAbove && v.x > Outboard.TillerSearchFrom && v.x < tip + Outboard.TillerGripSpan) { sum += v; count++; }
-            return sum / count;
+            Bounds grip = default;
+            bool any = false;
+            foreach (Vector3 v in vertices) {
+                if (!OnTiller(v) || v.x >= tip + Outboard.TillerGripSpan) continue;
+                if (any) grip.Encapsulate(v); else { grip = new Bounds(v, Vector3.zero); any = true; }
+            }
+            return grip;
         }
 
         /// <summary>Link <paramref name="index"/> of a strap: a half ellipse over the bell, its feet on the altar's top.</summary>

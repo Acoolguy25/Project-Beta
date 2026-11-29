@@ -58,6 +58,10 @@ namespace Universes.UniverseData.classic_horror.Tests {
             Open(CH_PuzzleKind.BellLock);
             Assert.IsTrue(panel.controlRows[(int)CH_PuzzleKind.BellLock].activeInHierarchy, "The locks show A D Turn E Set.");
             Assert.IsTrue(panel.heatRoot.activeSelf && panel.readout.gameObject.activeSelf);
+            Open(CH_PuzzleKind.Engine);
+            Assert.IsTrue(panel.controlRows[(int)CH_PuzzleKind.Engine].activeInHierarchy, "The engine shows E Pull.");
+            Assert.IsFalse(panel.readout.gameObject.activeSelf, "The engine's gauge says it all: no readout.");
+            Assert.IsFalse(panel.heatRoot.activeSelf);
             panel.status.text = "";
             panel.LateUpdate();
             Assert.IsFalse(panel.status.gameObject.activeSelf, "An empty status line folds away.");

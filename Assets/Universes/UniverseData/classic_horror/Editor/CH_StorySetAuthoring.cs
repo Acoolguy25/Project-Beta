@@ -138,6 +138,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             public Transform hull;
             public Transform boarding, shore, stern, arrival;
             /// <summary>The end of the outboard's tiller (a child of the ferry).</summary>
+            /// <summary>Where Mara holds the tiller extension, facing up the pole.</summary>
             public Transform tillerGrip;
             public Transform[] slots;
             /// <summary>The ferry itself, which the departure sails away.</summary>
@@ -185,14 +186,12 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Vector3 boatCentre = shore + outward * Mathf.Max(jettySize.x * 0.55f, boatLength * 0.6f) + side * (jettySize.y * 0.5f + boatWidth * 0.5f + 0.15f);
             // Settled by its floorboards, not its bounds (which run from the outboard's skeg to its cowl): low enough that
             // the hull sits in the lake, high enough that the lake stays outside it.
-            PlaceBounds(boat, boatBounds, boatCentre, water + boatBounds.size.y * 0.65f);
+            PlaceBounds(boat, boatBounds, boatCentre, water + boatBounds.size.y * RoughDraught);
             Physics.SyncTransforms();
             Bounds hull = WorldBounds(boat);
-            float floor = float.MaxValue;
-            for (float t = -FloorSampleSpan; t <= FloorSampleSpan + 1e-3f; t += FloorSampleSpan / 3f)
-                floor = Mathf.Min(floor, HullFloor(boat, boatCentre + outward * (boatLength * t), hull, float.MaxValue));
+            float floor = CH_Ferry.Floorboards(boat, boatCentre, outward, boatLength, hull);
             if (floor < float.MaxValue) {
-                boat.transform.position += Vector3.up * (water + FerryFreeboard - floor);
+                boat.transform.position += Vector3.up * (water + CH_Ferry.Freeboard - floor);
                 Physics.SyncTransforms();
                 hull = WorldBounds(boat);
             } else Debug.LogWarning("Classic Horror: no floorboards found in the ferry; left at its rough draught.");
@@ -202,7 +201,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Vector3 jettySide = boatCentre - side * (boatWidth * 0.22f);
             Vector3 Along(float t, float outboard = 0f) {
                 Vector3 spot = jettySide + outward * (boatLength * t) + side * (boatWidth * outboard);
-                return new Vector3(spot.x, HullFloor(boat, spot, hull, water + 0.25f), spot.z);
+                return new Vector3(spot.x, CH_Ferry.HullFloor(boat, spot, hull, water + 0.25f), spot.z);
             }
             var slots = new Transform[4];
             slots[0] = Mark(group, "Boat: fuel (engine)", Along(0.3f), outward);
@@ -217,7 +216,9 @@ namespace Universes.UniverseData.classic_horror.Editor {
             // The outboard's tiller grip, on the boat so it sails with her: Mara's hand at the helm.
             MeshFilter hullMesh = System.Array.Find(boat.GetComponentsInChildren<MeshFilter>(), filter => filter.sharedMesh != null && filter.name.EndsWith("LOD0"));
             if (hullMesh == null) throw new System.InvalidOperationException("The ferry has no LOD0 hull mesh to find the tiller on.");
-            Transform tillerGrip = Mark(group, "Tiller grip", hullMesh.transform.TransformPoint(CH_Authoring.TillerGrip(hullMesh.sharedMesh)), outward);
+            Vector3 tillerEnd = hullMesh.transform.TransformPoint(CH_Authoring.TillerGrip(hullMesh.sharedMesh)), bow = -outward;
+            var (gripAt, gripAlong) = CH_Authoring.BuildTillerExtension(boat.transform, tillerEnd, bow, Vector3.Cross(Vector3.up, bow));
+            Transform tillerGrip = Mark(group, "Tiller grip", gripAt, gripAlong);
             tillerGrip.SetParent(boat.transform, true);
             // The survivors of the wreck start at the foot of the jetty, facing the village.
             Vector3 arrivalSpot = shore - outward * 2.5f;
@@ -237,12 +238,10 @@ namespace Universes.UniverseData.classic_horror.Editor {
         // The village's south-west shore, a few steps west of the fishing dock: the open lake and the wreck lie west of it.
         static readonly Vector3 ShoreHint = new(597f, 16.5f, 365f);
         const float MaxShoreDistance = 30f;
+        /// <summary>Where the ferry's bounds' middle first goes, as a fraction of its height above the lake, before it is settled by its floorboards.</summary>
+        const float RoughDraught = 0.65f;
         /// <summary>Height of the jetty's planks above the map's drowning line (<see cref="CH_Map.waterLevel"/>).</summary>
         const float JettyFreeboard = 0.15f;
-        /// <summary>How far (m) the ferry's floorboards sit above the lake surface. CH_SceneTests checks it.</summary>
-        internal const float FerryFreeboard = 0.1f;
-        /// <summary>The floorboards are found by looking down into the hull this far either side of its middle (fraction of its length).</summary>
-        const float FloorSampleSpan = 0.3f;
 
         /// <summary>The closest dry, open point to <paramref name="from"/> with deep water starting just beyond it.</summary>
         static bool FindShore(Vector3 from, out Vector3 shore, out Vector3 outward) {
@@ -317,26 +316,6 @@ namespace Universes.UniverseData.classic_horror.Editor {
             return waterLevel;
         }
 
-        /// <summary>
-        /// The boards inside the hull under <paramref name="spot"/>, so items sit in the boat rather than on top of its
-        /// box collider. The hull's own mesh is ray cast through a temporary mesh collider.
-        /// </summary>
-        static float HullFloor(GameObject boat, Vector3 spot, Bounds bounds, float fallback) {
-            MeshFilter detail = null;
-            foreach (MeshFilter part in boat.GetComponentsInChildren<MeshFilter>())
-                if (part.sharedMesh != null && (detail == null || part.sharedMesh.vertexCount > detail.sharedMesh.vertexCount)) detail = part;
-            if (detail == null) return fallback;
-            var probe = detail.gameObject.AddComponent<MeshCollider>();
-            try {
-                probe.sharedMesh = detail.sharedMesh;
-                Physics.SyncTransforms();
-                var ray = new Ray(new Vector3(spot.x, bounds.max.y + 1f, spot.z), Vector3.down);
-                return probe.Raycast(ray, out RaycastHit hit, bounds.size.y + 2f) ? hit.point.y : fallback;
-            } finally {
-                Object.DestroyImmediate(probe);
-            }
-        }
-
         /// <summary>Lily's marker by the water, a few steps from the jetty: a small stone and her name.</summary>
         static Transform BuildLilyMarker(Transform set, Harbour harbour) {
             Transform group = Group(set, "Lily's marker");
@@ -364,8 +343,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// <summary>How far out in front of a singer's stone must be clear for its name to be read, and half how wide.</summary>
         const float ReadingDistance = 2.4f, ReadingHalfWidth = 0.45f;
 
-        /// <summary>How far beside a singer's stone its lantern post stands, and how bright it is against a search lamp.</summary>
-        const float GraveLanternSide = 1.1f, GraveLanternForward = 0.3f, GraveLanternBrightness = 1f;
+        /// <summary>How far beside a singer's stone its lantern post stands (far enough that the lantern hangs beside the stone, not on it), and how bright it is against a search lamp.</summary>
+        const float GraveLanternSide = 1.6f, GraveLanternForward = 0.3f, GraveLanternBrightness = 1f;
 
         /// <summary>Five gravestones spread across the chapel graveyard, one per singer, each engraved with their name.</summary>
         static Transform[] BuildGraves(Transform set) {
@@ -549,8 +528,9 @@ namespace Universes.UniverseData.classic_horror.Editor {
             if (surface != null) surface.BuildNavMesh();
             PlaceCover(group, furniture, map.arrival.position, OuthousePrefab, "outhouse", 1, map.boardingPoint.position, CutsceneStageClearance);
             PlaceCover(group, furniture, map.engineStation.position, OuthousePrefab, "outhouse", 1, map.boardingPoint.position, EngineCoverStageClearance, EngineCoverMaximumDistance);
-            GravesShot(map, out Vector3 gravesEye, out Vector3 gravesLook);
-            foreach (Transform grave in map.graves) PlaceCover(group, furniture, grave.position, OuthousePrefab, "outhouse", 1, shot: (gravesEye, gravesLook));
+            // Kept out of the whole graves shot, from where its camera starts (further back) to the stone.
+            GravesShot(map, out _, out Vector3 gravesStart, out Vector3 gravesLook);
+            foreach (Transform grave in map.graves) PlaceCover(group, furniture, grave.position, OuthousePrefab, "outhouse", 1, shot: (gravesStart, gravesLook));
             PlaceCover(group, furniture, map.bellLockStation.position, CupboardPrefab, "choir cupboard", 1);
             Physics.SyncTransforms();
             var spots = new List<CH_HidingSpot>();
@@ -591,8 +571,11 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// <summary>A shot's keep-out: half its width (degrees, wider than the lens so nothing pokes in at the edge) and how far past its subject (metres).</summary>
         const float ShotKeepOutAngle = 40f, ShotKeepOutBeyond = 8f;
 
-        /// <summary>The Taking's last shot: the most central singer's grave and its lantern, filmed from in front of it.</summary>
-        static void GravesShot(CH_Map map, out Vector3 eye, out Vector3 look) {
+        /// <summary>
+        /// The Taking's last shot: the most central singer's grave and its lantern, filmed from in front of it, the camera
+        /// drawing in from <paramref name="start"/> to <paramref name="eye"/>.
+        /// </summary>
+        static void GravesShot(CH_Map map, out Vector3 eye, out Vector3 start, out Vector3 look) {
             Vector3 centre = Vector3.zero;
             foreach (Transform grave in map.graves) centre += grave.position / map.graves.Length;
             Transform subject = map.graves[0];
@@ -601,10 +584,11 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Vector3 facing = Vector3.ProjectOnPlane(subject.forward, Vector3.up).normalized;
             eye = subject.position - facing * GravesShotBack + Vector3.up * GravesShotRise;
             look = subject.position + facing * GravesShotStone + Vector3.up * GravesShotLookUp;
+            start = eye - facing * GravesShotPull + Vector3.up * GravesShotPullRise;
         }
 
-        /// <summary>Where the graves shot ends (back from and up over the grave's foot) and how far further back it starts.</summary>
-        const float GravesShotBack = 4.5f, GravesShotRise = 1.5f, GravesShotPull = 3f;
+        /// <summary>Where the graves shot ends (back from and up over the grave's foot), and how far further back and up it starts.</summary>
+        const float GravesShotBack = 4.5f, GravesShotRise = 1.5f, GravesShotPull = 3f, GravesShotPullRise = 1f;
         /// <summary>The graves shot looks at the stone (this far past the grave's foot mark) at this height.</summary>
         const float GravesShotStone = 0.75f, GravesShotLookUp = 0.7f;
 
@@ -699,8 +683,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             // Crane watches from out on the lake, waist deep, where nothing on the shore hides him.
             Vector3 watcher = new Vector3(deck.x, lakeSurface - 0.9f, deck.z) + outward * 18f + side * 14f;
             Vector3 chapel = ChapelDoor, altar = map.altar.position;
-            GravesShot(map, out Vector3 gravesEye, out Vector3 gravesLook);
-            Vector3 gravesPull = Vector3.ProjectOnPlane(gravesEye - gravesLook, Vector3.up).normalized * GravesShotPull;
+            GravesShot(map, out Vector3 gravesEye, out Vector3 gravesStart, out Vector3 gravesLook);
             Vector3 boatWater = new(boat.x, lakeSurface, boat.z);
             // Mara stands at the jetty's end looking out. He rises waist deep from the open lake straight off the end, where
             // the water is deep and nothing grows (beside the jetty the bed is reeds and grass), and climbs onto the end.
@@ -766,7 +749,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
                             actorMark: M("Taking", "3b priest from", onEdge), actorTarget: M("Taking", "3b priest to", riseTo), actorPose: ActorPose.Sink, shake: 0.5f, cue: "splash",
                             maraMark: M("Taking", "3b mara from", onEdge + heldBeside, -side), maraTarget: M("Taking", "3b mara to", riseTo + heldBeside), maraPose: ActorPose.Sink),
                         Take(M("Taking", "4 from", chapel - Vector3.forward * 20f + up * 3f), M("Taking", "4 to", chapel - Vector3.forward * 12f + up * 2.5f), M("Taking", "4 look", chapel + up * 4f), 6f, 50f, cue: "bell", fill: 0.5f),
-                        Take(M("Taking", "5 from", gravesEye + gravesPull + up * 1f), M("Taking", "5 to", gravesEye), M("Taking", "5 look", gravesLook), 8f, 50f, fill: 1f)
+                        Take(M("Taking", "5 from", gravesStart), M("Taking", "5 to", gravesEye), M("Taking", "5 look", gravesLook), 8f, 50f, fill: 1f)
                     }
                 },
                 new CH_CutsceneSet.Scene {
@@ -782,15 +765,15 @@ namespace Universes.UniverseData.classic_horror.Editor {
             return cutscenes;
         }
 
-        /// <summary>Where Mara stands at the helm: beside the tiller, facing the bow, the grip at her right hand, on the stern's boards.</summary>
+        /// <summary>Where Mara stands at the helm: beside the tiller extension, facing the bow, its grip at her right hand, on the stern's boards.</summary>
         static Vector3 HelmStand(Harbour harbour) {
             Vector3 bow = -harbour.outward, right = Vector3.Cross(Vector3.up, bow);
             Vector3 stand = harbour.tillerGrip.position - right * HelmBeside - bow * HelmBehind;
             return new Vector3(stand.x, harbour.stern.position.y - 0.2f, stand.z);
         }
 
-        /// <summary>Mara's stance at the helm: how far to the left of the tiller's grip she stands, and how far behind it (metres).</summary>
-        const float HelmBeside = 0.3f, HelmBehind = 0.22f;
+        /// <summary>Mara's stance at the helm: how far to the left of the extension's grip she stands, and how far behind it (metres).</summary>
+        const float HelmBeside = 0.32f, HelmBehind = 0.1f;
 
         /// <summary>
         /// The ferry turns her bow to the open lake and sails, Mara at the tiller; from the bow we look back past her at
