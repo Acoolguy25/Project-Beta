@@ -31,9 +31,11 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] TrailRenderer trail;
         [SerializeField] List<ShapeVariant> shapes = new();
         [Tooltip("Trail width as a share of the troop's size.")]
-        [SerializeField, Min(0.01f)] float trailWidth = 1.5f;
+        [SerializeField, Min(0.01f)] float trailWidth = 3f;
         // How far along the trail (0 head, 1 tail) the accent colour is reached; it fades out after.
         const float TrailAccentAt = 0.6f;
+        // Stretches every skin's trail so it reads at board zoom.
+        const float TrailLength = 1.6f;
 
         // Keep a small snapshot buffer instead of repeatedly easing to each
         // packet, which made troops accelerate and brake ten times a second.
@@ -65,7 +67,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 trail.Clear();
                 trail.emitting = trailSkin != null;
                 if (trailSkin != null) {
-                    trail.time = trailSkin.Seconds;
+                    trail.time = trailSkin.Seconds * TrailLength;
                     trail.widthMultiplier = trailWidth;
                     PaintTrail();
                 }
@@ -91,7 +93,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
             var gradient = new Gradient();
             gradient.SetKeys(
                 new[] { new GradientColorKey(teamColor, 0f), new GradientColorKey(accent, TrailAccentAt) },
-                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.8f, TrailAccentAt), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, TrailAccentAt), new GradientAlphaKey(0f, 1f) });
             trail.colorGradient = gradient;
         }
 
