@@ -328,11 +328,20 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
 
         // ---------------------------------------------------------------- prompt, feed, toast, banner
         /// <summary>A key cap big enough to read at a glance: the prompts say little else.</summary>
-        static void Key(Transform parent, string key, UIColorRole foreground) {
+        /// <remarks>
+        /// On a coloured pill (the red tag prompt) the kit's faint white cap washes out to pink, so
+        /// <paramref name="darkCap"/> sinks it into a dark inset that the white key letter reads against.
+        /// </remarks>
+        static void Key(Transform parent, string key, UIColorRole foreground, bool darkCap = false) {
             RectTransform cap = KeyHint(parent, key, foreground);
             Size(cap, -1f, KeyCapHeight, 0f);
-            cap.GetComponentInChildren<TMP_Text>().fontSize = KeyCapFontSize;
+            var label = cap.GetComponentInChildren<TMP_Text>();
+            label.fontSize = KeyCapFontSize;
+            label.fontStyle = FontStyles.Bold;
+            if (darkCap) Paint(cap.GetComponent<Image>(), UIColorRole.Overlay, DarkCapOpacity);
         }
+
+        const float DarkCapOpacity = 0.7f;
 
         const float KeyCapHeight = 28f, KeyCapFontSize = 16f;
 
@@ -342,7 +351,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             Shadow(prompt, 20f, 6f, 0.4f);
             Rounded(prompt, UIColorRole.Danger, 26f, raycast: false);
             Row(prompt.gameObject, 10f, Pad(16, 0), TextAnchor.MiddleCenter);
-            Key(prompt, "E", UIColorRole.OnAccent);
+            Key(prompt, "E", UIColorRole.OnAccent, darkCap: true);
             Icon(prompt, TagIcon, 22f, UIColorRole.OnAccent);
             hud.tagLabel = Text(prompt, "Label", "Tag", UIText.Strong, UIColorRole.OnAccent, TextAlignmentOptions.MidlineLeft);
             hud.tagLabel.fontSize = 18f;
@@ -450,13 +459,28 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             label.textWrappingMode = TextWrappingModes.NoWrap;
             ShrinkToFit(label, 30f);
             // The theme's drop-shadow variant of the bold font keeps red text readable over any room.
-            var shadowed = AssetDatabase.LoadAssetAtPath<Material>(BoldShadowMaterial);
-            if (shadowed != null && label.font != null && shadowed.mainTexture == label.font.material.mainTexture) label.fontSharedMaterial = shadowed;
+            DropShadow(label);
             hud.alertLabel = label;
             hud.alert = Fader(layer, false);
         }
 
+        const string BoldFont = "Packages/com.ryan.ui/Runtime/UI/Theme/Fonts/Inter-Bold SDF.asset";
         const string BoldShadowMaterial = "Packages/com.ryan.ui/Runtime/UI/Theme/Fonts/Inter-Bold SDF Shadow.mat";
+
+        /// <summary>
+        /// Gives bare HUD text (no pill behind it) the theme's drop-shadow material. The material belongs to the bold
+        /// font's atlas, so the label moves to that font first: a SemiBold label would silently keep no shadow.
+        /// </summary>
+        static void DropShadow(TMP_Text label) {
+            var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BoldFont);
+            var shadowed = AssetDatabase.LoadAssetAtPath<Material>(BoldShadowMaterial);
+            if (font == null || shadowed == null || shadowed.mainTexture != font.material.mainTexture) {
+                Debug.LogWarning($"[HideAndSeek] No drop shadow for '{label.name}': {BoldFont} or its shadow material is missing.");
+                return;
+            }
+            label.font = font;
+            label.fontSharedMaterial = shadowed;
+        }
 
         static void Stretch(RectTransform rect) {
             rect.anchorMin = Vector2.zero;
@@ -552,6 +576,8 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             popup.textWrappingMode = TextWrappingModes.NoWrap;
             popup.overflowMode = TextOverflowModes.Overflow;
             popup.raycastTarget = false;
+            // Bare text over the lawn and dark floors: the drop shadow keeps it readable as it fades.
+            DropShadow(popup);
             popup.gameObject.SetActive(false);
             hud.pointsPopup = popup;
             hud.pointsChip = Fader(layer, false);
@@ -597,8 +623,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             message.textWrappingMode = TextWrappingModes.NoWrap;
             message.overflowMode = TextOverflowModes.Overflow;
             message.raycastTarget = false;
-            var shadowed = AssetDatabase.LoadAssetAtPath<Material>(BoldShadowMaterial);
-            if (shadowed != null && message.font != null && shadowed.mainTexture == message.font.material.mainTexture) message.fontSharedMaterial = shadowed;
+            DropShadow(message);
             var abilityBar = canvas.gameObject.AddComponent<HS_AbilityBar>();
             Wire(abilityBar, ("controller", hud), ("bar", Fader(layer, false)), ("messageLabel", message),
                 ("readySound", Sound(KitAudioFolder, 0.35f, 0f, 0.3f, 0f, 0f, "pickup")));

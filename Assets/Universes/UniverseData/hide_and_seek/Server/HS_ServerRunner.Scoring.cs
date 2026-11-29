@@ -114,10 +114,14 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             sessionSaves.Remove(c);
         }
 
-        /// <summary>Pays round points now: game XP (and account XP) through the kit, the leaderboard and the player's HUD.</summary>
-        void AddPoints(NetworkConnection c, int points, string reason, bool highlight) {
+        /// <summary>
+        /// Pays round points now: game XP (and account XP) through the kit, the leaderboard and the player's HUD.
+        /// <paramref name="summaryReason"/> names the XP row on the summary card when the popup's reason changes
+        /// every time ("Pumpkin 2/3", a room name), so repeats add up on one row ("Pumpkin x3") instead of many.
+        /// </summary>
+        void AddPoints(NetworkConnection c, int points, string reason, bool highlight, string summaryReason = null) {
             if (points <= 0 || !c.IsActive) return;
-            retention.AddXp(c, scoring.Xp(points), reason, announce: false);
+            retention.AddXp(c, scoring.Xp(points), summaryReason ?? reason, announce: false);
             Score(c, points, reason, highlight);
         }
 
@@ -146,7 +150,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 bool escaped = call.Step(NearestSeekerDistance(character.transform.position), Time.time, scoring);
                 closeCalls[hider] = call;
                 if (!escaped) continue;
-                AddFeaturedPoints(hider, scoring.closeCallPoints, HS_RoundEvent.Frenzy, "Close call", "Frenzy close call x2");
+                AddFeaturedPoints(hider, scoring.closeCallPoints, HS_RoundEvent.Frenzy, "Close call", "Close call x2");
                 retention.Count(hider, HS_Retention.Stats.CloseCalls);
                 PlayerProgress.Modify<HS_SaveData>(hider, save => save.closeCalls++);
             }
@@ -166,7 +170,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 NetworkConnection c = scoringScratch[i];
                 scoringScratch.RemoveAt(i);
                 string area = TryGetLiveCharacter(c, out LocalCharacter seeker) ? map.AreaAt(seeker.transform.position) : "";
-                AddPoints(c, scoring.searchPoints, area.Length > 0 ? area : "Searched", true);
+                AddPoints(c, scoring.searchPoints, area.Length > 0 ? area : "Searched", true, "Searched");
                 retention.Count(c, HS_Retention.Stats.RoomsSearched);
                 PlayerProgress.Modify<HS_SaveData>(c, save => save.roomsSearched++);
             }
@@ -261,7 +265,8 @@ namespace Universes.UniverseData.hide_and_seek.Server {
         /// </summary>
         void AddFeaturedPoints(NetworkConnection c, int points, HS_RoundEvent play, string reason, string featuredReason) {
             int paid = HS_Daily.Pay(points, play, activeEvent, FeaturedToday, events.featuredPayMultiplier);
-            AddPoints(c, paid, paid != points ? featuredReason : reason, true);
+            // One summary row per play ("Close call x3"), doubled or not.
+            AddPoints(c, paid, paid != points ? featuredReason : reason, true, reason);
         }
 
         void ReportChallenges(NetworkConnection c, bool survived, bool won, bool mvp, int points, float hidden) {

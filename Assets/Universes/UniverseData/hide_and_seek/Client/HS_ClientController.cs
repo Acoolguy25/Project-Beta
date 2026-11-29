@@ -119,6 +119,9 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         public TMP_Text pointsPopup;
         [Min(0f)] public float pointsPopupRise = 46f;
         [Min(0.2f)] public float pointsPopupSeconds = 1.8f;
+        [Tooltip("Back-to-back awards (the third pumpkin, then 'Full bag') queue: the next popup starts once the last has " +
+                 "been on screen this long, so neither is overwritten before it can be read.")]
+        [Min(0.1f)] public float pointsPopupMinSeconds = 0.8f;
         [Tooltip("Height above your feet where the new-best confetti bursts (world units).")]
         public float pointsPopupHeight = 6f;
 
@@ -180,6 +183,10 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         [Min(0.1f)] public float poofHeight = 5.6f;
         [Tooltip("Size of each layered puff.")]
         [Min(0.1f)] public float poofScale = 1.6f;
+        [Tooltip("Closer than this to the camera (the tagger is right there), the puffs shrink toward poofNearFactor, so " +
+                 "the poof swallows the robot without filling the screen.")]
+        [Min(0.1f)] public float poofFullSizeDistance = 14f;
+        [Range(0.2f, 1f)] public float poofNearFactor = 0.6f;
         [Tooltip("Layered poofs played on top of each other: each puff is soft and see-through, so one pass leaves the robot readable.")]
         [Range(1, 4)] public int poofPasses = 2;
         [Range(0f, 1f)] public float tagShake = 0.35f;
@@ -248,6 +255,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         LayoutElement toastLayout;
         HS_RoundEvent eventToastKind, shownFeatured = (HS_RoundEvent)255;
         Vector2? pointsPopupBase;
+        readonly Queue<string> pointsPopupQueue = new();
+        const int PointsPopupQueueLimit = 3;
         HS_RoundEvent activeEvent;
         float eventEndsAt;
         string shownArea;
@@ -438,7 +447,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             var text = new StringBuilder();
             string accent = UITheme.ToRichTextHex(Theme.warning), muted = UITheme.ToRichTextHex(Theme.textMuted);
             if (state.featuredEvent != HS_RoundEvent.None)
-                text.Append("<color=#").Append(accent).Append(">TODAY</color>  ").Append(HS_Daily.Describe(state.featuredEvent));
+                text.Append("<color=#").Append(accent).Append(">TODAY</color>  ").Append(HS_Daily.Bonus(state.featuredEvent));
             if (retentionHud != null && retentionHud.HasSnapshot) {
                 var snapshot = retentionHud.Snapshot;
                 if (snapshot.hasNextUnlock)
@@ -497,6 +506,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             switch (phase) {
                 case HS_Phase.Hiding:
                     toastQueue.Clear(); // nothing from the last round carries over
+                    pointsPopupQueue.Clear();
                     ClearPings();
                     ClearPumpkins();
                     StopBeacons();
@@ -553,7 +563,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         }
 
         void RefreshRoleCard(HS_Role me) {
-            bool inRound = InRound(state.phase);
+            // As the card fades out for the results it still names the side you played: "READY" is for between rounds.
+            bool inRound = InRound(state.phase) || state.phase == HS_Phase.Results;
             (Sprite icon, string title, Color color) = me switch {
                 HS_Role.Hider when inRound => (hiderIcon, "HIDER", Theme.success),
                 HS_Role.Seeker when inRound => (seekerIcon, "SEEKER", Theme.danger),
@@ -601,7 +612,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             (HS_Phase.Waiting or HS_Phase.Intermission, _) => $"{Key("J")} goals",
             // Only what no other HUD piece says: the taunt pill, the ability bar and the blindfold speak for themselves.
             (HS_Phase.Hiding, HS_Role.Hider) => $"{Key("E")} closet",
-            (HS_Phase.Seeking, HS_Role.Seeker or HS_Role.Caught) => $"{Key("E")} tag",
+            // No "E tag" for seekers: the red "E Tag <name>" prompt shows exactly when a tag is possible.
             _ => "",
         };
 

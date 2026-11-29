@@ -29,6 +29,17 @@ namespace Universes.UniverseData.hide_and_seek.Client {
 
         void ShowPointsPopup(string text) {
             if (pointsPopup == null) return;
+            // One popup at a time: a second award in the same moment waits its turn (AnimatePointsPopup starts it).
+            if (pointsPopupAt >= 0f && Time.unscaledTime - pointsPopupAt < pointsPopupMinSeconds) {
+                // A tag can pay four awards at once: keep the newest few, so the last popup is not seconds behind.
+                if (pointsPopupQueue.Count >= PointsPopupQueueLimit) pointsPopupQueue.Dequeue();
+                pointsPopupQueue.Enqueue(text);
+                return;
+            }
+            StartPointsPopup(text);
+        }
+
+        void StartPointsPopup(string text) {
             if (pointsPopupBase == null) pointsPopupBase = pointsPopup.rectTransform.anchoredPosition;
             pointsPopup.text = text;
             pointsPopup.alpha = 1f;
@@ -41,6 +52,11 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         void AnimatePointsPopup() {
             if (pointsPopup == null || pointsPopupAt < 0f) return;
             float t = (Time.unscaledTime - pointsPopupAt) / pointsPopupSeconds;
+            // Next in line once this one has had its moment, or as soon as it ends (whatever the tuning says).
+            if (pointsPopupQueue.Count > 0 && (Time.unscaledTime - pointsPopupAt >= pointsPopupMinSeconds || t >= 1f)) {
+                StartPointsPopup(pointsPopupQueue.Dequeue());
+                return;
+            }
             if (t >= 1f) {
                 pointsPopupAt = -1f;
                 pointsPopup.gameObject.SetActive(false);

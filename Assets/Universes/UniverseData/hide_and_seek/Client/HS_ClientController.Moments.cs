@@ -48,8 +48,16 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                 CameraShake.Explosion(feet, tagShakeRadius, tagShake * bystanderShakeFactor, tagShakeSeconds);
             }
             // Layered puffs from feet to head swallow the robot (one stretched puff showed hard edges).
-            for (int i = 0; i < poofPasses; i++) GameFx.Poof(feet, poofHeight, poofTint, poofScale);
+            for (int i = 0; i < poofPasses; i++) GameFx.Poof(feet, poofHeight, poofTint, poofScale * PoofDistanceFactor(feet));
             HitFlash.On(hider, Color.white);
+        }
+
+        /// <summary>1 at <see cref="poofFullSizeDistance"/> or further from the camera, easing to <see cref="poofNearFactor"/> up close.</summary>
+        float PoofDistanceFactor(Vector3 feet) {
+            var cam = Camera.main;
+            if (cam == null) return 1f;
+            float near = Mathf.Clamp01(Vector3.Distance(cam.transform.position, feet) / poofFullSizeDistance);
+            return Mathf.Lerp(poofNearFactor, 1f, near);
         }
 
         void AnnounceLastHider(HS_Role me) {
@@ -93,7 +101,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             GameSfx.Play(tauntSound);
             lastTauntAt = Time.unscaledTime;
             // The XP shows on the HUD popup by the points chip (a label over your own head is out of view in first person).
-            ShowPointsPopup(message.brave ? $"+{message.xp} Brave" : $"+{message.xp}");
+            ShowPointsPopup(message.brave ? $"+{message.xp} Brave" : $"+{message.xp} Taunt");
             if (message.brave) Toast("BRAVE!", tauntIcon, null, ToastShort); // the popup carries the XP
         }
     }
