@@ -51,6 +51,7 @@ namespace Universes.UniverseData.tower_defense.Server {
         [SerializeField] bool dailyModifier = true;
         [Tooltip("Pin every game to one battlefield (a TD_MapId index); -1 rotates through the maps, one per game.")]
         [SerializeField, Min(-1)] int pinnedMap = -1;
+        [SerializeField, Min(3)] float mapVoteSeconds = 10f;
 
         [Header("Retention (levels, unlocks, daily challenges, streak)")]
         [SerializeField] RetentionTuning retentionTuning = new();
@@ -213,6 +214,7 @@ namespace Universes.UniverseData.tower_defense.Server {
             // The TD HUD shows the timer, wave and enemies itself, so the shared status pill just names the game.
             SetTopMessage("");
 
+            await MapVoteAsync(token);
             var mode = await VoteAsync(token);
             StartGame(mode);
             lastWave = sim.Endless ? int.MaxValue : Mathf.Min(sim.WaveCount, waveCount);
@@ -230,6 +232,20 @@ namespace Universes.UniverseData.tower_defense.Server {
                 MarkDirty();
                 await AwaitTime(1000, token);
             }
+        }
+
+        /// <summary>
+        /// The shared vote panel asks for the battlefield. The coming game already has the rotation's map; the vote
+        /// only moves it when one map clearly wins (no votes or a tie keeps the rotation). Skipped when pinned.
+        /// </summary>
+        async UniTask MapVoteAsync(CancellationToken token) {
+            if (pinnedMap >= 0 || TD_Rules.MapCount < 2) return;
+            var names = Enumerable.Range(0, TD_Rules.MapCount).Select(i => ((TD_MapId)i).ToString()).ToArray();
+            var result = await ServerVote.StartDynamicVote("Pick a map", "", names, null, mapVoteSeconds, token);
+            if (result.winner < 0 || result.winner == (int)TD_Rules.Map) return;
+            map.ShowMap((TD_MapId)result.winner);
+            ServerPlayerCharacter.Instance.SpawnAllPlayerCharacters(); // the players' spawn point moved with the map
+            MarkDirty();
         }
 
         /// <summary>

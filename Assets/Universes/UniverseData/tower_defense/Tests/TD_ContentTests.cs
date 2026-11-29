@@ -393,6 +393,22 @@ namespace Universes.UniverseData.tower_defense.Tests {
         }
 
         [Test]
+        public void TheSecondMapKeepsTheSameBalanceBar() {
+            try {
+                TD_Rules.UseMap(TD_MapId.Switchback);
+                var greedy = new TD_BalanceBot().Play(TD_BalanceBot.GreedyGunners, TD_Difficulty.Normal);
+                Assert.IsFalse(greedy.won, greedy.Report);
+                Assert.That(greedy.lostOnWave, Is.InRange(11, 17), greedy.Report);
+                var mixed = new TD_BalanceBot().Play(TD_BalanceBot.Balanced, TD_Difficulty.Normal);
+                Assert.IsTrue(mixed.won, mixed.Report);
+                Assert.That(mixed.firstLeakWave == 0 || mixed.firstLeakWave >= 8, "the first leaks come in the second half: " + mixed.Report);
+                var hard = new TD_BalanceBot().Play(TD_BalanceBot.Unlocked, TD_Difficulty.Hard);
+                Assert.IsTrue(hard.won, hard.Report);
+            }
+            finally { TD_Rules.UseMap(TD_MapId.Meadow); }
+        }
+
+        [Test]
         public void AMixedBuildWinsNormalButFeelsTheSecondHalf() {
             var result = new TD_BalanceBot().Play(TD_BalanceBot.Balanced, TD_Difficulty.Normal);
             Assert.IsTrue(result.won, result.Report);

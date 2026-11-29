@@ -30,20 +30,22 @@ namespace Universes.UniverseData.tower_defense.Tests {
         }
 
         /// <summary>The try-3 natural-cash queue: Gunners first, then Cannons, Frost and Snipers, every tower to level 3.</summary>
-        public static readonly Step[] Balanced = Queue(
+        public static Step[] Balanced => Queue(BalancedEntries);
+        static readonly (int slot, string kind)[] BalancedEntries = {
             (8, "G"), (6, "G"), (9, "G"), (5, "C"), (8, "G"), (12, "F"), (13, "S"), (6, "G"), (9, "G"), (7, "C"), (5, "C"), (2, "G"),
             (13, "S"), (8, "G"), (6, "G"), (9, "G"), (10, "C"), (4, "S"), (7, "C"), (12, "F"), (16, "S"), (10, "C"), (2, "G"), (4, "S"),
             (5, "C"), (13, "S"), (12, "F"), (7, "C"), (10, "C"), (2, "G"), (4, "S"), (16, "S"), (16, "S"), (11, "G"), (11, "G"), (11, "G"),
             (14, "C"), (14, "C"), (14, "C"), (0, "F"), (0, "F"), (0, "F"), (17, "S"), (17, "S"), (17, "S"), (1, "G"), (1, "G"), (1, "G"),
-            (15, "C"), (15, "C"), (15, "C"), (3, "S"), (3, "S"), (3, "S"));
+            (15, "C"), (15, "C"), (15, "C"), (3, "S"), (3, "S"), (3, "S") };
 
         /// <summary>A level-6+ player's queue: the balanced one with Tesla Coils and Mortars in the mix.</summary>
-        public static readonly Step[] Unlocked = Queue(
+        public static Step[] Unlocked => Queue(UnlockedEntries);
+        static readonly (int slot, string kind)[] UnlockedEntries = {
             (8, "G"), (6, "G"), (9, "G"), (5, "C"), (8, "G"), (12, "F"), (13, "S"), (6, "G"), (9, "G"), (7, "M"), (5, "C"), (2, "T"),
             (13, "S"), (8, "G"), (6, "G"), (9, "G"), (10, "C"), (4, "S"), (7, "M"), (12, "F"), (16, "M"), (10, "C"), (2, "T"), (4, "S"),
             (5, "C"), (13, "S"), (12, "F"), (7, "M"), (10, "C"), (2, "T"), (4, "S"), (16, "M"), (16, "M"), (11, "T"), (11, "T"), (11, "T"),
             (14, "C"), (14, "C"), (14, "C"), (0, "F"), (0, "F"), (0, "F"), (17, "S"), (17, "S"), (17, "S"), (1, "G"), (1, "G"), (1, "G"),
-            (15, "M"), (15, "M"), (15, "M"), (3, "S"), (3, "S"), (3, "S"));
+            (15, "M"), (15, "M"), (15, "M"), (3, "S"), (3, "S"), (3, "S") };
 
         /// <summary>
         /// The greedy build: Gunners only (the cheapest tower, and it hits air), three pads at a time in the
