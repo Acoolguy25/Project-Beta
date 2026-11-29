@@ -71,11 +71,14 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const float FortressTowerSize = 1f;
         const float MarkHeight = 0.25f;
         // Bounty: gold diamonds circling outside the fortress walls' reach.
-        // Warp gate portal: dashes round the base, long and short in turn so the spin reads.
+        // Warp gate portals, one shape per pair (DI_WarpStyle.MarkShape): dashes, long and short in turn so
+        // the spin reads, or a ring of diamonds.
         const int WarpDashes = 12;
         const float WarpRadius = 3.9f;
         static readonly Vector3 WarpLongDash = new(1.5f, 0.3f, 0.32f);
         static readonly Vector3 WarpShortDash = new(0.6f, 0.3f, 0.32f);
+        const int WarpDiamonds = 6;
+        static readonly Vector3 WarpDiamond = new(0.95f, 0.3f, 0.95f);
         const int BountyDiamonds = 10;
         const float BountyRadius = 4.4f;
         static readonly Vector3 BountyDiamondSize = new(0.6f, 0.3f, 0.6f);
@@ -315,11 +318,20 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                         Vector3.one * FortressTowerSize);
                 }
 
-                GameObject warp = Rebuild(root.transform, "WarpMark");
+                // The single-shape portal of the first warp build.
+                if (root.transform.Find("WarpMark") is { } oldWarp)
+                    Object.DestroyImmediate(oldWarp.gameObject);
+                GameObject dashes = Rebuild(root.transform, "WarpMarkDashes");
                 for (int i = 0; i < WarpDashes; i++) {
                     Quaternion turn = Quaternion.Euler(0f, 360f * i / WarpDashes, 0f);
-                    MarkPart(warp.transform, body, turn * new Vector3(0f, MarkHeight, WarpRadius), turn,
+                    MarkPart(dashes.transform, body, turn * new Vector3(0f, MarkHeight, WarpRadius), turn,
                         i % 2 == 0 ? WarpLongDash : WarpShortDash);
+                }
+                GameObject diamonds = Rebuild(root.transform, "WarpMarkDiamonds");
+                for (int i = 0; i < WarpDiamonds; i++) {
+                    Quaternion turn = Quaternion.Euler(0f, 360f * i / WarpDiamonds, 0f);
+                    MarkPart(diamonds.transform, body, turn * new Vector3(0f, MarkHeight, WarpRadius),
+                        turn * Quaternion.Euler(0f, 45f, 0f), WarpDiamond);
                 }
 
                 GameObject bounty = Rebuild(root.transform, "BountyMark");
@@ -337,7 +349,10 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                 view.FindProperty("factoryMark").objectReferenceValue = gear;
                 view.FindProperty("fortressMark").objectReferenceValue = fortress;
                 view.FindProperty("bountyMark").objectReferenceValue = bounty;
-                view.FindProperty("warpMark").objectReferenceValue = warp;
+                SerializedProperty warpMarks = view.FindProperty("warpMarks");
+                warpMarks.arraySize = DI_WarpStyle.MarkShapes;
+                warpMarks.GetArrayElementAtIndex(0).objectReferenceValue = dashes;
+                warpMarks.GetArrayElementAtIndex(1).objectReferenceValue = diamonds;
                 view.FindProperty("rangeEdge").objectReferenceValue = edge;
                 view.ApplyModifiedPropertiesWithoutUndo();
             });

@@ -43,10 +43,14 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] Color dragRoadColor = new(0.8f, 0.88f, 1f);
         [SerializeField, Min(1f)] float routeRoadWidthFactor = 1.6f;
         [SerializeField, Min(1f)] float dragRoadWidthFactor = 1.3f;
-        [Tooltip("A warp between two gates: a faint line in the pair's colour (DI_WarpStyle) with energy running along it, so it never reads as a road across the board.")]
-        [SerializeField, Range(0f, 1f)] float warpLineAlpha = 0.15f;
+        [Tooltip("A warp between two gates: a nearly invisible line in the portal colour (DI_WarpStyle) carrying a stream of dots, so it never reads as a road across the board.")]
+        [SerializeField, Range(0f, 1f)] float warpLineAlpha = 0.05f;
         [SerializeField, Min(0.05f)] float warpLineWidth = 0.45f;
         [SerializeField, Min(0f)] float warpLinePulseStrength = 0.6f;
+        [Tooltip("The warp line's dots: board units apart, share of the gap each covers, and how thin (0-1).")]
+        [SerializeField, Min(0.5f)] float warpDotSpacing = 5f;
+        [SerializeField, Range(0.02f, 1f)] float warpDotLength = 0.35f;
+        [SerializeField, Range(0f, 1f)] float warpDotThin = 0.2f;
 
         [Header("Order Arrow")]
         [Tooltip("Board units; wide enough at board zoom for the chevrons to read (about 12 px at 1080p).")]
@@ -223,7 +227,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     role,
                     MultiplierOf(role));
                 if (role == DI_BaseRole.Warp)
-                    baseViews[i].SetWarpColor(DI_WarpStyle.PairColor(DI_Rules.WarpPairIndex(state.baseWarpPartners, i)));
+                    baseViews[i].SetWarpShape(DI_WarpStyle.MarkShape(DI_Rules.WarpPairIndex(state.baseWarpPartners, i)));
                 bool isTurret = state.baseTurrets != null && i < state.baseTurrets.Length && state.baseTurrets[i];
                 int shot = state.turretShotSequences != null && i < state.turretShotSequences.Length
                     ? state.turretShotSequences[i] : 0;
@@ -355,7 +359,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     dotViews.Add(dotId, view);
                     DressDot(view, state.dotTeams[i]);
                 }
-                view.SetState(ToWorld(state.dotPositions[i], 0.8f), GetTeamColor(state.dotTeams[i]), Flag(state.dotWarping, i));
+                view.SetState(ToWorld(state.dotPositions[i], 0.8f), GetTeamColor(state.dotTeams[i]),
+                    DI_Rules.WarpGateOf(state.dotWarpGates, i) >= 0);
             }
 
             removedDotIds.Clear();
@@ -503,10 +508,14 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (dragLink != null) {
                 // A valid order shows chevrons marching to the target; aiming shows a plain line.
                 Color team = GetTeamColor(state.baseTeams[dragSource]);
-                if (validTarget)
-                    dragLink.SetRoute(state.basePositions, previewRoute, Color.Lerp(team, Color.white, orderArrowWhiten),
+                // Through a warp the arrow starts at the far gate: the dotted warp line (lit for the route) and
+                // the route's roads show the way there, and no fat arrow runs over the bases a warp flies past.
+                int[] arrowRoute = validTarget ? AfterLastWarp(previewRoute) : previewRoute;
+                dragLink.gameObject.SetActive(!validTarget || arrowRoute.Length >= 2);
+                if (validTarget && arrowRoute.Length >= 2)
+                    dragLink.SetRoute(state.basePositions, arrowRoute, Color.Lerp(team, Color.white, orderArrowWhiten),
                         orderArrowWidth, orderArrowHeight);
-                else
+                else if (!validTarget)
                     dragLink.SetLine(start, end, aimingLineColor, aimingLineWidth);
                 dragLink.SetPulse(Color.Lerp(team, Color.white, orderChevronWhiten), 1f, validTarget ? orderArrowPulseStrength : 0f);
                 dragLink.SetChevrons(validTarget ? orderArrowChevrons : 0f);
@@ -757,21 +766,37 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 start += direction * baseViews[source].PickRadius;
                 end -= direction * baseViews[target].PickRadius;
                 bool pulsing = i < linkPulsing.Length && linkPulsing[i];
-                int warpPair = DI_Rules.IsWarp(state.baseWarpPartners, source, target)
-                    ? DI_Rules.WarpPairIndex(state.baseWarpPartners, source) : -1;
-                if (warpPair >= 0 && !onRoute && !queued && !highlighted) {
-                    Color warp = DI_WarpStyle.PairColor(warpPair);
-                    linkViews[i].SetLine(start, end, new Color(warp.r, warp.g, warp.b, warpLineAlpha), warpLineWidth);
-                    linkViews[i].SetPulse(pulsing ? linkPulseColors[i] : warp, pulsing ? linkPulseDirections[i] : 1f,
-                        pulsing ? routePulseStrength : warpLinePulseStrength);
+                if (DI_Rules.IsWarp(state.baseWarpPartners, source, target)) {
+                    // A warp is never drawn as a road, even on a route: a faint dotted line whose dots brighten
+                    // and take the route's colour while troops are ordered through it.
+                    bool lit = onRoute || queued || highlighted;
+                    Color portal = DI_WarpStyle.PortalColor;
+                    linkViews[i].SetPulseShape(warpDotSpacing, warpDotLength, warpDotThin);
+                    linkViews[i].SetLine(start, end, new Color(portal.r, portal.g, portal.b, warpLineAlpha), warpLineWidth);
+                    linkViews[i].SetPulse(pulsing ? linkPulseColors[i] : onRoute ? routeRoadColor : portal,
+                        pulsing ? linkPulseDirections[i] : 1f,
+                        pulsing || lit ? routePulseStrength : warpLinePulseStrength);
                     continue;
                 }
+                linkViews[i].ResetPulseShape();
                 linkViews[i].SetLine(start, end,
                     onRoute ? routeRoadColor : queued ? queuedRoadColor : highlighted ? dragRoadColor : roadColor,
                     roadWidth * (onRoute || queued ? routeRoadWidthFactor : highlighted ? dragRoadWidthFactor : 1f));
                 linkViews[i].SetPulse(pulsing ? linkPulseColors[i] : Color.white,
                     pulsing ? linkPulseDirections[i] : 1f, pulsing ? routePulseStrength : 0f);
             }
+        }
+
+        /// <summary><paramref name="route"/> from the exit gate of its last warp on (the whole route when it has none).</summary>
+        int[] AfterLastWarp(int[] route) {
+            for (int leg = route.Length - 1; leg >= 1; leg--) {
+                if (!DI_Rules.IsWarp(state.baseWarpPartners, route[leg - 1], route[leg]))
+                    continue;
+                var tail = new int[route.Length - leg];
+                System.Array.Copy(route, leg, tail, 0, tail.Length);
+                return tail;
+            }
+            return route;
         }
 
         static bool RouteContainsLink(int[] route, int source, int target) {

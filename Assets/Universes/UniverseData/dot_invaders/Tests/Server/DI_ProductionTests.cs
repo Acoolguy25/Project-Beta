@@ -185,40 +185,79 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             Assert.That(Get(bases[1], "troops"), Is.Zero);
         }
 
+        const float WarpTestTurretRange = 8f;
+        const float WarpTestTurretX = 40f;
+        const float WarpTestRoadX = 75f;
+
         /// <summary>
-        /// Two gates 150 units apart, a neutral turret over the middle of the warp and a third team's troop on a
-        /// road the warp flies over (out of the turret's reach).
+        /// Two gates 150 units apart, a neutral turret beside the line at x=40 and a third team's road crossing the line
+        /// at x=75, timed so its troop reaches the line just as a troop leaving gate 0 at the start would fly over it.
+        /// The road troop is out of the turret's reach. With <paramref name="warp"/> false the same line is an ordinary road.
         /// </summary>
-        object BuildWarp() {
+        object BuildWarp(bool warp = true) {
+            Set(runner, "turretRange", WarpTestTurretRange);
             object entry = AddBase(team: 0, troops: 5, position: Vector2.zero);
             object exit = AddBase(team: 1, troops: 3, position: new Vector2(150f, 0f));
-            Set(entry, "warpPartner", 1);
-            Set(exit, "warpPartner", 0);
+            if (warp) {
+                Set(entry, "warpPartner", 1);
+                Set(exit, "warpPartner", 0);
+            }
             AddLink(0, 1);
-            AddBase(team: -1, turret: true, position: new Vector2(75f, 0f));
-            AddBase(team: 2, position: new Vector2(110f, -10f));
-            AddBase(team: 2, position: new Vector2(110f, 10f));
+            AddBase(team: -1, turret: true, position: new Vector2(WarpTestTurretX, 0f));
+            // Half a warp crossing at road speed: the road troop is on the line when the warp troop passes x=75.
+            float lead = DI_Rules.WarpLegLength * 0.5f;
+            AddBase(team: 2, position: new Vector2(WarpTestRoadX, -lead));
+            AddBase(team: 2, position: new Vector2(WarpTestRoadX, lead + 10f)); // long enough to outlast the warp
             AddDot(3, 3, 4, team: 2);
             return exit;
+        }
+
+        /// <summary>Moves troops (and fires turrets, which UpdateDots does) in small steps, as the match loop does.</summary>
+        void Fly(float seconds, int steps = 40) {
+            for (int i = 0; i < steps; i++)
+                Call("UpdateDots", seconds / steps);
         }
 
         [Test]
         public void TroopsCrossAWarpInABlinkUntouchedByTurretsAndRoadsBelow() {
             object exit = BuildWarp();
-            AddDot(0, 0, 1);
+            object road = dots[0];
+            object troop = AddDot(0, 0, 1);
             float crossing = DI_Rules.WarpLegLength / DI_Rules.DefaultMoveSpeed;
-            Call("UpdateDots", crossing * 0.5f);
-            Assert.That(dots.Count, Is.EqualTo(2), "Mid-warp the troop is neither shot nor met by the troop crossing below it.");
-            Call("UpdateDots", crossing * 0.5f + 0.01f);
+            Fly(crossing * 0.75f);
+            Assert.That(dots.Contains(troop), Is.True, "The warp troop flew past the turret and over the road troop untouched.");
+            Assert.That(dots.Contains(road), Is.True, "The road troop below the warp was not met either.");
+            Fly(crossing * 0.25f + 0.02f, steps: 4);
             Assert.That(Get(exit, "troops"), Is.EqualTo(2), "The troop landed on the far gate.");
-            Assert.That(dots.Count, Is.EqualTo(1), "The troop below the warp is still on its road.");
+            Assert.That(dots.Count, Is.EqualTo(1), "Only the road troop is left, still on its road.");
+        }
+
+        [Test]
+        public void TheSameLineWithoutAWarpIsShotByTheTurret() {
+            BuildWarp(warp: false);
+            dots.Clear();
+            object troop = AddDot(0, 0, 1);
+            // Start just short of the turret so only the turret, not the road troop, can be the cause.
+            Set(troop, "progress", (WarpTestTurretX - WarpTestTurretRange - 1f) / 150f);
+            Fly(1f);
+            Assert.That(dots.Contains(troop), Is.False, "A troop walking the line is shot as it passes the turret.");
+        }
+
+        [Test]
+        public void TheSameLineWithoutAWarpClashesWithTheRoadBelow() {
+            BuildWarp(warp: false);
+            object troop = AddDot(0, 0, 1);
+            // Past the turret and timed to reach x=75 just as the road troop reaches the line.
+            Set(troop, "progress", (WarpTestRoadX - DI_Rules.WarpLegLength * 0.5f) / 150f);
+            Fly(DI_Rules.WarpLegLength / DI_Rules.DefaultMoveSpeed * 0.75f);
+            Assert.That(dots.Count, Is.Zero, "Two lone troops of different teams meet on the crossing and destroy each other.");
         }
 
         [Test]
         public void RoutesAndBotsPriceAWarpAsItsShortCrossing() {
             BuildWarp();
             Assert.That(Call("LegLength", 0, 1), Is.EqualTo(DI_Rules.WarpLegLength));
-            Assert.That((float)Call("LegLength", 0, 2), Is.EqualTo(75f).Within(0.001f));
+            Assert.That((float)Call("LegLength", 0, 2), Is.EqualTo(WarpTestTurretX).Within(0.001f));
             Assert.That(Call("TurretExposureSeconds", 0, 1, 0), Is.EqualTo(0f), "No turret can reach a troop inside a warp.");
         }
 

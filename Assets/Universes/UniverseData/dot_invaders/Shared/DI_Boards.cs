@@ -307,6 +307,13 @@ namespace Universes.UniverseData.dot_invaders {
         // Warp gates sit near opposite corners, one pair per diagonal, so every warp crosses the board.
         const float WarpCornerX = 0.9f;
         const float WarpCornerY = 0.85f;
+        // Gates are picked among this many bases nearest each corner, for the clearest line between them.
+        const int WarpCandidates = 10;
+        /// <summary>A warp's line keeps at least this far from every other base's centre when the board allows it.</summary>
+        public const float WarpClearance = 7f;
+        // Board units of objective distance one unit of clearance is worth when picking gates.
+        const float WarpClearanceWeight = 3f;
+        const float BlockedWarpPenalty = 10000f;
         static readonly Vector2[][] WarpObjectives = {
             new[] { Objective(-WarpCornerX, WarpCornerY), Objective(WarpCornerX, -WarpCornerY) },
             new[] { Objective(-WarpCornerX, -WarpCornerY), Objective(WarpCornerX, WarpCornerY) },
@@ -758,26 +765,73 @@ namespace Universes.UniverseData.dot_invaders {
             }
 
             /// <summary>
-            /// Turns the plain base nearest each end of a warp objective into a gate and joins the two with a
-            /// warp. Runs after <see cref="Connect"/>, so a board never relies on a warp to be connected.
+            /// Turns a base near each end of a corner-to-corner diagonal into a gate and joins the two with a warp;
+            /// each warp takes whichever unused diagonal has the clearest line. Runs after <see cref="Connect"/>,
+            /// so a board never relies on a warp to be connected.
             /// </summary>
             int[] AssignWarps(DI_BaseKind[] kinds) {
                 var partners = new int[points.Count];
                 for (int i = 0; i < partners.Length; i++) partners[i] = -1;
+                var usedDiagonals = new bool[WarpObjectives.Length];
                 for (int pair = 0; pair < Mathf.Min(layout.warpPairs, WarpObjectives.Length); pair++) {
-                    int a = Assign(kinds, DI_BaseKind.Warp, WarpObjectives[pair][0]);
-                    int b = Assign(kinds, DI_BaseKind.Warp, WarpObjectives[pair][1]);
-                    if (a < 0 || b < 0) {
-                        // Too few plain bases left for both ends: a lone gate would lead nowhere.
-                        if (a >= 0) kinds[a] = DI_BaseKind.Plain;
-                        if (b >= 0) kinds[b] = DI_BaseKind.Plain;
-                        break;
+                    int a = -1, b = -1, diagonal = -1;
+                    float bestScore = float.NegativeInfinity;
+                    for (int d = 0; d < WarpObjectives.Length; d++) {
+                        if (usedDiagonals[d] ||
+                            !PickWarpEnds(kinds, WarpObjectives[d][0], WarpObjectives[d][1], out int da, out int db, out float score) ||
+                            score <= bestScore)
+                            continue;
+                        (a, b, diagonal, bestScore) = (da, db, d, score);
                     }
+                    if (diagonal < 0)
+                        break; // Too few plain bases left for both ends: a lone gate would lead nowhere.
+                    usedDiagonals[diagonal] = true;
+                    kinds[a] = kinds[b] = DI_BaseKind.Warp;
                     partners[a] = b;
                     partners[b] = a;
                     AddLink(a, b);
                 }
                 return partners;
+            }
+
+            /// <summary>
+            /// The two gates of a warp: among the plain bases nearest each objective, a pair whose line keeps
+            /// <see cref="RoadClearance"/> from every other base, preferring more clearance (up to
+            /// <see cref="WarpClearance"/>) and then the pair nearest the objectives.
+            /// A warp is drawn as a line across the board and must not look like it runs through a base.
+            /// </summary>
+            bool PickWarpEnds(DI_BaseKind[] kinds, Vector2 objectiveA, Vector2 objectiveB,
+                out int bestA, out int bestB, out float bestScore) {
+                List<int> nearA = NearestPlain(kinds, objectiveA), nearB = NearestPlain(kinds, objectiveB);
+                bestA = bestB = -1;
+                bestScore = float.NegativeInfinity;
+                foreach (int a in nearA)
+                    foreach (int b in nearB) {
+                        if (a == b) continue;
+                        float clearance = Clearance(points, a, b);
+                        // A line through a base reads as a road into it: any clear pair beats every blocked one.
+                        float score = Mathf.Min(WarpClearance, clearance) * WarpClearanceWeight -
+                            Vector2.Distance(points[a], objectiveA) - Vector2.Distance(points[b], objectiveB) -
+                            (clearance < RoadClearance ? BlockedWarpPenalty : 0f);
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestA = a;
+                            bestB = b;
+                        }
+                    }
+                return bestA >= 0;
+            }
+
+            /// <summary>Up to <see cref="WarpCandidates"/> plain bases, nearest <paramref name="objective"/> first.</summary>
+            List<int> NearestPlain(DI_BaseKind[] kinds, Vector2 objective) {
+                var plain = new List<int>();
+                for (int i = 0; i < points.Count; i++)
+                    if (kinds[i] == DI_BaseKind.Plain)
+                        plain.Add(i);
+                plain.Sort((x, y) => (points[x] - objective).sqrMagnitude.CompareTo((points[y] - objective).sqrMagnitude));
+                if (plain.Count > WarpCandidates)
+                    plain.RemoveRange(WarpCandidates, plain.Count - WarpCandidates);
+                return plain;
             }
 
             /// <summary>Gives the plain base nearest <paramref name="objective"/> a role; its index, or -1 when none is left.</summary>
@@ -797,17 +851,20 @@ namespace Universes.UniverseData.dot_invaders {
         }
 
         /// <summary>True when the road from base <paramref name="a"/> to base <paramref name="b"/> passes within <see cref="RoadClearance"/> of another base.</summary>
-        public static bool PassesThroughBase(IReadOnlyList<Vector2> positions, int a, int b) {
+        public static bool PassesThroughBase(IReadOnlyList<Vector2> positions, int a, int b) =>
+            Clearance(positions, a, b) < RoadClearance;
+
+        /// <summary>How close the straight line from base <paramref name="a"/> to base <paramref name="b"/> comes to any other base's centre.</summary>
+        public static float Clearance(IReadOnlyList<Vector2> positions, int a, int b) {
             Vector2 start = positions[a], end = positions[b];
             Vector2 direction = end - start;
-            float squared = RoadClearance * RoadClearance;
+            float closest = float.PositiveInfinity;
             for (int i = 0; i < positions.Count; i++) {
                 if (i == a || i == b) continue;
                 float along = Mathf.Clamp01(Vector2.Dot(positions[i] - start, direction) / Mathf.Max(0.001f, direction.sqrMagnitude));
-                if ((positions[i] - (start + direction * along)).sqrMagnitude < squared)
-                    return true;
+                closest = Mathf.Min(closest, (positions[i] - (start + direction * along)).sqrMagnitude);
             }
-            return false;
+            return Mathf.Sqrt(closest);
         }
     }
 }

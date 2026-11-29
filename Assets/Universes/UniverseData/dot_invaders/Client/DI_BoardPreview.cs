@@ -1,4 +1,4 @@
-﻿#if !UNITY_SERVER
+#if !UNITY_SERVER
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -24,8 +24,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
         static readonly Color Speed = new(0.35f, 1f, 0.75f, 1f);
         static readonly Color Factory = new(1f, 0.72f, 0.22f, 1f);
         static readonly Color Fortress = new(0.78f, 0.86f, 1f, 1f);
-        // Warp lines are drawn faint, like on the board, so they never read as roads.
-        static readonly Color WarpLineTint = new(1f, 1f, 1f, 0.4f);
+        // Warps are drawn faint and dotted, like on the board, so they never read as roads.
+        static readonly Color WarpLine = new(DI_WarpStyle.PortalColor.r, DI_WarpStyle.PortalColor.g, DI_WarpStyle.PortalColor.b, 0.55f);
+        const float WarpDash = 3f;
+        const float WarpGap = 4f;
         const float GridStep = 20f;
 
         static readonly Dictionary<string, Texture2D> cache = new();
@@ -61,10 +63,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 if (plan.kinds[i] == DI_BaseKind.Turret)
                     canvas.Ring(plan.positions[i], DI_Rules.DefaultTurretRange, TurretRange, 0.8f);
             foreach (Vector2Int link in plan.links) {
-                int pair = plan.warpPartners != null && plan.warpPartners[link.x] == link.y
-                    ? DI_Rules.WarpPairIndex(plan.warpPartners, link.x) : -1;
-                if (pair >= 0)
-                    canvas.Line(plan.positions[link.x], plan.positions[link.y], DI_WarpStyle.PairColor(pair) * WarpLineTint, 0.6f);
+                if (DI_Rules.IsWarp(plan.warpPartners, link.x, link.y))
+                    DottedLine(canvas, plan.positions[link.x], plan.positions[link.y], WarpLine, 0.6f);
                 else
                     canvas.Line(plan.positions[link.x], plan.positions[link.y], Road, 0.8f);
             }
@@ -87,10 +87,14 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     case DI_BaseKind.Speed: canvas.Disc(position, baseRadius, Speed); break;
                     case DI_BaseKind.Turret: canvas.Disc(position, baseRadius * 1.1f, Turret); break;
                     case DI_BaseKind.Warp:
-                        Color gate = DI_WarpStyle.PairColor(DI_Rules.WarpPairIndex(plan.warpPartners, i));
+                        // A portal ring; the glyph inside matches the pair's mark on the board (dashes = dot, diamonds = square).
+                        Color gate = DI_WarpStyle.PortalColor;
                         canvas.Disc(position, baseRadius * 1.6f, gate);
-                        canvas.Disc(position, baseRadius * 0.9f, Background);
-                        canvas.Disc(position, baseRadius * 0.5f, gate);
+                        canvas.Disc(position, baseRadius * 1.05f, Background);
+                        if (DI_WarpStyle.MarkShape(DI_Rules.WarpPairIndex(plan.warpPartners, i)) == 0)
+                            canvas.Disc(position, baseRadius * 0.55f, gate);
+                        else
+                            canvas.Square(position, baseRadius * 0.55f, gate);
                         break;
                     default: canvas.Disc(position, baseRadius, Plain); break;
                 }
@@ -105,6 +109,13 @@ namespace Universes.UniverseData.dot_invaders.Client {
             texture.SetPixels(canvas.Pixels);
             texture.Apply(false, true);
             return texture;
+        }
+
+        static void DottedLine(PreviewCanvas canvas, Vector2 from, Vector2 to, Color color, float halfWidth) {
+            float length = Vector2.Distance(from, to);
+            Vector2 direction = length > 0f ? (to - from) / length : Vector2.zero;
+            for (float at = 0f; at < length; at += WarpDash + WarpGap)
+                canvas.Line(from + direction * at, from + direction * Mathf.Min(length, at + WarpDash), color, halfWidth);
         }
 
         /// <summary>A tiny software canvas in board units: soft-edged lines, discs and squares.</summary>

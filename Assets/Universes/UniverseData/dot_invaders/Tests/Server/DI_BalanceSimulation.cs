@@ -87,6 +87,74 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             Assert.That(decided, Is.GreaterThan(0), "No match produced a winner.");
         }
 
+        /// <summary>
+        /// The Wormhole board only: which corner each match's winner started in, who held the warp gates and how
+        /// many troops warped. A corner that wins far more than its share, or gates nobody uses, need retuning.
+        /// </summary>
+        [Test]
+        public void WormholeMatches() {
+            DI_BoardLayout layout = DI_BoardLayouts.Find("wormhole");
+            float step = (float)typeof(DI_ServerRunner).GetField("SimulationStep", Members).GetValue(null);
+            int stepsPerSample = Mathf.RoundToInt(SampleEverySeconds / step);
+            var report = new StringBuilder($"Wormhole, {MatchesPerCase} NPC-only matches\n");
+            var cornerWins = new Dictionary<string, int>();
+            int decided = 0, totalWarped = 0;
+
+            for (int match = 1; match <= MatchesPerCase; match++) {
+                StartBoard(layout, match);
+                IList bases = (IList)Get("bases");
+                IList dots = (IList)Get("dots");
+                var gates = new List<int>();
+                for (int i = 0; i < bases.Count; i++)
+                    if ((int)Field(bases[i], "warpPartner") >= 0)
+                        gates.Add(i);
+                var starts = new Dictionary<int, string>();
+                for (int i = 0; i < bases.Count; i++) {
+                    int team = (int)Field(bases[i], "teamId");
+                    if (team >= 0 && !starts.ContainsKey(team))
+                        starts[team] = Corner((Vector2)Field(bases[i], "position"));
+                }
+                var warped = new HashSet<object>();
+                var timeline = new StringBuilder();
+                int elapsedSteps = 0, survivor = -2, maxSteps = Mathf.RoundToInt(MatchSeconds / step);
+                while (elapsedSteps < maxSteps && survivor == -2) {
+                    Call("RefreshTeamSpeedBases");
+                    Call("UpdateNpcTeams", step);
+                    Call("UpdateBases", step);
+                    Call("UpdateDots", step);
+                    foreach (object dot in dots)
+                        if ((bool)Call("IsWarping", dot))
+                            warped.Add(dot);
+                    elapsedSteps++;
+                    survivor = (int)Call("FindSoleSurvivingTeam");
+                    if (elapsedSteps % stepsPerSample == 0)
+                        timeline.Append($"  {elapsedSteps * step / 60f:0}m gates[{Holders(bases, gates)}]\n");
+                }
+                bool eliminated = survivor != -2;
+                int winner = eliminated ? survivor : (int)Call("DetermineLeadingTeam");
+                string corner = starts.TryGetValue(winner, out string c) ? c : "?";
+                if (winner >= 0) {
+                    decided++;
+                    cornerWins.TryGetValue(corner, out int wins);
+                    cornerWins[corner] = wins + 1;
+                }
+                totalWarped += warped.Count;
+                report.Append($"Match {match}: winner team {winner} from {corner} by {(eliminated ? "elimination" : "time")} after " +
+                              $"{elapsedSteps * step / 60f:0.0} min; gates {Join(gates)}; {warped.Count} warp crossings\n")
+                      .Append(timeline);
+            }
+            foreach (var pair in cornerWins)
+                report.Append($"{pair.Key}: {pair.Value} wins\n");
+            report.Append($"{totalWarped} warp crossings in {MatchesPerCase} matches.\n");
+            TestContext.WriteLine(report.ToString());
+            Assert.That(decided, Is.GreaterThan(0), "No match produced a winner.");
+            Assert.That(totalWarped, Is.GreaterThan(0), "Bots never used a warp.");
+        }
+
+        static string Corner(Vector2 position) => (position.y >= 0f ? "top" : "bottom") + (position.x >= 0f ? "-right" : "-left");
+
+        static object Field(object target, string name) => target.GetType().GetField(name, Members).GetValue(target);
+
         void StartBoard(DI_BoardLayout layout, int seed) {
             Set("matchDurationSeconds", MatchSeconds);
             foreach (string list in new[] { "bases", "links", "dots", "npcTeams", "dotInvadersTeams", "clashPositions" })

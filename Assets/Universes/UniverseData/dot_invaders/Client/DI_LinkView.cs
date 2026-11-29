@@ -43,10 +43,18 @@ namespace Universes.UniverseData.dot_invaders.Client {
         float pulseDirection = 1f;
         float chevrons;
         float length;
+        // The serialized pulse shape, restored by ResetPulseShape when a view stops drawing a warp.
+        float defaultSpacing, defaultLength, defaultThin;
 
         void Awake() {
             lineRenderer = GetComponent<LineRenderer>();
+            defaultSpacing = pulseSpacing;
+            defaultLength = pulseLength;
+            defaultThin = pulseThin;
         }
+
+        /// <summary>Back to the pulse shape set in the Inspector (road views are reused across boards).</summary>
+        public void ResetPulseShape() => SetPulseShape(defaultSpacing, defaultLength, defaultThin);
 
         public void SetLine(Vector3 start, Vector3 end, Color lineColor, float width) {
             if (!TryGetLine())
@@ -108,9 +116,15 @@ namespace Universes.UniverseData.dot_invaders.Client {
 
         /// <summary>Overrides the pulse shape of this line (the order arrow uses short, full-width chevrons).</summary>
         public void SetPulseShape(float spacing, float lengthShare, float thin) {
-            pulseSpacing = Mathf.Max(0.5f, spacing);
-            pulseLength = Mathf.Clamp(lengthShare, 0.02f, 1f);
-            pulseThin = Mathf.Clamp01(thin);
+            spacing = Mathf.Max(0.5f, spacing);
+            lengthShare = Mathf.Clamp(lengthShare, 0.02f, 1f);
+            thin = Mathf.Clamp01(thin);
+            // Called for every road on every refresh; only touch the renderer on a change.
+            if (pulseSpacing == spacing && pulseLength == lengthShare && pulseThin == thin)
+                return;
+            pulseSpacing = spacing;
+            pulseLength = lengthShare;
+            pulseThin = thin;
             if (TryGetLine())
                 Push();
         }

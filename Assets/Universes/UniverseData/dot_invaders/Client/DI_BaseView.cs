@@ -70,8 +70,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] float factoryGearSpin = 25f;
 
         [Header("Warp gate")]
-        [Tooltip("Spinning portal segments around a warp gate (authored by DI_Authoring); coloured by its pair (DI_WarpStyle).")]
-        [SerializeField] GameObject warpMark;
+        [Tooltip("Spinning portal around a warp gate, one per pair shape (DI_WarpStyle.MarkShape; authored by DI_Authoring).")]
+        [SerializeField] GameObject[] warpMarks = System.Array.Empty<GameObject>();
         [Tooltip("Degrees per second the portal turns; a held gate turns faster.")]
         [SerializeField] float warpSpin = 55f;
         [SerializeField] float heldWarpSpin = 110f;
@@ -205,8 +205,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         float superBasePulseTimer;
         Vector3 originalScale;
         Renderer[] bountyMarkRenderers;
-        Renderer[] warpMarkRenderers;
-        Color warpColor = Color.white;
+        Renderer[][] warpMarkRenderers;
+        int warpShape;
         bool bounty;
         int bountyShownSeconds = -1;
 
@@ -237,7 +237,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
             factoryMarkRenderers = factoryMark != null ? factoryMark.GetComponentsInChildren<Renderer>(true) : null;
             fortressMarkRenderers = fortressMark != null ? fortressMark.GetComponentsInChildren<Renderer>(true) : null;
             bountyMarkRenderers = bountyMark != null ? bountyMark.GetComponentsInChildren<Renderer>(true) : null;
-            warpMarkRenderers = warpMark != null ? warpMark.GetComponentsInChildren<Renderer>(true) : null;
+            warpMarkRenderers = new Renderer[warpMarks.Length][];
+            for (int i = 0; i < warpMarks.Length; i++)
+                warpMarkRenderers[i] = warpMarks[i] != null ? warpMarks[i].GetComponentsInChildren<Renderer>(true) : null;
             if (bountyMark != null)
                 bountyMark.SetActive(false);
             if (rangeEdge != null)
@@ -290,19 +292,27 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 factoryMark.SetActive(baseRole == DI_BaseRole.Factory);
             if (fortressMark != null)
                 fortressMark.SetActive(baseRole == DI_BaseRole.Fortress);
-            if (warpMark != null)
-                warpMark.SetActive(baseRole == DI_BaseRole.Warp);
+            ShowWarpMark();
 
             RefreshGlow();
         }
 
-        /// <summary>The colour of this gate's warp pair (both gates of a pair share it); ignored on other bases.</summary>
-        public void SetWarpColor(Color color) {
-            if (warpColor == color)
+        /// <summary>The mark shape of this gate's pair (both gates of a pair wear it); ignored on other bases.</summary>
+        public void SetWarpShape(int shape) {
+            if (warpShape == shape)
                 return;
-            warpColor = color;
+            warpShape = shape;
+            ShowWarpMark();
             RefreshGlow();
         }
+
+        void ShowWarpMark() {
+            for (int i = 0; i < warpMarks.Length; i++)
+                if (warpMarks[i] != null)
+                    warpMarks[i].SetActive(role == DI_BaseRole.Warp && i == warpShape);
+        }
+
+        GameObject ActiveWarpMark => warpShape >= 0 && warpShape < warpMarks.Length ? warpMarks[warpShape] : null;
 
         /// <summary>"2", "2.5": one decimal at most, without a string allocation.</summary>
         static void AppendMultiplier(System.Text.StringBuilder text, float value) {
@@ -540,10 +550,11 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (marks != null && style != null)
                 foreach (Renderer mark in marks)
                     SetRendererColor(mark, style.markColor, style.markColor * (markPulse * markGlow));
-            if (role == DI_BaseRole.Warp && warpMarkRenderers != null) {
+            if (role == DI_BaseRole.Warp && warpShape < warpMarkRenderers.Length && warpMarkRenderers[warpShape] != null) {
                 float pulse = 1f - warpPulseAmount + Mathf.PingPong(Time.unscaledTime * warpPulseSpeed, warpPulseAmount);
-                foreach (Renderer mark in warpMarkRenderers)
-                    SetRendererColor(mark, warpColor, warpColor * (pulse * warpGlow));
+                Color portal = DI_WarpStyle.PortalColor;
+                foreach (Renderer mark in warpMarkRenderers[warpShape])
+                    SetRendererColor(mark, portal, portal * (pulse * warpGlow));
             }
             if (bounty && bountyMarkRenderers != null) {
                 float pulse = 1f - bountyPulseAmount + Mathf.PingPong(Time.unscaledTime * bountyPulseSpeed, bountyPulseAmount);
@@ -588,8 +599,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 RefreshGlow();
             if (bounty && bountyMark != null)
                 bountyMark.transform.Rotate(0f, bountySpin * Time.unscaledDeltaTime, 0f, Space.Self);
-            if (warpMark != null && role == DI_BaseRole.Warp)
-                warpMark.transform.Rotate(0f, (neutral ? warpSpin : heldWarpSpin) * Time.unscaledDeltaTime, 0f, Space.Self);
+            if (role == DI_BaseRole.Warp && ActiveWarpMark is { } portal)
+                portal.transform.Rotate(0f, (neutral ? warpSpin : heldWarpSpin) * Time.unscaledDeltaTime, 0f, Space.Self);
             if (factoryMark != null && role == DI_BaseRole.Factory && !neutral)
                 factoryMark.transform.Rotate(0f, factoryGearSpin * Time.unscaledDeltaTime, 0f, Space.Self);
             if (shotLine != null && Time.unscaledTime >= shotUntil)

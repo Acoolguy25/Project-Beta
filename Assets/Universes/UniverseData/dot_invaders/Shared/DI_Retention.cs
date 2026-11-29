@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using RyanAssets.Retention;
 
 namespace Universes.UniverseData.dot_invaders {

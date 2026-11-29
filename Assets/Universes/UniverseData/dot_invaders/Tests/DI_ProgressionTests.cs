@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -59,11 +59,10 @@ namespace Universes.UniverseData.dot_invaders.Tests {
                     Assert.That(link.x, Is.LessThan(link.y), $"{id} seed {seed}: road {link} is not (low, high)");
                     Assert.That(link.y, Is.LessThan(plan.Count));
                     Assert.That(seen.Add(link), Is.True, $"{id} seed {seed}: road {link} twice");
-                    // A warp flies over the board; only roads must keep clear of other bases.
-                    if (plan.warpPartners[link.x] == link.y)
-                        continue;
+                    // A warp is drawn as a line across the board too, so it must not look like it runs through a base.
+                    string kind = plan.warpPartners[link.x] == link.y ? "warp" : "road";
                     Assert.That(DI_BoardGenerator.PassesThroughBase(plan.positions, link.x, link.y), Is.False,
-                        $"{id} seed {seed}: road {link} runs through a base");
+                        $"{id} seed {seed}: {kind} {link} runs through a base");
                 }
             }
         }

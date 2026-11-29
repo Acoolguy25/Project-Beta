@@ -190,6 +190,10 @@ namespace Universes.UniverseData.dot_invaders {
         /// </summary>
         public const float WarpLegLength = 6f;
 
+        /// <summary>The gate troop <paramref name="dotIndex"/> stepped into, or -1 while it is on a road (or an older server sent none).</summary>
+        public static int WarpGateOf(int[] dotWarpGates, int dotIndex) =>
+            dotWarpGates != null && dotIndex >= 0 && dotIndex < dotWarpGates.Length ? dotWarpGates[dotIndex] : -1;
+
         /// <summary>True when bases <paramref name="a"/> and <paramref name="b"/> are the two gates of one warp.</summary>
         public static bool IsWarp(int[] warpPartners, int a, int b) =>
             warpPartners != null && a >= 0 && a < warpPartners.Length && b >= 0 && warpPartners[a] == b;
@@ -379,9 +383,10 @@ namespace Universes.UniverseData.dot_invaders {
         public string[] skinTrails;
         public string[] skinShapes;
         // Appended: the other gate of every warp gate (-1 for every other base; each warp is also in the
-        // links), and which troops are crossing a warp right now (parallel to dotIds; drawn hidden).
+        // links), and, parallel to dotIds, the gate each troop crossing a warp stepped into (-1 for troops on
+        // a road). Troops inside a warp are drawn hidden.
         public int[] baseWarpPartners;
-        public bool[] dotWarping;
+        public int[] dotWarpGates;
     }
 
     /// <summary>One player's captures and most bases held, this match and over all saved matches.</summary>
