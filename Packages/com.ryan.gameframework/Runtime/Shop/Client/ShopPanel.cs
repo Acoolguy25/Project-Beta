@@ -89,6 +89,15 @@ namespace RyanAssets.Shop.Client {
             Refresh();
         }
 
+        /// <summary>True when the screen point is over the open window or the open button; use it to keep board drags and clicks off the shop.</summary>
+        public bool ContainsPointer(Vector2 screenPoint) {
+            if (open && window != null
+                && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)window.transform, screenPoint, null))
+                return true;
+            return openButton != null && openButton.gameObject.activeInHierarchy
+                && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)openButton.transform, screenPoint, null);
+        }
+
         public void Open() => SetOpen(true);
         public void Close() => SetOpen(false);
         public void Toggle() => SetOpen(!open);

@@ -50,8 +50,9 @@ namespace Universes.UniverseData.murder_mystery.Client {
         public Image throwKey;
 
         [Header("Lobby")]
-        [Tooltip("Your chance of being dealt murderer or sheriff next round, shown between rounds.")]
-        public HudChip oddsChip;
+        [Tooltip("Your chance of being dealt murderer or sheriff next round, shown between rounds: a dagger and a badge, each with a percentage.")]
+        public GameObject oddsRow;
+        public HudChip oddsMurderer, oddsSheriff;
         [Tooltip("Your knife skin and the coins to the next one, shown between rounds and on the role card.")]
         public HudChip skinChip;
 
@@ -75,7 +76,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         public HudPopup results;
         public Image resultsDisc, resultsIcon, resultsStripe;
         public TMP_Text resultsTitle, resultsSummary, resultsMore;
-        public HudChip resultsOutcome, resultsCoins, resultsXp, resultsStreak, resultsOdds;
+        public HudChip resultsOutcome, resultsCoins, resultsXp, resultsStreak, resultsOddsMurderer, resultsOddsSheriff;
         public HudBar skinBar;
         public TMP_Text skinText;
         public HudRows resultsRows;
@@ -83,6 +84,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Min(1)] public int maxResultRows = 6;
         [Tooltip("How far a dead player's row icon fades from their role colour towards grey (0 = full colour).")]
         [Range(0f, 1f)] public float deadRowFade = 0.35f;
+        [Tooltip("Your own row's background on the results card (the zebra stripes are white at about 0.03 alpha). A highlight, not a name colour, so role colours stay the only colour code.")]
+        public Color ownRowHighlight = new(1f, 0.82f, 0.3f, 0.04f);
         [Tooltip("The knife skin bar on the results card shows from this much progress (0-1).")]
         [Range(0f, 1f)] public float minSkinBarFill = 0.05f;
 
@@ -116,6 +119,11 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Range(0f, 1f)] public float knifeReadyBeepVolume = 0.6f;
         [Range(0f, 1f)] public float gunDroppedAlarmVolume = 0.6f;
         [Range(0f, 1f)] public float lastSurvivorAlarmVolume = 0.8f;
+        [Tooltip("LAST SURVIVOR pulses the screen edge amber (the kit's DangerFlash): stronger and longer when the survivor is you. The overlay reads strong: keep the alpha low.")]
+        [Min(0f)] public float lastSurvivorFlashSeconds = 1f;
+        [Range(0f, 1f)] public float lastSurvivorFlashAlpha = 0.08f;
+        [Min(0f)] public float lastSurvivorYouFlashSeconds = 2f;
+        [Range(0f, 1f)] public float lastSurvivorYouFlashAlpha = 0.14f;
         [Range(0f, 1f)] public float sheriffMistakeVolume = 0.7f;
 
         [Header("Knife throw")]
@@ -285,7 +293,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
             throwPrompt.HideImmediate();
             announcement.Popup.HideImmediate();
             results.HideImmediate();
-            oddsChip.SetVisible(false);
+            oddsRow.SetActive(false);
             skinChip.SetVisible(false);
             gunCompass.SetVisible(false);
             coinLadder = new SfxLadder(SfxCue.Coin, coinLadderStep);
@@ -478,6 +486,10 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 case MM_Announcement.LastSurvivor:
                     GameSfx.Play(SfxCue.Alarm, lastSurvivorAlarmVolume);
                     bool itsYou = alive && !murderer;
+                    if (itsYou)
+                        ScreenFx.DangerFlash(Amber, lastSurvivorYouFlashSeconds, lastSurvivorYouFlashAlpha);
+                    else
+                        ScreenFx.DangerFlash(Amber, lastSurvivorFlashSeconds, lastSurvivorFlashAlpha);
                     Announce(message.kind, survivorIcon, Amber, "LAST SURVIVOR",
                         itsYou ? "It's you. Hide!" : murderer ? "Finish it" : null);
                     break;
@@ -685,7 +697,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
             // The spectate bar sits where the results card's table ends; the card wins.
             ClientSpectate.SetBarHidden(Classic && now < resultsUntil);
             bool betweenRounds = ShowOdds() && now >= resultsUntil;
-            oddsChip.SetVisible(betweenRounds);
+            if (oddsRow.activeSelf != betweenRounds)
+                oddsRow.SetActive(betweenRounds);
             // The knife skin progress lives on the results card only; between rounds the odds chip is enough.
             skinChip.SetVisible(false);
         }
@@ -791,7 +804,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
             }
 
             if (ShowOdds())
-                SetOdds(oddsChip, state.murdererChance, state.sheriffChance);
+                SetOdds(oddsMurderer, oddsSheriff, state.murdererChance, state.sheriffChance);
             if (Classic && state.lifetimeCoins != skinChipCoins) {
                 skinChipCoins = state.lifetimeCoins;
                 skinChip.label.text = SkinLine(state.lifetimeCoins);
@@ -806,8 +819,10 @@ namespace Universes.UniverseData.murder_mystery.Client {
 
         bool ShowOdds() => Classic && state.phase == MM_Phase.Lobby && (state.murdererChance > 0 || state.sheriffChance > 0);
 
-        static void SetOdds(HudChip chip, byte murderer, byte sheriff) {
-            chip.label.text = $"<color=#F25050>Murderer {murderer}%</color>  <color=#5A99FF>Sheriff {sheriff}%</color>";
+        /// <summary>The odds as two icon chips: the dagger with the murderer chance, the badge with the sheriff chance.</summary>
+        static void SetOdds(HudChip murdererChip, HudChip sheriffChip, byte murderer, byte sheriff) {
+            murdererChip.label.SetText("{0}%", murderer);
+            sheriffChip.label.SetText("{0}%", sheriff);
         }
 
         void FillResults() {
@@ -836,7 +851,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 resultsStreak.SetTint(Amber);
             }
             FillSkinProgress(r.lifetimeCoins);
-            SetOdds(resultsOdds, r.murdererChance, r.sheriffChance);
+            SetOdds(resultsOddsMurderer, resultsOddsSheriff, r.murdererChance, r.sheriffChance);
 
             // Murderers, the sheriff, the hero and real players first; the crowd of NPC innocents last.
             MM_ResultEntry[] all = r.entries ?? System.Array.Empty<MM_ResultEntry>();
@@ -851,14 +866,29 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 // No role column: the icon says it, and a dead player's skull keeps their role's colour.
                 Color tint = entry.survived ? roleColor : Color.Lerp(roleColor, Muted, deadRowFade);
                 row.SetIcon(entry.survived ? RoleIcon(entry.role, entry.hero) : diedIcon, tint);
-                // Your own row is gold; kills are a small badge after the name instead of a mostly empty column.
+                // Your own row gets a highlight behind it (the zebra stripe, recoloured); kills are a small badge
+                // after the name instead of a mostly empty column.
                 bool you = order[i] == r.yourEntry;
+                HighlightRow(row, you);
                 string name = entry.kills > 0 ? $"{entry.name}  <size=85%><color=#F25050>×{entry.kills}</color></size>" : entry.name;
-                row.Set(0, name, you ? Gold : entry.survived ? Color.white : Muted);
+                row.Set(0, name, entry.survived ? Color.white : Muted);
             }
             int hidden = order.Length - shown;
             resultsMore.text = hidden > 0 ? $"+{hidden}" : string.Empty;
             resultsMore.gameObject.SetActive(hidden > 0);
+        }
+
+        // The zebra stripe's own colour, read from the first row before any highlight changes it.
+        Color? rowStripeColor;
+
+        /// <summary>Your own row: its stripe shown in <see cref="ownRowHighlight"/>. Others keep the zebra pattern HudRows set.</summary>
+        void HighlightRow(HudRow row, bool you) {
+            if (row.stripe == null)
+                return;
+            rowStripeColor ??= row.stripe.color;
+            row.stripe.color = you ? ownRowHighlight : rowStripeColor.Value;
+            if (you)
+                row.stripe.enabled = true;
         }
 
         /// <summary>The long-term goal: lifetime coins towards the next knife skin.</summary>
