@@ -2,6 +2,8 @@
     "name":  "Universes.UniverseData.classic_horror.Server",
     "rootNamespace":  "Universes.UniverseData.classic_horror.Server",
     "references":  [
+                       "RyanAssets.Shop",
+                       "RyanAssets.Shop.Server",
                        "Universes.UniverseData.classic_horror.Shared",
                        "RyanAssets.Shared.Globals",
                        "RyanAssets.Shared.Component",

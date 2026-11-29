@@ -2,6 +2,8 @@
     "name": "Universes.UniverseData.classic_horror.Client",
     "rootNamespace": "Universes.UniverseData.classic_horror.Client",
     "references": [
+        "RyanAssets.Shop",
+        "RyanAssets.Shop.Client",
         "GUID:63a8686a627cca14988ef8316915ba4c",
         "GUID:00196c2529079474c8ba52d5e10eae13",
         "GUID:57d6978d0bcf457469dd29bce6e29b08",

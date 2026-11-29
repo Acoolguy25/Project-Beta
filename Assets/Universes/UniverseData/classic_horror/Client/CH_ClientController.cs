@@ -7,6 +7,7 @@ using RyanAssets.Characters.Shared;
 using RyanAssets.Client.ClientUI.Spectate;
 using RyanAssets.Client.ClientUI.Topbar;
 using RyanAssets.GameFeel;
+using RyanAssets.Shop.Client;
 using RyanAssets.Input;
 using RyanAssets.Shared.Globals;
 using RyanAssets.Tools.Shared;
@@ -64,6 +65,8 @@ namespace Universes.UniverseData.classic_horror.Client {
         [Header("Presenters")]
         public CH_RadioFeed radio;
         public CH_Journal journal;
+        [Tooltip("Mara's shop: perks and beam colours, bought with account gold (key B).")]
+        public ShopPanel shop;
         public CH_FearLoop fearLoop;
         public CH_AmbientScares ambientScares;
         public CH_Jumpscare jumpscare;
@@ -163,6 +166,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         }
 
         void OnEnable() {
+            if (shop != null) shop.Bind(CH_Shop.Catalog);
             // A catch is always fatal and lives are what count: the shared health bar has nothing to say here.
             ClientHealthbar.Suppressed = true;
             ToolControls.interactPressed += Interact;
@@ -212,6 +216,7 @@ namespace Universes.UniverseData.classic_horror.Client {
                 manager.Broadcast(new CH_StateRequest { version = 2 });
             }
             if (!hasState) return;
+            CH_ItemGlow.ReachScale = ShopState.IsEquipped(CH_PerkIds.KeenEye) ? CH_PerkEffects.Of(CH_PerkIds.KeenEye).GlowScale : 1f;
             if (Time.unscaledTime > nextFocus) { nextFocus = Time.unscaledTime + focusInterval; UpdateFocus(); }
             radio.SetSuppressed(NightOver);
             items.SetLocalHeldVisible(!InCutscene && !localHidden);

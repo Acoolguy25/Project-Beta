@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Universes.UniverseData.classic_horror {
@@ -36,6 +37,18 @@ namespace Universes.UniverseData.classic_horror {
         }
 
         public static CH_PerkEffects Neutral => new(1f);
+
+        /// <summary>What several perks do together: scales multiply, bonuses and extra lives add. An empty list is <see cref="Neutral"/>.</summary>
+        public static CH_PerkEffects Combine(IEnumerable<string> perkIds) {
+            CH_PerkEffects total = Neutral;
+            if (perkIds == null) return total;
+            foreach (string id in perkIds) {
+                CH_PerkEffects e = Of(id);
+                total = new CH_PerkEffects(total.StaminaScale * e.StaminaScale, total.SprintBonus + e.SprintBonus, total.HearingScale * e.HearingScale,
+                    total.WorkNoiseScale * e.WorkNoiseScale, total.ExtraLives + e.ExtraLives, total.GlowScale * e.GlowScale);
+            }
+            return total;
+        }
 
         /// <summary>The effects of <paramref name="perkId"/>; an unknown or empty id is <see cref="Neutral"/>.</summary>
         public static CH_PerkEffects Of(string perkId) => perkId switch {
