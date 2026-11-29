@@ -94,6 +94,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             if (!starting || !announce) return;
             GameSfx.Play(eventSound);
             ShowAlert(EventTitle(kind), Theme.warning, lastHiderTextSeconds);
+            // Freeze: a hider's screen goes cold for a beat, so the call lands even mid-sprint.
+            if (kind == HS_RoundEvent.Freeze && MyRole == HS_Role.Hider) ScreenFx.Flash(freezeFlash, flashSeconds);
             // The help toast waits for the title to go (see Update).
             eventToastKind = kind;
             eventToastAt = Time.unscaledTime + lastHiderTextSeconds;
@@ -102,22 +104,45 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         void RefreshEventChip() {
             if (activeEvent == HS_RoundEvent.None || eventLabel == null) return;
             int left = EventSecondsLeft;
-            if (left == shownEventSeconds) return;
+            // Gold Rush plays hot and cold: the chip says how close you are to the gold pumpkin.
+            HS_Warmth warmth = activeEvent == HS_RoundEvent.Golden ? GoldWarmth() : HS_Warmth.None;
+            if (left == shownEventSeconds && warmth == shownWarmth) return;
             shownEventSeconds = left;
-            eventLabel.text = $"{EventTitle(activeEvent)}  <color=#{UITheme.ToRichTextHex(Theme.textSecondary)}>{RoundFormat.Clock(left)}</color>";
+            shownWarmth = warmth;
+            string clock = $"<color=#{UITheme.ToRichTextHex(Theme.textSecondary)}>{RoundFormat.Clock(left)}</color>";
+            eventLabel.text = warmth == HS_Warmth.None
+                ? $"{EventTitle(activeEvent)}  {clock}"
+                : $"{EventTitle(activeEvent)}  <color=#{UITheme.ToRichTextHex(WarmthColor(warmth))}>{WarmthWord(warmth)}</color>  {clock}";
         }
 
         Sprite EventIcon(HS_RoundEvent kind) => kind switch {
             HS_RoundEvent.Blackout => blackoutIcon,
             HS_RoundEvent.Frenzy => frenzyIcon,
             HS_RoundEvent.Shuffle => shuffleIcon,
+            HS_RoundEvent.Freeze => freezeIcon,
+            HS_RoundEvent.Golden => goldenIcon,
             _ => infoIcon,
+        };
+
+        Color WarmthColor(HS_Warmth warmth) => warmth switch {
+            HS_Warmth.Hot => Theme.danger,
+            HS_Warmth.Warm => Theme.warning,
+            _ => coldColor,
+        };
+
+        static string WarmthWord(HS_Warmth warmth) => warmth switch {
+            HS_Warmth.Hot => "HOT",
+            HS_Warmth.Warm => "WARM",
+            HS_Warmth.Cold => "COLD",
+            _ => "",
         };
 
         static string EventTitle(HS_RoundEvent kind) => kind switch {
             HS_RoundEvent.Blackout => "BLACKOUT",
             HS_RoundEvent.Frenzy => "FRENZY",
             HS_RoundEvent.Shuffle => "SHUFFLE",
+            HS_RoundEvent.Freeze => "FREEZE",
+            HS_RoundEvent.Golden => "GOLD RUSH",
             _ => "",
         };
 
@@ -135,6 +160,10 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             (HS_RoundEvent.Frenzy, true) => "Speed boost! Hunt",
             (HS_RoundEvent.Shuffle, false) => "Change rooms!",
             (HS_RoundEvent.Shuffle, true) => "Watch the doors",
+            (HS_RoundEvent.Freeze, false) => "Don't move!",
+            (HS_RoundEvent.Freeze, true) => "Movers get pinged",
+            (HS_RoundEvent.Golden, false) => "Find the gold pumpkin!",
+            (HS_RoundEvent.Golden, true) => "Snuff the gold first",
             _ => "",
         };
     }

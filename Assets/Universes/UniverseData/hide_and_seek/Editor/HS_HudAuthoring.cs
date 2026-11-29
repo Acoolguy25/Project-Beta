@@ -39,7 +39,8 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
         const string HiderIcon = "directions_run", SeekerIcon = "search", CaughtIcon = "pan_tool", SpectatorIcon = "visibility",
             WaitingIcon = "groups", HidingIcon = "visibility_off", SeekingIcon = "search", ResultsIcon = "emoji_events",
             PingIcon = "my_location", TagIcon = "pan_tool", DoorIcon = "door_front", InfoIcon = "timer", LocationIcon = "home", TimerIcon = "timer",
-            TauntIcon = "campaign", PointsIcon = "star", LockIcon = "lock", BlackoutIcon = "candle", FrenzyIcon = "siren", ShuffleIcon = "run", PumpkinIcon = "local_fire_department";
+            TauntIcon = "campaign", PointsIcon = "star", LockIcon = "lock", BlackoutIcon = "candle", FrenzyIcon = "siren", ShuffleIcon = "run", PumpkinIcon = "local_fire_department",
+            FreezeIcon = "pan_tool", GoldenIcon = "monetization_on";
 
         const string AudioFolder = HS_Authoring.Root + "/Audio";
         /// <summary>The kit's edge-only vignette (clear centre), reused for the blended hider's tint.</summary>
@@ -83,6 +84,8 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             hud.blackoutIcon = UIThemeAssets.Icon(BlackoutIcon);
             hud.frenzyIcon = UIThemeAssets.Icon(FrenzyIcon);
             hud.shuffleIcon = UIThemeAssets.Icon(ShuffleIcon);
+            hud.freezeIcon = UIThemeAssets.Icon(FreezeIcon);
+            hud.goldenIcon = UIThemeAssets.Icon(GoldenIcon);
             hud.pumpkinIcon = UIThemeAssets.Icon(PumpkinIcon);
             hud.abilityIcons = new Sprite[HS_Abilities.Count];
             for (int i = 1; i < HS_Abilities.Count; i++) hud.abilityIcons[i] = UIThemeAssets.Icon(HS_Abilities.Info((HS_Ability)i).Icon);
@@ -137,6 +140,9 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             hud.pumpkinCollectSound = Sound(KitAudioFolder, 0.9f, 1f, 0.1f, 14f, 150f, "pickup");
             hud.pumpkinSnuffSound = Sound(KitAudioFolder, 0.6f, 1.5f, 0.1f, 8f, 60f, "hit_1", "hit_2", "hit_3");
             hud.pumpkinAppearSound = Sound(KitAudioFolder, 0.45f, 1f, 0.2f, 6f, 45f, "whoosh_1", "whoosh_2");
+            // Gold Rush: the gold pumpkin's chime is how players find it, so it carries over most of the manor.
+            hud.goldenChime = Sound(KitAudioFolder, 0.75f, 0f, 0.5f, 15f, 220f, "coin");
+            hud.goldenGrabSound = Sound(KitAudioFolder, 0.9f, 0f, 0.2f, 0f, 0f, "purchase_1", "purchase_2");
         }
 
         /// <summary>Ability sounds from the kit's library; 3D ones carry about a room or two (world units).</summary>
@@ -587,16 +593,18 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
 
         const float LocationChipWidth = 240f, PointsChipWidth = 150f;
 
-        /// <summary>The running map event (Blackout, Frenzy, Shuffle) and its countdown, just under the round card.</summary>
+        /// <summary>The running map event (Blackout, Frenzy, Shuffle, Freeze, Gold Rush) and its countdown, just under the round card.</summary>
         static void BuildEventChip(RectTransform canvas, HS_ClientController hud) {
             RectTransform layer = Layer(canvas, "Event");
             RectTransform chip = Pinned(layer, "EventChip", new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(260f, 40f));
             Shadow(chip, 16f, 4f, 0.35f);
             Rounded(chip, UIColorRole.Overlay, 20f, raycast: false);
-            Row(chip.gameObject, 8f, Pad(14, 0), TextAnchor.MiddleCenter, controlWidth: false);
+            // The chip hugs its text: "FRENZY 0:15" is short, "GOLD RUSH  WARM  0:20" is not.
+            Row(chip.gameObject, 8f, Pad(14, 0), TextAnchor.MiddleCenter);
+            chip.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             hud.eventIcon = Free(Icon(chip, BlackoutIcon, 20f, UIColorRole.Warning));
             hud.eventLabel = Text(chip, "Event", "BLACKOUT 0:18", UIText.Strong, UIColorRole.Warning, TextAlignmentOptions.MidlineLeft);
-            Size(hud.eventLabel, 200f, 40f, 0f);
+            Size(hud.eventLabel, -1f, 40f, 0f);
             hud.eventLabel.textWrappingMode = TextWrappingModes.NoWrap;
             hud.eventLabel.overflowMode = TextOverflowModes.Overflow;
             hud.eventChip = Fader(layer, false);

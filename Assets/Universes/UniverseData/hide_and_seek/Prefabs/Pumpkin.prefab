@@ -317,6 +317,9 @@ MonoBehaviour:
   spinSpeed: 40
   haloLow: 0.55
   haloSeconds: 0.9
+  goldenScale: 1.6
+  goldenTint: 1
+  goldenHaloBoost: 0.7
 --- !u!1001 &718307296650768349
 PrefabInstance:
   m_ObjectHideFlags: 0

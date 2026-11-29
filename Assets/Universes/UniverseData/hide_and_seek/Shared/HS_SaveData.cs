@@ -41,6 +41,10 @@ namespace Universes.UniverseData.hide_and_seek {
         public int roomsSearched;
         /// <summary>Glowing pumpkins this player grabbed as a hider, and snuffed out as a seeker.</summary>
         public int pumpkins, pumpkinsSnuffed;
+        /// <summary>Gold Rush gold pumpkins this player grabbed as a hider, and snuffed out as a seeker.</summary>
+        public int goldenPumpkins, goldenSnuffed;
+        /// <summary>Freeze events this player held still through as a hider (and was paid for).</summary>
+        public int freezesHeld;
         /// <summary>What the player bought in the shop and wears (account gold pays; saved here per game).</summary>
         public ShopInventorySave shop = new();
 
@@ -98,6 +102,9 @@ namespace Universes.UniverseData.hide_and_seek {
             roomsSearched = Math.Max(0, roomsSearched);
             pumpkins = Math.Max(0, pumpkins);
             pumpkinsSnuffed = Math.Max(0, pumpkinsSnuffed);
+            goldenPumpkins = Math.Max(0, goldenPumpkins);
+            goldenSnuffed = Math.Max(0, goldenSnuffed);
+            freezesHeld = Math.Max(0, freezesHeld);
         }
     }
 }

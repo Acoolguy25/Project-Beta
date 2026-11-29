@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using FishNet.Transporting;
+using RyanAssets.Characters.Client;
 using RyanAssets.GameFeel;
 using UnityEngine;
 
@@ -10,6 +11,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
     /// client's side of a take: the grabber's chime and bag count, the crunch everyone hears where it happened,
     /// and for the seekers a ring and a "!" over the spot. The live pumpkins also ride on the round state, so a
     /// late joiner (or a missed message) sees the same ones as everybody else.
+    /// The Gold Rush's gold pumpkin is a bigger, gold view that chimes every few seconds so players can hunt it by
+    /// ear, and the event chip plays hot and cold with it (<see cref="GoldWarmth"/>).
     /// </summary>
     public sealed partial class HS_ClientController {
         [Header("Pumpkin hunt")]
@@ -28,21 +31,37 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         [Min(0.1f)] public float pumpkinRingScale = 2f;
         [Min(0.1f)] public float pumpkinMarkSeconds = 2.5f;
 
+        [Header("Gold Rush")]
+        public Color goldenColor = new(1f, 0.82f, 0.25f, 1f);
+        [Tooltip("The gold pumpkin's chime, played in 3D at it every Golden Chime Seconds (give it a long Max Distance: it is how players find it).")]
+        public SfxSound goldenChime = new();
+        [Min(0.5f)] public float goldenChimeSeconds = 3f;
+        [Tooltip("The grabber's (or snuffer's) own sound.")]
+        public SfxSound goldenGrabSound = new();
+        [Tooltip("Hot and cold on the event chip: within Hot Range (world units) it says HOT, within Warm Range WARM, else COLD.")]
+        [Min(0f)] public float goldenHotRange = 25f;
+        [Min(0f)] public float goldenWarmRange = 60f;
+        public Color coldColor = new(0.55f, 0.8f, 1f, 1f);
+
         readonly Dictionary<int, HS_PumpkinView> pumpkinViews = new();
         readonly List<int> pumpkinScratch = new();
         bool pumpkinsAnnounced;
 
         void OnPumpkin(HS_PumpkinBroadcast message, Channel channel) {
             if (message.take == HS_PumpkinTake.None) {
-                if (ShowPumpkin(message.id, message.position)) {
-                    GameSfx.PlayAt(pumpkinAppearSound, message.position);
-                    AnnouncePumpkins();
+                if (ShowPumpkin(message.id, message.position, message.golden)) {
+                    GameSfx.PlayAt(message.golden ? goldenChime : pumpkinAppearSound, message.position);
+                    if (!message.golden) AnnouncePumpkins();
                 }
                 return;
             }
             RemovePumpkin(message.id);
             // The server puts every pumpkin out at the end of a round with no taker: no fanfare for that.
             if (message.clientId < 0) return;
+            if (message.golden) {
+                OnGoldenTaken(message);
+                return;
+            }
             Vector3 burst = message.position + Vector3.up * pumpkinBurstHeight;
             bool mine = message.clientId == MyId;
             if (message.take == HS_PumpkinTake.Snuffed) {
@@ -63,6 +82,37 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             FloatingText.Callout(message.position + Vector3.up * tauntMarkHeight, "!", pumpkinColor, 1f, pumpkinMarkSeconds);
         }
 
+        /// <summary>
+        /// Someone took the gold pumpkin: a big gold burst where it stood. The taker gets a flash and their own sound;
+        /// everyone else hears it there and is told it is gone, and the seekers see where a hider grabbed it.
+        /// </summary>
+        void OnGoldenTaken(HS_PumpkinBroadcast message) {
+            Vector3 burst = message.position + Vector3.up * pumpkinBurstHeight;
+            bool grabbed = message.take == HS_PumpkinTake.Collected;
+            GameFx.Play(grabbed ? FxKind.CoinBurst : FxKind.Smoke, burst, goldenColor, pumpkinBurstScale * 1.8f);
+            if (message.clientId == MyId) {
+                GameSfx.Play(goldenGrabSound);
+                ScreenFx.Flash(new Color(goldenColor.r, goldenColor.g, goldenColor.b, 0.35f), flashSeconds);
+                CameraShake.Kick(0.22f, 0.3f);
+                return;
+            }
+            GameSfx.PlayAt(grabbed ? pumpkinCollectSound : pumpkinSnuffSound, message.position);
+            Toast(grabbed ? "Gold grabbed!" : "Gold snuffed!", goldenIcon, null, ToastMedium);
+            if (!grabbed || !Seeks(MyRole)) return;
+            GameFx.Play(FxKind.ShockwaveRing, message.position, goldenColor, pumpkinRingScale * 1.5f);
+            FloatingText.Callout(message.position + Vector3.up * tauntMarkHeight, "!", goldenColor, 1.2f, pumpkinMarkSeconds);
+        }
+
+        /// <summary>Hot and cold for the gold pumpkin, from where the local player stands (None when there is none to find).</summary>
+        HS_Warmth GoldWarmth() {
+            var me = LocalPlayer.Character;
+            if (me == null) return HS_Warmth.None;
+            foreach (HS_PumpkinView view in pumpkinViews.Values)
+                if (view != null && view.Golden && !view.Ending)
+                    return HS_Pumpkins.WarmthAt(Vector3.Distance(me.transform.position, view.transform.position), goldenHotRange, goldenWarmRange);
+            return HS_Warmth.None;
+        }
+
         /// <summary>The first pumpkins of a round: one toast saying what they are for your side.</summary>
         void AnnouncePumpkins() {
             if (pumpkinsAnnounced || !hasState || state.phase != HS_Phase.Seeking) return;
@@ -76,7 +126,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         }
 
         /// <summary>Adds a view for pumpkin <paramref name="id"/>; false when it is already shown (or there is no prefab).</summary>
-        bool ShowPumpkin(int id, Vector3 position) {
+        bool ShowPumpkin(int id, Vector3 position, bool golden) {
             if (pumpkinViews.ContainsKey(id) || map == null || map.pumpkinPrefab == null) return false;
             var view = Instantiate(map.pumpkinPrefab, position, Quaternion.identity, map.transform).GetComponent<HS_PumpkinView>();
             if (view == null) {
@@ -84,6 +134,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                 return false;
             }
             view.Place(id, position);
+            if (golden) view.MakeGolden(goldenColor, goldenChime, goldenChimeSeconds);
             pumpkinViews[id] = view;
             return true;
         }
@@ -103,7 +154,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             }
             foreach (int id in pumpkinScratch) RemovePumpkin(id);
             if (live == null) return;
-            foreach (HS_Pumpkin p in live) ShowPumpkin(p.id, p.position);
+            foreach (HS_Pumpkin p in live) ShowPumpkin(p.id, p.position, p.golden);
         }
 
         void ClearPumpkins() {

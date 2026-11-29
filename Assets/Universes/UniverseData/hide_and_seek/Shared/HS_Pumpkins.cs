@@ -6,10 +6,15 @@ namespace Universes.UniverseData.hide_and_seek {
     /// <summary>What happened to a pumpkin: it appeared, a hider grabbed it, or a seeker snuffed it out.</summary>
     public enum HS_PumpkinTake : byte { None, Collected, Snuffed }
 
+    /// <summary>How close a player is to the Gold Rush pumpkin, as the HUD's hot-and-cold hint says it.</summary>
+    public enum HS_Warmth : byte { None, Cold, Warm, Hot }
+
     /// <summary>One glowing pumpkin out on the map (ids are unique per server run, never reused).</summary>
     public struct HS_Pumpkin {
         public int id;
         public Vector3 position;
+        /// <summary>The Gold Rush event's prize: bigger, worth far more, outside the hunt's count and cap.</summary>
+        public bool golden;
     }
 
     /// <summary>The pumpkin hunt's numbers (world units, seconds, points). Serialized on the server runner.</summary>
@@ -109,6 +114,10 @@ namespace Universes.UniverseData.hide_and_seek {
             for (int i = 0; i < others.Count; i++) best = Mathf.Min(best, Vector3.Distance(point, others[i]));
             return best;
         }
+
+        /// <summary>The hot-and-cold hint for a player <paramref name="distance"/> from the gold pumpkin.</summary>
+        public static HS_Warmth WarmthAt(float distance, float hotRange, float warmRange) =>
+            distance <= hotRange ? HS_Warmth.Hot : distance <= warmRange ? HS_Warmth.Warm : HS_Warmth.Cold;
 
         /// <summary>Whether a hider's <paramref name="collected"/>th pumpkin this round fills a bag of <paramref name="bagSize"/>.</summary>
         public static bool FillsBag(int collected, int bagSize) => bagSize > 0 && collected > 0 && collected % bagSize == 0;

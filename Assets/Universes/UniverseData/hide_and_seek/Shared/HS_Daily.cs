@@ -8,17 +8,17 @@ namespace Universes.UniverseData.hide_and_seek {
     /// (<see cref="HS_EventTuning.featuredShare"/>) and pays
     /// <see cref="HS_EventTuning.featuredPayMultiplier"/> times the points for its play, so tomorrow's
     /// rounds play differently from today's and not only the challenge list changes. Days walk through
-    /// the three events in a shuffled order, never the same one two days running. Shared: the server
+    /// every event in a shuffled order, never the same one two days running. Shared: the server
     /// plays it, the HUD names it.
     /// </summary>
     public static class HS_Daily {
-        static readonly HS_RoundEvent[] Events = { HS_RoundEvent.Blackout, HS_RoundEvent.Frenzy, HS_RoundEvent.Shuffle };
+        static HS_RoundEvent[] Events => HS_RoundEvents.All;
 
         /// <summary>Today's featured event.</summary>
         public static HS_RoundEvent Today(DateTime utcNow) => Featured(RetentionDay.Of(utcNow));
 
         /// <summary>
-        /// The featured event of <paramref name="day"/>. Days go in blocks of three, each a shuffle of the
+        /// The featured event of <paramref name="day"/>. Days go in blocks (one day per event), each a shuffle of the
         /// events seeded by the block; a block never starts with the event the block before ended on.
         /// Changing this reshuffles the days, so only in a release.
         /// </summary>
@@ -35,6 +35,8 @@ namespace Universes.UniverseData.hide_and_seek {
             HS_RoundEvent.Blackout => "Blackout Night",
             HS_RoundEvent.Frenzy => "Frenzy Day",
             HS_RoundEvent.Shuffle => "Shuffle Day",
+            HS_RoundEvent.Freeze => "Statue Day",
+            HS_RoundEvent.Golden => "Gold Rush Day",
             _ => "",
         };
 
@@ -43,6 +45,8 @@ namespace Universes.UniverseData.hide_and_seek {
             HS_RoundEvent.Blackout => "dark tags x2",
             HS_RoundEvent.Frenzy => "close calls x2",
             HS_RoundEvent.Shuffle => "room swaps x2",
+            HS_RoundEvent.Freeze => "held still x2",
+            HS_RoundEvent.Golden => "gold grabs x2",
             _ => "",
         };
 

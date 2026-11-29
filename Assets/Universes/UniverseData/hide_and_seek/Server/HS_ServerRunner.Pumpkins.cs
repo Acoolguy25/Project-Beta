@@ -12,6 +12,8 @@ namespace Universes.UniverseData.hide_and_seek.Server {
     /// a bonus), but everyone hears it and the seekers see where. A seeker who reaches one first snuffs it out.
     /// Each take lights another one somewhere else a little later. Pickups are checked every frame, so a
     /// sprinting player never runs through one between two seek ticks.
+    /// The Gold Rush event adds one gold pumpkin to the same list: it lights far from everyone, pays far more,
+    /// is outside the hunt's count, bag and cap, and ends the event when it is taken.
     /// </summary>
     public sealed partial class HS_ServerRunner {
         [Header("Pumpkin hunt")]
@@ -29,8 +31,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
 
         /// <summary>Puts every pumpkin out and forgets the round's counts (a new round, or the round is over).</summary>
         void ResetPumpkins() {
-            foreach (HS_Pumpkin pumpkin in pumpkins)
-                InstanceFinder.ServerManager.Broadcast(new HS_PumpkinBroadcast { id = pumpkin.id, position = pumpkin.position, take = HS_PumpkinTake.Snuffed, clientId = -1 });
+            foreach (HS_Pumpkin pumpkin in pumpkins) BroadcastPutOut(pumpkin);
             pumpkins.Clear();
             pumpkinSchedule.Clear();
             pumpkinsTaken.Clear();
@@ -66,21 +67,55 @@ namespace Universes.UniverseData.hide_and_seek.Server {
         }
 
         void SpawnPumpkin() {
-            if (pumpkins.Count >= pumpkinTuning.liveCount) return;
+            if (HuntPumpkinsLive() >= pumpkinTuning.liveCount) return;
+            LightPumpkin(false, pumpkinTuning.minSpacing, pumpkinTuning.minPlayerDistance);
+        }
+
+        int HuntPumpkinsLive() {
+            int live = 0;
+            foreach (HS_Pumpkin pumpkin in pumpkins) if (!pumpkin.golden) live++;
+            return live;
+        }
+
+        /// <summary>Lights a pumpkin on a hide point clear of the live ones and the players; false when the map has none.</summary>
+        bool LightPumpkin(bool golden, float minSpacing, float minPlayerDistance) {
+            if (map == null) return false;
             pumpkinSpots.Clear();
             foreach (HS_Pumpkin live in pumpkins) pumpkinSpots.Add(live.position);
             playerSpots.Clear();
             foreach (var pair in LocalCharacter.Characters)
                 if (pair.Value != null && !pair.Value.IsDead) playerSpots.Add(pair.Value.transform.position);
-            int spot = HS_Pumpkins.PickSpot(map.hidePoints, pumpkinSpots, playerSpots, pumpkinTuning.minSpacing, pumpkinTuning.minPlayerDistance, random);
-            if (spot < 0) return;
-            var pumpkin = new HS_Pumpkin { id = nextPumpkinId++, position = map.hidePoints[spot] };
+            int spot = HS_Pumpkins.PickSpot(map.hidePoints, pumpkinSpots, playerSpots, minSpacing, minPlayerDistance, random);
+            if (spot < 0) return false;
+            var pumpkin = new HS_Pumpkin { id = nextPumpkinId++, position = map.hidePoints[spot], golden = golden };
             pumpkins.Add(pumpkin);
-            InstanceFinder.ServerManager.Broadcast(new HS_PumpkinBroadcast { id = pumpkin.id, position = pumpkin.position, take = HS_PumpkinTake.None, clientId = -1 });
+            InstanceFinder.ServerManager.Broadcast(new HS_PumpkinBroadcast { id = pumpkin.id, position = pumpkin.position, take = HS_PumpkinTake.None, clientId = -1, golden = golden });
             MarkDirty();
+            return true;
         }
 
+        /// <summary>Gold Rush starts: the gold pumpkin lights as far from every player as the map allows.</summary>
+        bool SpawnGoldenPumpkin() => LightPumpkin(true, pumpkinTuning.minSpacing, events.goldenMinPlayerDistance);
+
+        /// <summary>Gold Rush ran out (or the round ended): the gold pumpkin nobody took goes out.</summary>
+        void PutOutGoldenPumpkin() {
+            for (int i = pumpkins.Count - 1; i >= 0; i--) {
+                if (!pumpkins[i].golden) continue;
+                BroadcastPutOut(pumpkins[i]);
+                pumpkins.RemoveAt(i);
+                MarkDirty();
+            }
+        }
+
+        /// <summary>A pumpkin goes out with no taker (clients shrink it away without fanfare).</summary>
+        static void BroadcastPutOut(HS_Pumpkin pumpkin) =>
+            InstanceFinder.ServerManager.Broadcast(new HS_PumpkinBroadcast { id = pumpkin.id, position = pumpkin.position, take = HS_PumpkinTake.Snuffed, clientId = -1, golden = pumpkin.golden });
+
         void OnPumpkinTaken(NetworkConnection taker, HS_Pumpkin pumpkin, HS_PumpkinTake take) {
+            if (pumpkin.golden) {
+                OnGoldenTaken(taker, pumpkin, take);
+                return;
+            }
             pumpkinSchedule.Add(Time.time + pumpkinTuning.respawnSeconds);
             int count = (pumpkinsTaken.TryGetValue(taker, out int n) ? n : 0) + 1;
             pumpkinsTaken[taker] = count;
@@ -100,6 +135,26 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 PlayerProgress.Modify<HS_SaveData>(taker, save => save.pumpkinsSnuffed++);
                 if (paid) AddPoints(taker, HS_Perks.Scale(pumpkinTuning.snuffPoints, perk.snuffPoints), "Snuffed", true);
             }
+        }
+
+        /// <summary>
+        /// The gold pumpkin is taken: the grab pays big (pumpkin perks apply, and double on Gold Rush Day), a snuff pays
+        /// the seeker, and either way the event is over.
+        /// </summary>
+        void OnGoldenTaken(NetworkConnection taker, HS_Pumpkin pumpkin, HS_PumpkinTake take) {
+            InstanceFinder.ServerManager.Broadcast(new HS_PumpkinBroadcast { id = pumpkin.id, position = pumpkin.position, take = take, clientId = taker.ClientId, count = 1, golden = true });
+            MarkDirty();
+            HS_PerkEffect perk = PerkOf(taker);
+            if (take == HS_PumpkinTake.Collected) {
+                retention.Count(taker, HS_Retention.Stats.Pumpkins);
+                PlayerProgress.Modify<HS_SaveData>(taker, save => save.goldenPumpkins++);
+                AddFeaturedPoints(taker, HS_Perks.Scale(scoring.goldenPoints, perk.pumpkinPoints), HS_RoundEvent.Golden, "Gold pumpkin", "Gold pumpkin x2");
+            } else {
+                retention.Count(taker, HS_Retention.Stats.Snuffed);
+                PlayerProgress.Modify<HS_SaveData>(taker, save => save.goldenSnuffed++);
+                AddFeaturedPoints(taker, HS_Perks.Scale(scoring.goldenSnuffPoints, perk.snuffPoints), HS_RoundEvent.Golden, "Gold snuffed", "Gold snuffed x2");
+            }
+            if (activeEvent == HS_RoundEvent.Golden) EndEvent(false);
         }
 
         void ForgetPumpkins(NetworkConnection c) => pumpkinsTaken.Remove(c);

@@ -34,6 +34,10 @@ namespace Universes.UniverseData.hide_and_seek {
         [Min(0)] public int survivedGold = 15;
         [Tooltip("Paid during a Shuffle event to a hider who reaches a different room in time.")]
         [Min(0)] public int shufflePoints = 20;
+        [Tooltip("Paid at the end of a Freeze event to a hider who held still through it (and was not found).")]
+        [Min(0)] public int freezePoints = 15;
+        [Tooltip("A hider grabbed the Gold Rush event's gold pumpkin.")]
+        [Min(0)] public int goldenPoints = 40;
 
         [Header("Seekers")]
         [Min(0)] public int tagPoints = 25;
@@ -48,6 +52,8 @@ namespace Universes.UniverseData.hide_and_seek {
         [Tooltip("A seeker searched a room or yard they had not been in this round (where they start or were found is free), so a hunt " +
                  "that finds nobody still pays for the ground covered.")]
         [Min(0)] public int searchPoints = 4;
+        [Tooltip("A seeker (or found hider) snuffed the gold pumpkin out before a hider could grab it.")]
+        [Min(0)] public int goldenSnuffPoints = 15;
         [Tooltip("Rooms one seeker can be paid for in a round.")]
         [Min(0)] public int searchesPerRound = 8;
 
@@ -185,11 +191,29 @@ namespace Universes.UniverseData.hide_and_seek {
         [Range(1f, 2f)] public float frenzySpeedScale = 1.25f;
         [Tooltip("Shuffle: hiders must reach a different room in time, or the seekers get a ping on them.")]
         [Min(5)] public int shuffleSeconds = 20;
-        [Tooltip("Relative weights of Blackout, Frenzy and Shuffle.")]
-        public Vector3 weights = new(1f, 1f, 1f);
+        [Tooltip("Freeze: hiders who move are pinged, hiders who hold still to the end are paid.")]
+        [Min(5)] public int freezeSeconds = 14;
+        [Tooltip("Seconds at the start of a Freeze before moving counts, so everyone hears the call and can stop.")]
+        [Min(0f)] public float freezeGraceSeconds = 3f;
+        [Tooltip("How far (world units, horizontally) a hider may drift during a Freeze before it counts as moving. Turning and " +
+                 "jumping on the spot never count.")]
+        [Min(0.1f)] public float freezeMoveTolerance = 2.5f;
+        [Tooltip("Gold Rush: one gold pumpkin lights up far from everyone until a hider grabs it, a seeker snuffs it or time runs out.")]
+        [Min(5)] public int goldenSeconds = 25;
+        [Tooltip("The gold pumpkin never lights up closer than this to a player (fewer when the map has no such spot).")]
+        [Min(0f)] public float goldenMinPlayerDistance = 45f;
+
+        [Header("Weights")]
+        [Tooltip("Relative chance of each event when one is rolled (0 turns it off, except on its featured day).")]
+        [Min(0f)] public float blackoutWeight = 1f;
+        [Min(0f)] public float frenzyWeight = 1f;
+        [Min(0f)] public float shuffleWeight = 1f;
+        [Min(0f)] public float freezeWeight = 1f;
+        [Min(0f)] public float goldenWeight = 1f;
+
         [Tooltip("Today's featured event (HS_Daily) multiplies the points for its play by this.")]
         [Min(1)] public int featuredPayMultiplier = 2;
-        [Tooltip("Share of today's rounds that get the featured event. The rest roll an ordinary event among the other two " +
+        [Tooltip("Share of today's rounds that get the featured event. The rest roll an ordinary event among the others " +
                  "(with Chance), so the day has a theme but its rounds still differ.")]
         [Range(0f, 1f)] public float featuredShare = 0.6f;
 
@@ -197,14 +221,32 @@ namespace Universes.UniverseData.hide_and_seek {
             HS_RoundEvent.Blackout => blackoutSeconds,
             HS_RoundEvent.Frenzy => frenzySeconds,
             HS_RoundEvent.Shuffle => shuffleSeconds,
+            HS_RoundEvent.Freeze => freezeSeconds,
+            HS_RoundEvent.Golden => goldenSeconds,
             _ => 0,
+        };
+
+        public float WeightOf(HS_RoundEvent kind) => kind switch {
+            HS_RoundEvent.Blackout => blackoutWeight,
+            HS_RoundEvent.Frenzy => frenzyWeight,
+            HS_RoundEvent.Shuffle => shuffleWeight,
+            HS_RoundEvent.Freeze => freezeWeight,
+            HS_RoundEvent.Golden => goldenWeight,
+            _ => 0f,
         };
 
         public void Validate() {
             chance = Mathf.Clamp01(chance);
             float a = Mathf.Clamp01(Mathf.Min(startWindow.x, startWindow.y)), b = Mathf.Clamp01(Mathf.Max(startWindow.x, startWindow.y));
             startWindow = new Vector2(a, b);
-            weights = Vector3.Max(weights, Vector3.zero);
+            freezeGraceSeconds = Mathf.Clamp(freezeGraceSeconds, 0f, freezeSeconds - 1f);
+            freezeMoveTolerance = Mathf.Max(0.1f, freezeMoveTolerance);
+            goldenMinPlayerDistance = Mathf.Max(0f, goldenMinPlayerDistance);
+            blackoutWeight = Mathf.Max(0f, blackoutWeight);
+            frenzyWeight = Mathf.Max(0f, frenzyWeight);
+            shuffleWeight = Mathf.Max(0f, shuffleWeight);
+            freezeWeight = Mathf.Max(0f, freezeWeight);
+            goldenWeight = Mathf.Max(0f, goldenWeight);
             featuredPayMultiplier = Mathf.Max(1, featuredPayMultiplier);
             featuredShare = Mathf.Clamp01(featuredShare);
         }
@@ -212,7 +254,8 @@ namespace Universes.UniverseData.hide_and_seek {
 
     /// <summary>Picks a round's event and its start time; pure so it can be tested.</summary>
     public static class HS_RoundEvents {
-        static readonly HS_RoundEvent[] Kinds = { HS_RoundEvent.Blackout, HS_RoundEvent.Frenzy, HS_RoundEvent.Shuffle };
+        /// <summary>Every event, in enum order (the daily twist walks through these).</summary>
+        public static readonly HS_RoundEvent[] All = { HS_RoundEvent.Blackout, HS_RoundEvent.Frenzy, HS_RoundEvent.Shuffle, HS_RoundEvent.Freeze, HS_RoundEvent.Golden };
 
         /// <summary>
         /// This round's event (or None). Today's <paramref name="featured"/> event (<see cref="HS_Daily"/>) comes in
@@ -224,15 +267,15 @@ namespace Universes.UniverseData.hide_and_seek {
             if (featured != HS_RoundEvent.None && random.NextDouble() < tuning.featuredShare) return featured;
             if (random.NextDouble() >= tuning.chance) return HS_RoundEvent.None;
             float total = 0f;
-            foreach (HS_RoundEvent kind in Kinds) total += Weight(tuning, kind, previous, featured);
+            foreach (HS_RoundEvent kind in All) total += Weight(tuning, kind, previous, featured);
             if (total <= 0f) {
                 // Only the previous event has weight: allow a repeat rather than nothing.
                 previous = HS_RoundEvent.None;
-                foreach (HS_RoundEvent kind in Kinds) total += Weight(tuning, kind, previous, featured);
+                foreach (HS_RoundEvent kind in All) total += Weight(tuning, kind, previous, featured);
                 if (total <= 0f) return featured;
             }
             double roll = random.NextDouble() * total;
-            foreach (HS_RoundEvent kind in Kinds) {
+            foreach (HS_RoundEvent kind in All) {
                 roll -= Weight(tuning, kind, previous, featured);
                 if (roll < 0d) return kind;
             }
@@ -241,12 +284,7 @@ namespace Universes.UniverseData.hide_and_seek {
 
         static float Weight(HS_EventTuning tuning, HS_RoundEvent kind, HS_RoundEvent previous, HS_RoundEvent featured) {
             if (kind == previous || kind == featured) return 0f;
-            return kind switch {
-                HS_RoundEvent.Blackout => tuning.weights.x,
-                HS_RoundEvent.Frenzy => tuning.weights.y,
-                HS_RoundEvent.Shuffle => tuning.weights.z,
-                _ => 0f,
-            };
+            return tuning.WeightOf(kind);
         }
 
         /// <summary>Seconds into the seek phase when the event starts (inside the tuning's window, leaving room for it to finish).</summary>

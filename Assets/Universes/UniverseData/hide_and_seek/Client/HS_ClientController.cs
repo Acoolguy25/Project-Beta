@@ -130,7 +130,9 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         public CanvasGroupController eventChip;
         public Image eventIcon;
         public TMP_Text eventLabel;
-        public Sprite blackoutIcon, frenzyIcon, shuffleIcon;
+        public Sprite blackoutIcon, frenzyIcon, shuffleIcon, freezeIcon, goldenIcon;
+        [Tooltip("Freeze: the cold flash a hider's screen gives when the call comes.")]
+        public Color freezeFlash = new(0.55f, 0.85f, 1f, 0.35f);
 
         [Header("Shared retention HUD (level, challenges, match summary)")]
         public RetentionHud retentionHud;
@@ -252,6 +254,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         int spotsRound = -1;
         HS_RoundRecapBroadcast recap;
         int recapRound = -1, roundPoints, shownEventSeconds = -1;
+        HS_Warmth shownWarmth;
         float pointsPopupAt = -1f, eventToastAt = -1f;
         float toastFontSize;
         Vector2? roleTitleAnchorMin, roleTitleAnchorMax;

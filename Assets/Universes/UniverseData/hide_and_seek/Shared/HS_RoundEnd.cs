@@ -91,5 +91,17 @@ namespace Universes.UniverseData.hide_and_seek {
 
         /// <summary>A hider is pinged at the end of a shuffle when they never left their room, are still hiding and are not blended.</summary>
         public static bool PingedAfterShuffle(bool moved, bool stillHiding, bool blended) => !moved && stillHiding && !blended;
+
+        /// <summary>
+        /// A hider moved during a Freeze when their feet drifted more than <paramref name="tolerance"/> sideways from where
+        /// the freeze caught them. Height is ignored, so jumping on the spot (or a lift of the floor) is not moving.
+        /// </summary>
+        public static bool MovedDuringFreeze(UnityEngine.Vector3 from, UnityEngine.Vector3 now, float tolerance) {
+            float dx = now.x - from.x, dz = now.z - from.z;
+            return dx * dx + dz * dz > tolerance * tolerance;
+        }
+
+        /// <summary>A hider is paid at the end of a Freeze when they never moved and are still hiding.</summary>
+        public static bool HeldStillThroughFreeze(bool moved, bool stillHiding) => !moved && stillHiding;
     }
 }

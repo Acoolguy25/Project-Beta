@@ -105,7 +105,11 @@ namespace Universes.UniverseData.hide_and_seek {
     public enum HS_Ability : byte { None, Dash, Decoy, Blend, Rush, Radar, Flashlight }
 
     /// <summary>Something that shakes up a round while the seekers hunt.</summary>
-    public enum HS_RoundEvent : byte { None, Blackout, Frenzy, Shuffle }
+    /// <summary>
+    /// Mid-round map events. Values travel as bytes and pick the day's twist (<see cref="HS_Daily"/>): only ever append.
+    /// Freeze: hiders who move are pinged. Golden: one gold pumpkin worth a lot lights up far from everyone.
+    /// </summary>
+    public enum HS_RoundEvent : byte { None, Blackout, Frenzy, Shuffle, Freeze, Golden }
 
     /// <summary>A player asks to use one of their abilities; the server checks role, phase, unlock and cooldown.</summary>
     public struct HS_AbilityRequest : IBroadcast {
@@ -235,5 +239,7 @@ namespace Universes.UniverseData.hide_and_seek {
         public int clientId;
         /// <summary>Pumpkins the taker has taken this round, counting this one (their "2/3" on the HUD).</summary>
         public int count;
+        /// <summary>The Gold Rush event's gold pumpkin (<see cref="HS_RoundEvent.Golden"/>), not one of the hunt's.</summary>
+        public bool golden;
     }
 }

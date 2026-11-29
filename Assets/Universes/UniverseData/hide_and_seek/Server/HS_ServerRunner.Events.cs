@@ -10,8 +10,10 @@ using UnityEngine;
 namespace Universes.UniverseData.hide_and_seek.Server {
     /// <summary>
     /// Mid-round map events, so no two rounds play the same: a Blackout (the house goes dark on every
-    /// client), a seekers' Frenzy (they run faster) or a Shuffle (hiders must reach another room in time
-    /// or the seekers get a fix on them). At most one per round, never the same kind twice in a row,
+    /// client), a seekers' Frenzy (they run faster), a Shuffle (hiders must reach another room in time
+    /// or the seekers get a fix on them), a Freeze (the opposite: hiders who move are pinged, those who
+    /// hold still are paid) or a Gold Rush (one gold pumpkin worth a lot lights up far from everyone, see
+    /// <c>HS_ServerRunner.Pumpkins</c>). At most one per round, never the same kind twice in a row,
     /// except today's featured event (<see cref="HS_Daily"/>), which comes most rounds and pays double for its play.
     /// </summary>
     public sealed partial class HS_ServerRunner {
@@ -23,6 +25,11 @@ namespace Universes.UniverseData.hide_and_seek.Server {
         /// <summary>Shuffle: the room each hider was in when it started, and the hiders who have moved since.</summary>
         readonly Dictionary<NetworkConnection, string> shuffleRooms = new();
         readonly HashSet<NetworkConnection> shuffled = new();
+        /// <summary>Freeze: where each hider stood when moving started to count, and the hiders who have moved since.</summary>
+        readonly Dictionary<NetworkConnection, Vector3> freezeSpots = new();
+        readonly HashSet<NetworkConnection> frozeMoved = new();
+        float freezeArmsAt;
+        bool freezeArmed;
 
         int EventSecondsLeft => activeEvent == HS_RoundEvent.None ? 0 : Mathf.Max(0, Mathf.CeilToInt(eventEndsAt - Time.time));
 
@@ -39,11 +46,14 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 return;
             }
             if (activeEvent == HS_RoundEvent.Shuffle) CheckShuffle();
-            if (Time.time >= eventEndsAt) EndEvent(false);
+            if (activeEvent == HS_RoundEvent.Freeze) CheckFreeze();
+            if (activeEvent != HS_RoundEvent.None && Time.time >= eventEndsAt) EndEvent(false);
         }
 
         void StartEvent(HS_RoundEvent kind) {
             plannedEvent = HS_RoundEvent.None;
+            // The gold pumpkin needs a spot on the map: without one the round simply has no event.
+            if (kind == HS_RoundEvent.Golden && !SpawnGoldenPumpkin()) return;
             activeEvent = lastEvent = kind;
             int seconds = events.SecondsOf(kind);
             eventEndsAt = Time.time + seconds;
@@ -53,6 +63,12 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 foreach (var pair in roles)
                     if (pair.Value == HS_Role.Hider && TryGetLiveCharacter(pair.Key, out LocalCharacter hider))
                         shuffleRooms[pair.Key] = map.AreaAt(hider.transform.position);
+            }
+            if (kind == HS_RoundEvent.Freeze) {
+                freezeSpots.Clear();
+                frozeMoved.Clear();
+                freezeArmed = false;
+                freezeArmsAt = Time.time + events.freezeGraceSeconds;
             }
             if (kind == HS_RoundEvent.Frenzy) ApplyAll();
             InstanceFinder.ServerManager.Broadcast(new HS_EventBroadcast { round = round, kind = kind, started = true, seconds = seconds });
@@ -71,12 +87,51 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             }
         }
 
-        /// <summary>Ends the running event. A shuffle that ran its course pings every hider who stayed put.</summary>
+        /// <summary>
+        /// Freeze, once the grace is over: notes where every hider stands, then pings (once) each one who drifts
+        /// from there. Hiders found meanwhile drop out; blended hiders are rooted, so they never move.
+        /// </summary>
+        void CheckFreeze() {
+            if (Time.time < freezeArmsAt) return;
+            if (!freezeArmed) {
+                freezeArmed = true;
+                foreach (var pair in roles)
+                    if (pair.Value == HS_Role.Hider && TryGetLiveCharacter(pair.Key, out LocalCharacter hider))
+                        freezeSpots[pair.Key] = hider.transform.position;
+                return;
+            }
+            foreach (var pair in freezeSpots) {
+                if (frozeMoved.Contains(pair.Key) || RoleOf(pair.Key) != HS_Role.Hider || !TryGetLiveCharacter(pair.Key, out LocalCharacter hider)) continue;
+                Vector3 now = hider.transform.position;
+                if (!HS_RoundEnd.MovedDuringFreeze(pair.Value, now, events.freezeMoveTolerance)) continue;
+                frozeMoved.Add(pair.Key);
+                NetworkConnection mover = pair.Key;
+                SendPing(new List<Vector3> { HS_Rules.Blur(now, random) }, "MOVED! Pinged!", other => other.Key == mover);
+            }
+        }
+
+        /// <summary>A Freeze that ran its course pays every hider who held still through it and is still hiding.</summary>
+        void PayStillHiders() {
+            if (!freezeArmed) return;
+            foreach (var pair in freezeSpots) {
+                if (!pair.Key.IsActive || !HS_RoundEnd.HeldStillThroughFreeze(frozeMoved.Contains(pair.Key), RoleOf(pair.Key) == HS_Role.Hider)) continue;
+                PlayerProgress.Modify<HS_SaveData>(pair.Key, save => save.freezesHeld++);
+                AddFeaturedPoints(pair.Key, scoring.freezePoints, HS_RoundEvent.Freeze, "Held still", "Held still x2");
+            }
+        }
+
+        /// <summary>
+        /// Ends the running event. A shuffle that ran its course pings every hider who stayed put, a freeze pays
+        /// every hider who held still (before the event is cleared, so its featured double still applies), and a
+        /// gold pumpkin nobody took goes out.
+        /// </summary>
         void EndEvent(bool roundOver) {
             HS_RoundEvent kind = activeEvent;
             if (kind == HS_RoundEvent.None) return;
+            if (kind == HS_RoundEvent.Freeze && !roundOver) PayStillHiders();
             activeEvent = HS_RoundEvent.None;
             if (kind == HS_RoundEvent.Shuffle && !roundOver) PingStayers();
+            if (kind == HS_RoundEvent.Golden) PutOutGoldenPumpkin();
             if (kind == HS_RoundEvent.Frenzy) ApplyAll();
             InstanceFinder.ServerManager.Broadcast(new HS_EventBroadcast { round = round, kind = kind, started = false });
             MarkDirty();

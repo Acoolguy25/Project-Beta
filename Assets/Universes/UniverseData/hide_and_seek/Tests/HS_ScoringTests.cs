@@ -95,7 +95,7 @@ namespace Universes.UniverseData.hide_and_seek.Tests {
 
         [Test]
         public void OnlyWeightedEventsArePickedAndARepeatBeatsNothing() {
-            var onlyBlackout = new HS_EventTuning { chance = 1f, weights = new UnityEngine.Vector3(1f, 0f, 0f) };
+            var onlyBlackout = new HS_EventTuning { chance = 1f, frenzyWeight = 0f, shuffleWeight = 0f, freezeWeight = 0f, goldenWeight = 0f };
             var random = new System.Random(3);
             Assert.That(HS_RoundEvents.Pick(random, onlyBlackout, HS_RoundEvent.None), Is.EqualTo(HS_RoundEvent.Blackout));
             Assert.That(HS_RoundEvents.Pick(random, onlyBlackout, HS_RoundEvent.Blackout), Is.EqualTo(HS_RoundEvent.Blackout));

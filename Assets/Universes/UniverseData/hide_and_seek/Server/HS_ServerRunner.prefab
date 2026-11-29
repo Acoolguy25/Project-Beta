@@ -122,7 +122,16 @@ MonoBehaviour:
     frenzySeconds: 15
     frenzySpeedScale: 1.25
     shuffleSeconds: 20
-    weights: {x: 1, y: 1, z: 1}
+    freezeSeconds: 14
+    freezeGraceSeconds: 3
+    freezeMoveTolerance: 2.5
+    goldenSeconds: 25
+    goldenMinPlayerDistance: 45
+    blackoutWeight: 1
+    frenzyWeight: 1
+    shuffleWeight: 1
+    freezeWeight: 1
+    goldenWeight: 1
     featuredPayMultiplier: 2
   scoring:
     survivalPoints: 5

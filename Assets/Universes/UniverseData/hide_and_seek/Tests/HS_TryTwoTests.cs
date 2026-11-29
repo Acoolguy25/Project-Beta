@@ -105,7 +105,7 @@ namespace Universes.UniverseData.hide_and_seek.Tests {
                 Assert.That(HS_Daily.Featured(day), Is.EqualTo(today), "the pick is pure");
                 seen.Add(today);
             }
-            Assert.That(seen.Count, Is.EqualTo(3), "every event gets its day");
+            Assert.That(seen.Count, Is.EqualTo(HS_RoundEvents.All.Length), "every event gets its day");
             DateTime morning = RetentionDay.Start(Start).AddHours(1), night = RetentionDay.Start(Start).AddHours(23);
             Assert.That(HS_Daily.Today(morning), Is.EqualTo(HS_Daily.Today(night)));
         }
@@ -123,8 +123,9 @@ namespace Universes.UniverseData.hide_and_seek.Tests {
                 previous = picked;
             }
             Assert.That(counts[HS_RoundEvent.Blackout] / (float)rounds, Is.EqualTo(0.6f).Within(0.03f), "the twist comes in most rounds");
-            Assert.That(counts.GetValueOrDefault(HS_RoundEvent.Frenzy), Is.GreaterThan(rounds / 10), "frenzy still comes");
-            Assert.That(counts.GetValueOrDefault(HS_RoundEvent.Shuffle), Is.GreaterThan(rounds / 10), "shuffle still comes");
+            foreach (HS_RoundEvent other in HS_RoundEvents.All)
+                if (other != HS_RoundEvent.Blackout)
+                    Assert.That(counts.GetValueOrDefault(other), Is.GreaterThan(rounds / 20), $"{other} still comes");
             Assert.That(counts.GetValueOrDefault(HS_RoundEvent.None), Is.Zero, "chance 1 always gives an event");
         }
 
@@ -146,7 +147,7 @@ namespace Universes.UniverseData.hide_and_seek.Tests {
             Assert.That(HS_Daily.Pay(25, HS_RoundEvent.Blackout, HS_RoundEvent.None, HS_RoundEvent.Blackout, 2), Is.EqualTo(25), "lights on");
             Assert.That(HS_Daily.Pay(25, HS_RoundEvent.Blackout, HS_RoundEvent.Blackout, HS_RoundEvent.Frenzy, 2), Is.EqualTo(25), "another day's twist");
             Assert.That(HS_Daily.Pay(15, HS_RoundEvent.Frenzy, HS_RoundEvent.Frenzy, HS_RoundEvent.Frenzy, 0), Is.EqualTo(15), "a bad multiplier pays plain");
-            foreach (HS_RoundEvent kind in new[] { HS_RoundEvent.Blackout, HS_RoundEvent.Frenzy, HS_RoundEvent.Shuffle }) {
+            foreach (HS_RoundEvent kind in HS_RoundEvents.All) {
                 Assert.That(HS_Daily.Title(kind), Is.Not.Empty);
                 Assert.That(HS_Daily.Describe(kind), Does.Contain(HS_Daily.Bonus(kind)));
             }
