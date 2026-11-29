@@ -4,14 +4,33 @@ using UnityEngine;
 namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
     /// <summary>The furniture, lamps and garden of Hotel Aurora (see <see cref="MM_HotelPlan"/>).</summary>
     public static partial class MM_HotelPlan {
+        // Declared before Props: static fields are set up in order, and Props is built from these.
         /// <summary>The guest rooms' door x along the corridor (room centres).</summary>
         static readonly float[] GuestRoomCentres = { 5.6f, 16.8f, 28f, 39.2f, 50.4f };
+        /// <summary>Front-wall lanterns: between the windows (x 4, 11, 21, 35, 45, 52) and either side of the arch (x 28).</summary>
+        static readonly float[] FrontSconces = { 7.5f, 16f, 24.5f, 31.5f, 40f, 48.5f };
+        const float SconceHeight = 2.2f, SconceOut = 0.35f;
+        /// <summary>Every guest room is this wide: the dividing walls sit half of it either side of a centre.</summary>
+        const float GuestRoomWidth = 11.2f;
+        /// <summary>The wall between the corridor and the guest rooms, and the rooms' back (outside) wall, as plan z.</summary>
+        const float CorridorNorthWall = 34f, GuestRoomBackWall = 42f;
+        /// <summary>Each bed sits this far west of its room's centre, headboard to the back wall at <see cref="BedZ"/>.</summary>
+        const float BedOffset = 2.6f, BedZ = 39.6f;
+        /// <summary>The nightstands stand this far either side of the bed, against the back wall at <see cref="NightstandZ"/>.</summary>
+        const float NightstandGap = 2.4f, NightstandZ = 41.4f, TableLampHeight = 0.8f;
+
+        /// <summary>Canvas sizes, in plan metres: a corridor landscape between doors, a wider one over each bed.</summary>
+        static readonly Vector2 CorridorCanvas = new(1.2f, 0.85f), BedCanvas = new(1.5f, 0.95f);
+        /// <summary>Canvas centre heights: eye level in the corridor, above the headboard in the rooms.</summary>
+        const float CorridorPaintingHeight = 1.7f, BedPaintingHeight = 1.9f;
 
         public static readonly PropSpec[] Props = BuildProps();
+        public static readonly PaintingSpec[] Paintings = BuildPaintings();
 
         static PropSpec Solid(string model, float x, float z, float yaw = 0f, float scale = 1f, float y = 0f) => new(model, P(x, y, z), yaw, scale);
         static PropSpec Flat(string model, float x, float z, float yaw = 0f, float scale = 1f, float y = 0f) => new(model, P(x, y, z), yaw, scale, solid: false);
-        static PropSpec Lamp(string model, float x, float z, float yaw = 0f, float y = 0f) => new(model, P(x, y, z), yaw, 1f, solid: !model.EndsWith("lamp_table"), lit: true);
+        /// <summary>A light: solid when it stands on the floor, not when it sits on a table or hangs on a wall (<paramref name="y"/> above 0).</summary>
+        static PropSpec Lamp(string model, float x, float z, float yaw = 0f, float y = 0f) => new(model, P(x, y, z), yaw, 1f, solid: y <= 0f, lit: true);
 
         static PropSpec[] BuildProps() {
             var props = new List<PropSpec>();
@@ -133,28 +152,47 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             // The corridor: a console table with a lamp at the west end, plants between the doors.
             p.Add(Solid("furniture/cabinet_small_decorated", 0.6f, 32f, 90f));
             p.Add(Lamp("furniture/lamp_table", 0.6f, 32f, 0f, 0.8f));
-            // Between the guest room doors: a plant under a picture.
-            string[] pictures = { "furniture/pictureframe_large_A", "furniture/pictureframe_medium", "furniture/pictureframe_large_B", "furniture/pictureframe_medium" };
-            float[] between = { 11.2f, 22.4f, 33.6f, 44.8f };
-            for (int i = 0; i < between.Length; i++) {
-                p.Add(Solid("furniture/cactus_small_A", between[i], 33.5f));
-                p.Add(Flat(pictures[i], between[i], 33.85f, 180f, 1f, 1.7f));
-            }
-            p.Add(Flat("furniture/rug_rectangle_stripes_B", 28f, 32f, 90f, 2.2f));
+            // Between the guest room doors: a plant under a painting (BuildPaintings).
+            foreach (float wall in CorridorPaintingXs())
+                p.Add(Solid("furniture/cactus_small_A", wall, 33.5f));
         }
 
         static void GuestRooms(List<PropSpec> p) {
             for (int i = 0; i < GuestRoomCentres.Length; i++) {
                 float cx = GuestRoomCentres[i];
-                p.Add(Solid(i % 2 == 0 ? "furniture/bed_double_A" : "furniture/bed_double_B", cx - 2.6f, 39.6f, 180f));
-                p.Add(Flat("furniture/rug_oval_A", cx - 2.6f, 36.6f));
-                p.Add(Solid("furniture/cabinet_small", cx - 5f, 41.4f, 180f));
-                p.Add(Lamp("furniture/lamp_table", cx - 5f, 41.4f, 0f, 0.8f));
+                float bed = cx - BedOffset;
+                p.Add(Solid(i % 2 == 0 ? "furniture/bed_double_A" : "furniture/bed_double_B", bed, BedZ, 180f));
+                p.Add(Flat("furniture/rug_oval_A", bed, BedZ - 3f));
+                // A painting over the bed (BuildPaintings) and a nightstand with a lamp either side of it.
+                foreach (float side in new[] { -NightstandGap, NightstandGap }) {
+                    p.Add(Solid("furniture/cabinet_small", bed + side, NightstandZ, 180f));
+                    p.Add(Lamp("furniture/lamp_table", bed + side, NightstandZ, 0f, TableLampHeight));
+                }
                 p.Add(Solid("furniture/armchair", cx + 3.2f, 36.6f, -45f));
                 p.Add(Solid("furniture/table_small", cx + 3.6f, 39.4f));
                 p.Add(Solid("furniture/shelf_A_small", cx + 4.6f, 41.5f, 180f));
                 p.Add(Lamp("furniture/lamp_standing", cx + 1.2f, 41.4f));
             }
+        }
+
+        /// <summary>The paintings: one on each corridor wall between guest room doors, and one over every bed.</summary>
+        static PaintingSpec[] BuildPaintings() {
+            var paintings = new List<PaintingSpec>();
+            MM_HotelPaintings.Scene[] scenes = MM_HotelPaintings.All;
+            float[] corridor = CorridorPaintingXs();
+            for (int i = 0; i < corridor.Length; i++)
+                paintings.Add(new PaintingSpec(scenes[i % scenes.Length], P(corridor[i], CorridorPaintingHeight, CorridorNorthWall - InteriorThickness * 0.5f), 180f, CorridorCanvas));
+            for (int i = 0; i < GuestRoomCentres.Length; i++)
+                paintings.Add(new PaintingSpec(scenes[(i + 2) % scenes.Length], P(GuestRoomCentres[i] - BedOffset, BedPaintingHeight, GuestRoomBackWall - ExteriorThickness * 0.5f), 180f, BedCanvas));
+            return paintings.ToArray();
+        }
+
+        /// <summary>The corridor walls between neighbouring guest room doors: half a room either side of each centre.</summary>
+        static float[] CorridorPaintingXs() {
+            var xs = new float[GuestRoomCentres.Length - 1];
+            for (int i = 0; i < xs.Length; i++)
+                xs[i] = GuestRoomCentres[i] + GuestRoomWidth * 0.5f;
+            return xs;
         }
 
         static void Garden(List<PropSpec> p) {
@@ -165,6 +203,16 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             foreach (float x in new[] { 15f, 41f })
             foreach (float z in new[] { -3f, -14f })
                 p.Add(Lamp("city/streetlight", x, z, x < 28f ? 90f : -90f));
+            // Lanterns on the front wall between the windows, along the front walk, and street lamps down both side
+            // paths, so the outside is never dark.
+            foreach (float x in FrontSconces)
+                p.Add(Lamp("halloween/lantern_hanging", x, -SconceOut, 180f, SconceHeight));
+            foreach (float x in new[] { 5f, 11f, 45f, 51f })
+                p.Add(Lamp("halloween/lantern_standing", x, -2.4f));
+            foreach (float z in new[] { 6f, 22f, 38f }) {
+                p.Add(Lamp("city/streetlight", -4f, z, 0f));
+                p.Add(Lamp("city/streetlight", 60f, z, 180f));
+            }
             // Hedges along the front, trees round the gardens, lanterns along the back.
             foreach (float x in new[] { 2f, 8f, 14f, 42f, 48f, 54f })
                 p.Add(Solid("city/bush", x, -1.2f));

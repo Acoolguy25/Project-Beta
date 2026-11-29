@@ -59,6 +59,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 Box(block.name, furniture, block.center, block.size, block.finish);
             foreach (PropSpec prop in MM_HotelPlan.Props)
                 PlaceProp(prop);
+            foreach (PaintingSpec painting in MM_HotelPlan.Paintings)
+                HangPainting(painting);
             root.localScale = Vector3.one * scale;
             // Ranges grow with the map; intensities with its square (point lights fall off with distance squared).
             foreach (Light light in lighting.GetComponentsInChildren<Light>()) {
@@ -303,6 +305,32 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             }
             if (spec.lit)
                 AddPropLight(spec, model.transform, local);
+        }
+
+        /// <summary>Frame thickness round the canvas, and how far the frame stands off the wall (plan metres).</summary>
+        const float FrameBorder = 0.07f, FrameDepth = 0.05f;
+
+        /// <summary>A wooden frame flat on the wall with the painting's canvas just in front of it.</summary>
+        void HangPainting(PaintingSpec spec) {
+            Transform pivot = new GameObject($"Painting {spec.scene}").transform;
+            pivot.SetParent(furniture, false);
+            pivot.localPosition = spec.at;
+            pivot.localRotation = Quaternion.Euler(0f, spec.yaw, 0f);
+            Vector3 frame = new(spec.canvas.x + 2f * FrameBorder, spec.canvas.y + 2f * FrameBorder, FrameDepth);
+            Box("Frame", pivot, new Vector3(0f, 0f, FrameDepth * 0.5f), frame, Finish.Wood, collider: false, shadows: false);
+
+            GameObject canvas = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            canvas.name = "Canvas";
+            Object.DestroyImmediate(canvas.GetComponent<Collider>());
+            canvas.transform.SetParent(pivot, false);
+            // A quad shows its face to -z; turned round, it faces out of the wall like the frame's front.
+            canvas.transform.localPosition = new Vector3(0f, 0f, FrameDepth + 0.004f);
+            canvas.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            canvas.transform.localScale = new Vector3(spec.canvas.x, spec.canvas.y, 1f);
+            MeshRenderer renderer = canvas.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = materials.Painting(spec.scene, spec.canvas);
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            GameObjectUtility.SetStaticEditorFlags(canvas, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic);
         }
 
         void AddPropLight(PropSpec spec, Transform model, Bounds local) {

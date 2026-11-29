@@ -223,11 +223,13 @@ names the picture set (`SharedDynamicVote.imageSet`, `ClientVote.RegisterImages`
 
 Rebuild the hotel with **Ryan > Murder Mystery > Build Hotel** in a client Editor. It is generated from
 plan data in metres (`Editor/Hotel/MM_HotelPlan*.cs`: rooms, walls with doors, arches and windows,
-blocks, props), scaled by 5.6/1.8 so a 1.8 m person is the game's robot, textured with Poly Haven
+blocks, props, paintings), scaled by 5.6/1.8 so a 1.8 m person is the game's robot, textured with Poly Haven
 materials (`map_hotel/Materials`), lit by `MM_HotelLighting` and checked against URP's 8 lights per
 object. It saves `map_hotel/MM_MapHotel.prefab` (one switched-off instance in the scene) and its own
 `map_hotel/NavMesh-Hotel.asset`, baked for the mansion's agent type, with the pool, roof, walls and all furniture
 marked not walkable (`MM_HotelBuilder.NotWalkable`; `Tests/MM_HotelNavMeshTests.cs` fails on any walkable top).
+The wall paintings are four landscapes drawn in code (`Editor/Hotel/MM_HotelPaintings.cs`) and saved next to
+the other materials; add a scene to `MM_HotelPaintings.Scene` and its `Sample` case to hang a new one.
 **Wire Maps** gathers the mansion's scene pieces under its `Map Mansion` root; it is safe to run again.
 
 ## Saved progress

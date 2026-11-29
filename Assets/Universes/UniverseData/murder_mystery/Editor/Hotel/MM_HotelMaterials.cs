@@ -36,7 +36,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             [Finish.DarkPlanks] = new("dark_wooden_planks", 2.5f, new Color(1f, 0.9f, 0.8f)),
             [Finish.KitchenTiles] = new("interior_tiles", 1.6f, White),
             // Hotel carpet: deep wine red over the stucco's grain, matte.
-            [Finish.Carpet] = new("white_stucco", 1.5f, new Color(0.68f, 0.28f, 0.27f), 0.15f),
+            [Finish.Carpet] = new("white_stucco", 1.5f, new Color(0.78f, 0.36f, 0.33f), 0.15f),
             [Finish.Stucco] = new("white_stucco", 3f, new Color(1f, 0.94f, 0.84f)),
             [Finish.Brick] = new("large_red_bricks", 2.5f, new Color(0.92f, 0.86f, 0.82f)),
             [Finish.Wood] = new("brown_planks_05", 2f, new Color(0.62f, 0.42f, 0.28f)),
@@ -93,6 +93,9 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             EditorUtility.SetDirty(material);
             return cache[name] = material;
         }
+
+        /// <summary>A painting's canvas (<see cref="MM_HotelPaintings"/>), saved with the other materials.</summary>
+        public Material Painting(MM_HotelPaintings.Scene scene, Vector2 canvasMetres) => MM_HotelPaintings.MaterialFor(scene, canvasMetres, folder);
 
         Material Glass() => Transparent("Glass", new Color(0.72f, 0.86f, 0.95f, 0.2f), 0.95f, Color.black);
 

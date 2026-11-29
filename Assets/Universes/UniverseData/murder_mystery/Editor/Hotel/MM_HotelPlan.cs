@@ -62,6 +62,21 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         }
     }
 
+    /// <summary>A framed painting (<see cref="MM_HotelPaintings"/>) hung flat against a wall.</summary>
+    public readonly struct PaintingSpec {
+        public readonly MM_HotelPaintings.Scene scene;
+        /// <summary>The middle of the canvas, on the wall's face.</summary>
+        public readonly Vector3 at;
+        /// <summary>0 faces +z (north); 180 faces -z.</summary>
+        public readonly float yaw;
+        /// <summary>The canvas's width and height in plan metres (the frame goes round it).</summary>
+        public readonly Vector2 canvas;
+
+        public PaintingSpec(MM_HotelPaintings.Scene scene, Vector3 at, float yaw, Vector2 canvas) {
+            this.scene = scene; this.at = at; this.yaw = yaw; this.canvas = canvas;
+        }
+    }
+
     /// <summary>One model ("pack/name", see <see cref="MM_HotelProps"/>) at a point on the floor.</summary>
     public readonly struct PropSpec {
         public readonly string model;
@@ -136,11 +151,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             new("Manager's Office", 40f, 26f, 48f, 30f, Finish.Carpet, fill: 0.5f),
             new("Linen Room", 48f, 26f, 56f, 30f, Finish.Planks, fill: 0.5f),
             new("Guest Corridor", 0f, 30f, 56f, 34f, Finish.Carpet, fill: 0.85f),
-            new("Room 101", 0f, 34f, 11.2f, 42f, Finish.Carpet, fill: 0.5f),
-            new("Room 102", 11.2f, 34f, 22.4f, 42f, Finish.Carpet, fill: 0.5f),
-            new("Room 103", 22.4f, 34f, 33.6f, 42f, Finish.Carpet, fill: 0.5f),
-            new("Room 104", 33.6f, 34f, 44.8f, 42f, Finish.Carpet, fill: 0.5f),
-            new("Room 105", 44.8f, 34f, 56f, 42f, Finish.Carpet, fill: 0.5f),
+            new("Room 101", 0f, 34f, 11.2f, 42f, Finish.Carpet, fill: 0.75f),
+            new("Room 102", 11.2f, 34f, 22.4f, 42f, Finish.Carpet, fill: 0.75f),
+            new("Room 103", 22.4f, 34f, 33.6f, 42f, Finish.Carpet, fill: 0.75f),
+            new("Room 104", 33.6f, 34f, 44.8f, 42f, Finish.Carpet, fill: 0.75f),
+            new("Room 105", 44.8f, 34f, 56f, 42f, Finish.Carpet, fill: 0.75f),
         };
 
         public static readonly WallSpec[] Walls = {

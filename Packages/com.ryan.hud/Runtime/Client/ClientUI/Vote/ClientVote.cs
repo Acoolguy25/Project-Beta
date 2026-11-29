@@ -53,6 +53,16 @@ namespace RyanAssets.Client.ClientUI.Vote {
         [SerializeField]
         TextMeshProUGUI skipVoteCountText;
 
+        [Header("Layout")]
+        [SerializeField, Min(0f), Tooltip("Space between option cards, and between the No Vote and Skip Vote buttons.")]
+        float gap = 12f;
+        [SerializeField, Min(1), Tooltip("Cards per row before the options wrap onto another row.")]
+        int maxColumns = 3;
+        [SerializeField, Min(0f), Tooltip("Space between the cards and the sides of the window.")]
+        float sideMargin = 20f;
+        [SerializeField, Min(0f), Tooltip("The window never gets narrower than this, so the title and timer always fit.")]
+        float minWindowWidth = 480f;
+
         readonly System.Collections.Generic.Dictionary<int, TextMeshProUGUI> optionCountTexts = new();
         readonly System.Collections.Generic.Dictionary<Image, Color> buttonColors = new();
         Image selectedVoteButtonImage;
@@ -224,12 +234,44 @@ namespace RyanAssets.Client.ClientUI.Vote {
             optionCountTexts.Clear();
             ResetButtonSelections();
             FadeSelectedVoteButton(noVoteButton); // no vote is selected by default
-            RefreshPrefabs(voteInfo.options ?? System.Array.Empty<ClientVoteOption>());
+            ClientVoteOption[] options = voteInfo.options ?? System.Array.Empty<ClientVoteOption>();
+            FitWindow(options.Length);
+            RefreshPrefabs(options);
             if (noVoteButton != null)
                 noVoteButton.interactable = localCanVote;
             if (skipVoteButton != null)
                 skipVoteButton.interactable = localCanVote;
             UpdateVoteCounts();
+        }
+
+        /// <summary>
+        /// Sizes the window to its cards: as many columns as there are options (up to <see cref="maxColumns"/>),
+        /// <see cref="gap"/> apart, so two maps do not sit in a window built for three. The window is the scroll
+        /// view's parent; the cards keep the width the prefab gives them.
+        /// </summary>
+        void FitWindow(int optionCount) {
+            if (scrollRect == null || scrollRect.content == null || !scrollRect.content.TryGetComponent(out GridLayoutGroup grid))
+                return;
+            int columns = Mathf.Clamp(optionCount, 1, maxColumns);
+            grid.spacing = new Vector2(gap, grid.spacing.y);
+            float cardsWidth = grid.padding.horizontal + columns * grid.cellSize.x + (columns - 1) * gap;
+            foreach (RectTransform part in new[] { (RectTransform)scrollRect.transform, scrollRect.viewport, scrollRect.content })
+                if (part != null)
+                    part.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, cardsWidth);
+            if (scrollRect.transform.parent is RectTransform window)
+                window.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(minWindowWidth, cardsWidth + 2f * sideMargin));
+            SpreadButtons(noVoteButton, skipVoteButton);
+        }
+
+        /// <summary>Centres the two buttons side by side, <see cref="gap"/> apart.</summary>
+        void SpreadButtons(Button left, Button right) {
+            if (left == null || right == null)
+                return;
+            var leftRect = (RectTransform)left.transform;
+            var rightRect = (RectTransform)right.transform;
+            float half = gap * 0.5f;
+            leftRect.anchoredPosition = new Vector2(-(leftRect.rect.width * 0.5f + half), leftRect.anchoredPosition.y);
+            rightRect.anchoredPosition = new Vector2(rightRect.rect.width * 0.5f + half, rightRect.anchoredPosition.y);
         }
 
         void BindOption(GameObject prefab, ClientVoteOption option) {

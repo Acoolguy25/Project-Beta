@@ -64,6 +64,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 "furniture/lamp_standing" => new PropLight(0.82f, Lamp, 5f, 3f),
                 "furniture/lamp_table" => new PropLight(0.68f, Lamp, 3.6f, 2.2f),
                 "halloween/lantern_standing" => new PropLight(0.75f, Flame, 4.5f, 2.4f),
+                "halloween/lantern_hanging" => new PropLight(0.5f, Flame, 5f, 2.6f),
                 "city/streetlight" => new PropLight(0.92f, StreetLamp, 7.5f, 3.4f),
                 _ => default,
             };
