@@ -98,6 +98,19 @@ namespace RyanAssets.Shop.Tests {
         }
 
         [Test]
+        public void Repair_PutsStarterItemsOnOnlyOnce() {
+            var catalog = new ShopCatalog(new[] { new ShopSlot("ability", "Abilities", "bolt", 2) }, new[] {
+                new ShopItem("rally", "ability", "Rally", "", "", 0, 100) { EquippedByDefault = true },
+                new ShopItem("strike", "ability", "Strike", "", "", 100) });
+            var save = new ShopInventorySave();
+            ShopRules.Repair(catalog, save);
+            Assert.AreEqual(new[] { "rally" }, save.equipped.ToArray());
+            ShopRules.TryUnequip(catalog, save, "rally");
+            ShopRules.Repair(catalog, save);
+            Assert.IsEmpty(save.equipped);
+        }
+
+        [Test]
         public void Unequip_RemovesTheItem() {
             ShopInventorySave save = Fresh();
             ulong gold = 100;

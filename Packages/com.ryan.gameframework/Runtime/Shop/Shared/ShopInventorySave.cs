@@ -32,5 +32,7 @@ namespace RyanAssets.Shop {
         public List<ShopEntry> items = new();
         /// <summary>Equipped item ids, oldest first.</summary>
         public List<string> equipped = new();
+        /// <summary>The starter items (<see cref="ShopItem.EquippedByDefault"/>) were put on once; never again.</summary>
+        public bool seeded;
     }
 }

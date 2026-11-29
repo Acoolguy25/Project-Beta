@@ -45,6 +45,11 @@ namespace RyanAssets.Shop {
         public Color Tint { get; set; } = Color.white;
         /// <summary>Player level (the game's own level track) needed to buy it; 0 = none.</summary>
         public int MinLevel { get; set; }
+        /// <summary>
+        /// A free item that a new player starts out wearing (a starter ability), on top of the first free
+        /// item of every one-item slot, which is always worn when nothing else is.
+        /// </summary>
+        public bool EquippedByDefault { get; set; }
 
         public ShopItem(string id, string slot, string title, string description, string icon, params int[] prices) {
             this.id = id;

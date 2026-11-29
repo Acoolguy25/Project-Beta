@@ -88,8 +88,8 @@ namespace RyanAssets.Shop {
 
         /// <summary>
         /// Repairs a loaded save: drops unknown or repeated entries, clamps ranks, unequips what is not
-        /// owned, trims slots over capacity, and puts the first free item into every empty one-item slot
-        /// (so the default skin is always worn).
+        /// owned, trims slots over capacity, puts the starter items on once, and puts the first free item
+        /// into every empty one-item slot (so the default skin is always worn).
         /// </summary>
         public static void Repair(ShopCatalog catalog, ShopInventorySave save) {
             save.items ??= new List<ShopEntry>();
@@ -102,6 +102,12 @@ namespace RyanAssets.Shop {
             }
             var worn = new HashSet<string>(StringComparer.Ordinal);
             save.equipped.RemoveAll(id => !catalog.TryGet(id, out ShopItem item) || !Owns(save, item) || !worn.Add(id));
+            if (!save.seeded) {
+                save.seeded = true;
+                foreach (ShopItem item in catalog.Items)
+                    if (item.EquippedByDefault && item.IsFree && !save.equipped.Contains(item.id))
+                        save.equipped.Add(item.id);
+            }
             foreach (ShopSlot slot in catalog.Slots) {
                 List<string> inSlot = Equipped(catalog, save, slot.id);
                 for (int i = 0; i < inSlot.Count - slot.capacity; i++) save.equipped.Remove(inSlot[i]);

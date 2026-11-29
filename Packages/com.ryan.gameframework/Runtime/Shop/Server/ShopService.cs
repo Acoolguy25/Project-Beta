@@ -38,6 +38,8 @@ namespace RyanAssets.Shop.Server {
 
         /// <summary>The player's level for items that need one; null means no item is level-locked.</summary>
         public Func<NetworkConnection, int> LevelOf { get; set; }
+        /// <summary>When true, a successful buy also equips the item in the same save, so one click buys and wears it.</summary>
+        public bool EquipOnPurchase { get; set; }
         /// <summary>A player bought a rank (connection, item, the rank now held).</summary>
         public event Action<NetworkConnection, ShopItem, int> Purchased;
         /// <summary>A player's equipped items changed (also on their first sync).</summary>
@@ -119,6 +121,7 @@ namespace RyanAssets.Shop.Server {
             ulong goldBefore = gold;
             int level = LevelOf != null ? LevelOf(conn) : int.MaxValue;
             int heldRank = 0;
+            ShopItem shopItem = item;
             bool found = PlayerProgress.Modify<TSave>(player, data => {
                 ShopInventorySave save = select(data);
                 result = action switch {
@@ -127,7 +130,10 @@ namespace RyanAssets.Shop.Server {
                     ShopAction.Unequip => ShopRules.TryUnequip(catalog, save, itemId),
                     _ => ShopResult.UnknownItem,
                 };
-                heldRank = ShopRules.RankOf(save, item);
+                if (action == ShopAction.Buy && result == ShopResult.Ok && EquipOnPurchase
+                    && !save.equipped.Contains(itemId))
+                    ShopRules.TryEquip(catalog, save, itemId);
+                heldRank = ShopRules.RankOf(save, shopItem);
             });
             if (!found) return ShopResult.NotSaved;
             rank = heldRank;
