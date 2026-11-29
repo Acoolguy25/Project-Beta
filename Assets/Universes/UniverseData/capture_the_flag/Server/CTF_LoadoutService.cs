@@ -65,6 +65,30 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             Send(actor, false, CTF_LoadoutSlot.Weapon);
         }
 
+        /// <summary>
+        /// Picks <paramref name="weapon"/> and/or <paramref name="perk"/> directly (the shop's equip), when the
+        /// player owns them; saves the pick and tells the player. Returns true when something changed.
+        /// </summary>
+        public bool Select(CTF_Actor actor, CTF_Weapon? weapon, CTF_Perk? perk) {
+            if (actor?.Connection == null) return false;
+            var connection = actor.Connection;
+            if (!picks.TryGetValue(connection, out var pick)) return false; // level still loading
+            var before = pick;
+            if (weapon.HasValue && CTF_Loadouts.Has(OwnedWeapons(connection), (int)weapon.Value)) pick.weapon = weapon.Value;
+            if (perk.HasValue && CTF_Loadouts.Has(OwnedPerks(connection), (int)perk.Value)) pick.perk = perk.Value;
+            bool changed = pick.weapon != before.weapon || pick.perk != before.perk;
+            picks[connection] = pick;
+            if (changed) {
+                string weaponId = CTF_Loadouts.Get(pick.weapon).id, perkId = CTF_Loadouts.Get(pick.perk).id;
+                PlayerProgress.Modify<CTF_SaveData>(connection, save => {
+                    save.weapon = weaponId;
+                    save.perk = perkId;
+                });
+            }
+            Send(actor, changed, pick.weapon != before.weapon ? CTF_LoadoutSlot.Weapon : CTF_LoadoutSlot.Perk);
+            return changed;
+        }
+
         /// <summary>Sends the pick and what is owned again (a level-up may have unlocked something; a client asked).</summary>
         public void Refresh(CTF_Actor actor) {
             if (actor?.Connection == null) return;

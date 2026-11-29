@@ -97,6 +97,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             hud.waypoints.keepClear = new[] { (RectTransform)combat.killFeed.transform, (RectTransform)hud.toasts.transform };
             hud.waypoints.topMargin = WaypointTopMargin;
             NestRetention(root);
+            hud.shop = RyanAssets.Shop.Editor.ShopPanelAuthoring.AddTo(root, CTF_ShopCatalog.Catalog);
             return CTF_Authoring.Kit.Save(root.gameObject, "", "FlagWarsHUD");
 #endif
         }

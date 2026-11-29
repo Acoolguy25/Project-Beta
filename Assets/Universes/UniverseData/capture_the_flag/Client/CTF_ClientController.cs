@@ -10,6 +10,7 @@ using RyanAssets.Client.ClientUI.Topbar;
 using RyanAssets.GameFeel;
 using RyanAssets.Retention.Client;
 using RyanAssets.Rounds;
+using RyanAssets.Shop.Client;
 using RyanAssets.UI.GameHud;
 using TMPro;
 using UnityEngine;
@@ -191,6 +192,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             }
         }
 
+        [Tooltip("The shared shop window (key B); bound to Flag Wars' catalog and level on start.")]
+        public ShopPanel shop;
+
         NameTagManager.ViewOverride tagView;
         RetentionHud retentionHud;
         RetentionSummaryCard summaryCard;
@@ -262,6 +266,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             }
             MoodVolume.Apply(mood, moodFadeSeconds);
             ClientTopbar.HideGameName = true;
+            if (shop != null) shop.Bind(CTF_ShopCatalog.Catalog, () => Retention != null ? Retention.Level : 1);
         }
 
         void OnDestroy() {

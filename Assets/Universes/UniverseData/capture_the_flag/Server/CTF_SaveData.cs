@@ -1,6 +1,7 @@
 using System;
 using RyanAssets.Progress;
 using RyanAssets.Retention;
+using RyanAssets.Shop;
 
 namespace Universes.UniverseData.capture_the_flag.Server {
     /// <summary>
@@ -50,7 +51,12 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         /// <summary>Eliminations with each gun, in <see cref="CTF_Weapon"/> order (gun mastery, a standing goal).</summary>
         public int[] gunKills = new int[CTF_Loadouts.Weapons.Length];
 
+        // ---- shop (2026-11): what the player bought with account gold and wears (shared shop kit)
+        public ShopInventorySave shop = new();
+
         public override void Validate() {
+            shop ??= new ShopInventorySave();
+            ShopRules.Repair(CTF_ShopCatalog.Catalog, shop);
             captures = Math.Max(0, captures);
             kills = Math.Max(0, kills);
             wins = Math.Max(0, wins);

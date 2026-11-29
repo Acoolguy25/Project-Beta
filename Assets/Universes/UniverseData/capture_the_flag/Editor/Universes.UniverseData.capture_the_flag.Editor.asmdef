@@ -1,6 +1,9 @@
 {
     "name": "Universes.UniverseData.capture_the_flag.Editor",
     "references": [
+        "RyanAssets.Shop.Editor",
+        "RyanAssets.Shop.Client",
+        "RyanAssets.Shop",
         "Universes.UniverseData.capture_the_flag.Shared",
         "Universes.UniverseData.capture_the_flag.Client",
         "Universes.UniverseData.capture_the_flag.Server",

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using RyanAssets.Shop;
 using UnityEngine;
 
 namespace Universes.UniverseData.capture_the_flag {
@@ -76,6 +78,46 @@ namespace Universes.UniverseData.capture_the_flag {
             new("trail_royal", CTF_ShopKind.Trail, (int)CTF_TrailSkin.Royal, "Royal Flag", "Purple and gold", "military_tech", 240, 10, new Color(0.75f, 0.4f, 1f)),
             new("trail_rose", CTF_ShopKind.Trail, (int)CTF_TrailSkin.Rose, "Rose Flag", "Pink petals trail", "favorite", 200, 7, new Color(1f, 0.5f, 0.75f)),
         };
+
+        public const string SlotGun = "gun", SlotPerk = "perk", SlotTracer = "tracer", SlotTrail = "trail";
+        public const string DefaultTracer = "tracer_default", DefaultTrail = "trail_default";
+
+        /// <summary>The shared shop's view of <see cref="Items"/>: one slot per kind; the cosmetic slots start with a free default.</summary>
+        public static readonly ShopCatalog Catalog = BuildCatalog();
+
+        static ShopCatalog BuildCatalog() {
+            var slots = new[] {
+                new ShopSlot(SlotGun, "Guns", "my_location"),
+                new ShopSlot(SlotPerk, "Perks", "bolt"),
+                new ShopSlot(SlotTracer, "Shots", "crosshair"),
+                new ShopSlot(SlotTrail, "Flags", "flag"),
+            };
+            var items = new List<ShopItem> {
+                new(DefaultTracer, SlotTracer, "Standard Shots", "Each gun's own colour", "", 0) { Tint = new Color(1f, 0.88f, 0.5f) },
+                new(DefaultTrail, SlotTrail, "Standard Flag", "Your team's colour", "", 0) { Tint = new Color(0.8f, 0.85f, 0.95f) },
+            };
+            foreach (var item in Items) {
+                string slot = item.kind switch {
+                    CTF_ShopKind.Weapon => SlotGun, CTF_ShopKind.Perk => SlotPerk, CTF_ShopKind.Tracer => SlotTracer, _ => SlotTrail
+                };
+                bool swatch = item.kind == CTF_ShopKind.Tracer || item.kind == CTF_ShopKind.Trail;
+                items.Add(new ShopItem(item.id, slot, item.title, item.description, swatch ? "" : item.icon, item.price) {
+                    Tint = item.tint, MinLevel = item.minLevel > 1 ? item.minLevel : 0
+                });
+            }
+            return new ShopCatalog(slots, items);
+        }
+
+        /// <summary>The tracer skin worn when the shop slot holds <paramref name="itemId"/> (null or the default = none).</summary>
+        public static CTF_TracerSkin TracerOf(string itemId) {
+            var item = Find(itemId);
+            return item != null && item.kind == CTF_ShopKind.Tracer ? (CTF_TracerSkin)item.value : CTF_TracerSkin.Default;
+        }
+
+        public static CTF_TrailSkin TrailOf(string itemId) {
+            var item = Find(itemId);
+            return item != null && item.kind == CTF_ShopKind.Trail ? (CTF_TrailSkin)item.value : CTF_TrailSkin.Default;
+        }
 
         public static CTF_ShopItem Find(string id) {
             if (string.IsNullOrEmpty(id)) return null;

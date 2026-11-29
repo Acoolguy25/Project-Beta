@@ -12,6 +12,7 @@ using RyanAssets.Retention.Server;
 using RyanAssets.Rounds;
 using RyanAssets.Server.ServerCore;
 using RyanAssets.Server.ServerFeatures;
+using RyanAssets.Shop.Server;
 using RyanAssets.Shared.Declarations;
 using RyanAssets.Shared.Global;
 using UnityEngine;
@@ -99,6 +100,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         CTF_DailyTwist twist;
         float matchStart, matchEnd;
         RetentionService<CTF_SaveData> retention;
+        ShopService<CTF_SaveData> shop;
         CTF_LoadoutService loadouts;
         CTF_BotSquad squad;
         CTF_Map map;
@@ -127,6 +129,10 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             retention.Ready += OnRetentionReady;
             retention.Unlocked += OnUnlocked;
             loadouts = new CTF_LoadoutService(loadoutTuning, retention) { BaseHealth = characterHealth };
+            shop = new ShopService<CTF_SaveData>(CTF_ShopCatalog.Catalog, save => save.shop) { LevelOf = retention.LevelOf };
+            loadouts.ShopOwns = (connection, id) => shop.Rank(connection, id) > 0;
+            shop.Purchased += OnShopPurchased;
+            shop.LoadoutChanged += OnShopLoadoutChanged;
             squad = new CTF_BotSquad(this, bots, botBrain);
             var server = InstanceFinder.ServerManager;
             server.RegisterBroadcast<CTF_StateRequest>(OnStateRequest);
@@ -329,6 +335,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             players.Remove(connection);
             requestTimes.Remove(connection);
             loadouts.Left(connection);
+            shopWorn.Remove(connection);
             RebuildActors();
             // Nobody left to play with: the bots leave too (they come back with the next player).
             if (ActiveHumans() == 0) squad.Clear();
@@ -541,6 +548,37 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             InstanceFinder.ServerManager.Broadcast(connection, MakeState());
         }
 
+        // ---------------------------------------------------------------- shop (account gold)
+
+        /// <summary>The gun and perk the shop last had equipped per player, to tell a real equip from the first sync.</summary>
+        readonly Dictionary<NetworkConnection, (string gun, string perk)> shopWorn = new();
+
+        /// <summary>A purchase may have unlocked a gun or perk: tell the loadout card.</summary>
+        void OnShopPurchased(NetworkConnection connection, RyanAssets.Shop.ShopItem item, int rank) {
+            if (players.TryGetValue(connection, out var actor)) loadouts.Refresh(actor);
+        }
+
+        /// <summary>
+        /// The player equipped something in the shop: a gun or perk becomes their loadout pick (worn from
+        /// the next life, at once in the lobby); shot colour and flag trail go out with the roster.
+        /// </summary>
+        void OnShopLoadoutChanged(NetworkConnection connection) {
+            string gun = First(shop.Equipped(connection, CTF_ShopCatalog.SlotGun)), perk = First(shop.Equipped(connection, CTF_ShopCatalog.SlotPerk));
+            bool known = shopWorn.TryGetValue(connection, out var before);
+            shopWorn[connection] = (gun, perk);
+            RosterDirty();
+            if (!known || !players.TryGetValue(connection, out var actor)) return; // first sync: the saved pick stands
+            CTF_Weapon? weapon = gun != null && gun != before.gun ? (CTF_Weapon)CTF_ShopCatalog.Find(gun).value : null;
+            CTF_Perk? perkPick = perk != null && perk != before.perk ? (CTF_Perk)CTF_ShopCatalog.Find(perk).value : null;
+            if (!loadouts.Select(actor, weapon, perkPick)) return;
+            if (phase != CTF_Phase.Playing && actor.IsAlive) {
+                loadouts.Arm(actor);
+                RefreshSpeed(actor);
+            }
+        }
+
+        static string First(IReadOnlyList<string> ids) => ids != null && ids.Count > 0 ? ids[0] : null;
+
         void OnLoadoutRequest(NetworkConnection connection, CTF_LoadoutRequest request, Channel channel) {
             if (!connection.IsAuthenticated || !players.TryGetValue(connection, out var actor)) return;
             if (!loadouts.Request(actor, request)) return;
@@ -587,6 +625,8 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             alive = actor.IsAlive,
             flagTrail = !actor.IsBot && retention.IsUnlocked(actor.Connection, CTF_Retention.UnlockFlagTrail),
             goldTracers = !actor.IsBot && retention.IsUnlocked(actor.Connection, CTF_Retention.UnlockGoldTracers),
+            tracerSkin = actor.IsBot ? CTF_TracerSkin.Default : CTF_ShopCatalog.TracerOf(First(shop.Equipped(actor.Connection, CTF_ShopCatalog.SlotTracer))),
+            trailSkin = actor.IsBot ? CTF_TrailSkin.Default : CTF_ShopCatalog.TrailOf(First(shop.Equipped(actor.Connection, CTF_ShopCatalog.SlotTrail))),
         };
 
         void BroadcastRoster(NetworkConnection only) {
@@ -658,6 +698,11 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             squad?.Clear();
             foreach (var watch in watches.Values) watch.Release();
             watches.Clear();
+            if (shop != null) {
+                shop.Purchased -= OnShopPurchased;
+                shop.LoadoutChanged -= OnShopLoadoutChanged;
+                shop.Dispose();
+            }
             if (retention != null) {
                 retention.Ready -= OnRetentionReady;
                 retention.Unlocked -= OnUnlocked;

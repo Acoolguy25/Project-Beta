@@ -2,6 +2,7 @@
     "name": "Universes.UniverseData.capture_the_flag.Shared",
     "rootNamespace": "Universes.UniverseData.capture_the_flag",
     "references": [
+        "RyanAssets.Shop",
         "FishNet.Runtime",
         "RyanAssets.Core",
         "RyanAssets.Rounds",

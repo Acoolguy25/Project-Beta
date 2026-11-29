@@ -2,6 +2,8 @@
     "name": "Universes.UniverseData.capture_the_flag.Server",
     "rootNamespace": "Universes.UniverseData.capture_the_flag.Server",
     "references": [
+        "RyanAssets.Shop.Server",
+        "RyanAssets.Shop",
         "Universes.UniverseData.capture_the_flag.Shared",
         "RyanAssets.Rounds",
         "RyanAssets.Shared.Global",
