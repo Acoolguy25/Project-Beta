@@ -7,6 +7,14 @@ namespace Universes.UniverseData.obby.Tests {
         static OB_Standing Racer(int id, int stage, bool finished = false, float scored = 0f, float reachedAt = 0f) =>
             new() { clientId = id, name = "P" + id, stage = stage, finished = finished, scoredTime = scored, reachedAt = reachedAt };
 
+        [Test] public void ClosingWindowGivesTheNearestRacerTimeWithinBounds() {
+            Assert.AreEqual(45f, OB_Scoring.ClosingWindow(-1, 20f, 45f, 150f), "nobody left on the course");
+            Assert.AreEqual(45f, OB_Scoring.ClosingWindow(1, 20f, 45f, 150f), "one stage left: the minimum");
+            Assert.AreEqual(100f, OB_Scoring.ClosingWindow(5, 20f, 45f, 150f), "five stages at gold pace");
+            Assert.AreEqual(150f, OB_Scoring.ClosingWindow(20, 20f, 45f, 150f), "a runaway win is capped");
+            Assert.AreEqual(45f, OB_Scoring.ClosingWindow(20, 20f, 45f, 10f), "a cap below the minimum never cuts it");
+        }
+
         [Test] public void CoinsTakeTimeOffButNeverBelowZero() {
             Assert.AreEqual(95f, OB_Scoring.ScoredTime(100f, 10, 0.5f), 1e-4f);
             Assert.AreEqual(100f, OB_Scoring.ScoredTime(100f, 0, 0.5f), 1e-4f);

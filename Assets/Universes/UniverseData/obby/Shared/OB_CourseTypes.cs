@@ -15,7 +15,7 @@ namespace Universes.UniverseData.obby {
         GravityFlip, RisingLava, Star,
         // Added in phase B of the overhaul.
         Ice, Wind,
-        // Added in round 2 (2026-11-25).
+        // Rides and guard pieces.
         OutOfBounds, Ghost, Honey, Ring, Swing, Plank,
         // Added in round 4 (2026-11-28).
         PowerBlock
@@ -34,9 +34,9 @@ namespace Universes.UniverseData.obby {
         GravityFlip, LavaRise,
         // Added in phase B of the overhaul.
         WindGaps, IceRink,
-        // Added in round 2 (2026-11-25).
+        // Rides.
         LiftShaft, GhostPath, HoneySwamp, BoostRings, Swings, RopeBridge,
-        // Added in round 5 (2026-11-29): the sky towers.
+        // Sky towers.
         SpringTower, DonutStairs, BeatStairs
     }
 
@@ -72,7 +72,7 @@ namespace Universes.UniverseData.obby {
     /// extra push at the height of a gust (m/s), <c>period</c> = gust period, <c>phase</c>.
     /// </para>
     /// <para>
-    /// Round-2 kinds: OutOfBounds = a box (<c>position</c> centre, <c>size</c>, <c>yaw</c>) the server never lets a racer's
+    /// Guard and ride kinds: OutOfBounds = a box (<c>position</c> centre, <c>size</c>, <c>yaw</c>) the server never lets a racer's
     /// middle be inside (the far side of a gravity wall or ceiling); it has no collider and no look. Ghost = a scaled
     /// box that blinks solid like a Beat block: <c>period</c>, <c>speed</c> = solid fraction, <c>phase</c>. Honey = a scaled box
     /// like a platform whose sticky field slows walkers to <c>speed</c> (share of their speed). Ring = a trigger box centred

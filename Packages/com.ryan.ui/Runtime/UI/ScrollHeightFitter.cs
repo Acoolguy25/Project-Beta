@@ -20,10 +20,13 @@ namespace RyanAssets.UI {
             if (element == null)
                 element = GetComponent<LayoutElement>();
             float height = Mathf.Clamp(content.rect.height, minHeight, maxHeight);
-            if (Mathf.Abs(element.preferredHeight - height) < 0.5f)
+            if (Mathf.Abs(element.preferredHeight - height) < 0.5f && Mathf.Abs(element.maxHeight - height) < 0.5f)
                 return;
-            element.preferredHeight = height;
+            // Unity 6.6's LayoutElement clamps the preferred height to maxHeight, and UIKit.Size pins
+            // maxHeight to the authored height, so all three move together or the panel never grows.
             element.minHeight = height;
+            element.preferredHeight = height;
+            element.maxHeight = height;
         }
     }
 }

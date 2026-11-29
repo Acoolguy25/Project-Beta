@@ -62,6 +62,31 @@ fi
 
 Setup scripts can't read the environment's secrets, so licensing doesn't depend on any: see "License" below.
 
+## A second player (Linux test client)
+
+A third Unity Editor does not fit in 16 GB, so extra racers are Linux development builds that join
+the server Editor directly (no UnityBackend). Build one with the Editors closed (MainMenu plus one
+universe's scenes, about 1.5 minutes once imported):
+
+```bash
+"$UNITY_EDITOR" -batchmode -nographics -quit -projectPath . -logFile Logs/build-client.log \
+  -executeMethod LocalTestClientBuilder.BuildFromCommandLine -testUniverse obby -testOutput Builds/LinuxTestClient
+```
+
+Start the server and client Editors for that universe, then the build on its own display:
+
+```bash
+PROJECT_BETA_UNIVERSE=obby Tools/CloudEnv/local-multiplayer.sh            # server + client Editors
+Xvfb :93 -screen 0 1600x900x24 -nolisten tcp &
+DISPLAY=:93 PROJECT_BETA_DIRECT_CONNECTION=1 PROJECT_BETA_UNIVERSE=obby PROJECT_BETA_PLAYER_SLOT=racer2 \
+  Builds/LinuxTestClient/ProjectBetaClient.x86_64 -screen-width 1600 -screen-height 900 -screen-fullscreen 0 &
+DISPLAY=:93 xdotool windowfocus --sync $(DISPLAY=:93 xdotool search --name "Project Beta")   # then xdotool keydown w ...
+```
+
+Development builds only connect directly when `PROJECT_BETA_DIRECT_CONNECTION=1`; `PROJECT_BETA_PLAYER_SLOT`
+gives copies of the same build different player ids. The server skips its version check for these
+loopback-only direct connections, since the Editors and builds stamp different versions.
+
 ## Unity version
 
 Never hard-coded. `setup.sh` parses `m_EditorVersionWithRevision` (for example `6000.6.9f1

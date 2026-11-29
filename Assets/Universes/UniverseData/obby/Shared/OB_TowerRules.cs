@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 namespace Universes.UniverseData.obby {
-    // Tunables of the round-5 "sky tower" mechanics (2026-11-29): Spring Tower, Donut Stairs and Beat Stairs.
+    // Tunables of the sky tower mechanics: Spring Tower, Donut Stairs and Beat Stairs.
     // Same convention as OB_MechanicRules.cs: an OB_Span runs from the gentlest value at difficulty 0 to the
     // hardest at 1, and every shipped value is the field's default.
 

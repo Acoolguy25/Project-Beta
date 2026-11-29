@@ -765,7 +765,7 @@ namespace Universes.UniverseData.obby.Client {
             shownStatusSeconds = closesIn;
             statusLabel.text = key switch {
                 "split" => splitText,
-                "closing" => $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Lava)}>{closesIn}s left</color>",
+                "closing" => $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Lava)}>{(closesIn >= 60 ? OB_Scoring.Clock(closesIn) : closesIn + "s")} left</color>",
                 _ => key
             };
             // The split and the closing count sit on a pill: they are the lines read at a glance while running.

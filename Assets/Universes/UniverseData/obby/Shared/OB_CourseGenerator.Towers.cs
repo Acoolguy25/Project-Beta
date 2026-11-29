@@ -1,7 +1,7 @@
 using UnityEngine;
 
 namespace Universes.UniverseData.obby {
-    // Round-5 "sky tower" mechanics (2026-11-29): Spring Tower, Donut Stairs, Beat Stairs. They climb: every
+    // Sky tower mechanics: Spring Tower, Donut Stairs, Beat Stairs. They climb: every
     // one is built from pieces that already exist (springs, crumbling and beat blocks), so no new hazard logic
     // is needed and the existing fairness tests cover their jumps.
     public sealed partial class OB_CourseGenerator {

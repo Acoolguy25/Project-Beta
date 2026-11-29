@@ -4,8 +4,8 @@ using NUnit.Framework;
 using UnityEngine;
 
 namespace Universes.UniverseData.obby.Tests {
-    /// <summary>The round-2 mechanics: Lift Shaft, Ghost Path, Honey Swamp, Boost Rings, Swings, Rope Bridge.</summary>
-    public sealed class OB_Round2Tests {
+    /// <summary>The ride mechanics: Lift Shaft, Ghost Path, Honey Swamp, Boost Rings, Swings, Rope Bridge.</summary>
+    public sealed class OB_RideTests {
         static readonly Vector3 Start = new(0f, 100f, 9f), Lobby = new(0f, 100f, -3f);
         static readonly OB_Movement Move = OB_Movement.Default;
         static readonly OB_CourseRules Rules = OB_CourseRules.Default;

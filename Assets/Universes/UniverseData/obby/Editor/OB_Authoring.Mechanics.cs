@@ -356,7 +356,7 @@ namespace Universes.UniverseData.obby.Editor {
                 field.streaks = ps;
                 m.wind = Save(root, "Wind");
             }
-            // ---- round 2
+            // ---- rides
             {   // Ghost: a Beat-style block with its own cycle; pale and glowing when solid, a faint outline when not.
                 var solid = BlockMat("GhostSolid", OB_Palette.Ghost, 0.06f, 0.5f);
                 var outline = Mat("GhostOutline", OB_Palette.Ghost, emission: 0.25f, alpha: 0.12f);

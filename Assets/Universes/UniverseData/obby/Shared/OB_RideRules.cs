@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 namespace Universes.UniverseData.obby {
-    // Tunables of the round-2 mechanics (Lift Shaft, Ghost Path, Honey Swamp, Boost Rings, Swings, Rope Bridge).
+    // Tunables of the ride mechanics (Lift Shaft, Ghost Path, Honey Swamp, Boost Rings, Swings, Rope Bridge).
     // Same convention as OB_MechanicRules.cs: an OB_Span runs from the gentlest value at difficulty 0 to the
     // hardest at 1, and every shipped value is the field's default.
 

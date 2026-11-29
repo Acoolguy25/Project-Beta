@@ -4,8 +4,8 @@ using NUnit.Framework;
 using UnityEngine;
 
 namespace Universes.UniverseData.obby.Tests {
-    /// <summary>Round 5: the sky towers (Spring Tower, Donut Stairs, Beat Stairs).</summary>
-    public sealed class OB_Round5Tests {
+    /// <summary>The sky towers (Spring Tower, Donut Stairs, Beat Stairs).</summary>
+    public sealed class OB_TowerTests {
         static readonly Vector3 Start = new(0f, 100f, 9f), Lobby = new(0f, 100f, -3f);
         static readonly OB_Movement Move = OB_Movement.Default;
         static readonly OB_CourseRules Rules = OB_CourseRules.Default;

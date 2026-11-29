@@ -1,7 +1,7 @@
 using UnityEngine;
 
 namespace Universes.UniverseData.obby {
-    // Round-2 mechanics (2026-11-25): Lift Shaft, Ghost Path, Honey Swamp, Boost Rings, Swings, Rope Bridge.
+    // Ride mechanics: Lift Shaft, Ghost Path, Honey Swamp, Boost Rings, Swings, Rope Bridge.
     // Every one is fair at walk speed: plain jumps are recorded with CheckJump, launches and flights with
     // CheckSteer, and the tests replay their timing (ghost windows, ring flights, swing reach).
     public sealed partial class OB_CourseGenerator {

@@ -48,7 +48,7 @@ namespace Universes.UniverseData.obby.Editor {
         /// <summary>HUD layout (1920x1080 canvas units): the star pill right of the coin pill, the results board right of centre,
         /// and the challenges panel's height above the bottom edge (over the level chip).</summary>
         const float StarPillX = 235f, ClockShiftX = -30f, ResultsOffsetX = 0f;
-        // HUD placement (1080-high reference, the canvas scales with the window). Round 2: everything sits higher. The race row
+        // HUD placement (1080-high reference, the canvas scales with the window). The race row
         // hugs the top edge just under the shared topbar; the bottom elements clear the bottom edge by 136 px (12.6% of the screen).
         const float HudTopInset = 100f, HudSideMargin = 24f;
         // Everything that used to sit along the bottom now hangs from the top (1080 reference units from the top edge): the stage card

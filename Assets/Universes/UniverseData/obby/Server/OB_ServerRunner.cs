@@ -30,8 +30,10 @@ namespace Universes.UniverseData.obby.Server {
         [Header("Race")]
         [SerializeField, Range(1, OB_CourseGenerator.MaxStages)] int stageCount = OB_CourseGenerator.DefaultStageCount;
         [SerializeField, Min(30)] int raceSeconds = 1500;
-        [Tooltip("Once the first player finishes, everyone else has this long to finish too.")]
+        [Tooltip("Once the first player finishes, everyone else has at least this long to finish too.")]
         [SerializeField, Min(5)] int closingSeconds = 45;
+        [Tooltip("The closing window stretches to give the nearest racer behind time to finish at gold pace, up to this long.")]
+        [SerializeField, Min(5)] int maxClosingSeconds = 150;
         [SerializeField, Min(1)] int countdownSeconds = 5;
         [SerializeField, Min(3)] int resultsSeconds = 10;
         [Tooltip("Zero makes a fresh course each race. Nonzero reproduces one course for testing.")]
@@ -144,6 +146,10 @@ namespace Universes.UniverseData.obby.Server {
         }
 
         readonly Dictionary<NetworkConnection, Runner> runners = new();
+        /// <summary>Player id of every connected racer (PlayerData is already torn down when they leave).</summary>
+        readonly Dictionary<NetworkConnection, string> playerIds = new();
+        /// <summary>Runners of racers who left during this race, by player id: rejoining picks up where they were.</summary>
+        readonly Dictionary<string, Runner> departed = new();
         readonly Dictionary<NetworkConnection, float> requestTimes = new();
         readonly List<HazardVolume> hazards = new();
         readonly TimedHazards timedHazards = new();
@@ -205,6 +211,9 @@ namespace Universes.UniverseData.obby.Server {
 
         protected override void OnPlayerAdded(PlayerData player) {
             base.OnPlayerAdded(player);
+            string playerId = player.player_id.Value;
+            if (!string.IsNullOrEmpty(playerId)) playerIds[player.Owner] = playerId;
+            bool rejoined = RestoreDepartedRunner(player.Owner, playerId);
             Runner runner = RunnerFor(player.Owner);
             PreparePlayer(player);
             SendCourse(player.Owner);
@@ -212,7 +221,31 @@ namespace Universes.UniverseData.obby.Server {
             LoadSave(player).Forget();
             retention.PlayerJoined(player);
             // Joining a race under way: the end-of-race card covers the rest of it.
-            if (phase is OB_Phase.Countdown or OB_Phase.Racing or OB_Phase.Closing) BeginMatch(player.Owner, runner);
+            if (!RaceUnderWay) return;
+            if (rejoined) {
+                // Same race, new connection: a new summary card, but no second set of start powers.
+                retention.BeginMatch(player.Owner);
+                WriteLeaderboard(player);
+                BroadcastPower(player.Owner, runner, OB_PowerEvent.Sync, OB_PowerUp.None, -1);
+            } else {
+                BeginMatch(player.Owner, runner);
+            }
+        }
+
+        bool RaceUnderWay => layout != null && phase is OB_Phase.Countdown or OB_Phase.Racing or OB_Phase.Closing;
+
+        /// <summary>
+        /// A racer who drops out (crash, lost connection, quick rejoin) and comes back during the same race keeps
+        /// their checkpoint, coins, stars, power-ups and finish instead of starting the course again.
+        /// </summary>
+        bool RestoreDepartedRunner(NetworkConnection connection, string playerId) {
+            if (string.IsNullOrEmpty(playerId) || !departed.Remove(playerId, out Runner runner) || !RaceUnderWay) return false;
+            runner.respawnAt = 0f;
+            runner.sampleTime = 0f;
+            runner.graceUntil = Time.time + teleportGrace;
+            runner.power.ForgetHead();
+            runners[connection] = runner;
+            return true;
         }
 
         /// <summary>Loads the player's save, then resends their progress so the client knows which hints they have seen.</summary>
@@ -234,6 +267,8 @@ namespace Universes.UniverseData.obby.Server {
         }
 
         void OnPlayerLeft(PlayerData player) {
+            if (playerIds.Remove(player.Owner, out string playerId) && RaceUnderWay && runners.TryGetValue(player.Owner, out Runner runner))
+                departed[playerId] = runner;
             runners.Remove(player.Owner);
             wornSkin.Remove(player.Owner);
             requestTimes.Remove(player.Owner);
@@ -279,6 +314,7 @@ namespace Universes.UniverseData.obby.Server {
             finishCount = 0;
             headline = "";
             foreach (var runner in runners.Values) ResetRunner(runner);
+            departed.Clear();
             foreach (var player in PlayerData.Players.Values) {
                 BeginMatch(player.Owner, RunnerFor(player.Owner));
                 WriteLeaderboard(player);
@@ -476,7 +512,7 @@ namespace Universes.UniverseData.obby.Server {
             standingsDirty = true;
             if (firstFinisher && phase == OB_Phase.Racing) {
                 phase = OB_Phase.Closing;
-                raceDeadline = Mathf.Min(raceDeadline, Time.time + closingSeconds);
+                raceDeadline = Mathf.Min(raceDeadline, Time.time + ClosingWindow());
             }
             if (PlayerData.TryGetPlayerData(connection, out var player)) WriteLeaderboard(player);
             SendProgress(connection, OB_ProgressReason.Finish);
@@ -488,6 +524,22 @@ namespace Universes.UniverseData.obby.Server {
         /// Returns a player to their checkpoint. Falls teleport at once; after a hazard the client first
         /// shows the character knocked limp, so the teleport waits <see cref="hazardRespawnDelay"/>.
         /// </summary>
+        /// <summary>
+        /// How long the others get once someone finishes: enough for the nearest racer still on the course to
+        /// finish at gold pace, between <see cref="closingSeconds"/> and <see cref="maxClosingSeconds"/>. A close race
+        /// stays a race; a runaway win does not keep everyone waiting.
+        /// </summary>
+        float ClosingWindow() {
+            int nearestLeft = -1;
+            foreach (var pair in runners)
+                if (pair.Key.IsActive && !pair.Value.finished) {
+                    int left = layout.StageCount - pair.Value.checkpoint;
+                    if (nearestLeft < 0 || left < nearestLeft) nearestLeft = left;
+                }
+            float goldPerStage = medalTimes.Target(OB_Medal.Gold, layout.TotalPar) / layout.StageCount;
+            return OB_Scoring.ClosingWindow(nearestLeft, goldPerStage, closingSeconds, maxClosingSeconds);
+        }
+
         void SendBack(LocalCharacter character, Runner runner, OB_ProgressReason reason) {
             runner.tierClean = false;
             if (reason == OB_ProgressReason.Hazard && hazardRespawnDelay > 0f) runner.respawnAt = Time.time + hazardRespawnDelay;

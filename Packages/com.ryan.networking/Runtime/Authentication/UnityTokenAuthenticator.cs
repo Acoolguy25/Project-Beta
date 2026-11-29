@@ -101,7 +101,9 @@ namespace RyanAssets.Authentication {
             } else if (KickPlayers.TryGetValue(token, out string KickReason)) {
                 Fail(conn, KickReason != null ? KickReason : "You do not have permission to join this server");
                 return;
-            } else if (clientVersion != Application.version) {
+            } else if (clientVersion != Application.version && !NetworkSettings.EditorDirectConnection) {
+                // Local direct tests pair an Editor with development builds whose build profiles
+                // stamp different versions; both come from the same checkout, so skip the check there.
                 Fail(conn, $"Client version mismatch. Server is running {Application.version}, but client is running {clientVersion}");
                 return;
             }
@@ -110,7 +112,7 @@ namespace RyanAssets.Authentication {
             if (NetworkSettings.EditorDirectConnection) {
                 if (!System.Net.IPAddress.TryParse(conn.GetAddress(), out var address) || !System.Net.IPAddress.IsLoopback(address)
                     || !token.StartsWith("editor-", StringComparison.Ordinal) || !Guid.TryParseExact(token.Substring(7), "N", out _)) {
-                    Fail(conn, "Local Editor testing requires a loopback Editor client.");
+                    Fail(conn, "Local direct testing requires a loopback client.");
                     return;
                 }
                 res = null;

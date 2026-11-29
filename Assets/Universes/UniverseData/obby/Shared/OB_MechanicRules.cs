@@ -327,14 +327,14 @@ namespace Universes.UniverseData.obby {
         public OB_IceTuning ice = new();
         public OB_FlipTuning flip = new();
         public OB_CorkscrewTuning corkscrew = new();
-        // Round 2 (OB_MoreMechanicRules.cs).
+        // Rides: lifts, ghost paths, honey, rings, swings, rope bridges (OB_RideRules.cs).
         public OB_LiftTuning lifts = new();
         public OB_GhostTuning ghosts = new();
         public OB_HoneyTuning honey = new();
         public OB_RingTuning rings = new();
         public OB_SwingTuning swings = new();
         public OB_RopeTuning rope = new();
-        // Round 5 (OB_Round5Rules.cs).
+        // Towers: spring towers, donut and beat stairs (OB_TowerRules.cs).
         public OB_SpringTowerTuning springTower = new();
         public OB_DonutTuning donuts = new();
         public OB_BeatStairsTuning beatStairs = new();

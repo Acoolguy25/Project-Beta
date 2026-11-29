@@ -72,7 +72,7 @@ namespace Universes.UniverseData.obby.Client {
         [Tooltip("A bounce on a mushroom cap.")]
         public OB_Cue mushroomSound = new(SfxCue.Jump, 0.85f, 1.45f);
 
-        [Header("Round-2 mechanics")]
+        [Header("Ride mechanics")]
         [Tooltip("Passing through a boost ring: a bright whoosh and a ring burst in its colour.")]
         public OB_Cue ringSound = new(SfxCue.Whoosh, 1f, 1.35f);
         [Min(0f)] public float ringBurstScale = 1.2f;
