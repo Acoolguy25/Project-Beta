@@ -9,7 +9,8 @@ namespace Universes.UniverseData.tycoon.Client {
     /// only a name and a price; with it the player sees the Office appear on the back lot before paying.
     /// It also opens the pad's sign from its small price tag into the full card at the same distance, and holds that
     /// card beside the pad on the side away from the player, scaled up with camera distance, so neither the player's
-    /// body nor the preview ever covers it.
+    /// body nor the preview ever covers it. Any other pad's price tag that the open card lands on folds away until
+    /// the card closes, so the card never sits on top of a second price.
     /// </summary>
     public sealed class TY_BuildPreview : MonoBehaviour {
         [Tooltip("How close (metres, on the ground plane) the player must be to a pad to see its preview.")]
@@ -25,18 +26,27 @@ namespace Universes.UniverseData.tycoon.Client {
         [SerializeField, Min(0f)] float signHeight = 3.2f;
         [Tooltip("Camera distance (metres) up to which the open sign keeps its authored size; farther away it grows to stay readable.")]
         [SerializeField, Min(1f)] float signScaleDistance = 11f;
-        [Tooltip("Largest growth of the open sign over its authored size.")]
-        [SerializeField, Min(1f)] float signMaxScale = 1.3f;
+        [Tooltip("Largest growth of the open sign over its authored size. The sign keeps one size on screen out to signScaleDistance × this (about 20 m), then shrinks with distance like the rest of the world, so the zoomed-out overview never shows an oversized card.")]
+        [SerializeField, Min(1f)] float signMaxScale = 1.8f;
         [Tooltip("How far (metres, across the screen) the player must cross the pad before the sign swaps sides; stops it flickering.")]
         [SerializeField, Min(0f)] float signSwapMargin = 0.6f;
         [Tooltip("Room (metres) between the top of a preview that stands next to its pad and the open sign over it.")]
         [SerializeField, Min(0f)] float signGhostClearance = 0.8f;
+        [Tooltip("Camera distance (metres) beyond which the pad keeps its small price tag: the full card is unreadable from that far.")]
+        [SerializeField, Min(1f)] float signReadDistance = 32f;
+        [Tooltip("Band (metres) around signReadDistance before the card and tag swap, so a camera hovering at that distance does not flicker between them.")]
+        [SerializeField, Min(0f)] float signReadMargin = 2f;
+        [Tooltip("Height (metres) of the player's body when it has no body collider; used to keep the open sign off the player on screen.")]
+        [SerializeField, Min(0.5f)] float playerHeight = 2.2f;
+        [Tooltip("Extra room (pixels) around the open sign within which other pads' price tags fold away.")]
+        [SerializeField, Min(0f)] float tagClearancePixels = 12f;
 
         sealed class Slot {
             public int item = -1;
             public Transform pad;
             public TY_ButtonView view;
             public Vector3 signScale;
+            public SpriteRenderer signBack, tagBack;
             public float signSide = 1f;
             public Bounds ghostBounds;
             public GameObject ghost;
@@ -49,6 +59,7 @@ namespace Universes.UniverseData.tycoon.Client {
 
         Material template;
         Slot[] slots;
+        bool cardsReadable;
 
         public void Setup(Material ghostTemplate, int lanes) {
             template = ghostTemplate;
@@ -69,6 +80,8 @@ namespace Universes.UniverseData.tycoon.Client {
             slot.pad = pad;
             slot.view = pad != null ? pad.GetComponent<TY_ButtonView>() : null;
             if (slot.view != null && slot.view.fullSign != null) slot.signScale = slot.view.fullSign.transform.localScale;
+            slot.signBack = slot.view != null ? Back(slot.view.fullSign) : null;
+            slot.tagBack = slot.view != null ? Back(slot.view.compactSign) : null;
             if (item < 0 || prefab == null || template == null) return;
 
             TY_Item data = TY_Catalog.Items[item];
@@ -102,7 +115,11 @@ namespace Universes.UniverseData.tycoon.Client {
             // Only the nearest pad in reach opens up: pads sit a few metres apart, so several would overlap.
             Slot nearest = null;
             float best = showDistance * showDistance;
-            if (player != null)
+            Camera view = Camera.main;
+            float reach = signReadDistance + (cardsReadable ? signReadMargin : -signReadMargin);
+            cardsReadable = view != null && player != null
+                && (view.transform.position - player.position).sqrMagnitude < reach * reach;
+            if (cardsReadable)
                 foreach (Slot slot in slots) {
                     if (slot.pad == null) continue;
                     float distance = Flat(player.position - slot.pad.position).sqrMagnitude;
@@ -122,6 +139,48 @@ namespace Universes.UniverseData.tycoon.Client {
                 color.a = 0.4f * pulse;
                 slot.material.SetColor(BaseColor, color);
             }
+            CoverTags(nearest);
+        }
+
+        /// <summary>Folds away every other pad's price tag that the open sign of <paramref name="open"/> (null: none) overlaps on screen.</summary>
+        void CoverTags(Slot open) {
+            Camera view = Camera.main;
+            Rect sign = default;
+            bool hasSign = open != null && view != null && ScreenRect(view, open.signBack, out sign);
+            if (hasSign) sign = Grow(sign, tagClearancePixels);
+            foreach (Slot slot in slots) {
+                if (slot.view == null || slot == open) continue;
+                bool covered = hasSign && ScreenRect(view, slot.tagBack, out Rect tag) && tag.Overlaps(sign);
+                slot.view.SetTagCovered(covered);
+            }
+        }
+
+        /// <summary>
+        /// Where a billboarded sprite sits on screen, worked out from its sprite size and the camera's axes, so it also
+        /// works while the sprite is hidden.
+        /// </summary>
+        static bool ScreenRect(Camera view, SpriteRenderer back, out Rect rect) {
+            rect = default;
+            if (back == null || back.sprite == null) return false;
+            Vector3 center = back.transform.position;
+            Vector3 scale = back.transform.lossyScale;
+            Vector3 extents = back.sprite.bounds.extents;
+            Vector3 across = view.transform.right * (extents.x * Mathf.Abs(scale.x));
+            Vector3 up = view.transform.up * (extents.y * Mathf.Abs(scale.y));
+            Vector3 a = view.WorldToScreenPoint(center - across - up);
+            Vector3 b = view.WorldToScreenPoint(center + across + up);
+            if (a.z <= 0f || b.z <= 0f) return false;
+            rect = Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+            return true;
+        }
+
+        static Rect Grow(Rect rect, float by) => Rect.MinMaxRect(rect.xMin - by, rect.yMin - by, rect.xMax + by, rect.yMax + by);
+
+        /// <summary>The dark backing sprite ("Back") of a pad sign, which spans the whole sign.</summary>
+        static SpriteRenderer Back(GameObject sign) {
+            if (sign == null) return null;
+            Transform back = sign.transform.Find("Back");
+            return back != null ? back.GetComponent<SpriteRenderer>() : null;
         }
 
         void OnDestroy() => Clear();
@@ -133,7 +192,6 @@ namespace Universes.UniverseData.tycoon.Client {
         void PlaceSign(Slot slot, Transform player) {
             Camera view = Camera.main;
             if (view == null || slot.view.fullSign == null) return;
-            Transform sign = slot.view.fullSign.transform;
             Vector3 right = Flat(view.transform.right).normalized;
             float height = signHeight;
             Vector3 avoid = player.position;
@@ -144,9 +202,58 @@ namespace Universes.UniverseData.tycoon.Client {
             }
             float across = Vector3.Dot(Flat(slot.pad.position - avoid), right);
             if (Mathf.Abs(across) > signSwapMargin) slot.signSide = Mathf.Sign(across);
-            sign.position = slot.pad.position + Vector3.up * height + right * (slot.signSide * signSideOffset);
+            Place(slot, view, height, right, slot.signSide);
+            // Seen from behind the player, both sides are about equally far from them and the card can land on their
+            // head: then take the side whose card clears the player on screen, or failing that lift the card over them.
+            if (!CoversPlayer(slot, view, player)) return;
+            Place(slot, view, height, right, -slot.signSide);
+            if (!CoversPlayer(slot, view, player)) {
+                slot.signSide = -slot.signSide;
+                return;
+            }
+            // Enough steps to lift the card's bottom past the top of the tallest body.
+            int steps = Mathf.CeilToInt(PlayerTop(player) / SignLiftStep);
+            for (int step = 1; step <= steps; step++) {
+                Place(slot, view, height + step * SignLiftStep, right, slot.signSide);
+                if (!CoversPlayer(slot, view, player)) return;
+            }
+        }
+
+        const float SignLiftStep = 0.5f;
+
+        /// <summary>The player's body: its collider (the robot stands far taller than a person), else a <see cref="playerHeight"/> box.</summary>
+        Bounds PlayerBody(Transform player) {
+            CharacterMovement movement = CharacterMovement.Local;
+            return movement != null && movement.BodyCollider != null
+                ? movement.BodyCollider.bounds
+                : new Bounds(player.position + Vector3.up * (playerHeight * 0.5f), new Vector3(1f, playerHeight, 1f));
+        }
+
+        float PlayerTop(Transform player) => PlayerBody(player).max.y - player.position.y;
+
+        void Place(Slot slot, Camera view, float height, Vector3 right, float side) {
+            Transform sign = slot.view.fullSign.transform;
+            sign.position = slot.pad.position + Vector3.up * height + right * (side * signSideOffset);
             float grow = Mathf.Clamp(Vector3.Distance(view.transform.position, sign.position) / signScaleDistance, 1f, signMaxScale);
             sign.localScale = slot.signScale * grow;
+        }
+
+        /// <summary>Whether the open sign of <paramref name="slot"/> sits over the player's body on screen.</summary>
+        bool CoversPlayer(Slot slot, Camera view, Transform player) {
+            if (!ScreenRect(view, slot.signBack, out Rect sign)) return false;
+            Bounds body = PlayerBody(player);
+            float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
+            for (int corner = 0; corner < 8; corner++) {
+                Vector3 point = new(
+                    (corner & 1) == 0 ? body.min.x : body.max.x,
+                    (corner & 2) == 0 ? body.min.y : body.max.y,
+                    (corner & 4) == 0 ? body.min.z : body.max.z);
+                Vector3 screen = view.WorldToScreenPoint(point);
+                if (screen.z <= 0f) return false;
+                xMin = Mathf.Min(xMin, screen.x); xMax = Mathf.Max(xMax, screen.x);
+                yMin = Mathf.Min(yMin, screen.y); yMax = Mathf.Max(yMax, screen.y);
+            }
+            return Rect.MinMaxRect(xMin, yMin, xMax, yMax).Overlaps(sign);
         }
 
         static Vector3 Flat(Vector3 v) => new(v.x, 0f, v.z);
@@ -164,8 +271,13 @@ namespace Universes.UniverseData.tycoon.Client {
         static void Clear(Slot slot) {
             if (slot.ghost != null) Destroy(slot.ghost);
             if (slot.material != null) Destroy(slot.material);
-            if (slot.view != null) slot.view.SetNear(false);
+            if (slot.view != null) {
+                slot.view.SetNear(false);
+                slot.view.SetTagCovered(false);
+            }
             slot.view = null;
+            slot.signBack = null;
+            slot.tagBack = null;
             slot.ghost = null;
             slot.ghostBounds = default;
             slot.material = null;

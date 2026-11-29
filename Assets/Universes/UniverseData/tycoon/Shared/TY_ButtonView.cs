@@ -56,7 +56,7 @@ namespace Universes.UniverseData.tycoon {
         [Min(0f)] public float pulseSpeed = 6f;
 
         TY_ButtonLook look;
-        bool near, nearSet;
+        bool near, nearSet, tagCovered;
 
         /// <summary>The look of the last <see cref="Show"/>.</summary>
         public TY_ButtonLook Look => look;
@@ -104,7 +104,21 @@ namespace Universes.UniverseData.tycoon {
             near = value;
             nearSet = true;
             if (fullSign != null) fullSign.SetActive(value);
-            if (compactSign != null) compactSign.SetActive(!value);
+            RefreshTag();
+        }
+
+        /// <summary>
+        /// Folds the price tag away while another pad's open sign sits over it on screen, so the two never
+        /// overlap; the tag comes back as soon as that sign closes or moves off it.
+        /// </summary>
+        public void SetTagCovered(bool value) {
+            if (tagCovered == value) return;
+            tagCovered = value;
+            RefreshTag();
+        }
+
+        void RefreshTag() {
+            if (compactSign != null) compactSign.SetActive(!near && !tagCovered);
         }
 
         void Update() {

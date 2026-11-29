@@ -173,8 +173,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4d0db3631ae66601fa15a44ba9a2cc37, type: 3}
   m_Name: 
   m_EditorClassIdentifier: RyanAssets.Rounds::RyanAssets.Rounds.Billboard
-  facing: 0
-  yawOnly: 1
+  facing: 1
+  yawOnly: 0
   maxScreenHeight: 0
   referenceHeight: 1
 --- !u!1 &4628640411723339807
@@ -259,7 +259,7 @@ SpriteRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: e6564396b581ba202ab5dfaa15811214, type: 3}
-  m_Color: {r: 0.06, g: 0.08, b: 0.12, a: 0.94}
+  m_Color: {r: 0.06, g: 0.08, b: 0.12, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0

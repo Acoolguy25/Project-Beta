@@ -268,7 +268,7 @@ namespace Universes.UniverseData.tycoon.Editor {
             Kay(p, Pack.Proto, "Coin_A", Empty("CollectCoin", root.transform, TY_Catalog.CollectPosition + new Vector3(0f, 0.4f, 0f)).transform, 1.2f)
                 .transform.parent.gameObject.AddComponent<Spinner>().degreesPerSecond = new Vector3(0f, 90f, 0f);
             view.bankLabel = WorldText("Bank", root.transform, TY_Catalog.CollectPosition + new Vector3(0f, 3f, 0f), "$0", 5f, new Color(0.6f, 0.95f, 1f), new Vector2(9f, 3f));
-            view.bankLabel.gameObject.AddComponent<Billboard>();
+            view.bankLabel.gameObject.FaceCamera();
 
             var sign = Empty("OwnerSign", root.transform, new Vector3(0f, 0f, TY_Catalog.PlotSize * 0.5f + 1.2f));
             Cube("PostL", sign.transform, new Vector3(-5.5f, 2.5f, 0f), new Vector3(0.4f, 5f, 0.4f), m.dark);
@@ -278,11 +278,14 @@ namespace Universes.UniverseData.tycoon.Editor {
 
             var claim = Empty("ClaimPad", root.transform, TY_Catalog.ClaimPosition);
             Cube("Pad", claim.transform, new Vector3(0f, 0.1f, 0f), new Vector3(TY_Catalog.PadSize.x, 0.2f, TY_Catalog.PadSize.z), m.claim);
-            WorldText("Label", claim.transform, new Vector3(0f, 2.4f, 0f), "CLAIM", 5f, new Color(0.6f, 1f, 0.7f), new Vector2(6f, 3f)).gameObject.AddComponent<Billboard>();
+            WorldText("Label", claim.transform, new Vector3(0f, 2.4f, 0f), "CLAIM", 5f, new Color(0.6f, 1f, 0.7f), new Vector2(6f, 3f)).gameObject.FaceCamera();
             view.claimPad = claim;
             view.itemRoot = Empty("Items", root.transform).transform;
             return Kit.Save(root, "", "PlotBase");
         }
+
+        /// <summary>Backing of every dark world sign (pads, plates, chest, crate): fully opaque, so nothing behind shows through the text.</summary>
+        static readonly Color SignBackColor = new(0.06f, 0.08f, 0.12f, 1f);
 
         /// <summary>
         /// A lane's buy pad with two floating signs: a small price tag seen from afar, and the full card
@@ -303,8 +306,8 @@ namespace Universes.UniverseData.tycoon.Editor {
             var sign = Empty("Sign", root.transform, new Vector3(0f, 3.6f, 0f));
             sign.transform.localScale = Vector3.one * 0.85f;
             view.fullSign = sign;
-            sign.AddComponent<Billboard>();
-            var back = SpriteChild("Back", sign.transform, Vector3.zero, TY_HudAuthoring.SignSprite(), new Color(0.06f, 0.08f, 0.12f, 0.94f), 0);
+            sign.FaceCamera();
+            var back = SpriteChild("Back", sign.transform, Vector3.zero, TY_HudAuthoring.SignSprite(), SignBackColor, 0);
             back.transform.localScale = new Vector3(4.4f, 2.3f, 1f);
             var strip = SpriteChild("LaneStrip", sign.transform, new Vector3(0f, 1.08f, -0.01f), TY_HudAuthoring.WhiteSprite(), laneColor, 1);
             strip.transform.localScale = new Vector3(4.1f, 0.12f, 1f);
@@ -323,8 +326,8 @@ namespace Universes.UniverseData.tycoon.Editor {
         static void PriceTag(TY_ButtonView view, Transform pad, TY_ItemKind kind, Color laneColor) {
             var tag = Empty("PriceTag", pad, new Vector3(0f, 1.9f, 0f));
             tag.transform.localScale = Vector3.one * 0.75f;
-            tag.AddComponent<Billboard>();
-            SpriteChild("Back", tag.transform, Vector3.zero, TY_HudAuthoring.SignSprite(), new Color(0.06f, 0.08f, 0.12f, 0.94f), 0).transform.localScale = new Vector3(2.7f, 1f, 1f);
+            tag.FaceCamera();
+            SpriteChild("Back", tag.transform, Vector3.zero, TY_HudAuthoring.SignSprite(), SignBackColor, 0).transform.localScale = new Vector3(2.7f, 1f, 1f);
             SpriteChild("LaneStrip", tag.transform, new Vector3(0f, 0.44f, -0.01f), TY_HudAuthoring.WhiteSprite(), laneColor, 1).transform.localScale = new Vector3(2.5f, 0.1f, 1f);
             SpriteChild("LaneIcon", tag.transform, new Vector3(-0.88f, -0.02f, -0.01f), TY_HudAuthoring.IconSprite(TY_Lanes.Icon(kind)), laneColor, 2).transform.localScale = Vector3.one * 0.36f;
             view.compactPrice = SignText("Price", tag.transform, new Vector3(0.25f, -0.02f, -0.02f), 3.2f, view.affordablePrice, FontStyles.Bold, new Vector2(1.9f, 0.7f));
@@ -516,14 +519,14 @@ namespace Universes.UniverseData.tycoon.Editor {
             var root = new GameObject(name);
             var go = Kay(p, pack, model, root.transform, size, Vector3.zero, 270f);
             WorldText("Label", root.transform, new Vector3(0f, RendererBounds(go).max.y + 0.9f, 0f), label, 2.6f, TY_Lanes.Color(TY_ItemKind.Utility) * 1.3f, new Vector2(5f, 1f))
-                .gameObject.AddComponent<Billboard>();
+                .gameObject.FaceCamera();
             return Kit.Save(root, "Items", name);
         }
 
         static GameObject AutoCollector(Prefabs p) {
             var root = new GameObject("AutoCollector");
             Kay(p, Pack.Space, "lights", root.transform, 3.2f, Vector3.zero, 270f);
-            WorldText("Label", root.transform, new Vector3(0f, 4f, 0f), "AUTO", 2.6f, new Color(0.35f, 1f, 0.6f), new Vector2(4f, 1f)).gameObject.AddComponent<Billboard>();
+            WorldText("Label", root.transform, new Vector3(0f, 4f, 0f), "AUTO", 2.6f, new Color(0.35f, 1f, 0.6f), new Vector2(4f, 1f)).gameObject.FaceCamera();
             return Kit.Save(root, "Items", "AutoCollector");
         }
 
@@ -644,8 +647,8 @@ namespace Universes.UniverseData.tycoon.Editor {
         /// <summary>A billboarded dark rounded sign with a coloured top strip, like the buy pads' signs; returns its transform.</summary>
         static Transform DarkSign(Transform parent, Vector3 position, Vector2 size, Color strip) {
             var sign = Empty("Sign", parent, position);
-            sign.AddComponent<Billboard>();
-            SpriteChild("Back", sign.transform, Vector3.zero, TY_HudAuthoring.SignSprite(), new Color(0.06f, 0.08f, 0.12f, 0.94f), 0)
+            sign.FaceCamera();
+            SpriteChild("Back", sign.transform, Vector3.zero, TY_HudAuthoring.SignSprite(), SignBackColor, 0)
                 .transform.localScale = new Vector3(size.x, size.y, 1f);
             SpriteChild("Strip", sign.transform, new Vector3(0f, size.y * 0.5f - 0.1f, -0.01f), TY_HudAuthoring.WhiteSprite(), strip, 1)
                 .transform.localScale = new Vector3(size.x - 0.3f, 0.1f, 1f);
@@ -766,7 +769,7 @@ namespace Universes.UniverseData.tycoon.Editor {
             coin.AddComponent<Spinner>().degreesPerSecond = new Vector3(0f, 60f, 0f);
             Kay(p, Pack.Proto, "Coin_A", coin.transform, 2.4f, new Vector3(0f, -1.2f, 0f), 0f, Kit.Mat("Gold", new Color(1f, 0.78f, 0.2f), emission: 0.35f, smoothness: 0.85f, metallic: 0.95f));
             var title = WorldText("Title", sign.transform, new Vector3(0f, 9.2f, 0f), "BRICK TYCOON", 7f, new Color(1f, 0.85f, 0.25f), new Vector2(18f, 5f));
-            title.gameObject.AddComponent<Billboard>();
+            title.gameObject.FaceCamera();
 
             var mapGo = new GameObject("TycoonMap");
             var map = mapGo.AddComponent<TY_Map>();
@@ -802,13 +805,12 @@ namespace Universes.UniverseData.tycoon.Editor {
             Kit.SaveActiveScene(Kit.StartScene(Universe));
         }
 
-        /// <summary>Like <see cref="Shoot"/>, but first turns every <see cref="Billboard"/> to the camera, as it would at runtime.</summary>
+        /// <summary>Like <see cref="Shoot"/>, but first turns every <see cref="Billboard"/> flat to the camera, as it would at runtime.</summary>
         static void Shot(Camera cam, Vector3 position, Vector3 target, string path, int width, int height) {
-            foreach (var billboard in Object.FindObjectsByType<Billboard>(FindObjectsInactive.Exclude)) {
-                Vector3 away = billboard.transform.position - position;
-                away.y = 0f;
-                if (away.sqrMagnitude > 1e-4f) billboard.transform.rotation = Quaternion.LookRotation(away, Vector3.up);
-            }
+            Vector3 forward = target - position;
+            if (forward.sqrMagnitude > 1e-4f)
+                foreach (var billboard in Object.FindObjectsByType<Billboard>(FindObjectsInactive.Exclude))
+                    billboard.transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
             Shoot(cam, position, target, path, width, height);
         }
 
@@ -866,6 +868,20 @@ namespace Universes.UniverseData.tycoon.Editor {
             Object.DestroyImmediate(cam.gameObject);
             Kit.PublishThumbnail(Universe, Path.Combine(dir, "thumbnail.png"));
             EditorSceneManager.OpenScene(Kit.StartScene(Universe), OpenSceneMode.Single);
+        }
+    }
+
+    static class TY_BillboardAuthoring {
+        /// <summary>
+        /// Keeps a world sign or label flat to the screen (aligned with the camera plane, tilting with the camera): an
+        /// upright sign that only turned towards the camera looked skewed near the screen edges and leaned when seen
+        /// from above.
+        /// </summary>
+        public static Billboard FaceCamera(this GameObject target) {
+            var billboard = target.AddComponent<Billboard>();
+            billboard.facing = Billboard.Facing.CameraPlane;
+            billboard.yawOnly = false;
+            return billboard;
         }
     }
 }
