@@ -122,7 +122,7 @@ namespace Universes.UniverseData.tower_defense.Client {
 
         // Key labels come from TD_ClientController (SetKeys), which reads the keys.
         string readyKey = "R", fastForwardKey = "G", interactKey = "E", dropKey = "Q", eliteKey = "Z";
-        readonly string[] abilityKeys = { "F", "V" };
+        readonly string[] abilityKeys = { "F", "V", "C", "H" };
 
         int shownCash = -1, shownBase = -1, shownBosses = -1, shownChipWave = -1, shownTitleWave = -1, myVote = -1;
         // ShowVote rebuilds its texts only when these change.
@@ -181,9 +181,8 @@ namespace Universes.UniverseData.tower_defense.Client {
         }
 
         /// <summary>Key names of the abilities (index = <see cref="TD_Ability"/>).</summary>
-        public void SetAbilityKeys(string airstrike, string emp) {
-            abilityKeys[0] = airstrike;
-            abilityKeys[1] = emp;
+        public void SetAbilityKeys(params string[] keys) {
+            for (int i = 0; i < keys.Length && i < abilityKeys.Length; i++) abilityKeys[i] = keys[i];
             for (int i = 0; abilityPills != null && i < abilityPills.Length && i < abilityKeys.Length; i++)
                 if (abilityPills[i].keyLabel != null) abilityPills[i].keyLabel.text = abilityKeys[i];
         }
@@ -468,6 +467,9 @@ namespace Universes.UniverseData.tower_defense.Client {
         /// The ability pills: hidden until the first ability unlocks; a locked one says its level, a
         /// recharging one its waves left, and a ready one lights up (and pops once as it becomes ready).
         /// </summary>
+        /// <summary>What a bought ability that is not owned yet says in place of an unlock level.</summary>
+        const string ShopLabel = "Shop";
+
         public void ShowAbilities(in TD_AbilityStateBroadcast abilities, TD_Phase phase, int level) {
             if (abilityPills == null) return;
             bool any = false;
@@ -486,7 +488,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                 pill.group.alpha = !any || !playing ? 0f : 1f;
                 pill.nameLabel.text = stats.name;
                 // Locked: padlock + the level that unlocks it, and the whole pill dimmed next to the owned one.
-                pill.stateLabel.text = !unlocked ? TD_Retention.LevelOf(stats.unlockId).ToString()
+                pill.stateLabel.text = !unlocked ? (TD_Abilities.IsBought(ability) ? ShopLabel : TD_Retention.LevelOf(stats.unlockId).ToString())
                     : left > 0 ? (left == 1 ? "1 wave" : $"{left} waves")
                     : "Ready";
                 if (pill.lockIcon != null) pill.lockIcon.gameObject.SetActive(!unlocked);

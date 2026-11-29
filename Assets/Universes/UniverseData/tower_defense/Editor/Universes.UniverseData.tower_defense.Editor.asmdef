@@ -1,6 +1,9 @@
 {
     "name": "Universes.UniverseData.tower_defense.Editor",
     "references": [
+        "RyanAssets.Shop.Editor",
+        "RyanAssets.Shop.Client",
+        "RyanAssets.Shop",
         "Universes.UniverseData.tower_defense.Shared",
         "Universes.UniverseData.tower_defense.Client",
         "Universes.UniverseData.tower_defense.Server",

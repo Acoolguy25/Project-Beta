@@ -269,15 +269,15 @@ namespace Universes.UniverseData.tower_defense {
 
         /// <summary>
         /// Overclock: every tower fires <see cref="TD_AbilityStats.amount"/> times faster for
-        /// <see cref="TD_AbilityStats.boostSeconds"/>. A second call only extends the time; it never stacks.
+        /// <paramref name="seconds"/> (the caster's rank decides). A second call only extends the time; it never stacks.
         /// </summary>
-        public void Overclock() => OverclockUntil = Mathf.Max(OverclockUntil, Time + TD_Abilities.Get(TD_Ability.Overclock).boostSeconds);
+        public void Overclock(float seconds) => OverclockUntil = Mathf.Max(OverclockUntil, Time + seconds);
 
-        /// <summary>Repair: restores base health (never above the maximum). Returns the health actually restored.</summary>
-        public int Repair() {
+        /// <summary>Repair: restores <paramref name="amount"/> base health (never above the maximum). Returns the health actually restored.</summary>
+        public int Repair(int amount) {
             int before = BaseHealth;
             if (before <= 0) return 0;
-            BaseHealth = Mathf.Min(TD_Rules.BaseHealth, before + Mathf.RoundToInt(TD_Abilities.Get(TD_Ability.Repair).amount));
+            BaseHealth = Mathf.Min(TD_Rules.BaseHealth, before + amount);
             return BaseHealth - before;
         }
 

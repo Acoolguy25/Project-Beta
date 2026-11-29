@@ -230,21 +230,38 @@ namespace Universes.UniverseData.tower_defense.Tests {
         public void OverclockSpeedsEveryTowerForItsDurationAndRepairNeverOverheals() {
             var sim = Sim();
             Assert.IsFalse(sim.Overclocked);
-            sim.Overclock();
+            sim.Overclock(TD_Shop.OverclockSeconds(1));
             Assert.IsTrue(sim.Overclocked);
             float until = sim.OverclockUntil;
-            sim.Overclock();
+            sim.Overclock(TD_Shop.OverclockSeconds(1));
             Assert.AreEqual(until, sim.OverclockUntil, "a second call does not stack");
             sim.Tick(TD_Abilities.Get(TD_Ability.Overclock).boostSeconds + 0.1f);
             Assert.IsFalse(sim.Overclocked, "it wears off");
 
             sim.BaseHealth = 50;
-            Assert.AreEqual(25, sim.Repair());
+            Assert.AreEqual(25, sim.Repair(TD_Shop.RepairAmount(1)));
             Assert.AreEqual(75, sim.BaseHealth);
             sim.BaseHealth = TD_Rules.BaseHealth - 5;
-            Assert.AreEqual(5, sim.Repair(), "capped at the maximum");
+            Assert.AreEqual(5, sim.Repair(TD_Shop.RepairAmount(1)), "capped at the maximum");
             sim.BaseHealth = 0;
-            Assert.AreEqual(0, sim.Repair(), "a destroyed base stays destroyed");
+            Assert.AreEqual(0, sim.Repair(TD_Shop.RepairAmount(1)), "a destroyed base stays destroyed");
+        }
+
+        [Test]
+        public void TheShopCatalogIsValidAndRanksOnlyMakeItemsStronger() {
+            Assert.IsTrue(TD_Shop.Catalog.TryGet(TD_Shop.DefaultSkin, out var standard));
+            Assert.IsTrue(standard.IsFree, "the default skin is owned from the start");
+            Assert.AreEqual(0, TD_Shop.SkinIndex(TD_Shop.DefaultSkin));
+            foreach (var item in TD_Shop.Catalog.InSlot(TD_Shop.SkinSlot)) Assert.AreEqual(TD_Shop.Skins[TD_Shop.SkinIndex(item.id)].id, item.id);
+            Assert.AreEqual(TD_Shop.Skins.Length, new System.Collections.Generic.List<RyanAssets.Shop.ShopItem>(TD_Shop.Catalog.InSlot(TD_Shop.SkinSlot)).Count);
+            for (int rank = 1; rank < 3; rank++) {
+                Assert.Greater(TD_Shop.OverclockSeconds(rank + 1), TD_Shop.OverclockSeconds(rank));
+                Assert.Greater(TD_Shop.RepairAmount(rank + 1), TD_Shop.RepairAmount(rank));
+                Assert.Greater(TD_Shop.HeadStartCash(rank + 1), TD_Shop.HeadStartCash(rank));
+            }
+            Assert.AreEqual(0, TD_Shop.HeadStartCash(0));
+            foreach (var id in new[] { TD_Abilities.OverclockItem, TD_Abilities.RepairItem, TD_Shop.HeadStartItem, TD_Shop.ScrapItem })
+                Assert.IsTrue(TD_Shop.Catalog.TryGet(id, out _), id);
         }
 
         [Test]

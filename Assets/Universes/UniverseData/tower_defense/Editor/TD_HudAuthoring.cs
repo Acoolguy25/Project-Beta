@@ -70,7 +70,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             ["tower_tesla"] = "bolt", ["tower_mortar"] = "my_location",
             ["enemy_shield"] = "shield", ["enemy_medic"] = "favorite", ["enemy_carrier"] = "meeple_army", ["enemy_drone"] = "navigation",
             ["mode_normal"] = "flag", ["mode_hard"] = "local_fire_department", ["mode_endless"] = "hourglass_bottom",
-            ["ability_airstrike"] = "jet_fighter", ["ability_emp"] = "power", ["level"] = "military_tech",
+            ["ability_airstrike"] = "jet_fighter", ["ability_emp"] = "power", ["ability_overclock"] = "speed", ["ability_repair"] = "shield", ["level"] = "military_tech",
             ["lock"] = "lock", ["chain"] = "hub",
         };
 
@@ -123,6 +123,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             Result(root, hud);
 
             client.tuning = Tuning();
+            client.shopPanel = RyanAssets.Shop.Editor.ShopPanelAuthoring.AddTo(root, TD_Shop.Catalog);
             // The shared retention HUD (level chip bottom left, challenges on J, toasts top right, the
             // match summary at the left edge beside the result card). Its level gates the shop and abilities.
             client.retentionHud = RetentionHudAuthoring.AddTo(root);
@@ -703,6 +704,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
 
         // ---------------------------------------------------------------- abilities
         /// <summary>The ability pills on the right edge, stacked above the tower card (index-aligned with TD_Ability).</summary>
+        static readonly string[] TD_AbilityKeys = { "F", "V", "C", "H" };
+
         static void Abilities(RectTransform root, TD_Hud hud) {
             hud.abilityPills = new TD_AbilityPill[TD_Abilities.Count];
             for (int i = 0; i < hud.abilityPills.Length; i++) {
@@ -717,7 +720,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 pill.back = Rounded(body, UIColorRole.Overlay, AbilityPillSize.y * 0.5f, raycast: false);
                 Object.DestroyImmediate(body.GetComponent<UIThemeColor>()); // coloured by state at runtime
                 Row(body.gameObject, 10f, Pad(14, 6), TextAnchor.MiddleLeft);
-                RectTransform key = KeyChip(body, i == 0 ? "F" : "V", 26f);
+                RectTransform key = KeyChip(body, TD_AbilityKeys[i], 26f);
                 pill.keyBack = key.GetComponent<Image>();
                 pill.keyLabel = key.GetComponentInChildren<TextMeshProUGUI>();
                 pill.icon = TdIcon(body, TD_Palette.AbilityIcon(ability), 28f, TD_Palette.Ability(ability));

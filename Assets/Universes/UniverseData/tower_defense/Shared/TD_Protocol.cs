@@ -42,6 +42,8 @@ namespace Universes.UniverseData.tower_defense {
         public int damage;
         /// <summary>Its elite form (<see cref="TD_Elites"/>). Appended 2026-11-28 (elites); None from older servers.</summary>
         public TD_TowerPath path;
+        /// <summary>The builder's skin (index into <see cref="TD_Shop.Skins"/>; 0 = standard). Appended 2026-11-29.</summary>
+        public byte skin;
     }
 
     public struct TD_Shot {

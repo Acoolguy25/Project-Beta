@@ -317,6 +317,27 @@ namespace Universes.UniverseData.tower_defense.Client {
             Callout(origin, "EMP", color);
         }
 
+        /// <summary>Overclock: a yellow ring on every tower it speeds up, and a callout over the base.</summary>
+        public void Overclock(Vector3 origin, IReadOnlyList<Vector3> towers) {
+            Color color = TD_Palette.Ability(TD_Ability.Overclock);
+            ScreenFx.Flash(tuning.empFlash * 0.6f, tuning.empFlashSeconds);
+            foreach (var p in towers) {
+                GameFx.Play(FxKind.ShockwaveRing, p, color, tuning.empEnemyScale);
+                GameFx.Play(FxKind.Sparks, p, color, tuning.empEnemyScale * 0.5f);
+            }
+            GameSfx.Play(tuning.empSound);
+            Callout(origin, "OVERCLOCK", color);
+        }
+
+        /// <summary>Repair: a green ring and sparks at the base, with the health restored.</summary>
+        public void Repair(Vector3 origin, int restored) {
+            Color color = TD_Palette.Ability(TD_Ability.Repair);
+            GameFx.Play(FxKind.ShockwaveRing, origin + Vector3.up * tuning.ringLift, color, tuning.empRingScale);
+            GameFx.Play(FxKind.Sparks, origin + Vector3.up * tuning.ringLift, color, tuning.empRingScale * 0.5f);
+            GameSfx.Play(tuning.empSound);
+            Callout(origin, $"+{restored}", color);
+        }
+
         void Callout(Vector3 at, string text, Color color) =>
             Shout(at + Vector3.up * tuning.abilityCalloutHeight, text, color, tuning.abilityCalloutSize);
 

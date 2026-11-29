@@ -137,6 +137,8 @@ namespace Universes.UniverseData.tower_defense {
         public float upgradeDiscount;
         /// <summary>Cosmetic gold trim.</summary>
         public bool gold;
+        /// <summary>The builder's shop skin (index into <see cref="TD_Shop.Skins"/>; 0 = standard).</summary>
+        public byte skin;
         /// <summary>Extra fire rate (0 = none; Rapid Reload).</summary>
         public float fireRateBonus;
 

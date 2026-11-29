@@ -2,6 +2,7 @@
     "name": "Universes.UniverseData.tower_defense.Shared",
     "rootNamespace": "Universes.UniverseData.tower_defense",
     "references": [
+        "RyanAssets.Shop",
         "FishNet.Runtime",
         "RyanAssets.Core",
         "RyanAssets.Rounds",

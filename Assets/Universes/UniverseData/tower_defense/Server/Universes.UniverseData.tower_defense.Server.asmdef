@@ -2,6 +2,8 @@
     "name": "Universes.UniverseData.tower_defense.Server",
     "rootNamespace": "Universes.UniverseData.tower_defense.Server",
     "references": [
+        "RyanAssets.Shop.Server",
+        "RyanAssets.Shop",
         "Universes.UniverseData.tower_defense.Shared",
         "RyanAssets.Rounds",
         "RyanAssets.Shared.Global",

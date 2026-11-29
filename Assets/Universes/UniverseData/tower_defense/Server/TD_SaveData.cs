@@ -2,6 +2,7 @@ using System;
 using Newtonsoft.Json.Linq;
 using RyanAssets.Progress;
 using RyanAssets.Retention;
+using RyanAssets.Shop;
 
 namespace Universes.UniverseData.tower_defense.Server {
     /// <summary>What tower defense remembers about a player between sessions. Written only by the server.</summary>
@@ -37,6 +38,9 @@ namespace Universes.UniverseData.tower_defense.Server {
 
         /// <summary>Levels, daily challenges and the play streak (the shared retention kit).</summary>
         public RetentionSave retention = new();
+
+        /// <summary>What the player bought in the shop and wears (the shared shop kit; gold itself lives on the account).</summary>
+        public ShopInventorySave shop = new();
 
         /// <summary>Records <paramref name="wave"/> as fought in; true when it beats the previous best.</summary>
         public bool RecordWave(int wave) {
@@ -103,6 +107,8 @@ namespace Universes.UniverseData.tower_defense.Server {
             shieldsBroken = Math.Max(0, shieldsBroken);
             abilitiesUsed = Math.Max(0, abilitiesUsed);
             retention = RetentionSave.Repair(retention);
+            shop ??= new ShopInventorySave();
+            ShopRules.Repair(TD_Shop.Catalog, shop);
         }
     }
 }

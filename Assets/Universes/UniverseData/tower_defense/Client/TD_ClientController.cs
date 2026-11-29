@@ -6,6 +6,7 @@ using RyanAssets.Characters.Client;
 using RyanAssets.GameFeel;
 using RyanAssets.Input;
 using RyanAssets.Retention;
+using RyanAssets.Shop.Client;
 using RyanAssets.Retention.Client;
 using RyanAssets.Rounds;
 using TMPro;
@@ -39,6 +40,10 @@ namespace Universes.UniverseData.tower_defense.Client {
         public Key fastForwardKey = Key.G;
         [Tooltip("Fires the EMP (the Airstrike is on the Tool map's Journal action, F).")]
         public Key empKey = Key.V;
+        [Tooltip("Fires Overclock (bought in the shop).")]
+        public Key overclockKey = Key.C;
+        [Tooltip("Repairs the base (bought in the shop).")]
+        public Key repairKey = Key.H;
         [Tooltip("On a level 3 tower: specialises it into its second elite form (the action key picks the first).")]
         public Key eliteKey = Key.Z;
         [Tooltip("Degrees per second an elite tower's glowing cores orbit it.")]
@@ -69,6 +74,8 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Header("Retention")]
         [Tooltip("The nested shared retention HUD: its level decides which towers and abilities show as locked.")]
         public RetentionHud retentionHud;
+        [Tooltip("The shared shop (key B): skins, bought abilities and perks, paid with account gold.")]
+        public ShopPanel shopPanel;
 
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
@@ -134,7 +141,8 @@ namespace Universes.UniverseData.tower_defense.Client {
             hud.SetDropKey(dropKey.ToString());
             hud.SetEliteKey(eliteKey.ToString());
             hud.SetKeys(BindingLabel("ReloadTool", "R"), fastForwardKey.ToString(), BindingLabel("Interact", "E"));
-            hud.SetAbilityKeys(BindingLabel("Journal", "F"), empKey.ToString());
+            hud.SetAbilityKeys(BindingLabel("Journal", "F"), empKey.ToString(), overclockKey.ToString(), repairKey.ToString());
+            if (shopPanel != null) shopPanel.Bind(TD_Shop.Catalog, () => Level);
             padTop = map.slotPrefab.GetComponent<TD_SlotView>().topHeight;
             ShowShop();
         }
@@ -292,14 +300,21 @@ namespace Universes.UniverseData.tower_defense.Client {
             hud.ShowState(state, ready, fastVote);
         }
 
+        const string ShopKey = "B";
+
+        /// <summary>Whether the player may use the ability: a level for Airstrike and EMP, the server's word for bought ones.</summary>
+        bool OwnsAbility(TD_Ability ability) => TD_Abilities.IsBought(ability)
+            ? hasAbilities && abilities.unlocked != null && (int)ability < abilities.unlocked.Length && abilities.unlocked[(int)ability]
+            : TD_Retention.Owns(Level, TD_Abilities.Get(ability).unlockId);
+
         void CallAirstrike() => UseAbility(TD_Ability.Airstrike);
 
         /// <summary>Asks the server to use an ability; a locked one says its level at once (the server checks again and explains any refusal).</summary>
         void UseAbility(TD_Ability ability) {
             if (manager == null || !manager.Started || !hasState) return;
             var stats = TD_Abilities.Get(ability);
-            if (!TD_Retention.Owns(Level, stats.unlockId)) {
-                hud.Toast($"{stats.name}: Lv {TD_Retention.LevelOf(stats.unlockId)}", TD_Hud.ToastKind.Info, tuning.toastSeconds);
+            if (!OwnsAbility(ability)) {
+                hud.Toast(TD_Abilities.IsBought(ability) ? $"{stats.name}: Shop ({ShopKey})" : $"{stats.name}: Lv {TD_Retention.LevelOf(stats.unlockId)}", TD_Hud.ToastKind.Info, tuning.toastSeconds);
                 return;
             }
             manager.Broadcast(new TD_AbilityRequest { ability = ability });
@@ -350,6 +365,8 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (keyboard[targetKey].wasPressedThisFrame) CycleTarget();
             if (keyboard[fastForwardKey].wasPressedThisFrame) ToggleFastForward();
             if (keyboard[empKey].wasPressedThisFrame) UseAbility(TD_Ability.Emp);
+            if (keyboard[overclockKey].wasPressedThisFrame) UseAbility(TD_Ability.Overclock);
+            if (keyboard[repairKey].wasPressedThisFrame) UseAbility(TD_Ability.Repair);
             if (keyboard[eliteKey].wasPressedThisFrame) Specialise(TD_TowerPath.Second);
         }
 
@@ -764,7 +781,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                     }
                     pendingPop[t.slot] = false;
                     towerSnaps[t.slot] = t;
-                    if (view.goldTrim != null && view.goldTrim.activeSelf != t.gold) view.goldTrim.SetActive(t.gold);
+                    ShowTrim(view, t);
                     if (view.shownLevel != t.level || view.shownPath != t.path) {
                         view.ShowLevel(t.level, t.path);
                         if (t.slot == focusedSlot) Highlight(t.slot, true);
@@ -840,6 +857,24 @@ namespace Universes.UniverseData.tower_defense.Client {
             }
         }
 
+        static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+        MaterialPropertyBlock trimBlock;
+
+        /// <summary>The ring at a tower's foot: its builder's skin colour, else the gold trim, else none.</summary>
+        void ShowTrim(TD_TowerView view, in TD_TowerSnap t) {
+            if (view.goldTrim == null) return;
+            bool skinned = t.skin > 0 && t.skin < TD_Shop.Skins.Length;
+            bool visible = skinned || t.gold;
+            if (view.goldTrim.activeSelf != visible) view.goldTrim.SetActive(visible);
+            if (!skinned || !view.goldTrim.TryGetComponent(out Renderer ring)) return;
+            trimBlock ??= new MaterialPropertyBlock();
+            Color color = TD_Shop.Skins[t.skin].color;
+            ring.GetPropertyBlock(trimBlock);
+            trimBlock.SetColor(BaseColorId, color);
+            trimBlock.SetColor(EmissionColorId, color * 0.8f);
+            ring.SetPropertyBlock(trimBlock);
+        }
+
         void OnAbilityState(TD_AbilityStateBroadcast message, Channel channel) {
             abilities = message;
             hasAbilities = true;
@@ -859,6 +894,13 @@ namespace Universes.UniverseData.tower_defense.Client {
                 Vector3 target = TD_Rules.LaneTrack.Evaluate(message.distance, out Vector3 forward);
                 float speed = hasState && state.speed > 0f ? state.speed : 1f;
                 fx.Airstrike(target, forward, stats.radius, message.delay / speed, caster);
+            } else if (message.ability == TD_Ability.Overclock) {
+                empTargets.Clear();
+                for (int i = 0; i < towerViews.Length; i++)
+                    if (towerViews[i] != null) empTargets.Add(towerViews[i].transform.position + Vector3.up * tuning.aimHeight);
+                fx.Overclock(map.baseModel != null ? map.baseModel.position : TD_Rules.Lane[^1], empTargets);
+            } else if (message.ability == TD_Ability.Repair) {
+                fx.Repair(map.baseModel != null ? map.baseModel.position : TD_Rules.Lane[^1], message.hits);
             } else {
                 empTargets.Clear();
                 foreach (var view in enemyViews.Values) empTargets.Add(view.transform.position + Vector3.up * tuning.aimHeight);

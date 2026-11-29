@@ -9,6 +9,8 @@ using RyanAssets.Characters.Shared;
 using RyanAssets.DataService;
 using RyanAssets.Retention;
 using RyanAssets.Retention.Server;
+using RyanAssets.Shop;
+using RyanAssets.Shop.Server;
 using RyanAssets.Rounds;
 using RyanAssets.Server.ServerCore;
 using RyanAssets.Server.ServerFeatures;
@@ -92,6 +94,7 @@ namespace Universes.UniverseData.tower_defense.Server {
         readonly Dictionary<NetworkConnection, float> requestTimes = new();
         readonly List<RewardLine> lines = new();
         RetentionService<TD_SaveData> retention;
+        ShopService<TD_SaveData> shop;
         TD_Map map;
         TD_Phase phase;
         int wave, lastWave, secondsLeft, earlyBonus;
@@ -117,6 +120,9 @@ namespace Universes.UniverseData.tower_defense.Server {
             retention = new RetentionService<TD_SaveData>(TD_Retention.Rules(retentionTuning), save => save.retention);
             retention.Unlocked += OnUnlocked;
             retention.Ready += OnRetentionReady;
+            shop = new ShopService<TD_SaveData>(TD_Shop.Catalog, save => save.shop) { LevelOf = connection => retention.LevelOf(connection) };
+            shop.LoadoutChanged += OnShopLoadoutChanged;
+            shop.Purchased += OnShopPurchased;
             var server = InstanceFinder.ServerManager;
             server.RegisterBroadcast<TD_BuildRequest>(OnBuildRequest);
             server.RegisterBroadcast<TD_StateRequest>(OnStateRequest);
@@ -265,7 +271,7 @@ namespace Universes.UniverseData.tower_defense.Server {
             int bonus = 0;
             foreach (var player in GetActivePlayers()) {
                 var owner = player.Owner;
-                bonus += TD_Retention.StartingCash(id => retention.IsUnlocked(owner, id));
+                bonus += TD_Retention.StartingCash(id => retention.IsUnlocked(owner, id)) + TD_Shop.HeadStartCash(EquippedRank(owner, TD_Shop.HeadStartItem));
                 if (runs.TryGetValue(owner, out var run)) {
                     BeginRun(owner, run);
                     SendAbilities(owner);
@@ -490,7 +496,7 @@ namespace Universes.UniverseData.tower_defense.Server {
             var stats = TD_Rules.Tower(existing != null ? existing.kind : kind);
             if (existing == null && stats.unlockId.Length > 0 && !retention.IsUnlocked(connection, stats.unlockId))
                 return $"{stats.name}: Lv {TD_Retention.LevelOf(stats.unlockId)}";
-            var perks = TD_Retention.PerksFor(id => retention.IsUnlocked(connection, id));
+            var perks = PerksOf(connection);
             switch (sim.Build(slot, kind, connection.ClientId, perks, out int cost)) {
                 case TD_BuildResult.MaxLevel:
                     return "Max level";
@@ -535,7 +541,7 @@ namespace Universes.UniverseData.tower_defense.Server {
             if (!FocusPicker.InReach(character.transform.position, TD_Rules.Slots[slot], TD_Rules.PlaceReach, 2.5f)) return "Too far";
             if (!retention.IsUnlocked(connection, TD_Retention.EliteUnlock)) return TD_Retention.EliteLockedLine;
             if (tower.level < TD_Elites.Level) return $"Needs Lv {TD_Elites.Level}";
-            var perks = TD_Retention.PerksFor(id => retention.IsUnlocked(connection, id));
+            var perks = PerksOf(connection);
             switch (sim.Specialise(slot, path, perks, out int cost)) {
                 case TD_BuildResult.Specialised: {
                     accepted = true;
@@ -654,7 +660,25 @@ namespace Universes.UniverseData.tower_defense.Server {
         /// Whether the player owns shop item <paramref name="itemId"/>. Placeholder until the shared shop kit
         /// (Runtime/Shop) lands: nothing is owned, so bought abilities stay locked.
         /// </summary>
-        bool OwnsShopItem(NetworkConnection connection, string itemId) => false;
+        bool OwnsShopItem(NetworkConnection connection, string itemId) => shop.Rank(connection, itemId) > 0;
+
+        /// <summary>The rank of a perk the player has equipped (0 when it is not worn).</summary>
+        int EquippedRank(NetworkConnection connection, string itemId) => shop.IsEquipped(connection, itemId) ? shop.Rank(connection, itemId) : 0;
+
+        /// <summary>What the player's level unlocks and their shop perks and skin add to a tower they build or upgrade.</summary>
+        TD_TowerPerks PerksOf(NetworkConnection connection) {
+            var perks = TD_Retention.PerksFor(id => retention.IsUnlocked(connection, id));
+            perks.refundRate += TD_Shop.ScrapRefundBonus(EquippedRank(connection, TD_Shop.ScrapItem));
+            var skins = shop.Equipped(connection, TD_Shop.SkinSlot);
+            perks.skin = (byte)(skins.Count > 0 ? TD_Shop.SkinIndex(skins[0]) : 0);
+            return perks;
+        }
+
+        /// <summary>A player changed what they wear: new towers pick it up; nothing in play changes.</summary>
+        void OnShopLoadoutChanged(NetworkConnection connection) => SendAbilities(connection);
+
+        /// <summary>A bought ability is usable at once: refresh the player's ability pills.</summary>
+        void OnShopPurchased(NetworkConnection connection, ShopItem item, int rank) => SendAbilities(connection);
 
         void OnAbilityRequest(NetworkConnection connection, TD_AbilityRequest request, Channel channel) {
             if (!connection.IsAuthenticated || !TD_Abilities.IsValid(request.ability) || !VoteAllowed(connection)) return;
@@ -679,10 +703,10 @@ namespace Universes.UniverseData.tower_defense.Server {
             // A second call in the same wave (by anyone) is weaker: abilities are per player, the army is not.
             float power = TD_Abilities.RepeatScale(request.ability == TD_Ability.Airstrike ? sim.StrikesThisWave : sim.EmpsThisWave);
             if (request.ability == TD_Ability.Overclock) {
-                sim.Overclock();
+                sim.Overclock(TD_Shop.OverclockSeconds(shop.Rank(connection, stats.unlockId)));
                 hits = sim.Towers.Count(t => t != null);
             } else if (request.ability == TD_Ability.Repair) {
-                hits = sim.Repair();
+                hits = sim.Repair(TD_Shop.RepairAmount(shop.Rank(connection, stats.unlockId)));
                 if (hits == 0) {
                     Refuse(connection, "Base is fine");
                     return;
@@ -745,7 +769,7 @@ namespace Universes.UniverseData.tower_defense.Server {
                 towers.Add(new TD_TowerSnap {
                     slot = t.slot, kind = t.kind, level = (byte)t.level, owner = ownerNames[t.slot] ?? "",
                     ownerId = TryOwner(t.owner, out _, out _) ? t.owner : -1,
-                    refund = t.Refund, gold = t.perks.gold, veteran = t.perks.damageScale > 1f,
+                    refund = t.Refund, gold = t.perks.gold, skin = t.perks.skin, veteran = t.perks.damageScale > 1f,
                     target = t.target, kills = t.kills, damage = Mathf.RoundToInt(Mathf.Min(t.damageDealt, 2e9f)), path = t.path,
                 });
             }
@@ -857,6 +881,11 @@ namespace Universes.UniverseData.tower_defense.Server {
                 retention.Unlocked -= OnUnlocked;
                 retention.Ready -= OnRetentionReady;
                 retention.Dispose();
+            }
+            if (shop != null) {
+                shop.LoadoutChanged -= OnShopLoadoutChanged;
+                shop.Purchased -= OnShopPurchased;
+                shop.Dispose();
             }
             var server = InstanceFinder.ServerManager;
             if (server != null) {
