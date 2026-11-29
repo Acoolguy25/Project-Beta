@@ -23,9 +23,9 @@ namespace Universes.UniverseData.tycoon {
         static ShopCatalog Build() {
             var items = new List<ShopItem>();
             foreach (TY_BrickSkin skin in TY_Cosmetics.BrickSkins)
-                items.Add(new ShopItem(skin.id, BrickSlot, skin.name, "Brick look", "", skin.price) { Tint = SwatchOf(skin) });
+                items.Add(new ShopItem(skin.id, BrickSlot, skin.name, "Brick look", "", skin.price) { Tint = SwatchOf(skin), EquippedByDefault = skin.price == 0 });
             foreach (TY_Trail trail in TY_Cosmetics.Trails)
-                items.Add(new ShopItem(trail.id, TrailSlot, trail.name, "Footsteps", "", trail.price) { Tint = trail.tint.a > 0f ? trail.tint : new Color(0.55f, 0.58f, 0.66f) });
+                items.Add(new ShopItem(trail.id, TrailSlot, trail.name, "Footsteps", "", trail.price) { Tint = trail.tint.a > 0f ? trail.tint : new Color(0.55f, 0.58f, 0.66f), EquippedByDefault = trail.price == 0 });
             foreach (TY_Ability ability in TY_Abilities.All)
                 items.Add(new ShopItem(AbilityItem(ability.id), AbilitySlot, ability.name, Describe(ability), ability.icon, ability.costs) { MinLevel = AbilityLevels[(int)ability.id] });
             return new ShopCatalog(new[] {

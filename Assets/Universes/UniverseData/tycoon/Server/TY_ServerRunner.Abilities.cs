@@ -90,6 +90,7 @@ namespace Universes.UniverseData.tycoon.Server {
         void CreateShop() {
             shop = new ShopService<TY_SaveData>(TY_Shop.Catalog, save => save.shop) {
                 LevelOf = connection => retention != null ? retention.LevelOf(connection) : 1,
+                EquipOnPurchase = true,
             };
             shop.LoadoutChanged += OnShopChanged;
             shop.Purchased += OnShopPurchased;
