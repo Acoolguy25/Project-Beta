@@ -221,6 +221,12 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// </summary>
         public const float WallPaletteStrength = 0.28f;
 
+        /// <summary>Saturation share of the commander's colour at the bright end of the structure ramp.</summary>
+        public const float StructureTintSaturation = 0.5f;
+
+        /// <summary>Brightness at the bright end of the structure ramp; below 1 so panels are not paper white.</summary>
+        public const float StructureTintValue = 0.74f;
+
         /// <summary>
         /// <paramref name="authored"/> moved onto <paramref name="clientId"/>'s colour scheme: a ramp
         /// from a deep shade of their colour through the colour itself to a pale tint of it. The
@@ -232,7 +238,10 @@ namespace Universes.UniverseData.war_valley.Shared {
             Color.RGBToHSV(hue, out float h, out float s, out float v);
             Color shade = Color.HSVToRGB(h, s * 0.55f, 0.22f);
             Color mid = Color.HSVToRGB(h, s * 0.65f, Mathf.Max(0.55f, v * 0.8f));
-            Color tint = Color.HSVToRGB(h, s * 0.18f, 0.92f);
+            // The pack's textures carry the detail on near-white material colours, so the bright end of
+            // the ramp is what most of a building shows: a soft but clear wash of the commander's hue,
+            // not a pale tint, so a base reads as theirs and not as white boxes.
+            Color tint = Color.HSVToRGB(h, s * StructureTintSaturation, StructureTintValue);
 
             float luminance = Mathf.Clamp01(authored.r * 0.299f + authored.g * 0.587f + authored.b * 0.114f);
             Color ramp = luminance < 0.5f
