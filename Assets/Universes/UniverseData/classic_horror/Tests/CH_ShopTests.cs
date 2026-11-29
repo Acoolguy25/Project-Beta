@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using RyanAssets.Progress;
 using RyanAssets.Shop;
 
 namespace Universes.UniverseData.classic_horror.Tests {
@@ -32,6 +33,37 @@ namespace Universes.UniverseData.classic_horror.Tests {
             int cheapest = int.MaxValue;
             foreach (ShopItem item in CH_Shop.Catalog.InSlot(CH_Shop.PerkSlot)) cheapest = System.Math.Min(cheapest, item.prices[0]);
             Assert.LessOrEqual(cheapest, 120, "One night should nearly buy a first perk.");
+        }
+
+        [Test] public void APurchaseAndTheLoadoutSurviveTheBackendRoundTrip() {
+            var save = new CH_SaveData();
+            ulong gold = 500;
+            Assert.AreEqual(ShopResult.Ok, ShopRules.TryBuy(CH_Shop.Catalog, save.shop, CH_PerkIds.SecondWind, ref gold));
+            Assert.AreEqual(ShopResult.Ok, ShopRules.TryBuy(CH_Shop.Catalog, save.shop, CH_LanternSkins.Marsh, ref gold));
+            Assert.AreEqual(500UL - 120 - 120, gold);
+            Assert.AreEqual(ShopResult.Ok, ShopRules.TryEquip(CH_Shop.Catalog, save.shop, CH_PerkIds.SecondWind));
+            Assert.AreEqual(ShopResult.Ok, ShopRules.TryEquip(CH_Shop.Catalog, save.shop, CH_LanternSkins.Marsh));
+
+            // What the backend stores, read back as the next session (a reconnect) loads it.
+            var reloaded = ProgressCodec.Deserialize<CH_SaveData>(ProgressCodec.Serialize(save), save.LatestVersion);
+            Assert.AreEqual(1, ShopRules.RankOf(reloaded.shop, Item(CH_PerkIds.SecondWind)));
+            CollectionAssert.AreEqual(new[] { CH_PerkIds.SecondWind }, ShopRules.Equipped(CH_Shop.Catalog, reloaded.shop, CH_Shop.PerkSlot));
+            CollectionAssert.AreEqual(new[] { CH_LanternSkins.Marsh }, ShopRules.Equipped(CH_Shop.Catalog, reloaded.shop, CH_Shop.LanternSlot));
+            Assert.AreEqual(ShopResult.NotEnoughGold, ShopRules.TryBuy(CH_Shop.Catalog, reloaded.shop, CH_PerkIds.LastBreath, ref gold), "Gold is the account's, not the save's.");
+        }
+
+        [Test] public void ACandleBeamIsOwnedFromTheStartAndAPerkIsNot() {
+            var save = new CH_SaveData();
+            Assert.AreEqual(1, ShopRules.RankOf(save.shop, Item(CH_LanternSkins.Candle)));
+            Assert.AreEqual(0, ShopRules.RankOf(save.shop, Item(CH_PerkIds.LastBreath)));
+            ulong gold = 10;
+            Assert.AreEqual(ShopResult.NotOwned, ShopRules.TryEquip(CH_Shop.Catalog, save.shop, CH_PerkIds.LastBreath));
+            Assert.AreEqual(ShopResult.NotEnoughGold, ShopRules.TryBuy(CH_Shop.Catalog, save.shop, CH_PerkIds.LastBreath, ref gold));
+        }
+
+        static ShopItem Item(string id) {
+            Assert.IsTrue(CH_Shop.Catalog.TryGet(id, out ShopItem item));
+            return item;
         }
     }
 }
