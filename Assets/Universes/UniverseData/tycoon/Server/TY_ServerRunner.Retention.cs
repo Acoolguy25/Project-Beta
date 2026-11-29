@@ -63,7 +63,7 @@ namespace Universes.UniverseData.tycoon.Server {
 
         /// <summary>Seconds until the next gold coin on this player's plot.</summary>
         float GoldenWait(NetworkConnection owner) =>
-            Random.Range(goldCoins.interval.x, goldCoins.interval.y) * (Has(owner, TY_Retention.CoinRain) ? unlockTuning.coinRainInterval : 1f);
+            Random.Range(goldCoins.interval.x, goldCoins.interval.y) * (Has(owner, TY_Retention.CoinRain) ? unlockTuning.coinRainInterval : 1f) * RadarFactorOf(owner);
 
         // ---------------------------------------------------------------- once a second
         /// <summary>Play time (streak, "minutes" challenges), challenge stats and goals for one player.</summary>

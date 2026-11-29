@@ -111,6 +111,10 @@ namespace Universes.UniverseData.tycoon.Client {
 
         TY_BuildPreview preview;
         TY_PetFollowers pets;
+        TY_TrailFollowers trails;
+        TY_AbilityInput abilityInput;
+        readonly MaterialPropertyBlock skinBlock = new();
+        static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         void Start() {
             preview = gameObject.AddComponent<TY_BuildPreview>();
@@ -119,6 +123,9 @@ namespace Universes.UniverseData.tycoon.Client {
             preview.SetHud(hudCanvas != null ? hudCanvas.rootCanvas : null);
             pets = gameObject.AddComponent<TY_PetFollowers>();
             pets.Setup(map, feedback);
+            trails = gameObject.AddComponent<TY_TrailFollowers>();
+            trails.Setup(map.PlotCount);
+            abilityInput = gameObject.AddComponent<TY_AbilityInput>();
             visuals = new PlotVisual[map.PlotCount];
             for (int i = 0; i < visuals.Length; i++) {
                 var v = visuals[i] = new PlotVisual();
@@ -202,6 +209,7 @@ namespace Universes.UniverseData.tycoon.Client {
                 autoEarned += message.lifetime - wallet.lifetime;
             wallet = message;
             hasWallet = true;
+            abilityInput.SetWallet(message);
             chestBackAt = Time.unscaledTime + message.chestSeconds;
             RefreshPads();
             RefreshCrate();
@@ -234,6 +242,9 @@ namespace Universes.UniverseData.tycoon.Client {
                 case TY_EventKind.Perk: feedback.Perk(); break;
                 case TY_EventKind.CollectorFull: feedback.CollectorFull(); break;
                 // The server sends wallets (with its multiplier) before this event.
+                case TY_EventKind.Ability when e.item >= 0 && e.item < TY_Abilities.All.Length:
+                    feedback.AbilityUsed((TY_AbilityId)e.item, e.extra == 1, LocalPlayerPosition());
+                    break;
                 case TY_EventKind.RushHour: feedback.RushStarted(hasWallet ? wallet.rushMultiplier : 0f); break;
                 case TY_EventKind.RushHourOver: feedback.RushEnded(); break;
                 case TY_EventKind.Goal: feedback.GoalCompleted(e.extra > 0); break;
@@ -270,6 +281,11 @@ namespace Universes.UniverseData.tycoon.Client {
                 }
                 yield return null;
             }
+        }
+
+        Vector3 LocalPlayerPosition() {
+            var character = RyanAssets.Rounds.CharacterLookup.ByClientId(LocalClientId);
+            return character != null ? character.transform.position : Vector3.zero;
         }
 
         int LocalClientId => manager != null && manager.Connection != null ? manager.Connection.ClientId : -2;
@@ -341,6 +357,7 @@ namespace Universes.UniverseData.tycoon.Client {
             if (v.crate != null && v.crate.gameObject.activeSelf != mine) v.crate.gameObject.SetActive(mine);
             if (mine) RefreshCrate();
             pets.Set(index, state.ownerId, owned ? state.pet : -1, state.petLevel, live);
+            trails.Set(index, owned ? state.ownerId : -1, state.trail);
             RefreshPads(index);
 
             // Only the first of several drops shakes the camera, so a restored build doesn't rattle for seconds.
@@ -409,10 +426,21 @@ namespace Universes.UniverseData.tycoon.Client {
                     ore.stage = stage;
                     int look = oreTints.Length > 0 ? Mathf.Min(stage, oreTints.Length - 1) : -1;
                     if (look >= 0) ore.view.body.sharedMaterial = map.oreMaterials[look];
+                    Color tint = look >= 0 ? oreTints[look] : Color.white;
+                    bool skinned = TY_Cosmetics.OverridesBricks(v.state.brick);
+                    TY_BrickSkin skin = TY_Cosmetics.Brick(v.state.brick);
+                    if (skinned) {
+                        tint = skin.Stage(stage);
+                        ore.view.body.GetPropertyBlock(skinBlock);
+                        skinBlock.SetColor(BaseColor, tint);
+                        ore.view.body.SetPropertyBlock(skinBlock);
+                    } else {
+                        ore.view.body.SetPropertyBlock(null);
+                    }
                     ore.scale = 1f + brickGrowthPerStage * stage;
                     ore.t.localScale = Vector3.one * ore.scale;
-                    SetGlow(ore, stage, look);
-                    if (upgraded && mine) feedback.BrickUpgraded(ore.t.position, look >= 0 ? oreTints[look] : Color.white);
+                    SetGlow(ore, stage, look, skinned ? tint : null, skinned ? skin.emission : 0f);
+                    if (upgraded && mine) feedback.BrickUpgraded(ore.t.position, tint);
                 }
                 if (ore.distance >= end) {
                     ore.t.gameObject.SetActive(false);
@@ -492,12 +520,15 @@ namespace Universes.UniverseData.tycoon.Client {
         }
 
         /// <summary>Tints the light under the brick for its stage; raw bricks (strength 0) have none.</summary>
-        void SetGlow(Ore ore, int stage, int look) {
+        /// <param name="skinTint">The brick skin's colour for this stage, or null for the authored look.</param>
+        /// <param name="skinGlow">Extra glow a lit skin adds (it shows even on a raw brick).</param>
+        void SetGlow(Ore ore, int stage, int look, Color? skinTint = null, float skinGlow = 0f) {
             float strength = brickGlowStrength.Length > 0 ? brickGlowStrength[Mathf.Min(stage, brickGlowStrength.Length - 1)] : 0f;
-            bool show = strength > 0f && look >= 0;
+            strength = Mathf.Clamp01(strength + skinGlow * 0.5f);
+            bool show = strength > 0f && (look >= 0 || skinTint.HasValue);
             ore.view.glow.enabled = show;
             if (show) {
-                Color tint = oreTints[look];
+                Color tint = skinTint ?? oreTints[look];
                 tint.a = strength;
                 ore.view.glow.color = tint;
             }

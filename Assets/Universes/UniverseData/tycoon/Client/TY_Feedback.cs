@@ -416,6 +416,19 @@ namespace Universes.UniverseData.tycoon.Client {
             GameSfx.Play(SfxCue.Horn);
         }
 
+        /// <summary>The local player used (or ran out of) a triggered ability: Dash streaks sparks, Overdrive flashes and names itself.</summary>
+        public void AbilityUsed(TY_AbilityId ability, bool started, Vector3 at) {
+            if (!started) return;
+            if (ability == TY_AbilityId.Dash) {
+                GameFx.Play(FxKind.Sparks, at + Vector3.up * 0.5f, Color.cyan, 1.2f);
+                GameSfx.Play(SfxCue.Whoosh);
+                return;
+            }
+            ScreenFx.Flash(rushFlash);
+            ScreenFx.ShowText("OVERDRIVE", rushColor, bannerSeconds, bannerSize);
+            GameSfx.Play(SfxCue.Horn);
+        }
+
         public void RushEnded() => GameSfx.Play(SfxCue.Whoosh, rushEndVolume);
 
         // ---------------------------------------------------------------- landmarks and the Brick Rocket

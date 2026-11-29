@@ -96,6 +96,8 @@ namespace Universes.UniverseData.tycoon.Server {
             public byte[] pets = new byte[TY_Pets.Count];
             public int hatches, sinceEpic;
             public bool onCrate;
+            /// <summary>Equipped look, bought abilities and their live state (see TY_ServerRunner.Abilities).</summary>
+            public readonly Loadout loadout = new();
             /// <summary>Goal stats of this frame (<see cref="statsFrame"/>), so a tick computes them once; -1 = stale.</summary>
             public TY_GoalStats stats;
             public int statsFrame = -1;
@@ -132,6 +134,7 @@ namespace Universes.UniverseData.tycoon.Server {
             PlayerData.OnPlayerRemoved += OnPlayerLeft;
             InstanceFinder.ServerManager.RegisterBroadcast<TY_StateRequest>(OnStateRequest);
             InstanceFinder.ServerManager.RegisterBroadcast<TY_PerkRequest>(OnPerkRequest);
+            InstanceFinder.ServerManager.RegisterBroadcast<TY_AbilityRequest>(OnAbilityRequest);
             rushHour.Validate();
             petCrate.Validate();
             ValidateRetentionTuning();
@@ -189,13 +192,13 @@ namespace Universes.UniverseData.tycoon.Server {
         }
 
         void ApplySpeed(PlayerData player, Tycooner t) {
-            float m = TY_Perks.SpeedMultiplier(t.perks);
+            float m = TY_Perks.SpeedMultiplier(t.perks) * DashSpeedOf(t);
             player.walkSpeed.Value = walkSpeed * m;
             player.sprintSpeed.Value = sprintSpeed * m;
         }
 
         /// <summary>Cash per second the plot earns right now (rush hour included).</summary>
-        double IncomeOf(Plot plot, Tycooner t) => BaseIncomeOf(plot.purchased, t, plot.owner) * RushMultiplierFor(plot.owner);
+        double IncomeOf(Plot plot, Tycooner t) => BaseIncomeOf(plot.purchased, t, plot.owner) * RushMultiplierFor(plot.owner) * OverdriveOf(t);
 
         /// <summary>Income of a build without rush hours: the catalog's, the tuning scale, investments, pets and the player's level unlocks.</summary>
         double BaseIncomeOf(ulong purchased, Tycooner t, NetworkConnection owner) =>
@@ -207,7 +210,7 @@ namespace Universes.UniverseData.tycoon.Server {
 
         /// <summary>Everything on top of dropper income, as the wallet shows it.</summary>
         double MultiplierOf(ulong purchased, Tycooner t, NetworkConnection owner) =>
-            TY_Catalog.Multiplier(purchased, t.rebirths, t.perks) * BoostsOf(t, owner) * RushMultiplierFor(owner);
+            TY_Catalog.Multiplier(purchased, t.rebirths, t.perks) * BoostsOf(t, owner) * RushMultiplierFor(owner) * OverdriveOf(t);
 
         // ---------------------------------------------------------------- lifecycle
         protected override async UniTask StartAsync(CancellationToken token) {
@@ -320,6 +323,7 @@ namespace Universes.UniverseData.tycoon.Server {
                 LocalCharacter character = pair.Value;
                 if (character == null || character.IsDead || !character.IsSpawned) continue;
                 if (!players.TryGetValue(pair.Key, out var t)) continue;
+                TickAbilities(pair.Key, t);
                 Vector3 feet = character.transform.position;
                 if (t.plot < 0) {
                     for (int i = 0; i < plots.Length; i++)
@@ -330,7 +334,7 @@ namespace Universes.UniverseData.tycoon.Server {
                 bool onCollector = map.CollectZone(t.plot).ContainsFootprint(feet);
                 if (onCollector && !t.onCollector) Collect(pair.Key, t, plot);
                 t.onCollector = onCollector;
-                if (plot.golden && map.GoldenZone(t.plot, plot.goldenPosition).ContainsFootprint(feet)) GrabGolden(pair.Key, t, plot);
+                if (plot.golden && GoldenZoneFor(t, plot).ContainsFootprint(feet)) GrabGolden(pair.Key, t, plot);
                 if (ChestReady(t) && map.ChestZone(t.plot).ContainsFootprint(feet)) OpenChest(pair.Key, t, plot);
                 // Like the collector: one crate per step onto its pad.
                 bool onCrate = map.CrateZone(t.plot).ContainsFootprint(feet);
@@ -543,6 +547,8 @@ namespace Universes.UniverseData.tycoon.Server {
                     goldenPosition = p.goldenPosition,
                     pet = (sbyte)pet,
                     petLevel = pet >= 0 ? t.pets[pet] : (byte)0,
+                    brick = t != null ? t.loadout.brick : (byte)0,
+                    trail = t != null ? t.loadout.trail : (byte)0,
                 };
             }).ToArray()
         };
@@ -560,7 +566,7 @@ namespace Universes.UniverseData.tycoon.Server {
             DateTime now = DateTime.UtcNow;
             bool chestReady = ChestReady(t);
             int chestDay = ChestStreakDay(connection, t, now);
-            InstanceFinder.ServerManager.Broadcast(connection, new TY_WalletBroadcast {
+            var wallet = new TY_WalletBroadcast {
                 cash = (long)Math.Floor(t.cash), plot = t.plot, rebirths = t.rebirths,
                 income = hasPlot ? (float)IncomeOf(plots[t.plot], t) : 0f,
                 multiplier = (float)MultiplierOf(purchased, t, connection),
@@ -571,7 +577,9 @@ namespace Universes.UniverseData.tycoon.Server {
                 chestReady = chestReady, chestSeconds = chestReady ? 0f : RetentionDay.SecondsUntilReset(now),
                 chestStreak = chestDay, invested = t.invested, chestMinutes = chest.Minutes(chestDay), chestTokens = chest.Tokens(chestDay),
                 pets = t.pets, cratePrice = CratePrice(connection, t), crateUntilPity = petCrate.UntilPity(t.sinceEpic),
-            });
+            };
+            FillLoadout(t, ref wallet);
+            InstanceFinder.ServerManager.Broadcast(connection, wallet);
         }
 
         bool OwnsPlot(NetworkConnection connection, Tycooner t) => t.plot >= 0 && t.plot < plots.Length && plots[t.plot].owner == connection;
@@ -628,6 +636,7 @@ namespace Universes.UniverseData.tycoon.Server {
             if (InstanceFinder.ServerManager != null) {
                 InstanceFinder.ServerManager.UnregisterBroadcast<TY_StateRequest>(OnStateRequest);
                 InstanceFinder.ServerManager.UnregisterBroadcast<TY_PerkRequest>(OnPerkRequest);
+                InstanceFinder.ServerManager.UnregisterBroadcast<TY_AbilityRequest>(OnAbilityRequest);
             }
             base.OnDestroy();
         }

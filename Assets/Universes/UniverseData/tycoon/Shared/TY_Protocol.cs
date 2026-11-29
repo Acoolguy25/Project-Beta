@@ -13,6 +13,8 @@ namespace Universes.UniverseData.tycoon {
         DailyChest,
         /// <summary>A pet crate was opened. item = pet, amount = its level now, extra = <see cref="TY_Hatch.Flags"/>.</summary>
         PetHatched,
+        /// <summary>An ability was used or ran out. item = <see cref="TY_AbilityId"/>, amount = its level, extra = 1 started / 0 ended.</summary>
+        Ability,
     }
 
     public struct TY_PlotState {
@@ -31,6 +33,8 @@ namespace Universes.UniverseData.tycoon {
         /// <summary>The owner's following pet (<see cref="TY_Pets.Best"/>), or -1; and its level (appended).</summary>
         public sbyte pet;
         public byte petLevel;
+        /// <summary>The owner's equipped brick skin and trail (indices of <see cref="TY_Cosmetics"/>; 0 = default / none) (appended).</summary>
+        public byte brick, trail;
     }
 
     /// <summary>Every plot, sent to everyone on change and about once a second for collector totals.</summary>
@@ -71,6 +75,12 @@ namespace Universes.UniverseData.tycoon {
         public byte[] pets;
         public long cratePrice;
         public int crateUntilPity;
+        /// <summary>Ability levels, the equipped brick skin and trail, and the seconds until each triggered ability is ready (appended).</summary>
+        public TY_AbilityLevels abilities;
+        public byte brick, trail;
+        public float dashReady, overdriveReady;
+        /// <summary>Seconds of the running Overdrive and its multiplier (0 when off).</summary>
+        public float overdriveLeft, overdriveMultiplier;
     }
 
     /// <summary>Something happened to this player (purchase, collection, refusal).</summary>
@@ -92,5 +102,10 @@ namespace Universes.UniverseData.tycoon {
     /// <summary>A client asks to level up a rebirth perk with its tokens.</summary>
     public struct TY_PerkRequest : IBroadcast {
         public TY_PerkId perk;
+    }
+
+    /// <summary>A client triggers a Dash or Overdrive it has bought.</summary>
+    public struct TY_AbilityRequest : IBroadcast {
+        public TY_AbilityId ability;
     }
 }
