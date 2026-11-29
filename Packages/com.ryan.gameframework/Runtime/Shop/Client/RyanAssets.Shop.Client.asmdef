@@ -1,0 +1,26 @@
+{
+    "name": "RyanAssets.Shop.Client",
+    "rootNamespace": "RyanAssets.Shop.Client",
+    "references": [
+        "RyanAssets.Shop",
+        "RyanAssets.UI",
+        "RyanAssets.GameFeel",
+        "RyanAssets.Input",
+        "RyanAssets.DataService",
+        "FishNet.Runtime",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "!UNITY_SERVER"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,26 @@
+{
+    "name": "RyanAssets.Shop.Editor",
+    "rootNamespace": "RyanAssets.Shop.Editor",
+    "references": [
+        "RyanAssets.Shop",
+        "RyanAssets.Shop.Client",
+        "FishNet.Runtime",
+        "RyanAssets.UI",
+        "RyanAssets.UI.Editor",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "!UNITY_SERVER"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace RyanAssets.Shop {
+    /// <summary>
+    /// A group of items of which only <see cref="capacity"/> can be equipped at once: a game has a
+    /// "skin" slot of capacity 1 and an "ability" slot of capacity 2, say.
+    /// </summary>
+    public sealed class ShopSlot {
+        public readonly string id;
+        public readonly string title;
+        /// <summary>Theme icon name (see <c>Tools/UIIcons/icons.json</c>) for the tab.</summary>
+        public readonly string icon;
+        /// <summary>How many items of this slot can be equipped together (at least 1).</summary>
+        public readonly int capacity;
+
+        public ShopSlot(string id, string title, string icon, int capacity = 1) {
+            this.id = id;
+            this.title = title;
+            this.icon = icon;
+            this.capacity = Mathf.Max(1, capacity);
+        }
+    }
+
+    /// <summary>
+    /// Something a player buys with account gold. An item with one price is bought once; with several
+    /// it has ranks: rank N costs <c>prices[N - 1]</c> and each purchase moves the player up one rank.
+    /// A first price of 0 makes rank 1 free, so everyone owns it from the start (the default skin).
+    /// </summary>
+    public sealed class ShopItem {
+        public const int MaxIdLength = 48;
+
+        /// <summary>Stable id saved with the player: never rename a shipped item.</summary>
+        public readonly string id;
+        public readonly string slot;
+        public readonly string title;
+        /// <summary>One short line, shown on hover only.</summary>
+        public readonly string description;
+        /// <summary>Theme icon name, or empty for a plain colour swatch (see <see cref="Tint"/>).</summary>
+        public readonly string icon;
+        /// <summary>Price of each rank, in account gold.</summary>
+        public readonly int[] prices;
+        /// <summary>The swatch or icon colour of the card.</summary>
+        public Color Tint { get; set; } = Color.white;
+        /// <summary>Player level (the game's own level track) needed to buy it; 0 = none.</summary>
+        public int MinLevel { get; set; }
+
+        public ShopItem(string id, string slot, string title, string description, string icon, params int[] prices) {
+            this.id = id;
+            this.slot = slot;
+            this.title = title;
+            this.description = description;
+            this.icon = icon ?? string.Empty;
+            this.prices = prices != null && prices.Length > 0 ? prices : new[] { 0 };
+        }
+
+        public int MaxRank => prices.Length;
+        public bool Ranked => prices.Length > 1;
+        /// <summary>Owned from the start, without buying.</summary>
+        public bool IsFree => prices[0] <= 0;
+
+        /// <summary>Price of the next purchase when the player holds <paramref name="rank"/>; -1 at the top rank.</summary>
+        public int NextPrice(int rank) => rank >= prices.Length ? -1 : prices[Mathf.Max(0, rank)];
+    }
+
+    /// <summary>
+    /// One game's shop: its slots and items, identical on server and client (define it in the game's
+    /// Shared folder as a static readonly field). Throws on a malformed list so mistakes show at startup.
+    /// </summary>
+    public sealed class ShopCatalog {
+        readonly Dictionary<string, ShopItem> byId = new(StringComparer.Ordinal);
+        readonly Dictionary<string, ShopSlot> slotsById = new(StringComparer.Ordinal);
+
+        public IReadOnlyList<ShopSlot> Slots { get; }
+        public IReadOnlyList<ShopItem> Items { get; }
+
+        public ShopCatalog(IEnumerable<ShopSlot> slots, IEnumerable<ShopItem> items) {
+            Slots = new List<ShopSlot>(slots ?? throw new ArgumentNullException(nameof(slots)));
+            Items = new List<ShopItem>(items ?? throw new ArgumentNullException(nameof(items)));
+            foreach (ShopSlot slot in Slots) {
+                if (string.IsNullOrEmpty(slot.id) || !slotsById.TryAdd(slot.id, slot))
+                    throw new ArgumentException($"Shop slot id '{slot.id}' is empty or repeated.");
+            }
+            foreach (ShopItem item in Items) {
+                if (string.IsNullOrEmpty(item.id) || item.id.Length > ShopItem.MaxIdLength || !byId.TryAdd(item.id, item))
+                    throw new ArgumentException($"Shop item id '{item.id}' is empty, too long or repeated.");
+                if (!slotsById.ContainsKey(item.slot))
+                    throw new ArgumentException($"Shop item '{item.id}' names the unknown slot '{item.slot}'.");
+                for (int i = 0; i < item.prices.Length; i++) {
+                    if (item.prices[i] < 0 || (i > 0 && item.prices[i] <= 0))
+                        throw new ArgumentException($"Shop item '{item.id}' has an invalid price at rank {i + 1}.");
+                }
+            }
+        }
+
+        public bool TryGet(string id, out ShopItem item) {
+            item = null;
+            return !string.IsNullOrEmpty(id) && byId.TryGetValue(id, out item);
+        }
+
+        public ShopSlot Slot(string id) => id != null && slotsById.TryGetValue(id, out ShopSlot slot) ? slot : null;
+
+        /// <summary>The items of one slot, in catalog order.</summary>
+        public IEnumerable<ShopItem> InSlot(string slotId) {
+            foreach (ShopItem item in Items)
+                if (item.slot == slotId)
+                    yield return item;
+        }
+    }
+}

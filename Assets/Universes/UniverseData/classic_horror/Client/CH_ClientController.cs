@@ -318,6 +318,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         void OnProgress(CH_ProgressBroadcast record, Channel channel) {
             progress = record;
             hasProgress = true;
+            journal.SetEntries(TranscriptEntries(), false, false);
             // The card may already be up when the record arrives (it is sent once the night's ending is saved).
             if (endingShown) ShowTonight(state);
         }
@@ -692,10 +693,12 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         string[] TranscriptEntries() {
             var lines = voice.Transcript;
-            if (lines.Count == 0) return new[] { $"{CH_Story.Title.ToUpperInvariant()} / Nothing yet." };
-            var entries = new string[lines.Count];
-            for (int i = 0; i < lines.Count; i++) entries[i] = lines[i];
-            return entries;
+            // The night's own pages first (they are what the "new entry" badge announces), then the Choir Book from the save.
+            var entries = new List<string>(lines.Count + CH_Story.SingerCount + CH_Story.EndingCount);
+            if (lines.Count == 0) entries.Add($"{CH_Story.Title.ToUpperInvariant()} / Nothing yet.");
+            for (int i = 0; i < lines.Count; i++) entries.Add(lines[i]);
+            if (hasProgress) entries.AddRange(CH_ChoirBook.Pages(progress.singersMet, progress.endingsSeen));
+            return entries.ToArray();
         }
 
         // ---- Navigation --------------------------------------------------------------------------------------------------

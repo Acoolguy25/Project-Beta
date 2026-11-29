@@ -55,15 +55,15 @@ namespace Universes.UniverseData.classic_horror.Client {
             closeInput?.Dispose();
         }
 
-        /// <summary>Replaces the journal's pages. A fresh case starts unread from page one.</summary>
-        public void SetEntries(string[] journal, bool freshCase) {
+        /// <summary>Replaces the journal's pages. A fresh case starts unread from page one; <paramref name="announce"/> false adds pages without the page-turn and badge (the Choir Book arriving from the save).</summary>
+        public void SetEntries(string[] journal, bool freshCase, bool announce = true) {
             journal ??= new string[0];
             if (freshCase) {
                 Close();
                 page = 0;
                 readCount = 0;
                 if (newEntryBadge != null) newEntryBadge.HideImmediate();
-            } else if (journal.Length > entries.Length && entries.Length > 0) {
+            } else if (announce && journal.Length > entries.Length && entries.Length > 0) {
                 Announce();
             }
             entries = journal;
