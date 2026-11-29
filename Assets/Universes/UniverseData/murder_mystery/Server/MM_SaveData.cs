@@ -3,6 +3,7 @@ using Newtonsoft.Json.Linq;
 using RyanAssets.DataService;
 using RyanAssets.Progress;
 using RyanAssets.Server.ServerCore;
+using RyanAssets.Shop;
 using Universes.UniverseData.murder_mystery;
 
 namespace Universes.murder_mystery.Server {
@@ -11,8 +12,8 @@ namespace Universes.murder_mystery.Server {
         public const string Universe = "murder_mystery";
         // 2: MM2-style rounds. Coins, knife-throw kills, survivals and role luck were added; the meeting
         // vote counter went with the meetings. 3: Classic win streaks. 4: smoke bombs (spending coins).
-        // 5: perks picked for each slot.
-        public override int LatestVersion => 5;
+        // 5: perks picked for each slot. 6: the shop owns skins and perks (gold), see Migrate.
+        public override int LatestVersion => 6;
 
         /// <summary>Rounds of any mode the player was in when they started.</summary>
         public int roundsPlayed;
@@ -26,10 +27,7 @@ namespace Universes.murder_mystery.Server {
         public int murderersShot;
         /// <summary>Times a dead sheriff's gun was picked up, making this player the hero.</summary>
         public int gunsPickedUp;
-        /// <summary>
-        /// Coins collected in murder mystery, ever, less what was spent on smoke bombs. They unlock knife skins
-        /// (<see cref="MM_KnifeSkins"/>); spending never takes an unlocked skin back (<see cref="MM_SmokeRules.LifetimeAfterSpending"/>).
-        /// </summary>
+        /// <summary>Coins collected in murder mystery, ever (round coins also pay account gold, which the shop spends).</summary>
         public int coinsCollected;
         /// <summary>Smoke bombs thrown as an innocent.</summary>
         public int smokeBombs;
@@ -37,11 +35,62 @@ namespace Universes.murder_mystery.Server {
         public int murdererLuck, sheriffLuck;
         /// <summary>Classic rounds won and survived in a row (any role; anything else resets it), and the best streak ever.</summary>
         public int winStreak, bestWinStreak;
-        /// <summary>The perks the player brings as murderer and as innocent or sheriff (<see cref="MM_Perks"/>).</summary>
-        public MM_Perk murdererPerk, innocentPerk;
+        /// <summary>What the player owns and wears in the shop (<see cref="MM_ShopCatalog"/>): skins, smoke colours, perks.</summary>
+        public ShopInventorySave shop = new();
+        /// <summary>Milestones already paid, as a bitmask of <see cref="MM_Milestones"/> indexes.</summary>
+        public ulong milestonesClaimed;
 
         public override void Migrate(int fromVersion, JObject stored) {
             // Older fields carry over by name; counters added since start at zero.
+            if (fromVersion < 6)
+                GrandfatherShop(stored);
+        }
+
+        /// <summary>
+        /// Before the shop, coins unlocked knife skins and rounds played unlocked perks, and the picks were saved
+        /// in two fields. A player keeps what they had: owned and still worn.
+        /// </summary>
+        void GrandfatherShop(JObject stored) {
+            shop ??= new ShopInventorySave();
+            int best = 0;
+            for (int i = 1; i < MM_KnifeSkins.All.Length; i++) {
+                if (coinsCollected < MM_KnifeSkins.All[i].price)
+                    continue;
+                shop.items.Add(new ShopEntry(MM_ShopCatalog.KnifeId(i), 1));
+                best = i;
+            }
+            if (best > 0)
+                shop.equipped.Add(MM_ShopCatalog.KnifeId(best));
+            foreach (MM_Perks.Definition perk in MM_Perks.All) {
+                if (perk.perk == MM_Perk.None || roundsPlayed < LegacyUnlockRounds(perk.perk))
+                    continue;
+                shop.items.Add(new ShopEntry(MM_ShopCatalog.PerkId(perk.perk), 1));
+            }
+            foreach (string field in new[] { "murdererPerk", "innocentPerk" }) {
+                MM_Perk picked = ReadLegacyPerk(stored[field]);
+                string id = picked == MM_Perk.None ? null : MM_ShopCatalog.PerkId(picked);
+                if (id != null && shop.items.Exists(entry => entry.id == id))
+                    shop.equipped.Add(id);
+            }
+        }
+
+        /// <summary>Rounds the pre-shop picker needed before each perk could be picked.</summary>
+        static int LegacyUnlockRounds(MM_Perk perk) => perk switch {
+            MM_Perk.Lucky => 1,
+            MM_Perk.Haste => 2,
+            MM_Perk.LightFeet => 5,
+            MM_Perk.Ninja => 8,
+            MM_Perk.Heartbeat => 12,
+            MM_Perk.SixthSense => 16,
+            _ => int.MaxValue,
+        };
+
+        static MM_Perk ReadLegacyPerk(JToken token) {
+            if (token == null)
+                return MM_Perk.None;
+            if (token.Type == JTokenType.Integer)
+                return Enum.IsDefined(typeof(MM_Perk), (int)token) ? (MM_Perk)(int)token : MM_Perk.None;
+            return Enum.TryParse(token.ToString(), true, out MM_Perk perk) ? perk : MM_Perk.None;
         }
 
         /// <summary>A Classic round ended for this player, who played <paramref name="role"/>.</summary>
@@ -83,19 +132,30 @@ namespace Universes.murder_mystery.Server {
             sheriffLuck = Math.Max(0, sheriffLuck);
             winStreak = Math.Max(0, winStreak);
             bestWinStreak = Math.Max(winStreak, bestWinStreak);
-            murdererPerk = MM_Perks.Sanitize(murdererPerk, MM_PerkSlot.Murderer, roundsPlayed);
-            innocentPerk = MM_Perks.Sanitize(innocentPerk, MM_PerkSlot.Innocent, roundsPlayed);
+            milestonesClaimed = MM_Milestones.Sanitize(milestonesClaimed);
+            shop ??= new ShopInventorySave();
+            ShopRules.Repair(MM_ShopCatalog.Catalog, shop);
         }
 
-        /// <summary>The perk picked for <paramref name="slot"/>.</summary>
-        public MM_Perk PerkIn(MM_PerkSlot slot) => slot == MM_PerkSlot.Murderer ? murdererPerk : innocentPerk;
+        /// <summary>The player's lifetime counter behind a milestone.</summary>
+        public int Stat(MM_Stat stat) => stat switch {
+            MM_Stat.RoundsPlayed => roundsPlayed,
+            MM_Stat.Wins => innocentWins + sheriffWins + murdererWins,
+            MM_Stat.Survivals => survivals,
+            MM_Stat.Murders => murders,
+            MM_Stat.ThrowKills => throwKills,
+            MM_Stat.MurderersShot => murderersShot,
+            MM_Stat.GunsPickedUp => gunsPickedUp,
+            MM_Stat.SmokeBombs => smokeBombs,
+            MM_Stat.CoinsCollected => coinsCollected,
+            MM_Stat.BestWinStreak => bestWinStreak,
+            _ => 0,
+        };
 
-        /// <summary>Steps the perk in <paramref name="slot"/> through the unlocked ones; returns the new pick.</summary>
-        public MM_Perk StepPerk(MM_PerkSlot slot, int step) {
-            MM_Perk next = MM_Perks.Step(slot, PerkIn(slot), step, roundsPlayed);
-            if (slot == MM_PerkSlot.Murderer) murdererPerk = next;
-            else innocentPerk = next;
-            return next;
+        /// <summary>Marks every milestone reached since last time as paid and returns the gold they pay.</summary>
+        public int ClaimMilestones() {
+            MM_Milestones.ClaimDone(ref milestonesClaimed, Stat, out int gold);
+            return gold;
         }
 
         // ---------------------------------------------------------------- reading (server)

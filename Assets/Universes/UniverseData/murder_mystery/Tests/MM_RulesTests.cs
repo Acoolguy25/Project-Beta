@@ -284,24 +284,13 @@ namespace Universes.UniverseData.murder_mystery.Tests {
 
     public sealed class MM_KnifeSkinsTests {
         [Test]
-        public void EveryoneStartsWithTheFirstSkin() {
-            Assert.That(MM_KnifeSkins.All[0].coins, Is.EqualTo(0));
-            Assert.That(MM_KnifeSkins.Unlocked(0), Is.EqualTo(0));
-        }
+        public void EveryoneStartsWithTheFirstSkin() =>
+            Assert.That(MM_KnifeSkins.All[0].price, Is.EqualTo(0));
 
         [Test]
-        public void SkinsUnlockInOrderAtTheirPrice() {
-            for (int i = 1; i < MM_KnifeSkins.All.Length; i++) {
-                Assert.That(MM_KnifeSkins.All[i].coins, Is.GreaterThan(MM_KnifeSkins.All[i - 1].coins));
-                Assert.That(MM_KnifeSkins.Unlocked(MM_KnifeSkins.All[i].coins - 1), Is.EqualTo(i - 1));
-                Assert.That(MM_KnifeSkins.Unlocked(MM_KnifeSkins.All[i].coins), Is.EqualTo(i));
-            }
-        }
-
-        [Test]
-        public void NextPointsAtTheUpcomingSkinUntilAllAreUnlocked() {
-            Assert.That(MM_KnifeSkins.Next(0), Is.EqualTo(1));
-            Assert.That(MM_KnifeSkins.Next(int.MaxValue), Is.EqualTo(-1));
+        public void SkinsAreSoldInPriceOrder() {
+            for (int i = 1; i < MM_KnifeSkins.All.Length; i++)
+                Assert.That(MM_KnifeSkins.All[i].price, Is.GreaterThan(MM_KnifeSkins.All[i - 1].price));
         }
 
         [Test]
@@ -312,9 +301,9 @@ namespace Universes.UniverseData.murder_mystery.Tests {
 
         [Test]
         public void TheFirstSkinIsReachableInAFewRounds() {
-            // A full bag a round should unlock the second skin within two rounds: an early, visible reward.
+            // A full bag a round should pay for the second skin within four rounds: an early, visible reward.
             MM_ClassicTuning tuning = new();
-            Assert.That(MM_KnifeSkins.All[1].coins, Is.LessThanOrEqualTo(tuning.coinBagSize * 2));
+            Assert.That(MM_KnifeSkins.All[1].price, Is.LessThanOrEqualTo(tuning.coinBagSize * 4));
         }
     }
 
@@ -369,20 +358,6 @@ namespace Universes.UniverseData.murder_mystery.Tests {
         public void AFreeBombNeedsNoCoins() =>
             Assert.That(MM_SmokeRules.Check(MM_Phase.Hunt, MM_Role.Innocent, false, true, 0, 0, 0f), Is.EqualTo(MM_SmokeCheck.Ok));
 
-        [Test]
-        public void SpendingComesOffTheLifetimeTotal() =>
-            Assert.That(MM_SmokeRules.LifetimeAfterSpending(100, Cost), Is.EqualTo(94));
-
-        [Test]
-        public void SpendingNeverLocksAnUnlockedSkin() {
-            int crimson = MM_KnifeSkins.All[1].coins;
-            Assert.That(MM_SmokeRules.LifetimeAfterSpending(crimson + 2, Cost), Is.EqualTo(crimson));
-            Assert.That(MM_KnifeSkins.Unlocked(MM_SmokeRules.LifetimeAfterSpending(crimson, Cost)), Is.EqualTo(1));
-        }
-
-        [Test]
-        public void ANewPlayerCannotGoBelowZero() =>
-            Assert.That(MM_SmokeRules.LifetimeAfterSpending(3, Cost), Is.EqualTo(0));
     }
 
     public sealed class MM_BannerQueueTests {

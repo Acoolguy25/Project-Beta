@@ -9,30 +9,17 @@ namespace Universes.UniverseData.murder_mystery.Tests {
         }
 
         [Test]
-        public void NewPlayerOnlyHasNoPerk() {
-            Assert.That(MM_Perks.Step(MM_PerkSlot.Murderer, MM_Perk.None, 1, 0), Is.EqualTo(MM_Perk.None));
-            Assert.That(MM_Perks.Count(MM_PerkSlot.Murderer, 0), Is.EqualTo((0, 3)));
-            Assert.That(MM_Perks.NextLocked(MM_PerkSlot.Murderer, 0, out MM_Perks.Definition next), Is.True);
-            Assert.That(next.perk, Is.EqualTo(MM_Perk.Haste));
-        }
-
-        [Test]
-        public void StepCyclesUnlockedPerksOfTheSlotThroughNone() {
-            int rounds = MM_Perks.Get(MM_Perk.Ninja).unlockRounds; // Haste and Ninja, not Sixth Sense yet
-            Assert.That(MM_Perks.Step(MM_PerkSlot.Murderer, MM_Perk.None, 1, rounds), Is.EqualTo(MM_Perk.Haste));
-            Assert.That(MM_Perks.Step(MM_PerkSlot.Murderer, MM_Perk.Haste, 1, rounds), Is.EqualTo(MM_Perk.Ninja));
-            Assert.That(MM_Perks.Step(MM_PerkSlot.Murderer, MM_Perk.Ninja, 1, rounds), Is.EqualTo(MM_Perk.None));
-            Assert.That(MM_Perks.Step(MM_PerkSlot.Murderer, MM_Perk.None, -1, rounds), Is.EqualTo(MM_Perk.Ninja));
-            // A pick from the other slot is treated as None.
-            Assert.That(MM_Perks.Step(MM_PerkSlot.Murderer, MM_Perk.Lucky, 1, rounds), Is.EqualTo(MM_Perk.Haste));
-        }
-
-        [Test]
-        public void SanitizeDropsLockedAndWrongSlotPicks() {
-            Assert.That(MM_Perks.Sanitize(MM_Perk.SixthSense, MM_PerkSlot.Murderer, 0), Is.EqualTo(MM_Perk.None));
-            Assert.That(MM_Perks.Sanitize(MM_Perk.Lucky, MM_PerkSlot.Murderer, 100), Is.EqualTo(MM_Perk.None));
-            Assert.That(MM_Perks.Sanitize(MM_Perk.Lucky, MM_PerkSlot.Innocent, 100), Is.EqualTo(MM_Perk.Lucky));
-            Assert.That(MM_Perks.Sanitize((MM_Perk)200, MM_PerkSlot.Innocent, 100), Is.EqualTo(MM_Perk.None));
+        public void EveryPerkIsSoldInItsRoleSlot() {
+            foreach (MM_Perks.Definition perk in MM_Perks.All) {
+                if (perk.perk == MM_Perk.None)
+                    continue;
+                Assert.That(MM_ShopCatalog.Catalog.TryGet(MM_ShopCatalog.PerkId(perk.perk), out RyanAssets.Shop.ShopItem item), Is.True, perk.title);
+                string slot = perk.slot == MM_PerkSlot.Murderer ? MM_ShopCatalog.MurdererPerkSlot : MM_ShopCatalog.InnocentPerkSlot;
+                Assert.That(item.slot, Is.EqualTo(slot));
+                Assert.That(item.prices[0], Is.GreaterThan(0));
+                Assert.That(MM_ShopCatalog.PerkOf(item.id), Is.EqualTo(perk.perk));
+            }
+            Assert.That(MM_ShopCatalog.PerkOf(null), Is.EqualTo(MM_Perk.None));
         }
 
         [Test]
@@ -41,14 +28,6 @@ namespace Universes.UniverseData.murder_mystery.Tests {
             Assert.That(MM_Perks.ForRole(MM_Role.Innocent, MM_Perk.Haste, MM_Perk.Lucky), Is.EqualTo(MM_Perk.Lucky));
             Assert.That(MM_Perks.ForRole(MM_Role.Sheriff, MM_Perk.Haste, MM_Perk.Lucky), Is.EqualTo(MM_Perk.Lucky));
             Assert.That(MM_Perks.ForRole(MM_Role.Spectator, MM_Perk.Haste, MM_Perk.Lucky), Is.EqualTo(MM_Perk.None));
-        }
-
-        [Test]
-        public void JustUnlockedFindsThePerkCrossedThisRound() {
-            int lucky = MM_Perks.Get(MM_Perk.Lucky).unlockRounds;
-            Assert.That(MM_Perks.JustUnlocked(lucky - 1, lucky, out MM_Perks.Definition unlocked), Is.True);
-            Assert.That(unlocked.perk, Is.EqualTo(MM_Perk.Lucky));
-            Assert.That(MM_Perks.JustUnlocked(lucky, lucky, out _), Is.False);
         }
 
         [Test]

@@ -27,6 +27,8 @@
         "GUID:da01a9a0aa24eb94ea427fd540755587",
         "GUID:51d1f3989c9c42b409eee84039a85d82",
         "RyanAssets.Progress",
+        "RyanAssets.Shop",
+        "RyanAssets.Shop.Server",
         "RyanAssets.Items.Coin"
     ],
     "includePlatforms": [],

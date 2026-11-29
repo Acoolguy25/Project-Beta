@@ -28,18 +28,5 @@ namespace Universes.UniverseData.murder_mystery {
                 return MM_SmokeCheck.Cooling;
             return bagCoins < cost ? MM_SmokeCheck.NotEnoughCoins : MM_SmokeCheck.Ok;
         }
-
-        /// <summary>
-        /// Lifetime coins after spending <paramref name="cost"/>: the coins come off the total that unlocks knife
-        /// skins, so a bomb slows the way to the next skin. A skin already unlocked is never taken back: the total
-        /// does not drop below what that skin needed.
-        /// </summary>
-        public static int LifetimeAfterSpending(int lifetimeCoins, int cost) {
-            if (cost <= 0)
-                return lifetimeCoins;
-            int floor = MM_KnifeSkins.Get(MM_KnifeSkins.Unlocked(lifetimeCoins)).coins;
-            int after = lifetimeCoins - cost;
-            return after < floor ? floor : after;
-        }
     }
 }

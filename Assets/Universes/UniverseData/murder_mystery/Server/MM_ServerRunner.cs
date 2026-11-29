@@ -8,6 +8,7 @@ using RyanAssets.Core;
 using RyanAssets.DataService;
 using RyanAssets.Items.Coin;
 using RyanAssets.Levels.Server;
+using RyanAssets.Shop.Server;
 using RyanAssets.Server.ServerCore;
 using RyanAssets.Server.ServerFeatures;
 using RyanAssets.Shared.Declarations;
@@ -94,6 +95,8 @@ namespace Universes.murder_mystery.Server {
         // Classic: the dealt roles, players first then NPCs (MM_Roles.DealClassic).
         MM_Role[] classicRoles = Array.Empty<MM_Role>();
         MM_ClassicRound classic;
+        /// <summary>What players own and wear in the shop (skins, smoke colours, perks).</summary>
+        public ShopService<MM_SaveData> Shop { get; private set; }
         int roundNumber;
         // The map's lamps (point and spot lights), found once on the first spawn.
         List<Vector3> lampPositions;
@@ -101,12 +104,13 @@ namespace Universes.murder_mystery.Server {
         protected override void Awake() {
             base.Awake();
             current = this;
+            if (InstanceFinder.ServerManager != null)
+                Shop = new ShopService<MM_SaveData>(MM_ShopCatalog.Catalog, save => save.shop) { EquipOnPurchase = true };
             classic = new MM_ClassicRound(this, classicTuning);
             classic.EndgameStarted += OnClassicEndgame;
             if (InstanceFinder.ServerManager != null) {
                 InstanceFinder.ServerManager.RegisterBroadcast<MM_ThrowKnifeRequest>(classic.OnThrowRequest, true);
                 InstanceFinder.ServerManager.RegisterBroadcast<MM_SmokeRequest>(classic.OnSmokeRequest, true);
-                InstanceFinder.ServerManager.RegisterBroadcast<MM_PerkRequest>(MM_PerkPicker.OnPerkRequest, true);
             } else {
                 Debug.LogError("[MM] No ServerManager when the runner woke: knife throws and smoke bombs from players will be ignored.", this);
             }
@@ -248,7 +252,6 @@ namespace Universes.murder_mystery.Server {
         /// <summary>Loads the player's saves; someone joining during the reveal then gets this round's results card.</summary>
         async UniTask LoadProgress(PlayerData player) {
             await PlayerProgress.Load<MM_SaveData>(player, MM_SaveData.Universe);
-            MM_PerkPicker.Send(player);
             if (player != null && mode == MM_Mode.Classic)
                 classic.SendResultsToLateJoiner(player);
         }
@@ -620,8 +623,6 @@ namespace Universes.murder_mystery.Server {
 
             roundNumber++;
             PlayerProgress.ModifyAll<MM_SaveData>(save => save.roundsPlayed++);
-            // Rounds unlock perks: everyone's picker learns about a new one as the round starts.
-            MM_PerkPicker.SendAll();
             if (mode == MM_Mode.Classic) {
                 classic.Begin(roundNumber);
                 SpawnNpcs(players.Count);
@@ -752,12 +753,12 @@ namespace Universes.murder_mystery.Server {
         }
 
         protected override void OnDestroy() {
+            Shop?.Dispose();
             if (current == this)
                 current = null;
             if (InstanceFinder.ServerManager != null && classic != null) {
                 InstanceFinder.ServerManager.UnregisterBroadcast<MM_ThrowKnifeRequest>(classic.OnThrowRequest);
                 InstanceFinder.ServerManager.UnregisterBroadcast<MM_SmokeRequest>(classic.OnSmokeRequest);
-                InstanceFinder.ServerManager.UnregisterBroadcast<MM_PerkRequest>(MM_PerkPicker.OnPerkRequest);
             }
             if (classic != null) {
                 classic.EndgameStarted -= OnClassicEndgame;

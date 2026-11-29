@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using RyanAssets.GameFeel;
+using RyanAssets.Shop;
+using RyanAssets.Shop.Editor;
 using RyanAssets.UI;
 using RyanAssets.UI.Editor;
 using RyanAssets.UI.GameHud;
@@ -1028,15 +1030,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             OddsChips(odds, 40f, out hud.oddsMurderer, out hud.oddsSheriff);
             hud.oddsRow = odds.gameObject;
 
-            // Just above: your knife skin and the coins to the next one (between rounds and on the role card).
-            hud.skinChip = HudKit.Chip(root, "Skin", "dagger", "Plain", Gold, 40f, UIText.Small);
-            RectTransform skin = (RectTransform)hud.skinChip.transform;
-            skin.anchorMin = skin.anchorMax = skin.pivot = Vector2.zero;
-            skin.anchoredPosition = new Vector2(20f, 252f);
-            hud.skinChip.label.richText = true;
-
             // Bottom left, above the role chip and clear of your own character: which way the dropped gun is,
-            // and how far. It shares the corner with the skin chip, which is never up during the hunt.
+            // and how far. 
             hud.gunCompass = HudKit.Chip(root, "GunCompass", "pistol", "0 m", RoleColor(MM_Role.Sheriff), 44f);
             RectTransform compass = (RectTransform)hud.gunCompass.transform;
             compass.anchorMin = compass.anchorMax = compass.pivot = Vector2.zero;
@@ -1063,6 +1058,9 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             headline.fontSizeMin = Mathf.Round(headline.fontSize * AnnouncementMinTitleScale);
 
             BuildResults(root, hud);
+            hud.shop = ShopPanelAuthoring.AddTo(root, MM_ShopCatalog.Catalog);
+            // Bottom right is free of the chat (left), the player list (top right) and the E prompt (centre).
+            hud.shop.SetOpenButtonPlacement(new Vector2(1f, 0f), new Vector2(-24f, 24f));
 
             hud.mood = MoodPreset.WarmIndoor;
             AssignSounds(hud);
@@ -1125,20 +1123,11 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         }
 
         /// <summary>
-        /// Perks (MM_PerkHud): the picker card bottom left above the skin chip between rounds ([G] murderer perk,
-        /// [H] innocent perk), and a chip over the E prompt that names the perk in play during the hunt.
+        /// Perks (MM_PerkHud): a chip in the role chip that names the perk in play during the hunt. Perks are
+        /// bought and worn in the shop.
         /// </summary>
         static void BuildPerks(RectTransform root) {
             MM_PerkHud perks = root.gameObject.AddComponent<MM_PerkHud>();
-            // Two rows (murderer, innocent) so the card stays narrow and clear of the results card beside it.
-            RectTransform card = UIKit.Pinned(root, "PerkCard", Vector2.zero, new Vector2(20f, 304f), new Vector2(300f, 110f));
-            UIKit.Rounded(card, UIColorRole.SurfaceRaised, 16f, CornerPanelOpacity, false);
-            UIKit.Column(card.gameObject, 6f, new RectOffset(12, 18, 10, 10), TextAnchor.MiddleLeft);
-            UIKit.FitContent(card.gameObject, true, true);
-            PerkSlot(card, "MurdererPerk", "G", out perks.murdererIcon, out perks.murdererName, out perks.murdererNote);
-            PerkSlot(card, "InnocentPerk", "H", out perks.innocentIcon, out perks.innocentName, out perks.innocentNote);
-            perks.card = HudKit.Popup(card, false);
-
             // The perk in play: a small badge inside the role chip after the coin count (a countdown only for
             // Sixth Sense), so the corner stays one chip and nothing stacks over your own character.
             Transform roleChip = root.Find("RoleChip");
@@ -1157,19 +1146,6 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             perks.heartbeatSound.pitchJitterSemitones = 0f;
             perks.senseSound = Sound(0.5f, SenseSound);
             perks.senseSound.pitch = 0.8f;
-        }
-
-        static void PerkSlot(RectTransform card, string name, string key, out Image icon, out TMP_Text label, out TMP_Text note) {
-            RectTransform slot = UIKit.Node(card, name);
-            UIKit.Row(slot.gameObject, 8f, null, TextAnchor.MiddleLeft);
-            HudKit.KeyCap(slot, key);
-            icon = HudKit.Icon(slot, "cancel", 28f, Color.white);
-            RectTransform text = UIKit.Node(slot, "Text");
-            UIKit.Column(text.gameObject, -2f, null, TextAnchor.MiddleLeft);
-            label = UIKit.Text(text, "Name", "No perk", UIText.Strong);
-            label.fontSize = 17f;
-            note = UIKit.Text(text, "Note", string.Empty, UIText.Caption, UIColorRole.TextMuted);
-            note.fontStyle &= ~FontStyles.UpperCase; // sentence case reads lighter at caption size
         }
 
         /// <summary>
@@ -1227,17 +1203,6 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             hud.resultsCoins = HudKit.Chip(you, "Coins", "coins", "+0", Gold, 36f);
             hud.resultsXp = HudKit.Chip(you, "Xp", "trending_up", "+0 XP", RoleColor(MM_Role.Innocent), 36f);
             hud.resultsStreak = HudKit.Chip(you, "Streak", "local_fire_department", "Streak 1", new Color(1f, 0.71f, 0.28f), 36f);
-
-            // Lifetime coins towards the next knife skin.
-            RectTransform skin = UIKit.Node(card, "SkinProgress");
-            UIKit.Size(skin, ResultsCardWidth - 80f, -1f);
-            UIKit.Column(skin.gameObject, 4f, new RectOffset(0, 0, 4, 2), TextAnchor.MiddleCenter);
-            RectTransform line = UIKit.Node(skin, "Line");
-            UIKit.Row(line.gameObject, 6f, null, TextAnchor.MiddleCenter);
-            HudKit.Icon(line, "dagger", 18f, Gold);
-            hud.skinText = UIKit.Text(line, "Label", "Plain", UIText.Small, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
-            hud.skinText.richText = true;
-            hud.skinBar = HudKit.Bar(skin, "Bar", 10f, Gold);
 
             RectTransform gap = UIKit.Node(card, "Gap");
             UIKit.Size(gap, -1f, 4f);
