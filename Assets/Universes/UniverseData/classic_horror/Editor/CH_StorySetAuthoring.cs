@@ -137,8 +137,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             /// <summary>The middle of the moored boat, on the water line.</summary>
             public Transform hull;
             public Transform boarding, shore, stern, arrival;
-            /// <summary>The end of the outboard's tiller (a child of the ferry).</summary>
-            /// <summary>Where Mara holds the tiller extension, facing up the pole.</summary>
+            /// <summary>Where Mara holds the tiller extension, facing up the pole (a child of the ferry).</summary>
             public Transform tillerGrip;
             public Transform[] slots;
             /// <summary>The ferry itself, which the departure sails away.</summary>
@@ -344,7 +343,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         const float ReadingDistance = 2.4f, ReadingHalfWidth = 0.45f;
 
         /// <summary>How far beside a singer's stone its lantern post stands (far enough that the lantern hangs beside the stone, not on it), and how bright it is against a search lamp.</summary>
-        const float GraveLanternSide = 1.6f, GraveLanternForward = 0.3f, GraveLanternBrightness = 1f;
+        const float GraveLanternSide = 1.6f, GraveLanternForward = -0.05f, GraveLanternBrightness = 1f;
 
         /// <summary>Five gravestones spread across the chapel graveyard, one per singer, each engraved with their name.</summary>
         static Transform[] BuildGraves(Transform set) {

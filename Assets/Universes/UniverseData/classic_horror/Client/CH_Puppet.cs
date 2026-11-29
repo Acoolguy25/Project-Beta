@@ -27,6 +27,10 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         [Tooltip("Where the elbow points when a hand reaches for something (in the puppet's own frame): down and out.")]
         [SerializeField] Vector3 elbowPole = new(0.6f, -1f, -0.4f);
+        [Tooltip("Where the steering elbow points at the helm: down and back along her side, not winged out.")]
+        [SerializeField] Vector3 helmElbowPole = new(0.15f, -1f, -0.6f);
+        [Tooltip("How far (degrees) a free hand's fingers curl at each joint, so it hangs relaxed with its palm to her thigh.")]
+        [SerializeField, Range(0f, 60f)] float restCurl = 18f;
         [Tooltip("At the helm she bends from the waist only as far as her right hand needs to reach the tiller (degrees), never past this.")]
         [SerializeField, Range(0f, 70f)] float helmMaxLean = 45f;
         [Tooltip("And this far toward her right hand (degrees).")]
@@ -37,6 +41,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         [SerializeField, Range(0f, 1f)] float helmNeckShare = 0.35f;
         [Tooltip("Radius of the tiller extension's grip (metres): her palm rests on it and her fingers close round it. Set by the story set's builder.")]
         [SerializeField, Min(0.005f)] float gripRadius = 0.025f;
+        internal float GripRadius => gripRadius;
         [Tooltip("How far out past the grip's middle her knuckles sit, as a fraction of its radius (1: over its far edge).")]
         [SerializeField, Range(0f, 1.5f)] float knucklesOver = 0.9f;
 
@@ -53,6 +58,9 @@ namespace Universes.UniverseData.classic_horror.Client {
         (Transform knuckle, Transform joint, Transform tip)[] fingers = new (Transform, Transform, Transform)[0];
         (Transform knuckle, Transform joint, Transform tip) thumb;
         Transform palm;
+        // The left hand, which always hangs free.
+        (Transform knuckle, Transform joint, Transform tip)[] leftFingers = new (Transform, Transform, Transform)[0];
+        Transform leftPalm, leftThumb;
 
         public bool Visible { get; private set; }
 
@@ -63,16 +71,21 @@ namespace Universes.UniverseData.classic_horror.Client {
             renderers = GetComponentsInChildren<Renderer>(true);
             var jointList = new System.Collections.Generic.List<Transform>();
             var grip = new System.Collections.Generic.List<(Transform, Transform, Transform)>();
+            var free = new System.Collections.Generic.List<(Transform, Transform, Transform)>();
             foreach (Transform part in GetComponentsInChildren<Transform>(true)) {
                 if (part.name == FingerJoint || part.name.Contains(FingerKnuckle) || part.name.Contains(ThumbKnuckle)) jointList.Add(part);
                 if (part.name.StartsWith(RightFingerPrefix) && TipOf(part) is Transform tip) grip.Add((part, tip.parent, tip));
                 if (part.name == RightPalm) palm = part;
                 if (part.name == RightThumb && TipOf(part) is Transform thumbTip) thumb = (part, thumbTip.parent, thumbTip);
+                if (part.name.StartsWith(LeftFingerPrefix) && TipOf(part) is Transform leftTip) free.Add((part, leftTip.parent, leftTip));
+                if (part.name == LeftPalm) leftPalm = part;
+                if (part.name == LeftThumb) leftThumb = TipOf(part);
             }
             joints = jointList.ToArray();
             jointRest = new Quaternion[joints.Length];
             for (int i = 0; i < joints.Length; i++) jointRest[i] = joints[i].localRotation;
             fingers = grip.ToArray();
+            leftFingers = free.ToArray();
             Hide();
         }
 
@@ -113,10 +126,14 @@ namespace Universes.UniverseData.classic_horror.Client {
         /// <summary>Lays the reach (and at the helm, the bend and the grip) over the animator's pose for this frame.</summary>
         internal void Pose() {
             for (int i = 0; i < joints.Length; i++) joints[i].localRotation = jointRest[i];
-            if (!Visible || handTarget == null || animator == null || !animator.isHuman) return;
+            if (!Visible || animator == null || !animator.isHuman) return;
             Transform upper = animator.GetBoneTransform(HumanBodyBones.RightUpperArm), lower = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
             Transform hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
-            if (!atHelm || fingers.Length == 0 || palm == null || thumb.tip == null) {
+            Relax(animator.GetBoneTransform(HumanBodyBones.LeftHand), leftPalm, leftFingers, leftThumb, -1f);
+            bool gripping = atHelm && handTarget != null && fingers.Length > 0 && palm != null && thumb.tip != null;
+            if (!gripping) Relax(hand, palm, fingers, thumb.tip, 1f);
+            if (handTarget == null) return;
+            if (!gripping) {
                 Reach(upper, lower, hand, handTarget.position, transform.TransformDirection(elbowPole));
                 return;
             }
@@ -125,10 +142,31 @@ namespace Universes.UniverseData.classic_horror.Client {
             Quaternion handAtGrip = HandOverTiller(hand);
             Vector3 wristGoal = WristOverTiller(hand, handAtGrip, handTarget.position);
             Bend(LeanToReach(upper, lower, hand, wristGoal));
-            Reach(upper, lower, hand, wristGoal, transform.TransformDirection(elbowPole));
+            Reach(upper, lower, hand, wristGoal, transform.TransformDirection(helmElbowPole));
             hand.rotation = handAtGrip;
             foreach (var finger in fingers) Wrap(finger, handTarget.position, 1f);
             Wrap(thumb, handTarget.position, -1f); // the thumb closes round the near side
+        }
+
+        /// <summary>
+        /// A free hand, hanging relaxed: turned about its fingers so the palm faces her thigh (<paramref name="side"/> 1 for the
+        /// right hand, -1 for the left), the fingers curled a little at each joint.
+        /// </summary>
+        void Relax(Transform hand, Transform handPalm, (Transform knuckle, Transform joint, Transform tip)[] digits, Transform thumbTip, float side) {
+            if (hand == null || handPalm == null || thumbTip == null || digits.Length == 0) return;
+            Vector3 along = Vector3.zero;
+            foreach (var digit in digits) along += digit.tip.position - digit.knuckle.position;
+            along.Normalize();
+            Vector3 inside = Vector3.ProjectOnPlane(handPalm.forward, along).normalized;
+            if (Vector3.Dot(inside, thumbTip.position - handPalm.position) < 0f) inside = -inside;
+            Vector3 thigh = Vector3.ProjectOnPlane(-transform.right * side, along);
+            if (thigh.sqrMagnitude < 1e-4f) return;
+            hand.rotation = Quaternion.FromToRotation(inside, thigh.normalized) * hand.rotation;
+            Vector3 curlAxis = Vector3.Cross(along, thigh).normalized;
+            foreach (var digit in digits) {
+                digit.knuckle.rotation = Quaternion.AngleAxis(restCurl, curlAxis) * digit.knuckle.rotation;
+                digit.joint.rotation = Quaternion.AngleAxis(restCurl, curlAxis) * digit.joint.rotation;
+            }
         }
 
         /// <summary>The tip mark of a finger or thumb, under its middle joint (null if it has none).</summary>
@@ -259,6 +297,8 @@ namespace Universes.UniverseData.classic_horror.Client {
         public const string FingerKnuckle = " finger ", ThumbKnuckle = " thumb", FingerJoint = "Joint", FingerTip = "Tip", PalmSuffix = " palm";
         const string RightFingerPrefix = nameof(HumanBodyBones.RightHand) + FingerKnuckle, RightPalm = nameof(HumanBodyBones.RightHand) + PalmSuffix;
         const string RightThumb = nameof(HumanBodyBones.RightHand) + ThumbKnuckle;
+        const string LeftFingerPrefix = nameof(HumanBodyBones.LeftHand) + FingerKnuckle, LeftPalm = nameof(HumanBodyBones.LeftHand) + PalmSuffix;
+        const string LeftThumb = nameof(HumanBodyBones.LeftHand) + ThumbKnuckle;
 
         /// <summary>Bends <paramref name="upper"/> and <paramref name="lower"/> so <paramref name="hand"/> ends on <paramref name="goal"/>, or as near as the arm reaches.</summary>
         static void Reach(Transform upper, Transform lower, Transform hand, Vector3 goal, Vector3 pole) {

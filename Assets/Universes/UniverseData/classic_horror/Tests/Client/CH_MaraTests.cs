@@ -34,9 +34,6 @@ namespace Universes.UniverseData.classic_horror.Tests {
             if (opened) EditorSceneManager.CloseScene(scene, true);
         }
 
-        static float Radius(CH_Puppet puppet) => (float)typeof(CH_Puppet)
-            .GetField("gripRadius", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(puppet);
-
         /// <summary>Every shot with Mara at the helm, posed on its first frame.</summary>
         System.Collections.Generic.IEnumerable<(string name, CH_CutsceneSet.Shot shot)> HelmShots() {
             foreach (CH_CutsceneSet.Scene cutscene in map.cutscenes.scenes)
@@ -56,12 +53,13 @@ namespace Universes.UniverseData.classic_horror.Tests {
             Transform[] tips = mara.GetComponentsInChildren<Transform>(true)
                 .Where(t => t.name == CH_Puppet.FingerTip && t.parent.parent.name.StartsWith(nameof(HumanBodyBones.RightHand) + CH_Puppet.FingerKnuckle)).ToArray();
             Assert.AreEqual(4, tips.Length, "Her right hand has four fingers.");
-            float radius = Radius(mara);
+            float radius = mara.GripRadius;
             foreach (var (name, shot) in HelmShots()) {
                 PoseAt(shot);
                 Vector3 grip = shot.maraTarget.position, axis = shot.maraTarget.forward, over = Vector3.ProjectOnPlane(Vector3.up, axis).normalized;
                 foreach (Transform tip in tips) {
                     Vector3 offset = Vector3.ProjectOnPlane(tip.position - grip, axis);
+                    Assert.GreaterOrEqual(offset.magnitude, radius, $"{name}: {tip.parent.parent.name} sinks into the grip.");
                     Assert.LessOrEqual(offset.magnitude, radius + FingertipSlack, $"{name}: {tip.parent.parent.name} ends {offset.magnitude:0.000} m from the tiller's middle (radius {radius:0.000}).");
                     Assert.Less(Vector3.Dot(offset, over), 0f, $"{name}: {tip.parent.parent.name} should curl round the grip, past its middle.");
                 }
