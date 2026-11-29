@@ -37,6 +37,16 @@ namespace RyanAssets.Progress.Tests {
             public override void Validate() => coins = Math.Max(0, coins);
         }
 
+        /// <summary>Validate fills in a starter item, like the shop documents do.</summary>
+        public sealed class StarterSave : ProgressData {
+            public override int LatestVersion => 1;
+            public List<string> owned = new();
+
+            public override void Validate() {
+                if (!owned.Contains("starter")) owned.Add("starter");
+            }
+        }
+
         public sealed class OtherSave : ProgressData {
             public override int LatestVersion => 1;
             public int wins;
@@ -142,6 +152,13 @@ namespace RyanAssets.Progress.Tests {
         public void ValidateRepairsLoadedValues() {
             SampleSave save = ProgressCodec.Deserialize<SampleSave>(JObject.Parse("{\"coins\":-5}"), 2);
             Assert.AreEqual(0, save.coins);
+        }
+
+        [Test]
+        public void NewPlayersAreValidatedLikeSavedOnes() {
+            var book = new ProgressBook(new MemoryStore());
+            StarterSave save = Run(book.Load<StarterSave>("brand-new", Universe));
+            CollectionAssert.AreEqual(new[] { "starter" }, save.owned, "Validate runs on a document with no saved data");
         }
 
         [Test]

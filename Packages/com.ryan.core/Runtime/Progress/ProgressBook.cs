@@ -149,7 +149,12 @@ namespace RyanAssets.Progress {
                     state = ProgressState.SessionOnly;
                 }
             }
-            data ??= new T();
+            if (data == null) {
+                // A new player (or a failed load) gets the same repair a saved document does, so defaults
+                // that Validate fills in (starter items, for one) are in place from the first frame.
+                data = new T();
+                data.Validate();
+            }
 
             entry.Value = data;
             entry.State = state;
