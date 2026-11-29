@@ -137,6 +137,9 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                 trail.sharedMaterial = trailMaterial;
                 Set(view, "body", body);
                 Set(view, "trail", trail);
+                var widthProperty = new SerializedObject(view);
+                widthProperty.FindProperty("trailWidth").floatValue = 1.5f;
+                widthProperty.ApplyModifiedPropertiesWithoutUndo();
                 var serialized = new SerializedObject(view);
                 SerializedProperty shapes = serialized.FindProperty("shapes");
                 shapes.ClearArray();

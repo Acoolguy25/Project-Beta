@@ -455,6 +455,12 @@ MonoBehaviour:
   overdriveTextSize: 0.2
   overdriveTextSeconds: 1.4
   overdriveTextColor: {r: 1, g: 0.82, b: 0.3, a: 1}
+  rallyText: RALLY!
+  rallyColor: {r: 0.55, g: 0.9, b: 1, a: 1}
+  rallyFlash: {r: 0.5, g: 0.85, b: 1, a: 0.16}
+  bulwarkText: BULWARK!
+  bulwarkColor: {r: 0.6, g: 0.75, b: 1, a: 1}
+  bulwarkFlash: {r: 0.55, g: 0.7, b: 1, a: 0.16}
   bountyColor: {r: 1, g: 0.79, b: 0.29, a: 1}
   bountyPostedRingScale: 9
   bountyPostedVolume: 0.7

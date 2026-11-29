@@ -149,8 +149,11 @@ namespace Universes.UniverseData.dot_invaders.Client {
             RefreshSendAmount(false);
             if (perkPanel != null)
                 perkPanel.LoadoutRequested += OnLoadoutRequested;
-            if (shopPanel != null)
+            if (shopPanel != null) {
+                // P opens the perk picker here, so the shop takes O.
+                shopPanel.SetOpenKey("<Keyboard>/o");
                 shopPanel.Bind(DI_Shop.Catalog, () => Level);
+            }
             if (retention != null)
                 retention.LevelChanged += OnLevelChanged;
             if (rank != null)
