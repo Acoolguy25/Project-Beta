@@ -68,7 +68,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
         /// </summary>
         static readonly Dictionary<string, string> ThemeIcons = new() {
             ["tower_tesla"] = "bolt", ["tower_mortar"] = "my_location", ["tower_missile"] = "campaign", ["tower_laser"] = "radio",
-            ["enemy_raider"] = "speed", ["enemy_juggernaut"] = "templar_shield", ["enemy_gunship"] = "jet_fighter",
+            ["enemy_raider"] = "speed", ["enemy_juggernaut"] = "templar_shield", ["enemy_gunship"] = "jet_fighter", ["enemy_skyfortress"] = "jet_fighter",
             ["enemy_shield"] = "shield", ["enemy_medic"] = "favorite", ["enemy_carrier"] = "meeple_army", ["enemy_drone"] = "navigation",
             ["mode_normal"] = "flag", ["mode_hard"] = "local_fire_department", ["mode_endless"] = "hourglass_bottom",
             ["ability_airstrike"] = "jet_fighter", ["ability_emp"] = "power", ["ability_overclock"] = "speed", ["ability_repair"] = "shield", ["level"] = "military_tech",
@@ -196,6 +196,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
                     new TD_FxTuning.EnemyFx { largeExplosion = false, explosionScale = 1.6f, shake = 0.12f, debrisScale = 1f },   // Raider
                     new TD_FxTuning.EnemyFx { largeExplosion = true, explosionScale = 2.2f, shake = 0.7f, debrisScale = 2.6f },    // Juggernaut
                     new TD_FxTuning.EnemyFx { largeExplosion = true, explosionScale = 2.2f, shake = 0.4f, debrisScale = 2f },      // Gunship
+                    new TD_FxTuning.EnemyFx { largeExplosion = true, explosionScale = 3.2f, shake = 1f, debrisScale = 3.4f },      // Sky Fortress (the final boss)
                 },
                 shieldBreakSound = Sound(0.6f, 1.45f, 1f, 0.08f, Numbered(KitAudio, "hit", 5)),
                 // A bounce off a shield: the hit sound pitched way up and quiet, a thin "tink" (rate-limited: many Gunners fire 5 times a second).

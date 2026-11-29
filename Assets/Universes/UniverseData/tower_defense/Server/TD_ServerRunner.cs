@@ -842,6 +842,7 @@ namespace Universes.UniverseData.tower_defense.Server {
                 leaked = events.leaked.ToArray(),
                 healed = events.healed.ToArray(),
                 shieldsBroken = events.shieldBreaks.Select(s => s.enemy).ToArray(),
+                deployed = events.deployed.ToArray(),
             });
         }
 

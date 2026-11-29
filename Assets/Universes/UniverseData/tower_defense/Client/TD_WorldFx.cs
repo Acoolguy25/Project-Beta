@@ -197,6 +197,16 @@ namespace Universes.UniverseData.tower_defense.Client {
                 Shout(position + Vector3.up * tuning.rewardPopupHeight, tuning.carrierBurstText, color, tuning.carrierBurstTextSize);
         }
 
+        /// <summary>A Sky Fortress launching a drone flight: a burst in the drone colour where they leave its belly.</summary>
+        public void DronesLaunched(Vector3 position) {
+            if (tuning.launchBurstScale <= 0f) return;
+            Color color = TD_Palette.Enemy(TD_EnemyKind.Drone);
+            GameFx.Play(FxKind.ShockwaveRing, position, color, tuning.launchBurstScale);
+            GameFx.Play(FxKind.Sparks, position, color, tuning.launchBurstScale * 0.5f);
+            GameSfx.PlayAt(tuning.jetSound, position);
+            CameraShake.Kick(tuning.launchShake);
+        }
+
         /// <summary>Adds to a pending popup nearby, or starts one; <see cref="ShowRewards"/> shows it when its window ends.</summary>
         void AddReward(Vector3 position, int reward) {
             float radius2 = tuning.rewardMergeRadius * tuning.rewardMergeRadius;

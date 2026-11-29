@@ -13,6 +13,9 @@ namespace Universes.UniverseData.tower_defense {
         public float stunUntil;
         /// <summary>Simulation time until which every hit on it does <see cref="TD_Elites.BrittleBonus"/> more (Brittle Ice).</summary>
         public float brittleUntil;
+        /// <summary>Drone launches left (<see cref="TD_EnemyStats.deploy"/>) and the simulation time of the next one.</summary>
+        public int deploysLeft;
+        public float nextDeploy;
         public bool Flying => TD_Rules.Enemy(kind).flying;
         public bool Shielded => shield > 0f;
         /// <summary>Current speed multiplier at simulation time <paramref name="now"/> (1 = not slowed, 0 = stunned).</summary>

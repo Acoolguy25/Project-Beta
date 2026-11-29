@@ -82,7 +82,7 @@ namespace Universes.UniverseData.tower_defense {
         /// <summary>The daily pool: one entry per stat key, so every day's three challenges ask for different things.</summary>
         public static readonly ChallengeDefinition[] Challenges = {
             new("kills_250", KillsStat, 250, 120, 30, "Destroy {target} enemies"),
-            new("boss_2", BossStat, 2, 150, 40, "Destroy {target} Heavy Tanks"),
+            new("boss_2", BossStat, 2, 150, 40, "Destroy {target} bosses"),
             new("wave_15", WaveStat, 15, 140, 35, "Reach wave {target} in one game"),
             new("win_1", WinStat, 1, 200, 60, "Win a game"),
             new("builds_20", BuildsStat, 20, 100, 25, "Build {target} towers"),

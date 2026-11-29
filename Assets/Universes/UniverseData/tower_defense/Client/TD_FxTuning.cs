@@ -162,6 +162,11 @@ namespace Universes.UniverseData.tower_defense.Client {
         public string carrierBurstText = "DRONES!";
         [Min(0.1f)] public float carrierBurstTextSize = 0.6f;
 
+        [Header("Sky Fortress")]
+        [Tooltip("Each drone flight a Sky Fortress launches: a ring and sparks in the drone colour under its belly, and a whoosh.")]
+        [Min(0f)] public float launchBurstScale = 2.4f;
+        [Range(0f, 1f)] public float launchShake = 0.15f;
+
         [Header("Popups and the HUD")]
         [Tooltip("Popups are kept below the HUD's top band (TD_ScreenGuard): their half height and the gap kept, as shares of the screen height.")]
         [Range(0f, 0.2f)] public float popupGuardHalfHeight = 0.04f, popupGuardMargin = 0.012f;

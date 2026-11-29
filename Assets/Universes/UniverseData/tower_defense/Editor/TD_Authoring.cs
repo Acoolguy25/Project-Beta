@@ -46,8 +46,6 @@ namespace Universes.UniverseData.tower_defense.Editor {
             (new[] { "SelfPropelledArtillery_Prefebs/SelfPropelledArtillery_01_Prefeb", "SelfPropelledArtillery_Prefebs/SelfPropelledArtillery_02_Prefeb", "MLRS_Prefebs/MLRS_01_Prefeb" }, 6f), // Artillery: light gun, heavy gun, rocket battery (team-painted, see TeamPaint)
             (new[] { "Building_Prefebs/MissilePort_Prefeb", "Building_Prefebs/MissilePort_Prefeb", "Building_Prefebs/MissilePort_Prefeb" }, 5f), // Missiles: the missile port, one model that grows with its level
             (new[] { "Building_Prefebs/Radar_Prefeb", "Building_Prefebs/Radar_Prefeb", "Building_Prefebs/Radar_Prefeb" }, 5f), // Laser: the radar dish, one model that grows with its level
-            (new[] { "Building_Prefebs/MissilePort_Prefeb", "Building_Prefebs/MissilePort_Prefeb", "Building_Prefebs/MissilePort_Prefeb" }, 5f), // Missiles: the missile port, one model that grows with its level
-            (new[] { "Building_Prefebs/Radar_Prefeb", "Building_Prefebs/Radar_Prefeb", "Building_Prefebs/Radar_Prefeb" }, 5f), // Laser: the radar dish, one model that grows with its level
         };
 
         /// <summary>The Tesla's glowing coil orb: size (m) and how far above the mast's top it floats.</summary>
@@ -93,6 +91,15 @@ namespace Universes.UniverseData.tower_defense.Editor {
             ("Tank_Prefebs/Tank_03_Prefeb.prefab", 5.6f), ("APC_Prefebs/APC_02_Prefeb.prefab", 4.8f),
             ("HoverCraft_Prefeb/HoverCraft_Prefeb.prefab", 6.8f), ("UAV_Prefebs/UAV_01_Prefeb.prefab", 2.8f),
             ("MLRS_Prefebs/MLRS_01_Prefeb.prefab", 5f), ("Tank_Prefebs/Tank_04_Prefeb.prefab", 7.2f), ("Chopper_Prefebs/Chopper_02_Prefeb.prefab", 6.6f),
+            ("Bomber_Prefebs/Bomber_03_Prefeb.prefab", 16f), // Sky Fortress: the flying-wing bomber, the biggest thing on the field
+        };
+
+        /// <summary>
+        /// Enemies repainted from the pack's colours: the Sky Fortress's bomber is plain white in the pack, which read as
+        /// an unfinished model and as one of our own jets, so its texture is tinted a dark war red.
+        /// </summary>
+        static readonly Dictionary<TD_EnemyKind, (string texture, Color tint)> HullPaint = new() {
+            [TD_EnemyKind.SkyFortress] = ("Assets/CartoonMilitaryModelPack/Textures/Bomber_Texture/Bomber_03_Texture.png", new Color(0.62f, 0.27f, 0.32f)),
         };
 
         /// <summary>The Airstrike jet (flies along +Z over the road) and its length in metres.</summary>
@@ -572,7 +579,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             TD_EnemyKind.Scout or TD_EnemyKind.Apc or TD_EnemyKind.Medic or TD_EnemyKind.Raider => TD_EnemyAnimator.Style.Wheeled,
             TD_EnemyKind.Tank or TD_EnemyKind.Boss or TD_EnemyKind.Shield or TD_EnemyKind.Juggernaut => TD_EnemyAnimator.Style.Tracked,
             TD_EnemyKind.Chopper or TD_EnemyKind.Gunship => TD_EnemyAnimator.Style.Helicopter,
-            TD_EnemyKind.Carrier => TD_EnemyAnimator.Style.Hover,
+            TD_EnemyKind.Carrier or TD_EnemyKind.SkyFortress => TD_EnemyAnimator.Style.Hover,
             _ => TD_EnemyAnimator.Style.Drone,
         };
 
@@ -586,6 +593,10 @@ namespace Universes.UniverseData.tower_defense.Editor {
             view.body = body.transform;
             if (Model(Military + model, body.transform, size) == null)
                 Cube("Hull", body.transform, new Vector3(0f, size * 0.25f, 0f), new Vector3(size * 0.5f, size * 0.4f, size), m.barFill, false);
+            else if (HullPaint.TryGetValue(kind, out var paint)) {
+                var hull = Tinted($"{stats.name.Replace(" ", "")}Hull", paint.texture, paint.tint);
+                foreach (var r in body.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(_ => hull).ToArray();
+            }
             NoShadows(body);
             view.bodyRenderers = body.GetComponentsInChildren<Renderer>();
             var animator = root.AddComponent<TD_EnemyAnimator>();

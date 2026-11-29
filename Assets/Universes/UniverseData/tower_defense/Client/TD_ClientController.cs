@@ -928,6 +928,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             float speed = hasState && state.speed > 0f ? state.speed : 1f;
             seen.Clear();
             TD_EnemyView boss = null;
+            TD_EnemyKind bossKind = TD_EnemyKind.Boss;
             int bosses = 0;
             if (message.enemies != null)
                 foreach (var e in message.enemies) {
@@ -950,17 +951,20 @@ namespace Universes.UniverseData.tower_defense.Client {
                     if (view.slowTint != null && view.slowTint.gameObject.activeSelf != frosted) view.slowTint.gameObject.SetActive(frosted);
                     if (TD_Rules.IsBoss(e.kind)) {
                         bosses++;
-                        if (boss == null) boss = view; // the one furthest along the road
+                        if (boss == null) { boss = view; bossKind = e.kind; } // the one furthest along the road
                     }
                 }
             if (lastPhase != TD_Phase.Wave) bosses = 0; // the bar belongs to the fight, not the result screen
-            hud.ShowBoss(bosses, boss != null ? boss.health : 0f);
+            hud.ShowBoss(bosses, boss != null ? boss.health : 0f, bossKind);
 
             // Shots, chains, breaks and heals first, while the enemies they touch still have their views.
             if (message.shots != null) foreach (var shot in message.shots) DrawShot(shot);
             if (message.shieldsBroken != null)
                 foreach (var id in message.shieldsBroken)
                     if (enemyViews.TryGetValue(id, out var broken) && broken.seen) fx.ShieldBroken(broken.transform.position + Vector3.up * tuning.aimHeight);
+            if (message.deployed != null)
+                foreach (var id in message.deployed)
+                    if (enemyViews.TryGetValue(id, out var launcher) && launcher.seen) fx.DronesLaunched(launcher.transform.position);
             if (message.healed != null)
                 foreach (var id in message.healed) {
                     if (!enemyViews.TryGetValue(id, out var healed) || !healed.seen || Time.time < healed.nextHealFx) continue;

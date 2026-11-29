@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Universes.UniverseData.tower_defense {
     // Wire enums (bytes on the network): APPEND-ONLY, never renumber.
-    public enum TD_EnemyKind : byte { Scout, Apc, Tank, Chopper, Boss, Shield, Medic, Carrier, Drone, Raider, Juggernaut, Gunship }
+    public enum TD_EnemyKind : byte { Scout, Apc, Tank, Chopper, Boss, Shield, Medic, Carrier, Drone, Raider, Juggernaut, Gunship, SkyFortress }
     public enum TD_TowerKind : byte { Gunner, Cannon, Frost, Sniper, Tesla, Mortar, Missile, Laser }
 
     public readonly struct TD_EnemyStats {
@@ -21,17 +21,26 @@ namespace Universes.UniverseData.tower_defense {
         public readonly float heal;
         /// <summary>Drones released when this enemy is destroyed.</summary>
         public readonly int splits;
+        /// <summary>Drones it launches each time it deploys (0 = never), every <see cref="deployEvery"/> seconds, <see cref="deployTimes"/> times.</summary>
+        public readonly int deploy;
+        public readonly float deployEvery;
+        public readonly int deployTimes;
         /// <summary>A word or two for the next-wave chip on why this enemy is a threat ("Shielded").</summary>
         public readonly string trait;
         /// <summary>What beats it, for the new-enemy card the first time it comes ("Use Cannons, Snipers or Tesla").</summary>
         public readonly string counter;
 
         public TD_EnemyStats(string name, int health, float speed, int reward, int leakDamage, bool flying, float armor,
-            float shield = 0f, float heal = 0f, int splits = 0, string trait = "", string counter = "") {
+            float shield = 0f, float heal = 0f, int splits = 0, string trait = "", string counter = "",
+            int deploy = 0, float deployEvery = 0f, int deployTimes = 0) {
             this.name = name; this.health = health; this.speed = speed * TD_Rules.WorldScale; this.reward = reward;
             this.leakDamage = leakDamage; this.flying = flying; this.armor = armor;
             this.shield = shield; this.heal = heal; this.splits = splits; this.trait = trait; this.counter = counter;
+            this.deploy = deploy; this.deployEvery = deployEvery; this.deployTimes = deploy > 0 ? deployTimes : 0;
         }
+
+        /// <summary>Drones it launches over its whole life (on top of the ones a carrier releases when destroyed).</summary>
+        public int DeployedTotal => deploy * deployTimes;
     }
 
     public readonly struct TD_TowerStats {
@@ -155,6 +164,11 @@ namespace Universes.UniverseData.tower_defense {
             new(new Vector4(-52f, -36f, 38f, 34f),
                 new Vector3(-90f, 0f, 44f), new Vector3(-70f, 0f, 44f), new Vector3(50f, 0f, 44f), new Vector3(50f, 0f, 12f), new Vector3(-50f, 0f, 12f),
                 new Vector3(-50f, 0f, -20f), new Vector3(50f, 0f, -20f), new Vector3(50f, 0f, -48f), new Vector3(0f, 0f, -48f)),
+            // Spiral: one long loop around the field that winds inward to a base in the middle, so towers inside
+            // the loop reach two rings of road and the last ring passes right under the whole defence.
+            new(new Vector4(-48f, -36f, 46f, 30f),
+                new Vector3(-96f, 0f, -50f), new Vector3(-76f, 0f, -50f), new Vector3(50f, 0f, -50f), new Vector3(50f, 0f, 34f), new Vector3(-58f, 0f, 34f),
+                new Vector3(-58f, 0f, -22f), new Vector3(24f, 0f, -22f), new Vector3(24f, 0f, 8f), new Vector3(-22f, 0f, 8f)),
         };
 
         static Layout current = Layouts[0];
@@ -259,6 +273,10 @@ namespace Universes.UniverseData.tower_defense {
                 counter: "Snipers, Lasers"),
             new("Gunship", 800, 3.6f, 70, 12, true, 8f, trait: "Armoured flyer",
                 counter: "Snipers, Lasers, Missiles"),
+            // The final boss of a 20-wave game: a flying fortress that launches drone flights as it crosses the
+            // field, so a defence with no anti-air (or only one gun for it) falls on the last wave.
+            new("Sky Fortress", 5600, 1.9f, 400, 45, true, 8f, trait: "Boss, launches drones",
+                counter: "Snipers, Lasers, Missiles", deploy: 3, deployEvery: 7f, deployTimes: 6),
         };
 
         public static readonly TD_TowerStats[] Towers = {
@@ -317,7 +335,11 @@ namespace Universes.UniverseData.tower_defense {
         /// <summary>The slow of <see cref="SlowFactor"/> as a whole percentage, for cards ("Slows 45%").</summary>
         public static int SlowPercent(TD_TowerKind kind, int level) => Mathf.RoundToInt((1f - SlowFactor(kind, level)) * 100f);
 
-        public static bool IsBoss(TD_EnemyKind kind) => kind == TD_EnemyKind.Boss;
+        /// <summary>From this wave on, every <see cref="FortressEvery"/> waves one Heavy Tank is replaced by a Sky Fortress.</summary>
+        public const int FortressEvery = 20;
+
+        /// <summary>Bosses: the Heavy Tank and the Sky Fortress (the boss bar, boss stats and the boss stun rule).</summary>
+        public static bool IsBoss(TD_EnemyKind kind) => kind is TD_EnemyKind.Boss or TD_EnemyKind.SkyFortress;
 
         /// <summary>Health damage of a <paramref name="raw"/> hit on <paramref name="target"/> after armour (unless it pierces); never less than 1.</summary>
         public static float ArmorDamage(float raw, TD_EnemyKind target, bool pierce) => Mathf.Max(1f, raw - (pierce ? 0f : Enemy(target).armor));
@@ -413,7 +435,12 @@ namespace Universes.UniverseData.tower_defense {
             if (wave >= 12 && wave % 4 == 0) Add(TD_EnemyKind.Gunship, 1 + (wave - 12) / 4, 3f, 3f);
             // Juggernauts (a shielded heavy) from wave 13 on, one more every fourth wave (Endless keeps adding them).
             if (wave >= 13) Add(TD_EnemyKind.Juggernaut, 1 + (wave - 13) / 4, 5f, 4f);
-            if (IsBossWave(wave)) Add(TD_EnemyKind.Boss, wave / BossEvery, 8f, 4f);
+            if (IsBossWave(wave)) {
+                int fortresses = wave % FortressEvery == 0 ? wave / FortressEvery : 0;
+                Add(TD_EnemyKind.Boss, wave / BossEvery - fortresses, 8f, 4f);
+                // The fortress comes last, behind the tanks, so its drones launch over a defence already busy.
+                Add(TD_EnemyKind.SkyFortress, fortresses, 10f, 6f);
+            }
             return groups;
         }
 
@@ -432,11 +459,11 @@ namespace Universes.UniverseData.tower_defense {
             return waveCounts[wave] = counts;
         }
 
-        /// <summary>Enemies in <paramref name="wave"/>, including the drones its carriers release.</summary>
+        /// <summary>Enemies in <paramref name="wave"/>, including the drones its carriers release and its fortresses launch.</summary>
         public static int EnemyCount(int wave) {
             int n = 0;
             int[] counts = WaveCounts(wave);
-            for (int i = 0; i < counts.Length; i++) n += counts[i] * (1 + Enemies[i].splits);
+            for (int i = 0; i < counts.Length; i++) n += counts[i] * (1 + Enemies[i].splits + Enemies[i].DeployedTotal);
             return n;
         }
 

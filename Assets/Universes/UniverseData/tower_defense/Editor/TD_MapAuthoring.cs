@@ -61,7 +61,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 bases[i] = Landmarks(root.transform);
                 Scenery(root.transform, i == 0 ? random : new System.Random(Seed + 101 * i));
                 roots[i] = root;
-                spawns[i] = TD_Rules.Lane[^1] + new Vector3(-8f, 0f, -12f) * TD_Rules.WorldScale;
+                spawns[i] = SpawnSpot * TD_Rules.WorldScale;
                 if (i == 0) Backdrop(world.transform, random); // after map 0's copses: keeps that map's seeded layout as it was
             }
             Boundary(world.transform);
@@ -161,8 +161,11 @@ namespace Universes.UniverseData.tower_defense.Editor {
             // Rounded bends (one radius for both strips, so neither inner edge folds); enemies still drive the
             // sharp centre line, which stays well inside the dirt at every corner.
             float corner = (RoadWidth + VergeExtra) * 0.5f + 0.5f;
-            Piece("Verge", parent, TD_Meshes.RoundedStrip(meshes, "RoadVerge", lane, RoadWidth + VergeExtra, 0.14f, 0.1f, corner), verge);
-            Piece("Road", parent, TD_Meshes.RoundedStrip(meshes, "Road", lane, RoadWidth, 0.2f, 0.06f, corner), road);
+            // One mesh asset per map: with a shared name, every map's road overwrote the one before it, so the
+            // first map drew the last map's road while its enemies drove their own.
+            string map = TD_Rules.Map.ToString();
+            Piece("Verge", parent, TD_Meshes.RoundedStrip(meshes, $"RoadVerge_{map}", lane, RoadWidth + VergeExtra, 0.14f, 0.1f, corner), verge);
+            Piece("Road", parent, TD_Meshes.RoundedStrip(meshes, $"Road_{map}", lane, RoadWidth, 0.2f, 0.06f, corner), road);
             RoadStones(parent, lane);
 
             // Hazard stripe where enemies reach the base.
@@ -219,6 +222,19 @@ namespace Universes.UniverseData.tower_defense.Editor {
         // ---------------------------------------------------------------- landmarks
         static Vector3 BaseSpot => DesignLane[^1] + (DesignLane[^1] - DesignLane[^2]).normalized * 12f;
 
+        /// <summary>
+        /// Where players appear (design metres): beside the last leg of road, a little back from the base and to
+        /// the road's left, so they start next to the defence whichever way the road meets the base.
+        /// </summary>
+        static Vector3 SpawnSpot {
+            get {
+                Vector3 end = DesignLane[^1], dir = (end - DesignLane[^2]).normalized;
+                return end - dir * 12f - Vector3.Cross(Vector3.up, dir) * 8f;
+            }
+        }
+
+        static Vector3 Flat(Vector3 v) => new(v.x, 0f, v.z);
+
         static Transform Landmarks(Transform world) {
             var lane = DesignLane;
             var parent = Empty("Landmarks", world).transform;
@@ -229,26 +245,31 @@ namespace Universes.UniverseData.tower_defense.Editor {
 #endif
             // No floating "defend the base" sign: it sat behind the status bar, and the HUD's base bar says it.
 
-            // Enemy camp: red flags, ammo and crates around the tunnel mouth.
-            Vector3 h = lane[1] + new Vector3(0f, 0f, 2f);
-            Kay(Props + "flag_red", parent, h + new Vector3(-9f, 0f, 6f), 5f, 0f);
-            Kay(Props + "flag_red", parent, h + new Vector3(9f, 0f, 6f), 5f, 0f);
-            Kay(Props + "crate_A_big", parent, h + new Vector3(-11f, 0f, -2f), 2.4f, 20f);
-            Kay(Props + "crate_B_small", parent, h + new Vector3(-12.5f, 0f, 0.5f), 1.4f, 45f);
-            Kay(Props + "barrel", parent, h + new Vector3(11f, 0f, -1f), 1.6f, 0f);
-            Kay(Props + "barrel", parent, h + new Vector3(12.4f, 0f, 0.3f), 1.6f, 30f);
-            Kay(Props + "weaponrack", parent, h + new Vector3(10.5f, 0f, -4f), 2.6f, 90f);
+            // Enemy camp: red flags, ammo and crates around the tunnel mouth. Both camps are laid out for a road
+            // heading +Z and turned with the road, so on every map they flank it instead of standing on it.
+            var enemyCamp = Quaternion.LookRotation(Flat(lane[2] - lane[1]));
+            Vector3 h = lane[1] + enemyCamp * new Vector3(0f, 0f, 2f);
+            void Enemy(string prop, Vector3 offset, float size, float yaw) => Kay(Props + prop, parent, h + enemyCamp * offset, size, yaw + enemyCamp.eulerAngles.y);
+            Enemy("flag_red", new Vector3(-9f, 0f, 6f), 5f, 0f);
+            Enemy("flag_red", new Vector3(9f, 0f, 6f), 5f, 0f);
+            Enemy("crate_A_big", new Vector3(-11f, 0f, -2f), 2.4f, 20f);
+            Enemy("crate_B_small", new Vector3(-12.5f, 0f, 0.5f), 1.4f, 45f);
+            Enemy("barrel", new Vector3(11f, 0f, -1f), 1.6f, 0f);
+            Enemy("barrel", new Vector3(12.4f, 0f, 0.3f), 1.6f, 30f);
+            Enemy("weaponrack", new Vector3(10.5f, 0f, -4f), 2.6f, 90f);
 
             // Our camp: blue flags, tents, supplies around the base.
+            var ourCamp = Quaternion.LookRotation(Flat(lane[^1] - lane[^2]));
             Vector3 b = BaseSpot;
-            Kay(Props + "flag_blue", parent, b + new Vector3(-13f, 0f, -10f), 5.5f, 0f);
-            Kay(Props + "flag_blue", parent, b + new Vector3(13f, 0f, -10f), 5.5f, 0f);
-            Kay(Props + "tent", parent, b + new Vector3(-18f, 0f, 2f), 6f, 100f);
-            Kay(Props + "tent", parent, b + new Vector3(18f, 0f, 4f), 6f, -80f);
-            Kay(Props + "crate_long_A", parent, b + new Vector3(-15f, 0f, -14f), 3f, 15f);
-            Kay(Props + "sack", parent, b + new Vector3(-16.5f, 0f, -12f), 1.4f, 0f);
-            Kay(Props + "resource_stone", parent, b + new Vector3(16f, 0f, -14f), 3f, 40f);
-            Kay(Props + "wheelbarrow", parent, b + new Vector3(19f, 0f, -9f), 2.4f, 210f);
+            void Ours(string prop, Vector3 offset, float size, float yaw) => Kay(Props + prop, parent, b + ourCamp * offset, size, yaw + ourCamp.eulerAngles.y);
+            Ours("flag_blue", new Vector3(-13f, 0f, -10f), 5.5f, 0f);
+            Ours("flag_blue", new Vector3(13f, 0f, -10f), 5.5f, 0f);
+            Ours("tent", new Vector3(-18f, 0f, 2f), 6f, 100f);
+            Ours("tent", new Vector3(18f, 0f, 4f), 6f, -80f);
+            Ours("crate_long_A", new Vector3(-15f, 0f, -14f), 3f, 15f);
+            Ours("sack", new Vector3(-16.5f, 0f, -12f), 1.4f, 0f);
+            Ours("resource_stone", new Vector3(16f, 0f, -14f), 3f, 40f);
+            Ours("wheelbarrow", new Vector3(19f, 0f, -9f), 2.4f, 210f);
             return baseModel.transform;
         }
 
@@ -353,7 +374,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
         static void Scenery(Transform world, System.Random random) {
             var parent = Empty("Scenery", world).transform;
             var blocked = new List<(Vector3 centre, float radius)> {
-                (DesignLane[0], 30f), (DesignLane[1], 20f), (BaseSpot, 24f), (DesignLane[^1] + new Vector3(-8f, 0f, -12f), 10f),
+                (DesignLane[0], 30f), (DesignLane[1], 20f), (BaseSpot, 24f), (SpawnSpot, 10f),
             };
             foreach (var slot in TD_Rules.Slots) blocked.Add((slot / TD_Rules.WorldScale, 4.5f));
             bool Clear(Vector3 p, float pad) {

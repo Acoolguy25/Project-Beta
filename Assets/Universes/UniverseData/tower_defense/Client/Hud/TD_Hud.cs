@@ -125,6 +125,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         readonly string[] abilityKeys = { "F", "V", "C", "H" };
 
         int shownCash = -1, shownBase = -1, shownBosses = -1, shownChipWave = -1, shownTitleWave = -1, myVote = -1;
+        TD_EnemyKind shownBossKind = TD_EnemyKind.Boss;
         // ShowVote rebuilds its texts only when these change.
         int shownVoteLocks = -1, shownVoteChoice = -2;
         TD_Modifier shownVoteModifier = (TD_Modifier)byte.MaxValue;
@@ -358,12 +359,14 @@ namespace Universes.UniverseData.tower_defense.Client {
         /// The boss bar, in the pill row under the status bar: health of the lead boss and how many are
         /// on the road. While it shows, the fast-forward pill steps aside to its right.
         /// </summary>
-        public void ShowBoss(int count, float health) {
-            if (count != shownBosses) {
+        public void ShowBoss(int count, float health, TD_EnemyKind lead = TD_EnemyKind.Boss) {
+            if (count != shownBosses || lead != shownBossKind) {
                 shownBosses = count;
+                shownBossKind = lead;
                 bossPanel.Set(count > 0);
                 if (count > 0) {
-                    const string name = "BOSS";
+                    // The lead boss's own name, so the final wave reads as the Sky Fortress, not one more tank.
+                    string name = TD_Rules.Enemy(lead).name.ToUpperInvariant();
                     bossLabel.text = count > 1 ? $"{name}  <color=#B4BCC8>×{count}</color>" : name;
                 }
                 PlaceSpeedPill(count > 0);

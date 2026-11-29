@@ -122,6 +122,37 @@ namespace Universes.UniverseData.tower_defense.Tests {
         }
 
         [Test]
+        public void TheSkyFortressIsTheFinalBossAndLaunchesDronesOnItsTimer() {
+            var stats = TD_Rules.Enemy(TD_EnemyKind.SkyFortress);
+            Assert.IsTrue(stats.flying && TD_Rules.IsBoss(TD_EnemyKind.SkyFortress));
+            Assert.AreEqual(TD_Rules.WaveCount, TD_Rules.FirstWave(TD_EnemyKind.SkyFortress), "it comes on the last wave of a normal game");
+            Assert.AreEqual(1, TD_Rules.WaveCounts(20)[(int)TD_EnemyKind.Boss], "it takes one Heavy Tank's place");
+            Assert.AreEqual(3, TD_Rules.WaveCounts(30)[(int)TD_EnemyKind.Boss] + TD_Rules.WaveCounts(30)[(int)TD_EnemyKind.SkyFortress]);
+            Assert.AreEqual(2, TD_Rules.WaveCounts(40)[(int)TD_EnemyKind.SkyFortress], "Endless keeps adding them");
+
+            var sim = Sim();
+            var fortress = sim.AddEnemy(TD_EnemyKind.SkyFortress, 60f, 1f);
+            sim.Tick(stats.deployEvery - 0.1f);
+            Assert.AreEqual(0, sim.Enemies.Count(e => e.kind == TD_EnemyKind.Drone), "nothing before its timer");
+            sim.Tick(0.2f);
+            var drones = sim.Enemies.Where(e => e.kind == TD_EnemyKind.Drone).ToList();
+            Assert.AreEqual(stats.deploy, drones.Count);
+            Assert.IsTrue(drones.All(d => d.distance < fortress.distance), "the flight trails behind it");
+            CollectionAssert.AreEqual(new[] { fortress.id }, sim.Events.deployed);
+
+            sim.Events.Clear();
+            sim.Tick(fortress.nextDeploy - sim.Time - 0.1f);
+            sim.Emp(0); // stunned just before its next launch
+            sim.Tick(1f);
+            Assert.AreEqual(stats.deploy, sim.Enemies.Count(e => e.kind == TD_EnemyKind.Drone), "a stunned fortress holds its drones");
+            Assert.AreEqual(stats.deployTimes - 1, fortress.deploysLeft);
+            sim.Tick(TD_Abilities.Get(TD_Ability.Emp).stunSeconds);
+            Assert.AreEqual(stats.deploy * 2, sim.Enemies.Count(e => e.kind == TD_EnemyKind.Drone), "and launches them once it wakes");
+            Assert.AreEqual(TD_Rules.EnemyCount(20), TD_Rules.WaveCounts(20).Select((n, i) => n * (1 + TD_Rules.Enemies[i].splits + TD_Rules.Enemies[i].DeployedTotal)).Sum(),
+                "the wave count includes every drone it can launch");
+        }
+
+        [Test]
         public void EveryEnemyHasAReasonToBuildDifferently() {
             Assert.IsTrue(TD_Rules.Enemy(TD_EnemyKind.Drone).flying, "drones beat ground-only Cannons and Mortars");
             Assert.IsFalse(TD_Rules.CanHit(TD_TowerKind.Mortar, TD_EnemyKind.Drone));
@@ -130,6 +161,7 @@ namespace Universes.UniverseData.tower_defense.Tests {
             Assert.Greater(TD_Rules.Enemy(TD_EnemyKind.Carrier).splits, 0);
             foreach (var stats in TD_Rules.Enemies) Assert.Greater(stats.reward, 0, stats.name);
             for (int kind = (int)TD_EnemyKind.Shield; kind < TD_Rules.Enemies.Length; kind++) {
+                if (TD_Rules.IsBoss((TD_EnemyKind)kind)) continue; // bosses have waves of their own
                 int first = Enumerable.Range(1, TD_Rules.WaveCount).FirstOrDefault(w => TD_Rules.WaveCounts(w)[kind] > 0);
                 Assert.That(first, Is.InRange(5, 14), $"{TD_Rules.Enemies[kind].name} first comes on wave {first}");
             }
@@ -393,9 +425,9 @@ namespace Universes.UniverseData.tower_defense.Tests {
         }
 
         [Test]
-        public void TheSecondMapKeepsTheSameBalanceBar() {
+        public void EveryOtherMapKeepsTheSameBalanceBar([Values(TD_MapId.Switchback, TD_MapId.Spiral)] TD_MapId id) {
             try {
-                TD_Rules.UseMap(TD_MapId.Switchback);
+                TD_Rules.UseMap(id);
                 var greedy = new TD_BalanceBot().Play(TD_BalanceBot.GreedyGunners, TD_Difficulty.Normal);
                 Assert.IsFalse(greedy.won, greedy.Report);
                 Assert.That(greedy.lostOnWave, Is.InRange(11, 17), greedy.Report);

@@ -52,15 +52,17 @@ namespace Universes.UniverseData.tower_defense {
         public readonly List<TD_Kill> kills = new();
         /// <summary>Who broke which shield.</summary>
         public readonly List<TD_Kill> shieldBreaks = new();
+        /// <summary>Enemies that launched drones (a Sky Fortress).</summary>
+        public readonly List<ushort> deployed = new();
         /// <summary>Base health lost to leaks.</summary>
         public int baseDamage;
         /// <summary>Cash paid for kills.</summary>
         public int cashEarned;
 
-        public bool Any => shots.Count > 0 || killed.Count > 0 || leaked.Count > 0 || healed.Count > 0;
+        public bool Any => shots.Count > 0 || killed.Count > 0 || leaked.Count > 0 || healed.Count > 0 || deployed.Count > 0;
 
         public void Clear() {
-            shots.Clear(); killed.Clear(); leaked.Clear(); healed.Clear(); kills.Clear(); shieldBreaks.Clear();
+            shots.Clear(); killed.Clear(); leaked.Clear(); healed.Clear(); kills.Clear(); shieldBreaks.Clear(); deployed.Clear();
             baseDamage = 0;
             cashEarned = 0;
         }
@@ -182,7 +184,10 @@ namespace Universes.UniverseData.tower_defense {
         public TD_SimEnemy AddEnemy(TD_EnemyKind kind, float distance = 0f, float healthScale = -1f) {
             var stats = TD_Rules.Enemy(kind);
             float hp = stats.health * (healthScale > 0f ? healthScale : HealthScale);
-            var e = new TD_SimEnemy { id = nextId++, kind = kind, distance = distance, health = hp, maxHealth = hp, maxShield = hp * stats.shield };
+            var e = new TD_SimEnemy {
+                id = nextId++, kind = kind, distance = distance, health = hp, maxHealth = hp, maxShield = hp * stats.shield,
+                deploysLeft = stats.deployTimes, nextDeploy = Time + stats.deployEvery,
+            };
             e.shield = e.maxShield;
             if (nextId == 0) nextId = 1;
             Enemies.Add(e);
@@ -198,6 +203,7 @@ namespace Universes.UniverseData.tower_defense {
             while (nextSpawn < schedule.Count && schedule[nextSpawn].time <= Time - waveStart) AddEnemy(schedule[nextSpawn++].kind);
             TD_Battle.Heal(Enemies, dt, Events.healed);
             int leak = TD_Battle.Advance(Enemies, dt, Time, Events.leaked, ModifierStats.speedScale);
+            Deploy();
             if (leak > 0) {
                 BaseHealth = Mathf.Max(0, BaseHealth - leak);
                 Events.baseDamage += leak;
@@ -213,6 +219,22 @@ namespace Universes.UniverseData.tower_defense {
 
         /// <summary>Airstrikes called and still on their way.</summary>
         public int PendingStrikes => strikes.Count;
+
+        /// <summary>
+        /// Enemies that launch drones (a Sky Fortress) do so on their timer, the flight spread out just behind
+        /// them. A stunned launcher holds its drones until it wakes (EMP buys time against it too).
+        /// </summary>
+        void Deploy() {
+            for (int i = Enemies.Count - 1; i >= 0; i--) {
+                var e = Enemies[i];
+                if (e.deploysLeft <= 0 || Time < e.nextDeploy || Time < e.stunUntil) continue;
+                var stats = TD_Rules.Enemy(e.kind);
+                e.deploysLeft--;
+                e.nextDeploy = Time + stats.deployEvery;
+                for (int d = 0; d < stats.deploy; d++) AddEnemy(TD_EnemyKind.Drone, Mathf.Max(0f, e.distance - (d + 1) * TD_Rules.SplitSpacing));
+                Events.deployed.Add(e.id);
+            }
+        }
 
         static Vector2 Flat(Vector3 p) => new(p.x, p.z);
 

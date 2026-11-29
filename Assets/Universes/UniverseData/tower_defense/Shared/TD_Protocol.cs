@@ -68,6 +68,8 @@ namespace Universes.UniverseData.tower_defense {
         public ushort[] healed;
         /// <summary>Enemies whose shield broke since the last snapshot.</summary>
         public ushort[] shieldsBroken;
+        /// <summary>Enemies that launched a drone flight since the last snapshot (a Sky Fortress). Appended 2026-11-29.</summary>
+        public ushort[] deployed;
     }
 
     /// <summary>Game status and towers, on change and once a second.</summary>
@@ -103,7 +105,7 @@ namespace Universes.UniverseData.tower_defense {
     }
 
     /// <summary>The battlefields. A wire enum: APPEND-ONLY (an index into the rules' layouts).</summary>
-    public enum TD_MapId : byte { Meadow, Switchback }
+    public enum TD_MapId : byte { Meadow, Switchback, Spiral }
 
     /// <summary>Build (on an empty slot) or upgrade (on a tower).</summary>
     public struct TD_BuildRequest : IBroadcast {

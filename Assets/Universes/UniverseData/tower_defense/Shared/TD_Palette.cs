@@ -30,6 +30,7 @@ namespace Universes.UniverseData.tower_defense {
             new(1f, 0.55f, 0.2f),     // Raider
             new(0.75f, 0.45f, 0.95f), // Juggernaut
             new(0.35f, 0.95f, 0.85f), // Gunship
+            new(1f, 0.35f, 0.6f),     // Sky Fortress
         };
 
         /// <summary>Energy shields (bubbles, the shield bar, the break flash).</summary>
