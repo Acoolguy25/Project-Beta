@@ -19,14 +19,15 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Min(0.1f)] public float emberScale = 0.8f;
         [Tooltip("Metres above the feet where the embers start (the robot is about 5.6 m tall).")]
         [Min(0f)] public float emberHeight = 2.8f;
-        [Tooltip("Your own overcharge: a slow orange glow at the screen edge (an enemy carrying your flag shows over it).")]
-        [Range(0f, 1f)] public float edgeStrength = 0.5f;
-        [Range(0f, 1f)] public float edgeMaxAlpha = 0.22f;
+        [Tooltip("Your own overcharge: a slow orange glow at the screen edge (an enemy carrying your flag shows over it). " +
+                 "Strong enough to read over the low-health edge (try 1: at 0.5 x 0.22 it was lost against it).")]
+        [Range(0f, 1f)] public float edgeStrength = 0.9f;
+        [Range(0f, 1f)] public float edgeMaxAlpha = 0.38f;
         [Min(0f)] public float edgePulsesPerSecond = 0.8f;
 
         struct Aura {
             public Transform body;
-            public float until;
+            public float until, seconds;
         }
 
         readonly Dictionary<int, Aura> auras = new();
@@ -37,10 +38,14 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         /// <summary>Actor <paramref name="actorId"/> took an overcharge lasting <paramref name="seconds"/>.</summary>
         public void Begin(int actorId, Transform body, float seconds) {
             if (body == null || seconds <= 0f) return;
-            auras[actorId] = new Aura { body = body, until = Time.time + seconds };
+            auras[actorId] = new Aura { body = body, until = Time.time + seconds, seconds = seconds };
         }
 
         public bool IsOvercharged(int actorId) => auras.ContainsKey(actorId);
+
+        /// <summary>The share of <paramref name="actorId"/>'s overcharge still to run: 1 when it starts, 0 when it has none.</summary>
+        public float ShareLeft(int actorId) =>
+            auras.TryGetValue(actorId, out Aura aura) && aura.seconds > 0f ? Mathf.Clamp01((aura.until - Time.time) / aura.seconds) : 0f;
 
         /// <summary>Every overcharge ends (the match is over, or this client left).</summary>
         public void Clear() {

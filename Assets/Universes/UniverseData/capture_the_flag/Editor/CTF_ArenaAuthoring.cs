@@ -98,8 +98,22 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// keeps. Air steering corrects a small miss.
         /// </summary>
         const float PadGravity = 15f;
-        /// <summary>How the robot's launch momentum fades in the air (CharacterMovement's External Air Damping and Launch Protection Time on the shared Client prefab).</summary>
-        const float PadAirDamping = 0.6f, PadDampDelay = 0.2f;
+        /// <summary>The shared player prefab whose CharacterMovement says how launch momentum fades in the air.</summary>
+        const string ClientPrefabPath = "Packages/com.ryan.networking/Runtime/Client/ClientCore/Client.prefab";
+
+        /// <summary>
+        /// How the robot's launch momentum fades in the air: CharacterMovement's External Air Damping and Launch
+        /// Protection Time, read from the shared Client prefab at build time so the pads follow any retune.
+        /// </summary>
+        static (float damping, float delay) PadMomentumFade() {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ClientPrefabPath);
+            var movement = prefab != null
+                ? prefab.GetComponentsInChildren<MonoBehaviour>(true).FirstOrDefault(m => m != null && m.GetType().Name == "CharacterMovement")
+                : null;
+            if (movement == null) throw new System.InvalidOperationException($"Flag Wars pads: no CharacterMovement on {ClientPrefabPath}, so the pads cannot be aimed.");
+            var so = new SerializedObject(movement);
+            return (so.FindProperty("externalAirDamping").floatValue, so.FindProperty("launchProtectionTime").floatValue);
+        }
         /// <summary>Bridge pads: beside the bridge, over the rail (its top is 8 m up) onto the speed pad.</summary>
         static readonly Vector3 BridgePadFrom = new(0f, 0f, -(BridgeWidth * 0.5f + 5.5f)), BridgePadTo = new(0f, BridgeHeight, -1.5f);
         /// <summary>High enough that the feet clear the rail by over a metre (CTF_PadsAndOverchargeTests checks it).</summary>
@@ -633,7 +647,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         static void LaunchPad(GameObject prefab, Transform parent, Vector3 from, Vector3 to, float apex) {
             var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
             go.transform.position = from;
-            Vector3 velocity = CTF_Rules.LaunchVelocity(from, to, apex, PadGravity, PadAirDamping, PadDampDelay);
+            (float damping, float delay) = PadMomentumFade();
+            Vector3 velocity = CTF_Rules.LaunchVelocity(from, to, apex, PadGravity, damping, delay);
             Vector3 planar = new(velocity.x, 0f, velocity.z);
             go.transform.rotation = planar.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(planar) : Quaternion.identity;
             var pad = go.GetComponentInChildren<RyanAssets.Platformer.LaunchPad>();

@@ -60,7 +60,7 @@ namespace RyanAssets.Shop.Editor {
             var icons = root.gameObject.AddComponent<ShopIcons>();
             FillIcons(icons, CommonIcons);
 
-            // Open button: round icon button with the key on its corner. Placement is applied at runtime.
+            // Open button: round icon button with its key on the bottom edge. Placement is applied at runtime.
             Button open = IconButton(root, "OpenButton", OpenIcon, 52f, UIColorRole.SurfaceRaised, 26f, out Image openBg, out Image openGlyph);
             Paint(openGlyph, UIColorRole.Currency);
             RectTransform openRect = (RectTransform)open.transform;
@@ -72,9 +72,11 @@ namespace RyanAssets.Shop.Editor {
             // covered the HUD beside the button as a blank grey square. Fit it to its key instead.
             var fit = keyHint.gameObject.AddComponent<ContentSizeFitter>();
             fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            keyHint.anchorMin = keyHint.anchorMax = new Vector2(1f, 0f);
+            // Centred on the button's bottom edge: a corner cap stuck out sideways and was cut off when a
+            // game put the button against the screen's right edge.
+            keyHint.anchorMin = keyHint.anchorMax = new Vector2(0.5f, 0f);
             keyHint.pivot = new Vector2(0.5f, 0.5f);
-            keyHint.anchoredPosition = new Vector2(-4f, 6f);
+            keyHint.anchoredPosition = new Vector2(0f, 2f);
 
             // Window: scrim + card.
             RectTransform windowRect = Fill(root, "Window");

@@ -217,11 +217,14 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         /// Starts or ends an overcharge: the actor's gun deals <see cref="overchargeMultiplier"/> times its
         /// life's damage and reloads faster (players and bots alike: both live on the replicated tool).
         /// </summary>
+        /// <summary>No overcharged round kills a full-health robot outright (Iron Skin or not): one below base health.</summary>
+        int OverchargeDamageCap => (int)Math.Max(1L, Math.Min(int.MaxValue, characterHealth - 1));
+
         void SetOvercharge(CTF_Actor actor, bool on) {
             actor.OverchargedUntil = on ? Time.time + overchargeSeconds : 0f;
             CTF_GunStats stats = loadoutTuning.StatsFor(actor.LiveWeapon, actor.LivePerk);
             if (on) {
-                stats.damage = CTF_Rules.OverchargedDamage(stats.damage, overchargeMultiplier);
+                stats.damage = CTF_Rules.OverchargedDamage(stats.damage, overchargeMultiplier, OverchargeDamageCap);
                 stats.reloadSeconds *= overchargeReload;
             }
             CTF_LoadoutService.Retune(actor.Character, stats);

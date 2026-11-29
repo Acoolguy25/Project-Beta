@@ -156,6 +156,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         ClientManager manager;
         CTF_StateBroadcast state;
         bool hasState, hasTeam, bigCountdownStarted, labelsShown = true;
+        CanvasGroup toolbarGroup;
         CTF_Team myTeam;
         float nextRequest, stateAt, speedLinesUntil;
         CTF_DailyTwist twist;
@@ -249,6 +250,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             tagView = null;
             LaunchPad.Launched -= OnLaunched;
             overcharge.Clear();
+            if (toolbarGroup != null) SetToolbarShown(true);
         }
 
         /// <summary>A jump pad threw you: a whoosh, a ring on the pad and a moment of speed lines.</summary>
@@ -762,6 +764,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (results == resultsLayout) return;
             resultsLayout = results;
             if (loadout != null) loadout.suppressed = results;
+            SetToolbarShown(!results);
             if (results) {
                 teamCard.Hide();
                 if (loadout != null) loadout.card.Hide();
@@ -774,6 +777,22 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             }
             if (hasTeam) teamCard.Show();
             if (loadout != null && loadout.HasLoadout) loadout.card.Show();
+        }
+
+        /// <summary>The shared tool bar's component, found by name (its assembly chain is not worth referencing for one fade).</summary>
+        const string ToolbarTypeName = "ToolbarUI";
+
+        /// <summary>The shared tool bar (gun slots) steps aside at the result: nothing to equip, and it sat under the board.</summary>
+        void SetToolbarShown(bool shown) {
+            if (toolbarGroup == null) {
+                MonoBehaviour toolbar = null;
+                foreach (var candidate in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Exclude))
+                    if (candidate.GetType().Name == ToolbarTypeName) { toolbar = candidate; break; }
+                if (toolbar == null) return;
+                if (!toolbar.TryGetComponent(out toolbarGroup)) toolbarGroup = toolbar.gameObject.AddComponent<CanvasGroup>();
+            }
+            toolbarGroup.alpha = shown ? 1f : 0f;
+            toolbarGroup.interactable = toolbarGroup.blocksRaycasts = shown;
         }
 
         static T Pick<T>(T red, T blue, CTF_Team team) => team == CTF_Team.Red ? red : blue;
@@ -848,6 +867,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 ours ? $"{who}: radar {seconds} s" : $"<b>Spotted!</b> {seconds} s", powerUpToastSeconds + 1f);
             if (!ours) GameSfx.Play(SfxCue.Alarm);
         }
+
+        /// <summary>The share of your own overcharge still to run (0 when you have none), for the crosshair's timer ring.</summary>
+        public float MyOverchargeLeft => overcharge.ShareLeft(MyId);
+
+        public Color OverchargeColor => overcharge.color;
 
         Color PowerUpColor(CTF_PowerUpKind kind) => kind switch {
             CTF_PowerUpKind.Health => healthColor,

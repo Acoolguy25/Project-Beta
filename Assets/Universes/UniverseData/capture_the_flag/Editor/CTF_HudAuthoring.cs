@@ -29,7 +29,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const float BoardTop = -100f;
         const float BoardHeight = 64f, ChipGap = 6f;
         /// <summary>Crosshair, in pixels: tick length and thickness, gap from the centre, cooldown ring size.</summary>
-        const float TickLength = 9f, TickWidth = 2f, TickGap = 6f, DotSize = 3f, RingSize = 34f;
+        const float TickLength = 9f, TickWidth = 2f, TickGap = 6f, DotSize = 3f, RingSize = 34f, OverchargeRingSize = 52f;
         const string RingTexture = "CrosshairRing";
         /// <summary>The respawn card: just the count, the killer and two short lines.</summary>
         const float RespawnCardWidth = 260f;
@@ -139,15 +139,19 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         // ---------------------------------------------------------------- roster board
         /// <summary>
         /// The full board (Tab, and at the result): both teams side by side with every player and bot,
-        /// centred under the result banner and above the hotbar.
+        /// under the result banner and above the hotbar. It hangs from its top edge and fits its rows, so a
+        /// short roster leaves no empty card below it.
         /// </summary>
-        /// <summary>Board centre below the screen centre: under the result banner (which ends about 165 below centre) and above the hotbar.</summary>
-        const float RosterBoardY = -235f;
+        /// <summary>Board top below the screen centre: under the result banner (which ends about 165 below centre).</summary>
+        const float RosterBoardTop = -121f;
 
         static CTF_RosterBoard BuildRosterBoard(RectTransform root) {
             var view = root.gameObject.AddComponent<CTF_RosterBoard>();
-            RectTransform card = HudKit.Card(root, "RosterBoard", new Vector2(0.5f, 0.5f), new Vector2(0f, RosterBoardY), new Vector2(660f, 228f));
-            UIKit.Row(card.gameObject, 24f, new RectOffset(20, 20, 14, 14), TextAnchor.UpperCenter);
+            RectTransform card = HudKit.Card(root, "RosterBoard", new Vector2(0.5f, 0.5f), new Vector2(0f, RosterBoardTop), new Vector2(660f, 228f));
+            card.pivot = new Vector2(0.5f, 1f);
+            card.anchoredPosition = new Vector2(0f, RosterBoardTop);
+            UIKit.Row(card.gameObject, 24f, new RectOffset(20, 20, 14, 16), TextAnchor.UpperCenter);
+            UIKit.FitContent(card.gameObject, false, true);
             RosterColumn(card, CTF_Team.Red, out view.redHeader, out view.redRows);
             RosterColumn(card, CTF_Team.Blue, out view.blueHeader, out view.blueRows);
             view.board = card.GetComponent<HudPopup>();
@@ -156,7 +160,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
 
         static void RosterColumn(RectTransform card, CTF_Team team, out TMP_Text header, out TMP_Text rows) {
             RectTransform column = UIKit.Node(card, CTF_Rules.Name(team));
-            UIKit.Size(column, 296f, 200f);
+            UIKit.Size(column, 296f);
             UIKit.Column(column.gameObject, 4f, null, TextAnchor.UpperLeft);
             header = UIKit.Text(column, "Header", CTF_Rules.Name(team), UIText.Title);
             header.fontSize = 20f;
@@ -167,7 +171,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             rows.richText = true;
             rows.lineSpacing = 6f;
             rows.overflowMode = TextOverflowModes.Overflow;
-            UIKit.Size(rows, 296f, 168f);
+            UIKit.Size(rows, 296f);
         }
 
         // ---------------------------------------------------------------- career card
@@ -498,20 +502,9 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         static void BuildCrosshair(RectTransform root, CTF_GunFeel gunFeel) {
             RectTransform aim = UIKit.Pinned(root, "Crosshair", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(RingSize, RingSize));
             var crosshair = root.gameObject.AddComponent<CTF_Crosshair>();
-
-            RectTransform ringRect = UIKit.Node(aim, "CooldownRing");
-            UIKit.Center(ringRect);
-            ringRect.sizeDelta = new Vector2(RingSize, RingSize);
-            var ring = ringRect.gameObject.AddComponent<Image>();
-            ring.sprite = RingSprite();
-            ring.type = Image.Type.Filled;
-            ring.fillMethod = Image.FillMethod.Radial360;
-            ring.fillOrigin = (int)Image.Origin360.Top;
-            ring.fillClockwise = false;
-            ring.fillAmount = 0f;
-            ring.color = new Color(1f, 1f, 1f, 0.75f);
-            ring.raycastTarget = false;
-            crosshair.cooldownRing = ring;
+            Sprite ringSprite = RingSprite();
+            crosshair.cooldownRing = DrainRing(aim, "CooldownRing", ringSprite, RingSize, new Color(1f, 1f, 1f, 0.75f));
+            crosshair.overchargeRing = DrainRing(aim, "OverchargeRing", ringSprite, OverchargeRingSize, CTF_Authoring.PowerUpColor(CTF_PowerUpKind.Overcharge));
 
             Tick(aim, "Dot", Vector2.zero, new Vector2(DotSize, DotSize));
             float offset = TickGap + TickLength * 0.5f;
@@ -526,6 +519,23 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             crosshair.gunFeel = gunFeel;
             crosshair.hud = root.GetComponent<CTF_ClientController>();
             crosshair.crosshair = HudKit.Popup(aim, false);
+        }
+
+        /// <summary>A radial-filled ring around the crosshair, empty until something fills it.</summary>
+        static Image DrainRing(RectTransform aim, string name, Sprite sprite, float size, Color color) {
+            RectTransform rect = UIKit.Node(aim, name);
+            UIKit.Center(rect);
+            rect.sizeDelta = new Vector2(size, size);
+            var ring = rect.gameObject.AddComponent<Image>();
+            ring.sprite = sprite;
+            ring.type = Image.Type.Filled;
+            ring.fillMethod = Image.FillMethod.Radial360;
+            ring.fillOrigin = (int)Image.Origin360.Top;
+            ring.fillClockwise = false;
+            ring.fillAmount = 0f;
+            ring.color = color;
+            ring.raycastTarget = false;
+            return ring;
         }
 
         /// <summary>A white tick with a dark outline, readable on sky and on bright walls alike.</summary>

@@ -8,7 +8,8 @@ using UnityEngine.UI;
 namespace Universes.UniverseData.capture_the_flag.Client {
     /// <summary>
     /// The aim point: four ticks and a dot at the centre of the screen, shown while the local player is
-    /// alive and holds a weapon, with a thin ring that drains while the weapon cools down or reloads.
+    /// alive and holds a weapon, with a thin ring that drains while the weapon cools down or reloads, and a wider orange one
+    /// that drains over your own Overcharge.
     /// The hit marker (<see cref="CTF_CombatFeedback"/>) sits on the same point. The ticks open with the
     /// held gun's spread (a scattergun's wide, a marksman rifle's tight), from <see cref="CTF_GunFeel.LiveStats"/>.
     /// Lives on FlagWarsHUD.
@@ -17,6 +18,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public HudPopup crosshair;
         [Tooltip("Radial-filled ring around the crosshair: full right after a shot, empty when you can fire again.")]
         public Image cooldownRing;
+        [Tooltip("Wider radial ring that drains over your own Overcharge (the power-up's timer, in its colour).")]
+        public Image overchargeRing;
         [Tooltip("The four ticks (up, down, left, right), each moved out from the centre along its own direction.")]
         public RectTransform[] ticks = new RectTransform[0];
         public CTF_GunFeel gunFeel;
@@ -82,7 +85,15 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             float left = cooldownStop - Time.time;
             float fill = show && left > 0f && cooldownStop > cooldownStart ? left / (cooldownStop - cooldownStart) : 0f;
             if (!Mathf.Approximately(cooldownRing.fillAmount, fill)) cooldownRing.fillAmount = fill;
+            DrawOvercharge(show);
             if (show) Spread();
+        }
+
+        void DrawOvercharge(bool show) {
+            if (overchargeRing == null) return;
+            float left = show && hud != null ? hud.MyOverchargeLeft : 0f;
+            if (!Mathf.Approximately(overchargeRing.fillAmount, left)) overchargeRing.fillAmount = left;
+            if (left > 0f && overchargeRing.color != hud.OverchargeColor) overchargeRing.color = hud.OverchargeColor;
         }
 
         void Spread() {

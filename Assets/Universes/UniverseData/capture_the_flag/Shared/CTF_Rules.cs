@@ -180,10 +180,15 @@ namespace Universes.UniverseData.capture_the_flag {
 
         /// <summary>
         /// Damage of one round while overcharged: the gun's damage times <paramref name="multiplier"/>,
-        /// rounded up so a boost never rounds away (1 when the multiplier is below 1).
+        /// rounded up so a boost never rounds away (1 when the multiplier is below 1), but never lifted past
+        /// <paramref name="cap"/> (one below base health), so the boost cannot turn a two-hit gun into a one-shot.
+        /// A gun that already hits harder than the cap keeps its own damage.
         /// </summary>
-        public static int OverchargedDamage(int damage, float multiplier) =>
-            Math.Max(1, (int)Math.Ceiling(Math.Max(1, damage) * Math.Max(1f, multiplier) - 1e-4f));
+        public static int OverchargedDamage(int damage, float multiplier, int cap = int.MaxValue) {
+            int baseDamage = Math.Max(1, damage);
+            int boosted = Math.Max(1, (int)Math.Ceiling(baseDamage * Math.Max(1f, multiplier) - 1e-4f));
+            return Math.Max(baseDamage, Math.Min(boosted, cap));
+        }
 
         /// <summary>
         /// The launch velocity that carries a body from <paramref name="from"/> to <paramref name="to"/>

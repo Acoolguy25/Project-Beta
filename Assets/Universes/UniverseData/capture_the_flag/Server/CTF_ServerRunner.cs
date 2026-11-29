@@ -59,7 +59,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         [SerializeField, Min(0.5f)] float speedBoostSeconds = 8f;
         [Tooltip("Seconds a side-lane radar shows the taker's team every enemy on the minimap.")]
         [SerializeField, Min(0.5f)] float radarSeconds = 8f;
-        [Tooltip("Overcharge (on the catwalks): the taker's rounds deal this many times their damage. The sidearm stays a two-hit kill (150 of 200), the automatics need a third fewer hits, and a Marksman hit kills outright unless the target wears Iron Skin.")]
+        [Tooltip("Overcharge (on the catwalks): the taker's rounds deal this many times their damage. The sidearm stays a two-hit kill (150 of 200) and the automatics need a third fewer hits. A round never reaches base health, so the Marksman (150, cap 199) stays a two-hit kill and gains its edge from the faster reload.")]
         [SerializeField, Range(1f, 3f)] float overchargeMultiplier = 1.5f;
         [Tooltip("Overcharge: reload time multiplier, so the one-round sidearm gains as much as the automatics.")]
         [SerializeField, Range(0.2f, 1f)] float overchargeReload = 0.6f;

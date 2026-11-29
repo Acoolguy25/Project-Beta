@@ -85,5 +85,17 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             int damage = CTF_Loadouts.Get(CTF_Weapon.Sidearm).stats.damage;
             Assert.That(CTF_Rules.OverchargedDamage(damage, 1.5f), Is.LessThan(200));
         }
+
+        [Test]
+        public void OverchargeNeverTurnsAGunIntoAOneShot() {
+            foreach (CTF_Weapon weapon in System.Enum.GetValues(typeof(CTF_Weapon))) {
+                int damage = CTF_Loadouts.Get(weapon).stats.damage;
+                int boosted = CTF_Rules.OverchargedDamage(damage, 1.5f, 199);
+                Assert.That(boosted, Is.GreaterThanOrEqualTo(damage), $"{weapon}: never a penalty");
+                if (damage < 200) Assert.That(boosted, Is.LessThan(200), $"{weapon}: still needs two hits");
+            }
+            Assert.That(CTF_Rules.OverchargedDamage(150, 1.5f, 199), Is.EqualTo(199), "the Marksman is capped one short of a kill");
+            Assert.That(CTF_Rules.OverchargedDamage(250, 1.5f, 199), Is.EqualTo(250), "a gun past the cap keeps its own damage");
+        }
     }
 }
