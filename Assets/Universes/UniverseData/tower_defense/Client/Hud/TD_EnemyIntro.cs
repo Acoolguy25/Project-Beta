@@ -14,8 +14,12 @@ namespace Universes.UniverseData.tower_defense.Client {
         public sealed class Row {
             public GameObject root;
             public Image portrait;
+            [Tooltip("The portrait's backing, tinted with the enemy's colour so dark models (Chopper) read on the dark card.")]
+            public Image frame;
             public TMP_Text title, counter;
         }
+
+        [Range(0f, 1f)] public float frameTint = 0.32f;
 
         public TD_Fader fader;
         public TMP_Text heading;
@@ -38,7 +42,9 @@ namespace Universes.UniverseData.tower_defense.Client {
                     r.portrait.sprite = portraitOf?.Invoke(kind);
                     r.portrait.enabled = r.portrait.sprite != null;
                 }
-                string color = ColorUtility.ToHtmlStringRGB(TD_Palette.Enemy(kind));
+                Color accent = TD_Palette.Enemy(kind);
+                if (r.frame != null) r.frame.color = new Color(accent.r, accent.g, accent.b, frameTint);
+                string color = ColorUtility.ToHtmlStringRGB(accent);
                 r.title.text = $"{stats.name}  <color=#{color}>{stats.trait}</color>";
                 r.counter.text = stats.counter;
             }

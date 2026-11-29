@@ -67,12 +67,50 @@ namespace Universes.UniverseData.tower_defense.Editor {
             var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
             tex.ReadPixels(new UnityEngine.Rect(0, 0, Size, Size), 0, 0);
             tex.Apply();
-            File.WriteAllBytes(output, tex.EncodeToPNG());
+            Texture2D framed = Framed(tex);
+            File.WriteAllBytes(output, framed.EncodeToPNG());
+            if (framed != tex) Object.DestroyImmediate(framed);
             RenderTexture.active = null;
             cam.targetTexture = null;
             Object.DestroyImmediate(rt);
             Object.DestroyImmediate(tex);
             Object.DestroyImmediate(go);
+        }
+
+        /// <summary>Share of the portrait the model's longer side fills once <see cref="Framed"/> re-frames it.</summary>
+        const float FillShare = 0.88f;
+
+        /// <summary>
+        /// Re-frames a render on what was drawn: bounds-based framing leaves models with a wide footprint (the
+        /// Chopper's rotor, hidden helper renderers) small and off-centre, which reads as an empty tile at icon size.
+        /// Returns a new texture with the opaque pixels centred and filling <see cref="FillShare"/>, or the input if empty.
+        /// </summary>
+        static Texture2D Framed(Texture2D source) {
+            int w = source.width, h = source.height;
+            Color32[] pixels = source.GetPixels32();
+            int minX = w, minY = h, maxX = -1, maxY = -1;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    if (pixels[y * w + x].a < 8) continue;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            if (maxX < 0) return source;
+            float side = Mathf.Max(maxX - minX + 1, maxY - minY + 1) / FillShare;
+            float cx = (minX + maxX + 1) * 0.5f, cy = (minY + maxY + 1) * 0.5f;
+            var result = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            var output = new Color[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    float u = (cx + ((x + 0.5f) / w - 0.5f) * side) / w;
+                    float v = (cy + ((y + 0.5f) / h - 0.5f) * side) / h;
+                    output[y * w + x] = u < 0f || u > 1f || v < 0f || v > 1f ? Color.clear : source.GetPixelBilinear(u, v);
+                }
+            result.SetPixels(output);
+            result.Apply();
+            return result;
         }
     }
 }

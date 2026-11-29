@@ -12,6 +12,8 @@ namespace Universes.UniverseData.tower_defense.Client {
         public Image portrait, accentBar, actionBack;
         [Tooltip("The action row's key cap (hidden when the row only states a fact, such as a fully upgraded tower).")]
         public GameObject actionKey;
+        [Tooltip("Padlock on the action row, shown instead of the key cap while the tower is still locked.")]
+        public GameObject actionLock;
         public TMP_Text title, subtitle, damageValue, rangeValue, rateValue, actionLabel, tagsLabel;
         [Tooltip("What selling the focused tower pays back (hidden on an empty pad).")]
         public TMP_Text sellLabel;
@@ -22,6 +24,10 @@ namespace Universes.UniverseData.tower_defense.Client {
         public GameObject choices;
         public Image[] choiceBack;
         public TMP_Text[] choiceKey, choiceName, choiceBlurb;
+        [Tooltip("Padlocks that stand in for the choice key caps until elites are unlocked (index-aligned with choiceKey).")]
+        public GameObject[] choiceLock;
+        [Tooltip("The choice key caps (hidden while elites are locked).")]
+        public GameObject[] choiceChip;
         [Range(0f, 1f)] public float choiceTint = 0.28f, choiceLockedTint = 0.08f;
         public Color starOn = new(1f, 0.8f, 0.24f), starOff = new(1f, 1f, 1f, 0.15f);
         [Tooltip("The card's row column: the card is sized to it, so rows that say nothing leave no gap.")]
@@ -44,7 +50,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             var t = TD_Rules.Tower(kind);
             Header(kind, towerPortrait, t.name, t.blurb, 0);
             Stats(kind, 1, false);
-            if (unlockLevel > 0) Action($"Lv {unlockLevel}", actionDone);
+            if (unlockLevel > 0) Action($"Lv {unlockLevel}", actionDone, locked: true);
             else Action($"Build  ${t.cost}", cash >= t.cost ? actionReady : actionBlocked);
             sellLabel.gameObject.SetActive(false);
             ShowChoices(false);
@@ -108,10 +114,15 @@ namespace Universes.UniverseData.tower_defense.Client {
                 var elite = TD_Elites.Get(kind, path);
                 int cost = TD_Elites.Cost(kind, path, discount);
                 bool affordable = cash >= cost;
-                string price = !unlocked ? $"<color=#B4BCC8>Lv {TD_Retention.EliteLevel}</color>" : affordable ? $"${cost}" : $"{Warn}${cost}</color>";
-                choiceName[i].text = $"{elite.name}  {price}";
+                // Locked: the padlock (and the prompt's "Elite at Lv 8") say it; no price to read yet.
+                string price = !unlocked ? "" : affordable ? $"  ${cost}" : $"  {Warn}${cost}</color>";
+                choiceName[i].text = elite.name + price;
                 choiceBlurb[i].text = elite.blurb;
-                if (choiceKey != null && i < choiceKey.Length && choiceKey[i] != null) choiceKey[i].text = i == 0 ? firstKey : secondKey;
+                if (choiceKey != null && i < choiceKey.Length && choiceKey[i] != null) {
+                    choiceKey[i].text = i == 0 ? firstKey : secondKey;
+                }
+                if (choiceChip != null && i < choiceChip.Length && choiceChip[i] != null) choiceChip[i].SetActive(unlocked); // no key to press while locked
+                if (choiceLock != null && i < choiceLock.Length && choiceLock[i] != null) choiceLock[i].SetActive(!unlocked);
                 if (choiceBack != null && i < choiceBack.Length && choiceBack[i] != null) {
                     Color c = TD_Palette.Elite(path);
                     c.a = unlocked && affordable ? choiceTint : choiceLockedTint;
@@ -158,13 +169,17 @@ namespace Universes.UniverseData.tower_defense.Client {
             rateValue.text = Value(TD_Elites.FireRate(kind, level, path, modifier), TD_Daily.FireRate(kind, next, modifier), showNext, "0.0", "/s");
         }
 
-        static string Value(float now, float next, bool showNext, string format, string unit = "") =>
-            showNext ? $"{now.ToString(format)}{unit}  {Up}→ {next.ToString(format)}{unit}</color>" : $"{now.ToString(format)}{unit}";
+        /// <summary>"5 → 8"; just "5" when the next level does not change the shown number.</summary>
+        static string Value(float now, float next, bool showNext, string format, string unit = "") {
+            string shown = now.ToString(format), after = next.ToString(format);
+            return showNext && after != shown ? $"{shown}{unit}  {Up}→ {after}{unit}</color>" : $"{shown}{unit}";
+        }
 
-        void Action(string text, Color color) {
+        void Action(string text, Color color, bool locked = false) {
             actionLabel.text = text;
             actionBack.color = color;
             if (actionKey != null) actionKey.SetActive(color != actionDone);
+            if (actionLock != null) actionLock.SetActive(locked);
         }
 
         /// <summary>

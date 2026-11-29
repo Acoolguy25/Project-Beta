@@ -77,21 +77,21 @@ namespace Universes.UniverseData.tower_defense {
         static readonly TD_EliteStats[] Paths = {
             // Gunner
             new("Minigun", "2.2x fire rate", 380, rateScale: 2.2f),
-            new("Flak Battery", "Air bursts, +60% vs air", 360, damageScale: 1.4f, airDamageScale: 1.6f, airBurst: 6f),
+            new("Flak Battery", "Air bursts, +60%", 360, damageScale: 1.4f, airDamageScale: 1.6f, airBurst: 6f),
             // Cannon
-            new("Siege Cannon", "1.8x damage, wide blasts", 640, damageScale: 1.8f, splashScale: 1.35f, rateScale: 0.9f),
-            new("Concussion", "Blasts stun the ground", 600, rateScale: 1.3f, stunSeconds: 0.4f),
+            new("Siege Cannon", "1.8x dmg, wide blast", 640, damageScale: 1.8f, splashScale: 1.35f, rateScale: 0.9f),
+            new("Concussion", "Stuns ground foes", 600, rateScale: 1.3f, stunSeconds: 0.4f),
             // Frost
-            new("Deep Freeze", "Harder slow, more range", 460, rangeScale: 1.25f, slowScale: 1.3f),
-            new("Brittle Ice", $"Chilled foes take +{Mathf.RoundToInt(BrittleBonus * 100f)}%", 480, brittle: true),
+            new("Deep Freeze", "+30% slow, +range", 460, rangeScale: 1.25f, slowScale: 1.3f),
+            new("Brittle Ice", $"Chilled take +{Mathf.RoundToInt(BrittleBonus * 100f)}%", 480, brittle: true),
             // Sniper
-            new("Marksman", "2.1x damage, more range", 900, damageScale: 2.1f, rangeScale: 1.15f),
+            new("Marksman", "2.1x dmg, +range", 900, damageScale: 2.1f, rangeScale: 1.15f),
             new("Rapid Rifle", "2.4x fire rate", 820, rateScale: 2.4f, damageScale: 0.75f),
             // Tesla
             new("Storm Coil", "Chains to 3 more", 760, extraChains: 3, rangeScale: 1.15f),
-            new("Overload", "Jumps stun, +25% damage", 720, damageScale: 1.25f, stunSeconds: 0.3f),
+            new("Overload", "Stun jumps, +25%", 720, damageScale: 1.25f, stunSeconds: 0.3f),
             // Artillery
-            new("Big Bertha", "2x damage, huge blasts", 980, damageScale: 2f, splashScale: 1.35f, rateScale: 0.85f),
+            new("Big Bertha", "2x dmg, huge blast", 980, damageScale: 2f, splashScale: 1.35f, rateScale: 0.85f),
             new("Barrage", "2.4x fire rate", 900, rateScale: 2.4f, damageScale: 0.7f),
         };
 

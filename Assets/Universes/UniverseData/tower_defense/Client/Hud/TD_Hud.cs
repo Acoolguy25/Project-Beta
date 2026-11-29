@@ -76,6 +76,8 @@ namespace Universes.UniverseData.tower_defense.Client {
         public TD_AbilityPill[] abilityPills;
         [Tooltip("Pills are opaque in every state so their text reads over bright ground and towers: only the icon dims (to this alpha) while the ability cannot be used.")]
         [Range(0f, 1f)] public float abilityIdleIconAlpha = 0.45f;
+        [Tooltip("Opacity of a locked ability's key, icon, name and level (the backdrop stays opaque).")]
+        [Range(0f, 1f)] public float abilityLockedAlpha = 0.5f;
         [Tooltip("A usable pill's background leans this far from the dark surface toward the ability's colour.")]
         [Range(0f, 1f)] public float abilityReadyTint = 0.4f;
         [Tooltip("Background alpha of every pill (the theme surface alone is see-through).")]
@@ -254,12 +256,14 @@ namespace Universes.UniverseData.tower_defense.Client {
             SetBaseCritical(state.baseHealth > 0 && state.baseHealth <= TD_Rules.BaseCriticalHealth && state.phase is TD_Phase.Build or TD_Phase.Wave);
 
             int titleWave = state.phase is TD_Phase.Waiting or TD_Phase.Vote ? 0 : state.wave;
+            // After the last wave the counter has moved one past it: never show "WAVE 5 / 4".
+            if (state.waveCount > 0) titleWave = Mathf.Min(titleWave, state.waveCount);
             int titleKey = titleWave * 1000 + state.waveCount;
             if (titleKey != shownTitleWave) {
                 shownTitleWave = titleKey;
                 waveTitle.text = titleWave == 0 ? "TOWER DEFENSE"
-                    : state.waveCount <= 0 ? $"WAVE {state.wave}<size=65%><color=#B4BCC8>  endless</color></size>"
-                    : $"WAVE {state.wave}<size=65%><color=#B4BCC8> / {state.waveCount}</color></size>";
+                    : state.waveCount <= 0 ? $"WAVE {titleWave}<size=65%><color=#B4BCC8>  endless</color></size>"
+                    : $"WAVE {titleWave}<size=65%><color=#B4BCC8> / {state.waveCount}</color></size>";
             }
             if (modeLabel != null) {
                 bool showMode = state.phase is not (TD_Phase.Waiting or TD_Phase.Vote); // the vote cards show the modes
@@ -298,6 +302,11 @@ namespace Universes.UniverseData.tower_defense.Client {
             waveStatus.text = text;
             waveStatusIcon.sprite = icon;
             Bar(waveProgress, progress);
+        }
+
+        static Color WithAlpha(Color color, float alpha) {
+            color.a = alpha;
+            return color;
         }
 
         static void Bar(Image fill, float fraction) {
@@ -411,7 +420,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             resultSubtitle.text = won ? $"{state.waveCount} waves held"
                 : mode.Endless ? $"{Mathf.Max(0, state.wave - 1)} waves held"
                 : $"Fell on wave {state.wave}";
-            resultCountdown.text = $"Next game {state.secondsLeft}s";
+            resultCountdown.text = state.secondsLeft > 0 ? $"Next game {state.secondsLeft}s" : "";
             // The subtitle already says how far it went: the record line shows only when it is news, or on a loss that fell short of it.
             bool newBest = hasProfile && (profile.newBestWave || profile.newBestEndless);
             resultRecord.gameObject.SetActive(newBest || (!won && hasProfile && profile.bestWave > state.wave));
@@ -476,12 +485,18 @@ namespace Universes.UniverseData.tower_defense.Client {
                 // Never see-through while shown: "2 waves" or "Level 11" has to read over grass and towers.
                 pill.group.alpha = !any || !playing ? 0f : 1f;
                 pill.nameLabel.text = stats.name;
-                pill.stateLabel.text = !unlocked ? $"Lv {TD_Retention.LevelOf(stats.unlockId)}"
+                // Locked: padlock + the level that unlocks it, and the whole pill dimmed next to the owned one.
+                pill.stateLabel.text = !unlocked ? TD_Retention.LevelOf(stats.unlockId).ToString()
                     : left > 0 ? (left == 1 ? "1 wave" : $"{left} waves")
                     : "Ready";
+                if (pill.lockIcon != null) pill.lockIcon.gameObject.SetActive(!unlocked);
+                float content = unlocked ? 1f : abilityLockedAlpha;
+                pill.nameLabel.alpha = content;
+                pill.stateLabel.alpha = content;
+                if (pill.keyBack != null) pill.keyBack.color = WithAlpha(theme.textPrimary, content);
                 Color accent = TD_Palette.Ability(ability);
                 Color icon = unlocked ? accent : theme.textMuted;
-                if (!usable) icon.a *= abilityIdleIconAlpha;
+                if (!usable) icon.a *= unlocked ? abilityIdleIconAlpha : abilityLockedAlpha;
                 pill.icon.color = icon;
                 // Usable: the dark surface tinted with the ability's colour (a see-through accent washed the
                 // white label out over bright ground); otherwise the plain surface, made opaque.
@@ -545,7 +560,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (TD_Elites.CanSpecialise(tower.level, tower.path)) {
                 string pick = eliteUnlocked
                     ? $"<b>{interactKey}</b> / <b>{eliteKey}</b>  Elite"
-                    : $"<color=#B4BCC8>Elite: Lv {TD_Retention.EliteLevel}</color>";
+                    : $"<color=#B4BCC8>{TD_Retention.EliteLockedLine}</color>";
                 Prompt(canSell ? $"{pick}     <color=#B4BCC8>{sell}</color>" : pick);
                 return;
             }

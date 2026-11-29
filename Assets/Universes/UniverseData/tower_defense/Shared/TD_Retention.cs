@@ -28,6 +28,8 @@ namespace Universes.UniverseData.tower_defense {
         public const int EndlessLevel = 5;
         /// <summary>The level that unlocks elite specialisations (<see cref="EliteUnlock"/>).</summary>
         public const int EliteLevel = 8;
+        /// <summary>What the game says when someone below <see cref="EliteLevel"/> tries to specialise.</summary>
+        public static string EliteLockedLine => $"Elite at Lv {EliteLevel}";
 
         /// <summary>Team cash each player with War Chest adds at the start of a game.</summary>
         public const int WarChestCash = 60;

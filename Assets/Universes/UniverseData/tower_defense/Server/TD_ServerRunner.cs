@@ -497,7 +497,7 @@ namespace Universes.UniverseData.tower_defense.Server {
                 case TD_BuildResult.NeedsPath:
                     return retention.IsUnlocked(connection, TD_Retention.EliteUnlock)
                         ? "Pick an elite"
-                        : $"Elite: Lv {TD_Retention.EliteLevel}";
+                        : TD_Retention.EliteLockedLine;
                 case TD_BuildResult.NoCash:
                     return $"Need ${cost - sim.Cash}";
                 case TD_BuildResult.Upgraded: {
@@ -533,7 +533,7 @@ namespace Universes.UniverseData.tower_defense.Server {
             var tower = sim.Towers[slot];
             if (!LocalCharacter.Characters.TryGetValue(connection, out var character) || character == null || character.IsDead) return "Respawn first";
             if (!FocusPicker.InReach(character.transform.position, TD_Rules.Slots[slot], TD_Rules.PlaceReach, 2.5f)) return "Too far";
-            if (!retention.IsUnlocked(connection, TD_Retention.EliteUnlock)) return $"Elite: Lv {TD_Retention.EliteLevel}";
+            if (!retention.IsUnlocked(connection, TD_Retention.EliteUnlock)) return TD_Retention.EliteLockedLine;
             if (tower.level < TD_Elites.Level) return $"Needs Lv {TD_Elites.Level}";
             var perks = TD_Retention.PerksFor(id => retention.IsUnlocked(connection, id));
             switch (sim.Specialise(slot, path, perks, out int cost)) {

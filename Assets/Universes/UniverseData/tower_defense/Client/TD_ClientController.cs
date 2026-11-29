@@ -360,7 +360,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             var tower = towerSnaps[focusedSlot];
             if (!TD_Elites.CanSpecialise(tower.level, tower.path)) return;
             if (!TD_Retention.Owns(Level, TD_Retention.EliteUnlock)) {
-                hud.Toast($"Elite: Lv {TD_Retention.EliteLevel}", TD_Hud.ToastKind.Bad, tuning.shortToastSeconds);
+                hud.Toast(TD_Retention.EliteLockedLine, TD_Hud.ToastKind.Bad, tuning.shortToastSeconds);
                 GameSfx.Play(SfxCue.Error);
                 return;
             }

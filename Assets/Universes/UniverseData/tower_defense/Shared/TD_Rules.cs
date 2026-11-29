@@ -199,21 +199,21 @@ namespace Universes.UniverseData.tower_defense {
         public static readonly TD_EnemyStats[] Enemies = {
             new("Scout", 70, 7.5f, 6, 2, false, 0f),
             new("APC", 190, 4.6f, 10, 4, false, 3f, trait: "Light armour",
-                counter: "Beat with Cannons"),
+                counter: "Cannons"),
             new("Tank", 650, 2.9f, 28, 10, false, 10f, trait: "Heavy armour",
-                counter: "Beat with Cannons, Snipers"),
+                counter: "Cannons, Snipers"),
             new("Chopper", 260, 5.6f, 18, 6, true, 0f, trait: "Flies",
                 counter: "Needs air towers"),
             new("Heavy Tank", 5200, 2.1f, 250, 40, false, 18f, trait: "Boss",
                 counter: "Snipers, Frost, Airstrike"),
             new("Shield Tank", 300, 3.4f, 24, 4, false, 6f, shield: 1.1f, trait: "Shielded",
-                counter: "Beat with Cannons, Snipers, Tesla"),
+                counter: "Cannons, Snipers, Tesla"),
             new("Medic", 260, 4.2f, 20, 5, false, 2f, heal: 0.1f, trait: "Heals others",
                 counter: "Kill it first"),
             new("Carrier", 520, 3.6f, 24, 8, false, 4f, splits: 4, trait: "Drops drones",
-                counter: "Kill it before it splits"),
+                counter: "Kill before it splits"),
             new("Drone", 40, 9f, 3, 1, true, 0f, trait: "Fast swarm",
-                counter: "Beat with Gunners, Tesla"),
+                counter: "Gunners, Tesla"),
         };
 
         public static readonly TD_TowerStats[] Towers = {
