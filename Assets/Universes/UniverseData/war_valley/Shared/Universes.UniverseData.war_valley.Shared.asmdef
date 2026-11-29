@@ -11,7 +11,8 @@
         "Unity.AI.Navigation",
         "RyanAssets.Shared.Combat",
         "RyanAssets.Shared.WorldUI",
-        "RyanAssets.Retention"
+        "RyanAssets.Retention",
+        "RyanAssets.Shop"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

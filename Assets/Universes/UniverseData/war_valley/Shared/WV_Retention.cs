@@ -32,6 +32,7 @@ namespace Universes.UniverseData.war_valley.Shared {
         public const string VeteranWinStat = "veteran_win";
         public const string StarsStat = "stars";
         public const string EndlessStat = "endless";
+        public const string AbilitiesStat = "abilities";
 
         // --- What the unlocks give (referenced by the unlock text and the server) ---
         /// <summary>Extra starting funds from <see cref="SupplyCache"/>.</summary>
@@ -74,6 +75,7 @@ namespace Universes.UniverseData.war_valley.Shared {
             new("structures_12", StructuresStat, 12, 100, 30, "Place {target} buildings"),
             new("boss_1", BossStat, 1, 150, 50, "Defeat a Warlord"),
             new("stars_3", StarsStat, 3, 160, 60, "{target}-star win"),
+            new("abilities_3", AbilitiesStat, 3, 110, 40, "Call {target} abilities"),
         };
 
         /// <summary>The level the track ends at: the last unlock's, so no level at the top is empty.</summary>

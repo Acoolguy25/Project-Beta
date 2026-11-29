@@ -1,5 +1,7 @@
 using RyanAssets.Retention.Client;
 using RyanAssets.Retention.Editor;
+using RyanAssets.Shop.Client;
+using RyanAssets.Shop.Editor;
 using RyanAssets.UI;
 using RyanAssets.UI.Editor;
 using TMPro;
@@ -67,6 +69,11 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             RetentionIcons icons = retention.GetComponent<RetentionIcons>();
             PlaceRetention(retention, margin, levelChipBottom);
 
+            ShopPanel shop = ShopPanelAuthoring.AddTo(root, WV_ShopCatalog.Catalog);
+            shop.SetOpenButtonPlacement(Vector2.zero, new Vector2(margin, levelChipBottom + LevelChipHeight + 62f));
+            WV_AbilityBar abilityBar = WV_AuthoringAbilityBar.Build(root, shop.GetComponent<ShopIcons>(), new Vector2(1f, 0f), new Vector2(-margin, 330f));
+            EditorUtility.SetDirty(shop);
+
             WV_DoctrineOfferPanel panel = BuildDoctrinePanel(root, icons, doctrineBottom);
             WV_CampaignCard card = BuildCampaignCard(root, icons, margin);
             RetentionSummaryCard summary = retention.GetComponentInChildren<RetentionSummaryCard>(true);
@@ -84,7 +91,7 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
                 Wire(hud.WaveDrama, ("icons", icons));
             }
 
-            Wire(hud, ("doctrinePanel", panel), ("campaignCard", card), ("retentionHud", retention),
+            Wire(hud, ("shopPanel", shop), ("abilityBar", abilityBar), ("doctrinePanel", panel), ("campaignCard", card), ("retentionHud", retention),
                 ("retentionSummary", summary), ("tierChoice", tierChoice), ("campaignReveal", reveal));
         }
 

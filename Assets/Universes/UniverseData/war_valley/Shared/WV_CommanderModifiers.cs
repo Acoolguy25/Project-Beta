@@ -70,6 +70,7 @@ namespace Universes.UniverseData.war_valley.Shared {
     /// </summary>
     public static class WV_CommanderBonuses {
         static readonly Dictionary<int, WV_CommanderModifiers> byClient = new();
+        static readonly Dictionary<int, WV_CommanderModifiers> orders = new();
         static WV_CommanderModifiers baseline;
 
         /// <summary>
@@ -79,6 +80,8 @@ namespace Universes.UniverseData.war_valley.Shared {
         public static WV_CommanderModifiers For(int clientId) {
             WV_CommanderModifiers modifiers = byClient.TryGetValue(clientId, out WV_CommanderModifiers own) ? own : default;
             modifiers.Add(baseline);
+            if (orders.TryGetValue(clientId, out WV_CommanderModifiers standing))
+                modifiers.Add(standing);
             return modifiers;
         }
 
@@ -93,11 +96,24 @@ namespace Universes.UniverseData.war_valley.Shared {
                 byClient[clientId] = modifiers;
         }
 
-        public static void Remove(int clientId) => byClient.Remove(clientId);
+        /// <summary>
+        /// A commander's standing orders (the shop's equipped perks), which stay for the whole round on
+        /// top of their doctrines and survive <see cref="Set"/>.
+        /// </summary>
+        public static void SetOrders(int clientId, in WV_CommanderModifiers modifiers) {
+            if (clientId != WV_Owned.NoOwner)
+                orders[clientId] = modifiers;
+        }
+
+        public static void Remove(int clientId) {
+            byClient.Remove(clientId);
+            orders.Remove(clientId);
+        }
 
         /// <summary>Forgets every commander's bonuses and the baseline.</summary>
         public static void Clear() {
             byClient.Clear();
+            orders.Clear();
             baseline = default;
         }
     }

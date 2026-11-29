@@ -43,6 +43,8 @@ namespace Universes.UniverseData.war_valley.Server {
         private RetentionTuning RetentionTuning = WV_Retention.DefaultTuning();
 
         private RetentionService<WV_SaveData> retention;
+        private WV_ServerShop serverShop;
+        private WV_ServerAbilities serverAbilities;
         private WV_ServerDoctrines serverDoctrines;
         private WV_DifficultyTier difficulty = WV_DifficultyTier.Recruit;
         /// <summary>True from the vote's result until the first wave: opening doctrine hands may be dealt.</summary>
@@ -80,6 +82,11 @@ namespace Universes.UniverseData.war_valley.Server {
                 () => FrontTuning.Now(DateTime.UtcNow));
             retention.Ready += HandleRetentionReady;
 
+            serverShop = new WV_ServerShop(connection => retention.LevelOf(connection));
+            serverAbilities = gameObject.AddComponent<WV_ServerAbilities>();
+            serverAbilities.Initialize(serverShop, serverEconomy, serverTroops, () => roundLive);
+            serverAbilities.Used += (connection, _) => retention.Count(connection, WV_Retention.AbilitiesStat);
+
             serverDoctrines = gameObject.AddComponent<WV_ServerDoctrines>();
             serverDoctrines.Initialize(DoctrineTuning, serverEconomy, IsUnlocked, PlayerKeyOf);
             serverDoctrines.Picked += HandleDoctrinePicked;
@@ -116,6 +123,8 @@ namespace Universes.UniverseData.war_valley.Server {
                 serverTroops.TroopDelivered -= HandleTroopDelivered;
             if (serverDoctrines != null)
                 serverDoctrines.Picked -= HandleDoctrinePicked;
+            serverShop?.Dispose();
+            serverShop = null;
             if (retention != null) {
                 retention.Ready -= HandleRetentionReady;
                 retention.Dispose();
@@ -194,6 +203,7 @@ namespace Universes.UniverseData.war_valley.Server {
             startBonusGiven.Clear();
             wavesPresent.Clear();
             serverDoctrines.BeginRound(UnityEngine.Random.Range(int.MinValue, int.MaxValue));
+            serverAbilities.ResetCooldowns();
             // The day's front, read once a round so a round never changes front at midnight.
             front = WV_DailyFront.Today(FrontTuning.Now(DateTime.UtcNow));
             frontEffect = WV_DailyFront.Effect(front, FrontTuning);
@@ -347,11 +357,15 @@ namespace Universes.UniverseData.war_valley.Server {
         private void GiveStartBonus(NetworkConnection connection) {
             int clientId = connection.ClientId;
             string key = PlayerKey(connection);
+            // The equipped standing orders reach the building code through the commander's bonuses; a
+            // commander who rejoins gets them back here too.
+            WV_CommanderBonuses.SetOrders(clientId, serverShop.OrderBonuses(connection));
             if (key == null || !startBonusGiven.Add(key))
                 return;
 
             long funds = (long)Mathf.Round(WV_Rules.StartingFunds * Mathf.Max(0f, Profile.StartingFundsMultiplier - 1f));
             funds += frontEffect.StartingFunds;
+            funds += serverShop.OrderFunds(connection);
             if (retention.IsUnlocked(connection, WV_Retention.SupplyCache))
                 funds += WV_Retention.SupplyCacheFunds;
             if (funds > 0)

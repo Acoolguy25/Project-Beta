@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using RyanAssets.Progress;
 using RyanAssets.Retention;
+using RyanAssets.Shop;
 using Universes.UniverseData.war_valley.Shared;
 
 namespace Universes.UniverseData.war_valley.Server {
@@ -29,6 +30,8 @@ namespace Universes.UniverseData.war_valley.Server {
         public int bestEndlessWave;
         /// <summary>Doctrines picked across every round.</summary>
         public int doctrinesPicked;
+        /// <summary>What the commander owns and wears from the shop (ranks of abilities and orders, paint).</summary>
+        public ShopInventorySave shop = new();
 
         /// <summary>Best stars on <paramref name="tier"/>.</summary>
         public int StarsOn(WV_DifficultyTier tier) => WV_Campaign.StarsOn(tierStars, tier);
@@ -79,6 +82,8 @@ namespace Universes.UniverseData.war_valley.Server {
                 tierStars[i] = Math.Clamp(tierStars[i], 0, WV_Campaign.MaxStars);
             bestEndlessWave = Math.Max(0, bestEndlessWave);
             doctrinesPicked = Math.Max(0, doctrinesPicked);
+            shop ??= new ShopInventorySave();
+            ShopRules.Repair(WV_ShopCatalog.Catalog, shop);
         }
     }
 }

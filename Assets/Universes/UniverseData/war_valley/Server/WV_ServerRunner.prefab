@@ -111,10 +111,10 @@ MonoBehaviour:
     XpPerWaveHeld: 15
     XpPerKill: 1
     VictoryXp: 250
-    VictoryGold: 40
+    VictoryGold: 120
     XpPerStar: 40
     FirstWinXp: 200
-    FirstWinGold: 60
+    FirstWinGold: 150
     EndlessXpPerWave: 10
     WinAttendanceShare: 0.5
   FrontTuning:

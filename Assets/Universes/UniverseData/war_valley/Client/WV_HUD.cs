@@ -5,6 +5,7 @@ using RyanAssets.Characters.Shared;
 using RyanAssets.Client.ClientUI.Command;
 using RyanAssets.Core;
 using RyanAssets.Retention.Client;
+using RyanAssets.Shop.Client;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -85,6 +86,11 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField] WV_WaveDrama waveDrama;
 
         [Header("Campaign")]
+        [Tooltip("The shop window (B), with the commander's abilities, standing orders and paint.")]
+        [SerializeField] ShopPanel shopPanel;
+        [Tooltip("The keys (Q, E) of the abilities equipped in the shop.")]
+        [SerializeField] WV_AbilityBar abilityBar;
+
         [Tooltip("The hand of doctrine cards dealt between waves.")]
         [SerializeField] WV_DoctrineOfferPanel doctrinePanel;
         [Tooltip("The round's tier, the commander's stars and next goal, and their doctrines.")]
@@ -120,6 +126,8 @@ namespace Universes.UniverseData.war_valley.Client {
         public WV_HealthBarLayer HealthBars => healthBars;
         public WV_WaveDrama WaveDrama => waveDrama;
         public WV_DoctrineOfferPanel DoctrinePanel => doctrinePanel;
+        public ShopPanel ShopPanel => shopPanel;
+        public WV_AbilityBar AbilityBar => abilityBar;
         public WV_CampaignCard CampaignCard => campaignCard;
         public RetentionHud RetentionHud => retentionHud;
         public WV_TierChoicePanel TierChoice => tierChoice;

@@ -19,7 +19,9 @@
         "GUID:48c360a9b7b348249897eb4e49d403b4",
         "RyanAssets.Progress",
         "RyanAssets.Retention",
-        "RyanAssets.Retention.Server"
+        "RyanAssets.Retention.Server",
+        "RyanAssets.Shop",
+        "RyanAssets.Shop.Server"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

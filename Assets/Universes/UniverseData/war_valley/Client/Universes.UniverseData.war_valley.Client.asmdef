@@ -27,7 +27,9 @@
         "RyanAssets.Retention.Client",
         "RyanAssets.Client.ClientUI.Vote",
         "RyanAssets.Shared.Requests",
-        "RyanAssets.Cameras"
+        "RyanAssets.Cameras",
+        "RyanAssets.Shop",
+        "RyanAssets.Shop.Client"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

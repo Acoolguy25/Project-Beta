@@ -15,14 +15,19 @@ namespace Universes.UniverseData.war_valley.Shared {
 
         [Tooltip("XP and gold for winning a round.")]
         [Min(0)] public int VictoryXp = 250;
-        [Min(0)] public int VictoryGold = 40;
+        [Min(0)] public int VictoryGold = 120;
 
         [Tooltip("XP for each star a win earns.")]
         [Min(0)] public int XpPerStar = 40;
+        [Tooltip("Gold for each star a win earns.")]
+        [Min(0)] public int GoldPerStar = 40;
+
+        [Tooltip("Gold for every wave a commander helped hold, win or lose: what the shop is paid from.")]
+        [Min(0)] public int GoldPerWaveHeld = 4;
 
         [Tooltip("XP and gold the first time a tier is won.")]
         [Min(0)] public int FirstWinXp = 200;
-        [Min(0)] public int FirstWinGold = 60;
+        [Min(0)] public int FirstWinGold = 150;
 
         [Tooltip("XP for each wave held in an Endless round, paid at its end on top of the per-wave XP.")]
         [Min(0)] public int EndlessXpPerWave = 10;
@@ -123,10 +128,14 @@ namespace Universes.UniverseData.war_valley.Shared {
                 string toThree = outcome.Stars < WV_Campaign.MaxStars
                     ? $"  ·  3 at {Mathf.RoundToInt(tiers.ThreeStarFlagFraction * 100f)}%"
                     : string.Empty;
-                lines.Add(RewardLine.Headline("Stars", xp, 0,
+                lines.Add(RewardLine.Headline("Stars", xp, outcome.Stars * rewards.GoldPerStar,
                     $"{WV_Campaign.StarText(outcome.Stars)}  ·  flag {Mathf.FloorToInt(outcome.LowestFlagFraction * 100f)}%{toThree}"));
                 earned += xp;
             }
+
+            int heldGold = Mathf.Min(outcome.Held, outcome.WavesPresent) * rewards.GoldPerWaveHeld;
+            if (heldGold > 0)
+                lines.Add(new RewardLine("Waves held", 0, heldGold, Mathf.Min(outcome.Held, outcome.WavesPresent)));
 
             if (outcome.Kills > 0) {
                 int xp = outcome.Kills * rewards.XpPerKill;

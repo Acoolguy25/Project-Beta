@@ -272,6 +272,7 @@ namespace Universes.UniverseData.war_valley.Server
                 serverEconomy.ApplyDeathPenalty(clientId);
             }
             character.OnDied += HandleCommanderDied;
+            serverShop?.CharacterAdded(character.Owner, character);
         }
         protected async UniTask<bool> StartTimerCountdown(int duration, CancellationToken token) {
             return await GameTimerCountdown(duration, token);

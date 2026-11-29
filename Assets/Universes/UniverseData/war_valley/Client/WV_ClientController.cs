@@ -152,6 +152,7 @@ namespace Universes.UniverseData.war_valley.Client {
             orders = new WV_OrderFeedback(orderFeedback, selection);
             cameraRange = new WV_CommanderCamera(commanderCamera);
             BindBattlefieldHud();
+            BindShop();
             hud.SellClicked += RequestSell;
             hud.ResearchClicked += ToggleResearch;
             GameHelp.Changed += HandleGameHelpChanged;
@@ -187,6 +188,18 @@ namespace Universes.UniverseData.war_valley.Client {
             menu.GroupBound += BindControlGroup;
             menu.SetHasSelection(false);
         }
+
+        /// <summary>Gives the shop panel this game's catalog, and the ability bar its range ring.</summary>
+        void BindShop() {
+            if (hud.ShopPanel != null) {
+                hud.ShopPanel.Bind(WV_ShopCatalog.Catalog, () => hud.RetentionHud != null ? hud.RetentionHud.Level : 1);
+            }
+            if (hud.AbilityBar != null)
+                hud.AbilityBar.BindRing(hud.TroopRangeIndicator);
+        }
+
+        /// <summary>True while a targeted ability waits for its click, which then belongs to it.</summary>
+        bool AbilityArmed => hud.AbilityBar != null && hud.AbilityBar.Armed;
 
         /// <summary>
         /// Connects the HUD's health bars to the selection and folds the doctrine hand on a flag alarm. A HUD
@@ -476,6 +489,13 @@ namespace Universes.UniverseData.war_valley.Client {
                 return;
             }
 
+            // An armed ability spends the cursor: the ring follows it and a click lands the ability.
+            if (AbilityArmed) {
+                CancelDrag();
+                hud.AbilityBar.HandlePointer(camera, mouse, IsPointerOverHud(mouse.position.ReadValue()));
+                return;
+            }
+
             // While the structure menu is placing a building, left click belongs to placement. A
             // click that lands on the HUD belongs to the HUD: without this, buying a unit or a troop
             // also cleared the selection behind the panel and re-ran a world raycast through it.
@@ -590,7 +610,7 @@ namespace Universes.UniverseData.war_valley.Client {
 
             // Escape backs out one step at a time: an armed order, then an open menu, then the
             // selected building.
-            if (keyboard.escapeKey.wasPressedThisFrame) {
+            if (keyboard.escapeKey.wasPressedThisFrame && !AbilityArmed) {
                 if (armedOrder.HasValue)
                     DisarmOrder("Cancelled");
                 else if (sellConfirmUntil > 0f)
