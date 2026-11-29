@@ -13,7 +13,7 @@ murderer is shot or the clock runs out with anyone left.
 |---|---|---|
 | Role reveal | 6 s | Roles are dealt (`MM_Roles.DealClassic`), everyone is invulnerable, each player sees a private role card with their goal. |
 | Hunt | 180 s | The murderer stabs up close or throws the knife (**E**). The sheriff has one bullet at a time (2.2 s reload). Coins spawn round the house for everyone to collect. The top bar shows how many innocents are left and the clock. |
-| Results | 12 s | "Innocents win" or "Murderer wins", who stopped the murderer, the cast (murderer, sheriff, hero), your own round (win or loss, coins, XP), progress to the next knife skin, every character's role, fate, kills and coins, and your odds for the next round (a dagger and a badge, each with a percentage). Your own row is highlighted, so name colours stay neutral. |
+| Results | 12 s | "Innocents win" or "Murderer wins", who stopped the murderer, the cast (murderer, sheriff, hero), your own round (win or loss, coins, XP), every character's role, fate, kills and coins, and your odds for the next round (a dagger and a badge, each with a percentage). Your own row is highlighted, so name colours stay neutral. |
 
 The round fills to 18 characters with NPCs (at least 4). One murderer and one sheriff per 24 characters.
 Players start each round in the open and in light (`MM_ServerRunner` spawn settings): of `spawnSamples` (24)
@@ -35,9 +35,8 @@ no spawn-shield ring in Classic. A player who joins during the results gets that
 - **Innocent**: survive and collect coins. Press **E** to throw a **smoke bomb** (`MM_SmokeRules`): it costs
   `smokeCoinCost` (6) coins from the bag, bursts into a grey cloud where you stand, and you run 1.5x as fast
   for 2.5 s (`smokeBoostSeconds`, `smokeSpeedMultiplier`). NPC murderers lose sight of you for 3.5 s
-  (`smokeHideSeconds`), and a player murderer has to guess which way you ran. One every 18 s. The coins also
-  come off your lifetime total, so a bomb slows the way to your next knife skin, but a skin you have unlocked is
-  never taken back. The E prompt shows the price, the cooldown, or how many coins you still need. When the sheriff dies, their gun drops to the floor where they
+  (`smokeHideSeconds`), and a player murderer has to guess which way you ran. One every 18 s. The cloud wears the
+  smoke colour you equipped in the shop. The E prompt shows the price, the cooldown, or how many coins you still need. When the sheriff dies, their gun drops to the floor where they
   fell (snapped to the NavMesh), enlarged (4x), drawn in a glowing blue-white material and with a beam over it, and every living innocent
   gets a compass chip ("Sheriff's gun · 12 m" with an arrow). The first living, empty-handed innocent to
   touch it becomes the **Hero** (a sheriff in gold). Players get a head start (`npcHeroDelaySeconds`, 10 s);
@@ -66,17 +65,22 @@ so a solo player is not "innocent among bots" almost every round. The murderer i
 drawn first, the sheriff from whoever is left. Players see their exact chance for the next round in the
 lobby and on the results card.
 
-### Coins and knife skins
+### Coins and the shop
 
 Coins appear round the house (30 at the start, then one every 0.8 s up to 45 on the map). Each player's bag
-holds 40 a round; the coin chip on the role chip counts it and a full bag says so. Coins are saved as a
-lifetime total that unlocks knife skins (`MM_KnifeSkins`): Rusty, Crimson (60), Jade (180), Gilded (400),
-Frost (750), Nightmare (1200), Inferno (2000). A murderer's knife, in the hand and in flight, wears their
-best skin for everyone to see: the skin colours the blade only (a mask made from the knife texture), the
-higher tiers glow, and the trail matches. A sheriff or hero with a skin unlocked carries a gun tinted to
-match, so coins show in every role. Between rounds and on the role card a chip shows your skin and how many
-lifetime coins the next one needs. NPCs do not pick up coins. XP: 1 per coin, 10 per kill, 40 for stopping the murderer, 15 for surviving,
-25 for winning.
+holds 40 a round; the coin chip on the role chip counts it and a full bag says so. Every coin also pays account
+gold, which the **shop** spends (key **B**, or the button bottom right; the shared shop kit in
+`Packages/com.ryan.gameframework/Runtime/Shop`). The catalog is `Shared/MM_ShopCatalog.cs`, built from four lists:
+knife skins (`MM_KnifeSkins`, 12 from Rusty to Eclipse), gun skins (`MM_GunSkins`, 7), smoke colours
+(`MM_SmokeStyles`, 7) and the perks (`MM_Perks`). Items are bought once and equipped any time; an equipped
+item applies when the next round starts. A murderer's knife, in the hand and in flight, wears the equipped knife
+skin for everyone to see (the skin colours the blade only, higher tiers glow, the trail matches); a sheriff or
+hero's gun wears the gun skin; NPCs do not pick up coins. What a player owns and wears is saved in the player's
+progress document (`shop` in `MM_SaveData`, version 6). The migration from version 5 keeps what players had:
+knife skins their lifetime coins had unlocked, perks their rounds had unlocked, and the perks they had picked.
+`Shared/MM_Milestones.cs` adds 15 long-term goals (rounds, wins, survivals, kills, throw kills, smoke bombs,
+coins, win streak) that pay gold once, at the end of the round that reaches them. XP: 1 per coin, 10 per kill,
+40 for stopping the murderer, 15 for surviving, 25 for winning.
 
 All of these numbers live in one serializable block, **Classic Tuning** (`MM_ClassicTuning`) on the
 `MM_ServerRunner` component, so they can be tuned in the Inspector without code changes. What ships today
@@ -86,21 +90,20 @@ there, the values in the prefab win over the code defaults.
 
 ### Perks
 
-MM2-style perks (`Shared/MM_Perks.cs`, unit-tested in `Tests/MM_PerkTests.cs`). Every player brings two: one
-for when they are dealt **murderer** (picked with **G**) and one for every other role (**H**; a hero keeps theirs).
-Shift+G / Shift+H step back. The picker card sits bottom left between rounds and during the role reveal; a pick
-made once the round has started applies from the next one (perks are read when the roles are dealt). During the
-hunt a chip over the E prompt names the perk in play. Perks unlock with murder mystery rounds played, and the
-round that unlocks one says "NEW PERK" with what it does.
+MM2-style perks (`Shared/MM_Perks.cs`, unit-tested in `Tests/MM_PerkTests.cs`), bought in the shop. Every player
+wears up to two: one for when they are dealt **murderer** and one for every other role (a hero keeps theirs). A
+change applies from the next round (perks are read when the roles are dealt). During the hunt a chip in the role
+chip names the perk in play.
 
-| Perk | Slot | Unlocks after | What it does (tuning in `MM_ClassicTuning`, "Perks") |
+| Perk | Slot | Price (gold) | What it does (tuning in `MM_ClassicTuning`, "Perks") |
 |---|---|---|---|
-| Haste | Murderer | 2 rounds | Throw cooldown x0.65 (`hasteThrowCooldownMultiplier`). |
-| Ninja | Murderer | 8 rounds | A drawn knife makes townsfolk and NPC sheriffs notice you only within 8 m (`ninjaKnifeNoticeDistance`; kills and throws still show at any range), and the Heartbeat perk cannot hear you. |
-| Sixth Sense | Murderer | 16 rounds | Every 20 s (`sixthSenseIntervalSeconds`, first one 20 s after the grace period) the server sends you where every living non-murderer stands (`MM_SensePingBroadcast`); red markers show over them through walls for 2.5 s with a low bell. |
-| Lucky | Innocent | 1 round | Coin bag +15 (`luckyExtraBagCoins`). |
-| Light Feet | Innocent | 5 rounds | Smoke bomb cooldown x0.6 and the dash 1 s longer. |
-| Heartbeat | Innocent | 12 rounds | The server tells you (state `heartbeat`, 0-255) how close the nearest murderer with the knife out is, within 24 m (`heartbeatRange`, full at `heartbeatNearDistance` 6 m); a heartbeat and a red edge quicken as they close in. |
+| Haste | Murderer | 200 | Throw cooldown x0.65 (`hasteThrowCooldownMultiplier`). |
+| Ninja | Murderer | 450 | A drawn knife makes townsfolk and NPC sheriffs notice you only within 8 m (`ninjaKnifeNoticeDistance`; kills and throws still show at any range), and the Heartbeat perk cannot hear you. |
+| Sixth Sense | Murderer | 900 | Every 20 s (`sixthSenseIntervalSeconds`, first one 20 s after the grace period) the server sends you where every living non-murderer stands (`MM_SensePingBroadcast`); red markers show over them through walls for 2.5 s with a low bell. |
+| Lucky | Innocent | 120 | Coin bag +15 (`luckyExtraBagCoins`). |
+| Light Feet | Innocent | 260 | Smoke bomb cooldown x0.6 and the dash 1 s longer. |
+| Heartbeat | Innocent | 600 | The server tells you (state `heartbeat`, 0-255) how close the nearest murderer with the knife out is, within 24 m (`heartbeatRange`, full at `heartbeatNearDistance` 6 m); a heartbeat and a red edge quicken as they close in. |
+| Longshot | Murderer | 750 | Thrown knives fly 1.6x as far (`longshotRangeMultiplier`). |
 
 NPCs have no perks. The picks are saved (`murdererPerk`, `innocentPerk`, save v5) and re-checked against the
 unlocks on load, so a hand-edited save cannot equip a locked perk. Server: `Server/MM_PerkPicker.cs` (requests,
