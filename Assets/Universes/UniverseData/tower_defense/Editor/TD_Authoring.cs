@@ -729,6 +729,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             var map = mapGo.AddComponent<TD_Map>();
             map.mapRoots = battlefield.roots;
             map.mapBases = battlefield.bases;
+            map.mapPreviews = TD_MapPreviews.Load(); // rendered by Render Map Previews (needs a GPU)
             map.mapSpawns = battlefield.spawns.Select((at, i) => Empty($"PlayerSpawn_{(TD_MapId)i}", mapGo.transform, at).transform).ToArray();
             map.towerPrefabs = towers;
             map.ghostPrefabs = ghosts;

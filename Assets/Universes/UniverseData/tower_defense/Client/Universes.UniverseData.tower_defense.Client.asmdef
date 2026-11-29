@@ -18,7 +18,9 @@
         "RyanAssets.GameFeel",
         "Unity.InputSystem",
         "RyanAssets.Retention",
-        "RyanAssets.Retention.Client"
+        "RyanAssets.Retention.Client",
+        "RyanAssets.Client.ClientUI.Vote",
+        "RyanAssets.UI.ListGrid"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

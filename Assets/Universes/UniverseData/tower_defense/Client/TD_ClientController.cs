@@ -3,6 +3,7 @@ using FishNet;
 using FishNet.Managing.Client;
 using FishNet.Transporting;
 using RyanAssets.Characters.Client;
+using RyanAssets.Client.ClientUI.Vote;
 using RyanAssets.GameFeel;
 using RyanAssets.Input;
 using RyanAssets.Retention;
@@ -133,6 +134,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (map.baseModel != null) baseFlash = map.baseModel.GetComponentInChildren<HitFlash>();
             ghosts = new GameObject[TD_Rules.Towers.Length];
             ghostRenderers = new Renderer[TD_Rules.Towers.Length][];
+            ClientVote.RegisterImages(TD_Rules.MapVoteImageSet, map.mapPreviews); // the shared map vote's card pictures
         }
 
         void Start() {
@@ -196,6 +198,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         }
 
         void OnDestroy() {
+            ClientVote.UnregisterImages(TD_Rules.MapVoteImageSet);
             ScreenFx.SetDanger(0f); // not ClearDanger, which can freeze a running flash on screen (see OnState)
             if (manager == null) return;
             manager.UnregisterBroadcast<TD_StateBroadcast>(OnState);

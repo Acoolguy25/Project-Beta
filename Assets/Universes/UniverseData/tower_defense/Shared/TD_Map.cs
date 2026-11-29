@@ -8,6 +8,8 @@ namespace Universes.UniverseData.tower_defense {
         public GameObject[] mapRoots;
         public Transform[] mapSpawns;
         public Transform[] mapBases;
+        [Tooltip("Index-aligned with TD_MapId: the picture on each map's vote card (Ryan > Tower Defense > Render Map Previews).")]
+        public Sprite[] mapPreviews;
         [Header("Current battlefield (set by ShowMap)")]
         public Transform playerSpawn;
         [Min(0f)] public float spawnRadius = 6f;

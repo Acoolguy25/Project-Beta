@@ -16,6 +16,15 @@ namespace Universes.UniverseData.tower_defense.Tests {
         }
 
         [Test]
+        public void EveryMapHasAShortVoteLine() {
+            for (int m = 0; m < TD_Rules.MapCount; m++) {
+                string pitch = TD_Rules.MapPitch((TD_MapId)m);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(pitch), $"{(TD_MapId)m} has no vote line");
+                Assert.LessOrEqual(pitch.Length, 40, $"{(TD_MapId)m}'s vote line overflows the card");
+            }
+        }
+
+        [Test]
         public void EveryMapIsPlayable() {
             try {
                 Assert.GreaterOrEqual(TD_Rules.MapCount, 2);

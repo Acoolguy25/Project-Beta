@@ -240,8 +240,9 @@ namespace Universes.UniverseData.tower_defense.Server {
         /// </summary>
         async UniTask MapVoteAsync(CancellationToken token) {
             if (pinnedMap >= 0 || TD_Rules.MapCount < 2) return;
-            var names = Enumerable.Range(0, TD_Rules.MapCount).Select(i => ((TD_MapId)i).ToString()).ToArray();
-            var result = await ServerVote.StartDynamicVote("Pick a map", "", names, null, mapVoteSeconds, token);
+            var maps = Enumerable.Range(0, TD_Rules.MapCount).Select(i => (TD_MapId)i).ToArray();
+            var result = await ServerVote.StartDynamicVote("Pick a map", "", maps.Select(m => m.ToString()).ToArray(),
+                maps.Select(TD_Rules.MapPitch).ToArray(), mapVoteSeconds, token, imageSet: TD_Rules.MapVoteImageSet);
             if (result.winner < 0 || result.winner == (int)TD_Rules.Map) return;
             map.ShowMap((TD_MapId)result.winner);
             ServerPlayerCharacter.Instance.SpawnAllPlayerCharacters(); // the players' spawn point moved with the map

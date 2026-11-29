@@ -142,10 +142,13 @@ namespace Universes.UniverseData.tower_defense {
             public readonly Vector3[] lane;
             public readonly Vector4 area;
             public readonly Vector3[] slots;
+            /// <summary>A few words on the map vote card: what makes this road different.</summary>
+            public readonly string pitch;
             PathTrack track;
             public PathTrack Track => track ??= new PathTrack(lane);
 
-            public Layout(Vector4 area, params Vector3[] designLane) {
+            public Layout(string pitch, Vector4 area, params Vector3[] designLane) {
+                this.pitch = pitch;
                 lane = new Vector3[designLane.Length];
                 for (int i = 0; i < designLane.Length; i++) lane[i] = designLane[i] * WorldScale;
                 this.area = area;
@@ -158,16 +161,16 @@ namespace Universes.UniverseData.tower_defense {
         // The build area is the rectangle (x, z min and max) cells may cover.
         static readonly Layout[] Layouts = {
             // Meadow: the original zigzag across the field.
-            new(new Vector4(-54f, -40f, 54f, 34f),
+            new("Long zigzag, room everywhere", new Vector4(-54f, -40f, 54f, 34f),
                 new Vector3(-70f, 0f, -70f), new Vector3(-70f, 0f, -48f), new Vector3(-70f, 0f, 28f), new Vector3(-36f, 0f, 28f), new Vector3(-36f, 0f, -30f), new Vector3(0f, 0f, -30f),
                 new Vector3(0f, 0f, 40f), new Vector3(34f, 0f, 40f), new Vector3(34f, 0f, -44f), new Vector3(70f, 0f, -44f), new Vector3(70f, 0f, 10f)),
             // Switchback: long horizontal legs stacked like a snake, so one tower covers two or three of them.
-            new(new Vector4(-52f, -36f, 38f, 34f),
+            new("Stacked legs, towers cover two", new Vector4(-52f, -36f, 38f, 34f),
                 new Vector3(-90f, 0f, 44f), new Vector3(-70f, 0f, 44f), new Vector3(50f, 0f, 44f), new Vector3(50f, 0f, 12f), new Vector3(-50f, 0f, 12f),
                 new Vector3(-50f, 0f, -20f), new Vector3(50f, 0f, -20f), new Vector3(50f, 0f, -48f), new Vector3(0f, 0f, -48f)),
             // Spiral: one long loop around the field that winds inward to a base in the middle, so towers inside
             // the loop reach two rings of road and the last ring passes right under the whole defence.
-            new(new Vector4(-48f, -36f, 46f, 30f),
+            new("Spirals in to a central base", new Vector4(-48f, -36f, 46f, 30f),
                 new Vector3(-96f, 0f, -50f), new Vector3(-76f, 0f, -50f), new Vector3(50f, 0f, -50f), new Vector3(50f, 0f, 34f), new Vector3(-58f, 0f, 34f),
                 new Vector3(-58f, 0f, -22f), new Vector3(24f, 0f, -22f), new Vector3(24f, 0f, 8f), new Vector3(-22f, 0f, 8f)),
         };
@@ -177,6 +180,10 @@ namespace Universes.UniverseData.tower_defense {
 
         /// <summary>How many maps there are (<see cref="TD_MapId"/>).</summary>
         public static int MapCount => Layouts.Length;
+        /// <summary>The picture set clients register for the map vote (one picture per <see cref="TD_MapId"/>).</summary>
+        public const string MapVoteImageSet = "tower_defense.maps";
+        /// <summary>The map vote card's line for <paramref name="id"/>.</summary>
+        public static string MapPitch(TD_MapId id) => Layouts[Mathf.Clamp((int)id, 0, Layouts.Length - 1)].pitch;
         /// <summary>The map the road, cells and lane track describe now.</summary>
         public static TD_MapId Map => currentId;
 
