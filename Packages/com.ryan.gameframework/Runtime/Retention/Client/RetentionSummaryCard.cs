@@ -66,8 +66,18 @@ namespace RyanAssets.Retention.Client {
         public TMP_Text nextUnlockLabel;
         public Button closeButton;
 
+        [Header("Content")]
+        [Tooltip("Show the match's title (\"MVP!\", \"Gold medal!\") at the top. Off by default: every game's own banner already says how the match went.")]
+        public bool showTitle;
+        [Tooltip("Show lines that pay nothing and only carry a detail (\"Points  53 / best 110\"). Off by default: the game's own results show them.")]
+        public bool showInfoLines;
+        [Tooltip("Most reward lines shown; the smallest of the rest are merged into one line. 0 shows every line.")]
+        [Min(0)] public int maxLines = 4;
+
         [Header("Text")]
         public string defaultTitle = "Match complete";
+        [Tooltip("Label of the line the smallest rewards are merged into: {0} = how many.")]
+        public string otherLinesFormat = "Bonuses x{0}";
         [Tooltip("{0} = reward label, {1} = how many were merged.")]
         public string mergedLineFormat = "{0} x{1}";
         [Tooltip("A line with a detail and a reward: {0} = label, {1} = detail (rich text; TextMeshPro has no </alpha>).")]
@@ -84,9 +94,9 @@ namespace RyanAssets.Retention.Client {
         [Tooltip("Icon of the locked teaser (empty: the theme's \"lock\" icon).")]
         public Sprite unlockTeaserIcon;
         [Tooltip("Footer under a match that paid the streak (the bonus itself is a line): {0} = streak day, {1} = tomorrow's day.")]
-        public string streakFormat = "Come back tomorrow for day {1} of your streak!";
+        public string streakFormat = "Day {1} tomorrow";
         [Tooltip("{0} = level, {1} = unlock title.")]
-        public string nextUnlockFormat = "Next: Level {0} - {1}";
+        public string nextUnlockFormat = "Lv {0}  {1}";
         [Tooltip("{0} = XP in the level, {1} = XP the level takes.")]
         public string levelXpFormat = "{0} / {1} XP";
         public string maxLevelText = "Max level";
@@ -103,6 +113,8 @@ namespace RyanAssets.Retention.Client {
         SfxLadder lineTicks;
         SfxCue lineTicksCue;
         CanvasGroup[] rowGroups = Array.Empty<CanvasGroup>();
+        readonly System.Collections.Generic.List<RetentionRewardView> shownLines = new();
+        int linesXp, linesGold;
 
         public HudPopup Popup => popup != null ? popup : popup = GetComponent<HudPopup>();
         /// <summary>True from <see cref="Play"/> until the card has hidden.</summary>
@@ -133,7 +145,10 @@ namespace RyanAssets.Retention.Client {
             lineTicks.Reset();
             Popup.Show();
 
-            if (title != null) title.text = string.IsNullOrEmpty(summary.title) ? defaultTitle : summary.title;
+            if (title != null) {
+                title.gameObject.SetActive(showTitle);
+                title.text = string.IsNullOrEmpty(summary.title) ? defaultTitle : summary.title;
+            }
             if (levelDisc != null) levelDisc.color = style.xp;
             if (bar != null) bar.SetColor(style.xp);
             SetLevel(summary.levelBefore);
@@ -149,12 +164,14 @@ namespace RyanAssets.Retention.Client {
             shownXp = -1;
             if (bar != null) bar.Value = startFraction;
             if (barLabel != null) barLabel.text = string.Empty;
-            SetCounter(0);
             shownGold = -1;
+            linesXp = linesGold = 0;
             if (totalGoldGroup != null) totalGoldGroup.SetActive(summary.totalGold > 0);
-            SetGold(0);
 
             FillLines();
+            // With no lines to tick in, the totals show at once rather than a "+0 XP" header.
+            SetCounter(shownLines.Count > 0 ? 0 : summary.totalXp);
+            SetGold(shownLines.Count > 0 ? 0 : summary.totalGold);
             FillFooter();
             ReserveUnlock();
             revealed = 0;
@@ -216,6 +233,12 @@ namespace RyanAssets.Retention.Client {
             SetRowShown(revealed, true);
             Punch.Pop(lines.Row(revealed).transform, feel.linePopFrom, feel.punchSeconds);
             lineTicks.Play();
+            // The header totals add each line as it ticks in, so they always match the rows shown.
+            RetentionRewardView line = shownLines[revealed];
+            linesXp += Mathf.Max(0, line.xp);
+            linesGold += Mathf.Max(0, line.gold);
+            SetCounter(linesXp);
+            SetGold(linesGold);
             revealed++;
             nextAt = now + feel.lineInterval;
         }
@@ -234,13 +257,11 @@ namespace RyanAssets.Retention.Client {
                 travelled = boundary - startFraction;
                 crossed++;
                 if (bar != null) bar.Value = 1f;
-                SetCounters(travelled / distance);
                 LevelReached();
                 pauseUntil = now + feel.levelUpPause;
                 return;
             }
             if (bar != null) bar.Value = Mathf.Clamp01(position - crossed);
-            SetCounters(travelled / distance);
             if (travelled >= distance) EndFill();
         }
 
@@ -352,11 +373,12 @@ namespace RyanAssets.Retention.Client {
         }
 
         void FillLines() {
+            CollectLines();
             if (lines == null) return;
-            RetentionRewardView[] rewards = summary.lines ?? Array.Empty<RetentionRewardView>();
-            lines.SetCount(rewards.Length);
-            if (rowGroups.Length < rewards.Length) Array.Resize(ref rowGroups, rewards.Length);
-            for (int i = 0; i < rewards.Length; i++) {
+            System.Collections.Generic.List<RetentionRewardView> rewards = shownLines;
+            lines.SetCount(rewards.Count);
+            if (rowGroups.Length < rewards.Count) Array.Resize(ref rowGroups, rewards.Count);
+            for (int i = 0; i < rewards.Count; i++) {
                 RetentionRewardView reward = rewards[i];
                 HudRow row = lines.Row(i);
                 bool hasReward = reward.xp > 0 || reward.gold > 0;
@@ -388,6 +410,50 @@ namespace RyanAssets.Retention.Client {
             }
             FitRowHeights();
         }
+
+        /// <summary>
+        /// The lines the card shows: info lines are left out unless <see cref="showInfoLines"/>, and
+        /// past <see cref="maxLines"/> the smallest rewards are merged into one "Bonuses" line, so
+        /// the card stays short. The rest keep the server's order.
+        /// </summary>
+        void CollectLines() {
+            shownLines.Clear();
+            foreach (RetentionRewardView reward in summary.lines ?? Array.Empty<RetentionRewardView>()) {
+                bool hasReward = reward.xp > 0 || reward.gold > 0;
+                if (hasReward || (showInfoLines && !string.IsNullOrEmpty(reward.detail))) shownLines.Add(reward);
+            }
+            if (maxLines <= 0 || shownLines.Count <= maxLines) return;
+            // Keep the (maxLines - 1) biggest rewards where they are; merge the rest at the end.
+            int keep = Mathf.Max(1, maxLines - 1);
+            var order = new System.Collections.Generic.List<int>(shownLines.Count);
+            for (int i = 0; i < shownLines.Count; i++) order.Add(i);
+            order.Sort((a, b) => {
+                int byValue = Value(shownLines[b]).CompareTo(Value(shownLines[a]));
+                return byValue != 0 ? byValue : a.CompareTo(b);
+            });
+            var kept = new bool[shownLines.Count];
+            for (int i = 0; i < keep; i++) kept[order[i]] = true;
+            var merged = new RetentionRewardView();
+            var result = new System.Collections.Generic.List<RetentionRewardView>(maxLines);
+            for (int i = 0; i < shownLines.Count; i++) {
+                RetentionRewardView line = shownLines[i];
+                if (kept[i]) {
+                    result.Add(line);
+                    continue;
+                }
+                merged.xp += Mathf.Max(0, line.xp);
+                merged.gold += Mathf.Max(0, line.gold);
+                merged.count += Mathf.Max(1, line.count);
+            }
+            merged.label = Format(otherLinesFormat, merged.count);
+            merged.count = 1;
+            result.Add(merged);
+            shownLines.Clear();
+            shownLines.AddRange(result);
+        }
+
+        /// <summary>How big a line's reward is, for picking which lines to merge (gold counts double).</summary>
+        static int Value(RetentionRewardView line) => Mathf.Max(0, line.xp) + 2 * Mathf.Max(0, line.gold);
 
         /// <summary>
         /// A label too long for one line ("Find the first hider of a round 2 times" next to a gold value)
@@ -474,12 +540,6 @@ namespace RyanAssets.Retention.Client {
 
         void SetLevel(int level) {
             if (levelLabel != null) levelLabel.SetText("{0}", level);
-        }
-
-        /// <summary>Counts the XP total and the gold total up together, by how far the fill has run.</summary>
-        void SetCounters(float progress) {
-            SetCounter(Mathf.RoundToInt(summary.totalXp * progress));
-            SetGold(Mathf.RoundToInt(summary.totalGold * progress));
         }
 
         void SetGold(int gold) {

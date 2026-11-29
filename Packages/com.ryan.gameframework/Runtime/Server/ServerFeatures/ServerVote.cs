@@ -171,7 +171,8 @@ namespace RyanAssets.Server.ServerFeatures {
 
             events.SharedVoteHeader.Value = new SharedVoteHeader(voteEnum, NetworkHelper.ServerTime + duration);
             try {
-                SharedGlobalEvents.Instance.TopMessage = "Voting in progress...";
+                // The vote panel has its own title and timer: clear the top bar instead of repeating it.
+                SharedGlobalEvents.Instance.TopMessage = string.Empty;
                 await UniTask.WhenAny(
                     ServerRunner.Instance.AwaitTime((int)(duration * 1000), token).AsUniTask(),
                     skipVoteCompletion.Task);

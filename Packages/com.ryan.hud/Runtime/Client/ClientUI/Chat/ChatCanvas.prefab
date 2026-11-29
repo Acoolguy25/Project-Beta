@@ -582,7 +582,7 @@ MonoBehaviour:
   AutoScroll: 1
   searchInputField: {fileID: 0}
   chatBox: {fileID: 4817761948271484070}
-  welcomeMessage: Chat messages will appear here.
+  welcomeMessage: 
   frame: {fileID: 3982466946299963141}
   messages: {fileID: 127738695221562966}
   idleFrameAlpha: 0

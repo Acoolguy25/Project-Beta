@@ -5,6 +5,7 @@ using FishNet.Managing.Client;
 using FishNet.Transporting;
 using RyanAssets.GameFeel;
 using RyanAssets.Input;
+using RyanAssets.UI;
 using RyanAssets.UI.GameHud;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -59,8 +60,10 @@ namespace RyanAssets.Retention.Client {
         [SerializeField] RetentionPlacement challengesPanelPlacement = new(new Vector2(0f, 0f), new Vector2(16f, 66f));
         [Tooltip("Top right, under the top bar and below the shared player list (room for four players; the authoring sets the offset from the theme).")]
         [SerializeField] RetentionPlacement toastPlacement = new(new Vector2(1f, 1f), new Vector2(-12f, -260f));
-        [Tooltip("Left edge, centred: clear of the right-centre column the games' feeds use.")]
+        [Tooltip("Left edge, centred: clear of the right-centre column the games' feeds use. Wherever a game puts it, the card moves down out of the shared chat window while it shows.")]
         [SerializeField] RetentionPlacement summaryPlacement = new(new Vector2(0f, 0.5f), new Vector2(24f, 0f));
+        [Tooltip("Gap kept between the summary card and the shared chat window, in canvas units.")]
+        [SerializeField, Min(0f)] float summaryChatGap = 12f;
 
         [Header("Input")]
         [Tooltip("Opens and closes the challenges panel. J is free in every game as of 2026-11; add a gamepad binding here if a game wants one.")]
@@ -76,20 +79,20 @@ namespace RyanAssets.Retention.Client {
 
         [Header("Text")]
         [Tooltip("{0} = challenge text, {1} = XP.")]
-        [SerializeField] string challengeCompleteFormat = "Challenge complete: {0}  +{1} XP";
+        [SerializeField] string challengeCompleteFormat = "{0}  +{1} XP";
         [Tooltip("{0} = level.")]
-        [SerializeField] string levelUpFormat = "Level {0} reached!";
+        [SerializeField] string levelUpFormat = "Level {0}";
         [Tooltip("{0} = level (centre text).")]
         [SerializeField] string levelUpCenterFormat = "LEVEL {0}";
         [Tooltip("{0} = unlock title.")]
-        [SerializeField] string unlockFormat = "Unlocked: {0}";
+        [SerializeField] string unlockFormat = "{0}";
         [Tooltip("Greeting on join with a live streak: {0} = streak days, {1} = XP of today's bonus, {2} = the day it makes.")]
-        [SerializeField] string streakGreetingFormat = "{0}-day streak! Play today to make it day {2} (+{1} XP)";
+        [SerializeField] string streakGreetingFormat = "Day {2} streak  +{1} XP";
         [Tooltip("Greeting on join without a streak: {1} = XP of day 1's bonus.")]
-        [SerializeField] string streakStartFormat = "Play today to start a daily streak (+{1} XP)";
+        [SerializeField] string streakStartFormat = "Daily streak  +{1} XP";
         [Tooltip("Greeting on join after a streak lapsed: {1} = XP of day 1's bonus, {3} = the best streak.")]
-        [SerializeField] string streakLapsedFormat = "Your streak ended. Start a new one today (+{1} XP, best {3} days)";
-        [SerializeField] string notSavedText = "Your progress could not be loaded; nothing is saved this session.";
+        [SerializeField] string streakLapsedFormat = "New streak  +{1} XP";
+        [SerializeField] string notSavedText = "Progress not saved this session";
 
         [Header("Network")]
         [Tooltip("Seconds between snapshot requests while none has arrived.")]
@@ -272,6 +275,7 @@ namespace RyanAssets.Retention.Client {
             ReadKey();
             if (hasSnapshot && challengesPanel != null && challengesPanel.Visible) challengesPanel.SetCountdown(SecondsToReset(now));
             if (hasPendingSummary && !hidden && now >= summaryAt) ShowSummary();
+            if (summaryCard != null && summaryCard.Visible) KeepSummaryClearOfChat();
             // The card was closed (or never shown) before it reached the final level.
             if (holdChipLevel && !hasPendingSummary && (summaryCard == null || !summaryCard.Visible)) ReleaseChipLevel();
         }
@@ -333,7 +337,9 @@ namespace RyanAssets.Retention.Client {
             snapshot.hasNextUnlock = message.hasNextUnlock;
             snapshot.nextUnlock = message.nextUnlock;
             if (challengesPanel != null && hasSnapshot) challengesPanel.Bind(snapshot, icons, style);
-            Toast(levelUpIcon, style.levelUp, Format(levelUpFormat, message.level));
+            // The centre "LEVEL 7" (or the summary card's own level-up) already says it: no toast as well.
+            bool announced = !hidden && (feel.levelUpCenterText || hasPendingSummary || SummaryVisible);
+            if (!announced) Toast(levelUpIcon, style.levelUp, Format(levelUpFormat, message.level));
             if (message.unlocks != null)
                 foreach (RetentionUnlockView unlock in message.unlocks)
                     Toast(icons != null ? icons.Get(unlock.icon) : null, style.unlock, Format(unlockFormat, unlock.title));
@@ -397,7 +403,36 @@ namespace RyanAssets.Retention.Client {
             hasPendingSummary = false;
             if (summaryCard == null) return;
             ShowChallenges(false);
+            summaryPlacement.ApplyTo((RectTransform)summaryCard.transform);
             summaryCard.Play(pendingSummary, icons, style, feel);
+            KeepSummaryClearOfChat();
+        }
+
+        readonly Vector3[] corners = new Vector3[4];
+
+        /// <summary>
+        /// The card never covers the shared chat window (its messages and input box): when the two
+        /// overlap, the card moves down until its top is under the chat, as far as the screen allows.
+        /// Each game's placement is the starting point, so this works for every layout.
+        /// </summary>
+        void KeepSummaryClearOfChat() {
+            if (!HudPanel.TryGet(HudPanelId.Chat, out HudPanel chat) || !chat.Visible) return;
+            RectTransform chatRect = chat.ContentRect;
+            var card = (RectTransform)summaryCard.transform;
+            if (chatRect == null || card.parent is not RectTransform parent) return;
+            Rect chatArea = ScreenRect(chatRect);
+            Rect cardArea = ScreenRect(card);
+            if (!chatArea.Overlaps(cardArea)) return;
+            float scale = card.lossyScale.y > 0f ? card.lossyScale.y : 1f;
+            float down = (cardArea.yMax - chatArea.yMin) / scale + summaryChatGap;
+            // Stay on screen: never push the bottom below the parent's bottom edge plus the gap.
+            float room = (cardArea.yMin - ScreenRect(parent).yMin) / scale - summaryChatGap;
+            card.anchoredPosition -= new Vector2(0f, Mathf.Max(0f, Mathf.Min(down, room)));
+        }
+
+        Rect ScreenRect(RectTransform rect) {
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
         }
 
         void Greet() {

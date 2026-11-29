@@ -121,7 +121,7 @@ namespace RyanAssets.Retention.Server {
         /// Chat line for an account level-up a payout brought: {0} = player name, {1} = account level.
         /// It says "account level" because games show their own level next to it.
         /// </summary>
-        public string AccountLevelFormat { get; set; } = "{0} has reached account level {1}!";
+        public string AccountLevelFormat { get; set; } = "{0} reached account level {1}";
 
         /// <summary>
         /// Seconds after joining during which account level-ups (from rewards paid as the player loads

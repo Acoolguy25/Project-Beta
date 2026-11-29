@@ -53,7 +53,7 @@ namespace RyanAssets.Retention.Editor {
         const string CloseIcon = "close";
         const string LockIcon = "lock";
         /// <summary>Shown in the unlock block's reserved space until the unlock is revealed.</summary>
-        const string PlaceholderText = "NEW UNLOCK COMING UP";
+        const string PlaceholderText = "NEW UNLOCK";
 
         [MenuItem("Ryan/Retention/Rebuild HUD")]
         public static void BuildMenu() {
@@ -164,9 +164,9 @@ namespace RyanAssets.Retention.Editor {
             Stretch(chip.levelLabel.rectTransform);
 
             RectTransform progress = Node(rect, "Progress");
-            HudKit.Fixed(progress, 92f, 28f);
-            Column(progress.gameObject, 3f, null, TextAnchor.MiddleLeft);
-            Text(progress, "Caption", "LEVEL", UIText.Caption, UIColorRole.TextMuted);
+            // Only the bar: the number in the disc already says it is the level (a caption was too small to read).
+            HudKit.Fixed(progress, 80f, 28f);
+            Column(progress.gameObject, 0f, null, TextAnchor.MiddleLeft);
             chip.bar = HudKit.Bar(progress, "Bar", 6f, style.xp);
 
             RectTransform streak = Node(rect, "Streak");
@@ -356,6 +356,11 @@ namespace RyanAssets.Retention.Editor {
                 new HudKit.Column("Gold", 56f, TextAlignmentOptions.MidlineRight),
                 new HudKit.Column("XP", 92f, TextAlignmentOptions.MidlineRight),
             }, 30f);
+            // The values are coloured and the gold has its own colour, so the column captions only add text.
+            foreach (string part in new[] { "Header", "Divider" }) {
+                Transform piece = summary.lines.transform.Find(part);
+                if (piece != null) piece.gameObject.SetActive(false);
+            }
             summary.lines.template.icon.sprite = HudKit.Icon(UnlockIcon);
             summary.lines.template.icon.color = style.levelUp;
             summary.rewardIcon = HudKit.Icon(UnlockIcon);
@@ -390,14 +395,14 @@ namespace RyanAssets.Retention.Editor {
             Row(streak.gameObject, 8f, null, TextAnchor.MiddleLeft);
             summary.streakGroup = streak.gameObject;
             summary.streakIcon = HudKit.Icon(streak, StreakIcon, 18f, style.streak);
-            summary.streakLabel = Text(streak, "Text", "Come back tomorrow for day 2 of your streak!", UIText.Small, UIColorRole.TextSecondary);
+            summary.streakLabel = Text(streak, "Text", "Day 2 tomorrow", UIText.Small, UIColorRole.TextSecondary);
             Size(summary.streakLabel, -1f, -1f, 1f);
 
             RectTransform next = Node(card, "NextUnlock");
             Row(next.gameObject, 8f, null, TextAnchor.MiddleLeft);
             summary.nextUnlockGroup = next.gameObject;
             summary.nextUnlockIcon = HudKit.Icon(next, UnlockIcon, 18f, style.unlock);
-            summary.nextUnlockLabel = Text(next, "Text", "Next: Level 2", UIText.Small, UIColorRole.TextSecondary);
+            summary.nextUnlockLabel = Text(next, "Text", "Lv 2", UIText.Small, UIColorRole.TextSecondary);
             Size(summary.nextUnlockLabel, -1f, -1f, 1f);
 
             summary.closeButton = TextButton(card, "Continue", "Continue", DoneIcon, UIColorRole.Accent, UIColorRole.OnAccent, 40f);

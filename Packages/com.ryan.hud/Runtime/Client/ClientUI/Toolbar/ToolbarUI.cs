@@ -27,7 +27,12 @@ namespace RyanAssets.Client.ClientUI.Toolbar
 
         [SerializeField]
         CanvasGroupController toolUI, weaponAmmoUI;
+        [Tooltip("Show the equipped weapon's name on the ammo card. Off: its hotbar slot already shows its icon.")]
+        [SerializeField] bool showWeaponName = false;
+        [Tooltip("Pad the magazine count with grey zeros (\"007\"). Off shows just the number.")]
+        [SerializeField] bool padAmmo = false;
         TextMeshProUGUI weaponTitleText;
+        GameObject ammoSlash;
         TextMeshProUGUI currentAmmoText, maxAmmoText;
         GameObject maxAmmoFinite, maxAmmoInfinte;
         protected override void Start()
@@ -38,6 +43,8 @@ namespace RyanAssets.Client.ClientUI.Toolbar
             maxAmmoText = weaponAmmoUI.transform.GetChild(3).GetComponent<TextMeshProUGUI>();
             maxAmmoFinite = weaponAmmoUI.transform.GetChild(3).gameObject;
             maxAmmoInfinte = weaponAmmoUI.transform.GetChild(4).gameObject;
+            ammoSlash = weaponAmmoUI.transform.GetChild(2).gameObject;
+            weaponTitleText.gameObject.SetActive(showWeaponName);
 
             ToolBaseShared.createStaticEvent += OnToolCreated;
             ToolBaseShared.destroyStaticEvent += OnToolRemoved;
@@ -138,8 +145,10 @@ namespace RyanAssets.Client.ClientUI.Toolbar
         }
         private const string LeadingZeroColor = "#545454BC"; // Grey
 
-        private static string FormatAmmo(int ammo) {
+        private string FormatAmmo(int ammo) {
             ammo = Mathf.Clamp(ammo, 0, 999);
+            if (!padAmmo)
+                return ammo.ToString();
 
             string text = (ammo == 0)? "": ammo.ToString();
             int leadingZeros = 3 - text.Length;
@@ -159,8 +168,11 @@ namespace RyanAssets.Client.ClientUI.Toolbar
         void RefreshMaxAmmoUI() {
             if (equippedToolShared) {
                 maxAmmoText.text = FormatAmmo(equippedToolShared.currentStoredAmmo);
-                maxAmmoFinite.SetActive(equippedToolShared.currentStoredAmmo >= 0);
-                maxAmmoInfinte.SetActive(equippedToolShared.currentStoredAmmo < 0);
+                bool finite = equippedToolShared.currentStoredAmmo >= 0;
+                maxAmmoFinite.SetActive(finite);
+                // An endless reserve is the usual case: the card then shows only the magazine.
+                maxAmmoInfinte.SetActive(false);
+                ammoSlash.SetActive(finite);
             }
         }
         void OnPrefabClicked(GameObject prefabClone, ToolBaseShared toolBase) {

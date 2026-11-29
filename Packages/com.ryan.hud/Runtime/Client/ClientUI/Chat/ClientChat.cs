@@ -38,7 +38,8 @@ namespace RyanAssets.Client.ClientUI.Chat {
 
         [Header("Input")]
         [SerializeField] CustomInputField chatBox;
-        [SerializeField] string welcomeMessage = "Chat messages will appear here.";
+        [Tooltip("Local line shown on joining; empty shows none (the input box's own hint says how to chat).")]
+        [SerializeField] string welcomeMessage = "";
 
         [Header("Idle fade")]
         [Tooltip("Background and input box; faded while the chat is idle.")]

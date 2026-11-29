@@ -20,6 +20,8 @@ namespace RyanAssets.Client.ClientUI.Topbar {
         [SerializeField] TMP_Text statusText;
         [Tooltip("Show the game's name while the server has no status message.")]
         [SerializeField] bool showGameNameWhenIdle = true;
+        [Tooltip("Seconds the idle game name stays after joining; then the pill hides until the server has something to say. 0 keeps it up.")]
+        [SerializeField, Min(0f)] float gameNameSeconds = 5f;
 
         [Header("Coins")]
         [SerializeField] GameObject coinPill;
@@ -29,6 +31,8 @@ namespace RyanAssets.Client.ClientUI.Topbar {
         [SerializeField] TMP_Text playerCountText;
 
         PlayerData observedPlayerData;
+        float gameNameUntil = float.PositiveInfinity;
+        bool gameNameExpired;
 
         static bool hideGameName;
         static event System.Action GameNameRuleChanged;
@@ -96,8 +100,15 @@ namespace RyanAssets.Client.ClientUI.Topbar {
 
         // --- Status ---------------------------------------------------------------
 
+        void Update() {
+            if (gameNameExpired || Time.unscaledTime < gameNameUntil) return;
+            gameNameExpired = true;
+            RefreshStatus();
+        }
+
         void OnTopMessageChanged(string message) {
-            string text = string.IsNullOrEmpty(message) && showGameNameWhenIdle && !hideGameName
+            bool showName = showGameNameWhenIdle && !hideGameName && !gameNameExpired;
+            string text = string.IsNullOrEmpty(message) && showName
                 ? FormatGameName(ClientConnector.joinUniverseId)
                 : message;
             if (statusText != null)
@@ -120,6 +131,10 @@ namespace RyanAssets.Client.ClientUI.Topbar {
         // --- Coins ----------------------------------------------------------------
 
         void OnMyPlayerAdded(PlayerData playerData) {
+            // A fresh join names the game for a few seconds.
+            gameNameExpired = false;
+            gameNameUntil = gameNameSeconds > 0f ? Time.unscaledTime + gameNameSeconds : float.PositiveInfinity;
+            RefreshStatus();
             StopObservingCoins();
             observedPlayerData = playerData;
             playerData.gold.OnChange += OnGoldChanged;

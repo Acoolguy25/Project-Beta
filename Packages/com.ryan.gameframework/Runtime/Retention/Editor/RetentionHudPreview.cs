@@ -478,7 +478,8 @@ namespace RyanAssets.Retention.Editor {
                 yield return (Func<bool>)(() => card.Visible && Int(card, "revealed") >= 2);
                 Shot(dir, tag, "4a-card-title-early");
                 Note(tag, "title y after 2 lines", card);
-                yield return (Func<bool>)(() => Int(card, "revealed") >= 7);
+                // The card shows at most card.maxLines rows (the rest merge into one).
+                yield return (Func<bool>)(() => Int(card, "revealed") >= card.lines.Count);
                 Shot(dir, tag, "4b-card-title-late");
                 Note(tag, "title y after 7 lines", card);
                 yield return (Func<bool>)(() => Phase(card) == "Fill" && Float(card, "travelled") >= 0.45f * Float(card, "distance"));

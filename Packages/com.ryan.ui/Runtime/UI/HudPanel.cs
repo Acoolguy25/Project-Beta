@@ -42,6 +42,8 @@ namespace RyanAssets.UI {
         public event Action<bool> Toggled;
 
         public HudPanelId Id => id;
+        /// <summary>The panel's visible part (what fades), e.g. for other HUD parts to keep clear of it.</summary>
+        public RectTransform ContentRect => content != null ? content.transform as RectTransform : null;
         public bool Visible => content != null && content.isVisible;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
