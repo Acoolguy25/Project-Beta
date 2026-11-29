@@ -61,6 +61,15 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             public float MaxScreenHeight;
             /// <summary>Show only the health bar, without the "150/200" numbers (applies from the next health change).</summary>
             public bool HideHealthNumbers;
+            /// <summary>
+            /// Dark outline around character names, as a share of the glyph size (0 keeps the prefab's
+            /// plain text). Team colours such as dark blue vanish against sky and bodies without one.
+            /// </summary>
+            public float NameOutlineWidth;
+            /// <summary>Colour of <see cref="NameOutlineWidth"/>'s outline.</summary>
+            public Color NameOutlineColor = new(0f, 0f, 0f, 0.85f);
+            /// <summary>How far character names are blended from their team colour toward white (0..1), so dark team colours stay readable.</summary>
+            public float NameColorLift;
 
             internal ViewOverride() { }
 
@@ -72,6 +81,29 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         static readonly List<ViewOverride> ViewOverrides = new();
 
         static bool HealthNumbersHidden => ViewOverrides.Count > 0 && ViewOverrides[ViewOverrides.Count - 1].HideHealthNumbers;
+
+        /// <summary>How character names are drawn right now: the newest override's outline and colour lift, or plain.</summary>
+        readonly struct NameStyle : IEquatable<NameStyle> {
+            public readonly float OutlineWidth, ColorLift;
+            public readonly Color32 OutlineColor;
+
+            public NameStyle(float outlineWidth, Color outlineColor, float colorLift) {
+                OutlineWidth = Mathf.Clamp(outlineWidth, 0f, 1f);
+                OutlineColor = outlineColor;
+                ColorLift = Mathf.Clamp01(colorLift);
+            }
+
+            public bool Equals(NameStyle other) =>
+                OutlineWidth == other.OutlineWidth && ColorLift == other.ColorLift && OutlineColor.Equals(other.OutlineColor);
+        }
+
+        static NameStyle CurrentNameStyle {
+            get {
+                if (ViewOverrides.Count == 0) return default;
+                ViewOverride view = ViewOverrides[^1];
+                return new NameStyle(view.NameOutlineWidth, view.NameOutlineColor, view.NameColorLift);
+            }
+        }
 
         /// <summary>
         /// Replaces the tag fade distances (and, when <paramref name="maxScreenHeight"/> is above 0, the
@@ -124,6 +156,11 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             public Vector3 BaseScale;
             public GameCharacter Character;
             public Action Unbind;
+            public TextMeshProUGUI Name;
+            /// <summary>The team colour as authored; the shown colour may be lifted toward white.</summary>
+            public Color TeamColor = Color.white;
+            /// <summary>The style last applied to <see cref="Name"/>; null until the first.</summary>
+            public NameStyle? Style;
         }
 
         /// <summary>One world entity's tag, and how far above the entity's root it floats.</summary>
@@ -222,7 +259,9 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                 HealthBarBacking.gameObject.SetActive(gameCharater.Health.Value < gameCharater.MaxHealth.Value && !gameCharater.IsDead && !gameCharater.IsEffectActive(CharacterEffect.Invul));
             }
             void OnPlayerTeamChanged(TeamConfig _, TeamConfig newValue, bool asServer) {
-                displayNameText.color = newValue.displayTeamColor;
+                tag.TeamColor = newValue.displayTeamColor;
+                tag.Style = null;
+                StyleName(tag);
             }
             void OnActiveEffectsChanged(FishNet.Object.Synchronizing.SyncDictionaryOperation op, CharacterEffect _2, float _3, bool _4) {
                 if (op == FishNet.Object.Synchronizing.SyncDictionaryOperation.Complete)
@@ -245,6 +284,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                 RemoveCharacterTag(tag);
                 gameCharater.OnRevive += OnCharacterRevived;
             }
+            tag.Name = displayNameText;
             gameCharater.DisplayNameSync.OnChange += OnPlayerNameChanged;
 
             gameCharater.Health.OnChange += OnPlayerHealthChanged;
@@ -283,11 +323,52 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         }
 
         /// <summary>
+        /// Shared outlined copy of the tag font's material, made on first use; every outlined name
+        /// draws with it so the tags still batch.
+        /// </summary>
+        Material outlinedNameMaterial;
+        Material plainNameMaterial;
+        NameStyle outlinedNameStyle;
+
+        /// <summary>Applies the current <see cref="NameStyle"/> to a tag's name when it changed (cheap to call every frame).</summary>
+        void StyleName(CharacterTag tag) {
+            if (tag.Name == null) return;
+            NameStyle style = CurrentNameStyle;
+            if (tag.Style.HasValue && tag.Style.Value.Equals(style)) return;
+            tag.Style = style;
+            if (plainNameMaterial == null) plainNameMaterial = tag.Name.fontSharedMaterial;
+            tag.Name.color = Color.Lerp(tag.TeamColor, Color.white, style.ColorLift);
+            tag.Name.fontSharedMaterial = style.OutlineWidth > 0f ? OutlinedNameMaterial(style) : plainNameMaterial;
+            // Glyph quads are padded for the material they were built with; an outline outside that
+            // padding is clipped to nothing, so the mesh is rebuilt for the new one.
+            tag.Name.UpdateMeshPadding();
+            tag.Name.SetVerticesDirty();
+        }
+
+        Material OutlinedNameMaterial(NameStyle style) {
+            if (outlinedNameMaterial == null) {
+                outlinedNameMaterial = new Material(plainNameMaterial) { name = plainNameMaterial.name + " (Name Outline)" };
+                outlinedNameMaterial.EnableKeyword(ShaderUtilities.Keyword_Outline);
+            }
+            if (!outlinedNameStyle.Equals(style)) {
+                outlinedNameStyle = style;
+                outlinedNameMaterial.SetFloat(ShaderUtilities.ID_OutlineWidth, style.OutlineWidth);
+                outlinedNameMaterial.SetColor(ShaderUtilities.ID_OutlineColor, style.OutlineColor);
+                // The outline is drawn inside the glyph edge and eats the face; dilating it by most of
+                // the outline width keeps thin letters from turning into dark smudges.
+                outlinedNameMaterial.SetFloat(ShaderUtilities.ID_FaceDilate, style.OutlineWidth * 0.8f);
+                ShaderUtilities.UpdateShaderRatios(outlinedNameMaterial);
+            }
+            return outlinedNameMaterial;
+        }
+
+        /// <summary>
         /// Seats a character's tag over its head. The offset is authored for the body at its
         /// authored size and is scaled by the character's build, so the tag clears a tall soldier's
         /// head and does not float over a short one; the tag itself keeps its one size.
         /// </summary>
         void PlaceCharacterTag(CharacterTag tag, Camera mainCamera) {
+            StyleName(tag);
             Transform body = tag.Character.transform;
             Vector3 offset = Vector3.Scale(nameTagOffset, tag.Character.BodyScale);
             Transform tagTransform = tag.Canvas.transform;
@@ -544,6 +625,8 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                     tag.Unbind?.Invoke();
             }
             entityNameTags.Clear();
+            if (outlinedNameMaterial != null)
+                Destroy(outlinedNameMaterial);
         }
     }
 }

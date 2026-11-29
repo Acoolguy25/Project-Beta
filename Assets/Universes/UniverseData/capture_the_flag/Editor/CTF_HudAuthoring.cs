@@ -38,12 +38,13 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// <summary>How far the beam's motes may lean out of the column while they rise.</summary>
         const float MoteSpreadDegrees = 6f;
         /// <summary>
-        /// Bottom-left stack, in pixels from the bottom: team card, loadout card above it, the level chip above
-        /// that. Kept low so the match summary card, which hangs below the chat lines, ends above the level chip.
+        /// Bottom-left stack, in pixels from the bottom: one team-and-loadout card (shield, G gun, H perk),
+        /// the level chip above it. Kept low so the match summary card, which hangs below the chat lines,
+        /// ends above the level chip. (The shield had its own card under the loadout card until the
+        /// polish pass: three stacked pills read as clutter.)
         /// </summary>
         const float StackLeft = 20f, TeamCardBottom = 90f, CardHeight = 64f, StackGap = 12f;
-        const float LoadoutBottom = TeamCardBottom + CardHeight + StackGap;
-        const float LevelChipBottom = LoadoutBottom + CardHeight + StackGap;
+        const float LevelChipBottom = TeamCardBottom + CardHeight + StackGap;
         /// <summary>Room under the top bar for the chat's two resting lines, above the match summary card.</summary>
         const float ChatLinesClearance = 64f;
         /// <summary>The retention kit's level chip height (RetentionHudAuthoring.ChipHeight) plus a gap, for the challenges panel and the summary card above it.</summary>
@@ -69,7 +70,6 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             // Waypoints first so every card draws over them.
             hud.waypoints = BuildWaypoints(root);
             BuildScoreboard(root, hud);
-            BuildTeamCard(root, hud);
             BuildObjective(root, hud);
 
             // Flag toasts on the right, below the kit's toasts (top right, under the player list).
@@ -83,7 +83,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             // Each gun's held model, sound, tracer and flash, and its name on the hotbar (try-1 review: every gun was the pistol).
             gunFeel.looks = CTF_GunAuthoring.AddTo(root.gameObject);
             var combat = BuildCombat(root, gunFeel);
-            BuildLoadoutCard(root);
+            BuildLoadoutCard(root, hud);
             // A gun or perk picked while dead says so on the card ("Next life"), not over the respawn count.
             root.GetComponent<CTF_LoadoutHud>().quietWhileShown = combat.respawnCard;
             BuildMedals(root, hud.toasts);
@@ -193,23 +193,33 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         }
 
         // ---------------------------------------------------------------- loadout and medals
-        /// <summary>Above the team card: the gun (G) and the perk (H) for the next life.</summary>
-        static void BuildLoadoutCard(RectTransform root) {
-            RectTransform card = UIKit.Pinned(root, "LoadoutCard", Vector2.zero, new Vector2(StackLeft, LoadoutBottom), new Vector2(360f, CardHeight));
+        /// <summary>
+        /// Bottom-left: your team as a shield in its colour (the colour says which), then the gun (G) and
+        /// the perk (H) for the next life, all in one card. The team and loadout popups are the same card.
+        /// </summary>
+        static void BuildLoadoutCard(RectTransform root, CTF_ClientController hud) {
+            RectTransform card = UIKit.Pinned(root, "LoadoutCard", Vector2.zero, new Vector2(StackLeft, TeamCardBottom), new Vector2(360f, CardHeight));
             HudKit.Glass(card, 16f);
-            UIKit.Row(card.gameObject, 12f, new RectOffset(12, 16, 0, 0), TextAnchor.MiddleLeft);
+            UIKit.Row(card.gameObject, 12f, new RectOffset(9, 16, 0, 0), TextAnchor.MiddleLeft);
             UIKit.FitContent(card.gameObject, true, false);
             var view = root.gameObject.AddComponent<CTF_LoadoutHud>();
+            HudKit.Emblem(card, "Team", "templar_shield", 46f, CTF_Rules.Color(CTF_Team.Red), out hud.teamDisc, out _);
+            Divider(card);
             LoadoutSlot(card, "Gun", "G", "pistol", "Sidearm", out view.gunIcon, out view.gunName, out view.gunNote);
-            RectTransform divider = UIKit.Node(card, "Divider");
-            UIKit.Size(divider, 1f, 36f);
-            UIKit.Paint(divider.gameObject.AddComponent<Image>(), UIColorRole.Stroke).raycastTarget = false;
+            Divider(card);
             LoadoutSlot(card, "Perk", "H", "star", "No perk", out view.perkIcon, out view.perkName, out view.perkNote);
             view.nextLife = HudKit.Chip(card, "NextLife", "replay", "Next life", new Color(1f, 0.79f, 0.24f), 26f, UIText.Small);
             view.nextLife.SetVisible(false);
             view.weaponIcons = Icons(CTF_Loadouts.Weapons.Length, i => CTF_Loadouts.Weapons[i].icon);
             view.perkIcons = Icons(CTF_Loadouts.Perks.Length, i => CTF_Loadouts.Perks[i].icon);
             view.card = HudKit.Popup(card, false);
+            hud.teamCard = view.card;
+        }
+
+        static void Divider(RectTransform card) {
+            RectTransform divider = UIKit.Node(card, "Divider");
+            UIKit.Size(divider, 1f, 36f);
+            UIKit.Paint(divider.gameObject.AddComponent<Image>(), UIColorRole.Stroke).raycastTarget = false;
         }
 
         static void LoadoutSlot(RectTransform card, string name, string key, string icon, string title, out Image iconImage, out TMP_Text label, out TMP_Text note) {
@@ -294,12 +304,13 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             hud.redFlagStatus = FlagChip(root, CTF_Team.Red, -138f);
             hud.blueFlagStatus = FlagChip(root, CTF_Team.Blue, 138f);
 
-            // Under the clock, between the flag chips: "4v4 · Regular" while bots play.
+            // Right under the clock: "4v4 · Regular" while bots play. It is up during the countdown only, when
+            // both flags are home and their chips hidden, so it takes the flag chips' row rather than a gap under it.
             hud.botsChip = HudKit.Chip(root, "BotsChip", "groups", "4v4 · Regular", UIKit.Theme.textSecondary, 26f, UIText.Small);
             RectTransform bots = (RectTransform)hud.botsChip.transform;
             bots.anchorMin = bots.anchorMax = new Vector2(0.5f, 1f);
             bots.pivot = new Vector2(0.5f, 1f);
-            bots.anchoredPosition = new Vector2(0f, BoardTop - BoardHeight - ChipGap * 2f - FlagChipHeight);
+            bots.anchoredPosition = new Vector2(0f, BoardTop - BoardHeight - ChipGap);
             hud.botsChip.SetVisible(false);
 
             // Under that: today's twist ("Flag Frenzy · 2x flag XP").
@@ -314,7 +325,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const float FlagChipHeight = 28f;
 
         static HudChip FlagChip(RectTransform root, CTF_Team team, float x) {
-            // Icon-only while the flag is home; the controller adds the carrier's name or the return %.
+            // Hidden while the flag is home; away, an icon plus the carrier's name or the return % (set by the controller).
             var chip = HudKit.Chip(root, CTF_Rules.Name(team) + "Flag", "home", "", CTF_Rules.Color(team), FlagChipHeight, UIText.Small);
             chip.label.gameObject.SetActive(false);
             // Even padding, so the icon sits centred while the chip has no words.
@@ -347,16 +358,6 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         }
 
         // ---------------------------------------------------------------- team and objective
-        /// <summary>Bottom-left: your team, as a shield in its colour (the colour says which).</summary>
-        static void BuildTeamCard(RectTransform root, CTF_ClientController hud) {
-            RectTransform card = UIKit.Pinned(root, "TeamCard", Vector2.zero, new Vector2(StackLeft, TeamCardBottom), new Vector2(260f, CardHeight));
-            HudKit.Glass(card, 16f);
-            UIKit.Row(card.gameObject, 0f, new RectOffset(7, 7, 0, 0), TextAnchor.MiddleCenter);
-            UIKit.FitContent(card.gameObject, true, false);
-            HudKit.Emblem(card, "Emblem", "templar_shield", 46f, CTF_Rules.Color(CTF_Team.Red), out hud.teamDisc, out _);
-            hud.teamCard = HudKit.Popup(card, false);
-        }
-
         /// <summary>Objective, lower centre: what to do right now and how far away it is.</summary>
         static void BuildObjective(RectTransform root, CTF_ClientController hud) {
             RectTransform objective = UIKit.Pinned(root, "Objective", new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(520f, 48f));
@@ -457,11 +458,14 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             combat.respawnCount.fontSize = 56f;
             combat.respawnBy = UIKit.Text(card, "By", "", UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
             combat.respawnBy.richText = true;
-            // The fight that killed you, and the nudge to get even.
-            combat.respawnFight = UIKit.Text(card, "Fight", "", UIText.Small, UIColorRole.TextMuted, TextAlignmentOptions.Center);
-            combat.respawnFight.richText = true;
-            combat.respawnFight.overflowMode = TextOverflowModes.Overflow;
-            UIKit.Size(combat.respawnFight, RespawnCardWidth - 48f);
+            // The fight that killed you (heart: damage taken, crosshair: dealt), and the nudge to get even.
+            RectTransform fight = UIKit.Node(card, "Fight");
+            UIKit.Row(fight.gameObject, 18f, null, TextAnchor.MiddleCenter);
+            UIKit.Size(fight, RespawnCardWidth - 48f, 26f);
+            combat.respawnTaken = FightStat(fight, "Taken", "favorite", CTF_DeathRecap.TakenHex);
+            combat.respawnDealt = FightStat(fight, "Dealt", "my_location", CTF_DeathRecap.DealtHex);
+            combat.respawnFight = fight.gameObject;
+            fight.gameObject.SetActive(false);
             combat.respawnPayback = UIKit.Text(card, "Payback", "", UIText.Body, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             combat.respawnPayback.richText = true;
             Object.DestroyImmediate(combat.respawnPayback.GetComponent<UIThemeColor>());
@@ -469,6 +473,19 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             UIKit.Size(combat.respawnPayback, RespawnCardWidth - 48f);
             combat.respawnCard = card.GetComponent<HudPopup>();
             return combat;
+        }
+
+        /// <summary>One side of the respawn card's fight line: an icon and its number in the same colour, in their own group (hidden together).</summary>
+        static TMP_Text FightStat(RectTransform row, string name, string icon, string hex) {
+            ColorUtility.TryParseHtmlString(hex, out Color color);
+            RectTransform group = UIKit.Node(row, name);
+            UIKit.Row(group.gameObject, 5f, null, TextAnchor.MiddleCenter);
+            HudKit.Icon(group, icon, 19f, color);
+            TMP_Text value = UIKit.Text(group, "Value", "0", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            Object.DestroyImmediate(value.GetComponent<UIThemeColor>());
+            value.color = color;
+            value.fontSize = 17f;
+            return value;
         }
 
         /// <summary>Four ticks and a dot at the screen centre, with a cooldown ring around them.</summary>
@@ -501,6 +518,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             // The ticks open with the gun's spread from this gap (a perfectly accurate gun).
             crosshair.baseGap = offset;
             crosshair.gunFeel = gunFeel;
+            crosshair.hud = root.GetComponent<CTF_ClientController>();
             crosshair.crosshair = HudKit.Popup(aim, false);
         }
 

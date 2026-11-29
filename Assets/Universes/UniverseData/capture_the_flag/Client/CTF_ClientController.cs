@@ -118,6 +118,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Min(0f)] public float tagFadeStart = 18f;
         [Min(0f)] public float tagFadeEnd = 30f;
         [Range(0.01f, 0.2f)] public float tagMaxScreen = 0.045f;
+        [Tooltip("Dark outline around names (share of the glyph): the plain blue name vanished against sky and blue robots.")]
+        [Range(0f, 0.5f)] public float tagNameOutline = 0.42f;
+        [Tooltip("How far names are lifted from the team colour toward white, so dark blue reads at range.")]
+        [Range(0f, 1f)] public float tagNameLift = 0.45f;
         [Tooltip("While the roster board is open, no tag draws over it.")]
         public CTF_RosterBoard rosterBoard;
 
@@ -219,6 +223,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             tagView = NameTagManager.OverrideView(tagFadeStart, tagFadeEnd, tagMaxScreen);
             // The bar says how hurt someone is; "150/200" over every robot is noise.
             tagView.HideHealthNumbers = true;
+            tagView.NameOutlineWidth = tagNameOutline;
+            tagView.NameColorLift = tagNameLift;
+            tagView.NameOutlineColor = Color.black;
         }
 
         void OnDisable() {
@@ -373,6 +380,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             int key = FlagKey(snap);
             if (key == chipKeys[i]) return;
             chipKeys[i] = key;
+            // A flag at home is the normal case and needs no chip: the chip appears when it moves.
+            chip.SetVisible(snap.state != CTF_FlagState.Home);
             // Icons say the state; words only for who carries it and how far a return has got.
             (Sprite icon, string text) = snap.state switch {
                 CTF_FlagState.Carried => (carriedIcon, snap.carrierId == MyId ? "You" : CarrierName(snap.carrierId)),
@@ -382,6 +391,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             chip.SetIcon(icon);
             chip.Text = text;
             if (chip.label != null) chip.label.gameObject.SetActive(text.Length > 0);
+            // The pill fits its content; without a rebuild it kept the old label's width as a blank slot.
+            if (chip.gameObject.activeInHierarchy) LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)chip.transform);
         }
 
         string CarrierName(int clientId) => carrierNames.TryGetValue(clientId, out string name) ? name : "Enemy";

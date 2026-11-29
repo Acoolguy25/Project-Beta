@@ -20,6 +20,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("The four ticks (up, down, left, right), each moved out from the centre along its own direction.")]
         public RectTransform[] ticks = new RectTransform[0];
         public CTF_GunFeel gunFeel;
+        [Tooltip("The game's HUD controller: the crosshair steps aside for the result screen (it showed through the Victory banner).")]
+        public CTF_ClientController hud;
         [Tooltip("Gap from the centre to a tick's middle with a perfectly accurate gun (pixels).")]
         [Min(0f)] public float baseGap = 10.5f;
         [Tooltip("Extra gap per degree of the gun's worst spread (pixels).")]
@@ -71,7 +73,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         void Update() {
             var character = LocalPlayer.Character;
-            bool show = held != null && character != null && !character.IsDead;
+            bool results = hud != null && hud.HasState && hud.Phase == CTF_Phase.Results;
+            bool show = held != null && character != null && !character.IsDead && !results;
             if (show != shown) {
                 shown = show;
                 crosshair.SetVisible(show);

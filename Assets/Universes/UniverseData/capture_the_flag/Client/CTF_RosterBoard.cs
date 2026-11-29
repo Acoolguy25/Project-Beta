@@ -23,7 +23,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         ClientManager manager;
         CTF_RosterBroadcast roster;
-        bool hasRoster, autoShown;
+        bool hasRoster, autoShown, hasState;
+        uint sequence;
         CTF_Phase phase;
         int redScore, blueScore;
         readonly List<CTF_BotView> rows = new();
@@ -36,6 +37,12 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (manager == null) return;
             manager.UnregisterBroadcast<CTF_RosterBroadcast>(OnRoster);
             manager.UnregisterBroadcast<CTF_StateBroadcast>(OnState);
+            manager.OnClientConnectionState -= OnConnectionState;
+        }
+
+        /// <summary>A new connection starts a new state sequence.</summary>
+        void OnConnectionState(ClientConnectionStateArgs args) {
+            if (args.ConnectionState == LocalConnectionState.Started) hasState = false;
         }
 
         public bool IsOpen => board != null && board.Visible;
@@ -47,6 +54,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 manager = InstanceFinder.ClientManager;
                 manager.RegisterBroadcast<CTF_RosterBroadcast>(OnRoster);
                 manager.RegisterBroadcast<CTF_StateBroadcast>(OnState);
+                manager.OnClientConnectionState += OnConnectionState;
             }
             // The shared list opens with the HUD: this board stands in for it here.
             if (hasRoster && HudPanel.IsVisible(HudPanelId.PlayerList)) HudPanel.Hide(HudPanelId.PlayerList, true);
@@ -68,6 +76,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         }
 
         void OnState(CTF_StateBroadcast message, Channel channel) {
+            // States are unreliable: a late Results state arriving in the next countdown re-opened the
+            // board with the old score (polish-pass review), so older ones are dropped as the HUD does.
+            if (hasState && !CTF_Rules.IsNewer(message.sequence, sequence)) return;
+            hasState = true;
+            sequence = message.sequence;
             bool scoreChanged = message.redScore != redScore || message.blueScore != blueScore;
             redScore = message.redScore;
             blueScore = message.blueScore;

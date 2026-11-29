@@ -42,8 +42,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public HudPopup respawnCard;
         public TMP_Text respawnCount;
         public TMP_Text respawnBy;
-        [Tooltip("The fight that killed you: hits each way this life and the range.")]
-        public TMP_Text respawnFight;
+        [Tooltip("The fight that killed you, as two icon-and-number pairs: damage taken (heart) and dealt (crosshair).")]
+        public GameObject respawnFight;
+        public TMP_Text respawnTaken, respawnDealt;
         [Tooltip("The Payback nudge under it.")]
         public TMP_Text respawnPayback;
         [Tooltip("You had them nearly beaten when you dealt at least this share of their health (\"So close!\").")]
@@ -261,9 +262,14 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             killerId = enemy ? message.killerId : -1;
             killerTeam = message.killerTeam;
             if (respawnFight != null) {
-                string fight = enemy ? CTF_DeathRecap.FightLine(recap.Get(message.killerId)) : "";
-                respawnFight.text = fight;
-                respawnFight.gameObject.SetActive(fight.Length > 0);
+                CTF_Duel duel = enemy ? recap.Get(message.killerId) : default;
+                respawnFight.SetActive(duel.Any);
+                if (duel.Any) {
+                    respawnTaken.SetText("-{0}", duel.damageTaken);
+                    respawnDealt.SetText("+{0}", duel.damageDealt);
+                    // "+0" said nothing: the crosshair half shows only when you landed a hit.
+                    respawnDealt.transform.parent.gameObject.SetActive(duel.damageDealt > 0);
+                }
             }
             if (respawnPayback != null) {
                 // Everyone spawns with the same health, so your own max stands in for theirs.
