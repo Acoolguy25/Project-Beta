@@ -21,8 +21,25 @@ namespace RyanAssets.Client.ClientUI.Vote {
         /// </summary>
         public static Predicate<SharedDynamicVote> CustomDynamicVote;
 
+        static readonly System.Collections.Generic.Dictionary<string, Sprite[]> imageSets = new();
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => CustomDynamicVote = null;
+        static void ResetStatics() {
+            CustomDynamicVote = null;
+            imageSets.Clear();
+        }
+
+        /// <summary>
+        /// Gives the options of dynamic votes that name <paramref name="set"/> (<see cref="SharedDynamicVote.imageSet"/>)
+        /// a picture each, by option index. A missing or null picture leaves that option without one.
+        /// </summary>
+        public static void RegisterImages(string set, Sprite[] images) => imageSets[set] = images;
+
+        public static void UnregisterImages(string set) => imageSets.Remove(set);
+
+        static Sprite DynamicOptionImage(SharedDynamicVote vote, int option) =>
+            !string.IsNullOrEmpty(vote.imageSet) && imageSets.TryGetValue(vote.imageSet, out Sprite[] images) &&
+            images != null && option < images.Length ? images[option] : null;
 
         CanvasGroup canvasGroup;
         [SerializeField]
@@ -169,6 +186,7 @@ namespace RyanAssets.Client.ClientUI.Vote {
                     title = dynamicVote.options[i],
                     description = dynamicVote.optionDescriptions != null && i < dynamicVote.optionDescriptions.Length
                         ? dynamicVote.optionDescriptions[i] : string.Empty,
+                    image = DynamicOptionImage(dynamicVote, i),
                 };
             }
             string description = dynamicVote.description;

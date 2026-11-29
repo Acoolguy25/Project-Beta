@@ -133,14 +133,14 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             new("Ballroom", 0f, 12f, 16f, 30f, Finish.Parquet, fill: 0.8f),
             new("Pool Court", 16f, 12f, 40f, 30f, Finish.Paving, indoor: false),
             new("Kitchen", 40f, 12f, 56f, 26f, Finish.KitchenTiles, fill: 1f),
-            new("Manager's Office", 40f, 26f, 48f, 30f, Finish.Carpet),
+            new("Manager's Office", 40f, 26f, 48f, 30f, Finish.Carpet, fill: 0.5f),
             new("Linen Room", 48f, 26f, 56f, 30f, Finish.Planks, fill: 0.5f),
-            new("Guest Corridor", 0f, 30f, 56f, 34f, Finish.Carpet, fill: 0.55f),
-            new("Room 101", 0f, 34f, 11.2f, 42f, Finish.Carpet),
-            new("Room 102", 11.2f, 34f, 22.4f, 42f, Finish.Carpet),
-            new("Room 103", 22.4f, 34f, 33.6f, 42f, Finish.Carpet),
-            new("Room 104", 33.6f, 34f, 44.8f, 42f, Finish.Carpet),
-            new("Room 105", 44.8f, 34f, 56f, 42f, Finish.Carpet),
+            new("Guest Corridor", 0f, 30f, 56f, 34f, Finish.Carpet, fill: 0.85f),
+            new("Room 101", 0f, 34f, 11.2f, 42f, Finish.Carpet, fill: 0.5f),
+            new("Room 102", 11.2f, 34f, 22.4f, 42f, Finish.Carpet, fill: 0.5f),
+            new("Room 103", 22.4f, 34f, 33.6f, 42f, Finish.Carpet, fill: 0.5f),
+            new("Room 104", 33.6f, 34f, 44.8f, 42f, Finish.Carpet, fill: 0.5f),
+            new("Room 105", 44.8f, 34f, 56f, 42f, Finish.Carpet, fill: 0.5f),
         };
 
         public static readonly WallSpec[] Walls = {
@@ -209,7 +209,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             new("Linen Rack West", P(49f, 1.1f, 28f), new Vector3(0.7f, 2.2f, 3f), Finish.Wood),
             new("Linen Rack East", P(55.3f, 1.1f, 28f), new Vector3(0.7f, 2.2f, 3f), Finish.Wood),
             // A raised planter in the drive's turning circle (its tree is in the props).
-            new("Planter", P(28f, 0.45f, -10f), new Vector3(3.2f, 0.9f, 3.2f), Finish.Brick),
+            new("Planter", P(28f, 0.45f, -14f), new Vector3(3.2f, 0.9f, 3.2f), Finish.Brick),
         };
     }
 }

@@ -22,6 +22,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         Transform structure, glazing, furniture, lighting, grounds;
         // Unlit or decorative renderers the light-reach check skips (glass, water, roofs above the ceilings).
         readonly HashSet<Renderer> skipLightCheck = new();
+        readonly List<Transform> notWalkable = new();
 
         /// <param name="scale">World units per plan metre.</param>
         public MM_HotelBuilder(MM_HotelMaterials materials, float scale, string name) {
@@ -33,10 +34,18 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public Transform Root => root;
         public Transform PoolBasin { get; private set; }
 
+        /// <summary>
+        /// Groups whose tops must never be NavMesh: the pool, the roof, every wall (garden walls and the pool rim
+        /// included) and all furniture, desks and counters. Baked as walkable, each top becomes an island that
+        /// NPCs, coins and spawns land on (a figure on the roof or a car).
+        /// </summary>
+        public IReadOnlyList<Transform> NotWalkable => notWalkable;
+
         public Transform Build() {
             structure = Group("Structure");
             glazing = Group("Windows");
             furniture = Group("Furniture");
+            notWalkable.Add(furniture);
             lighting = Group("Lights");
             grounds = Group("Grounds");
             BuildGrounds();
@@ -171,6 +180,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             Rect house = MM_HotelPlan.House;
             Rect outer = Rect.MinMaxRect(house.xMin - overhang, house.yMin - overhang, house.xMax + overhang, house.yMax + overhang);
             Transform roof = Group("Roof", structure);
+            notWalkable.Add(roof);
             int part = 0;
             foreach (Rect piece in Around(outer, court))
                 foreach (Renderer renderer in Slab($"Roof {++part}", roof, piece, MM_HotelPlan.StoreyHeight + 0.35f, 0.3f, Finish.Roof, maxTile: MM_HotelLighting.MaxLawnTile)
@@ -183,6 +193,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             Rect pool = MM_HotelPlan.Pool;
             float depth = MM_HotelPlan.PoolDepth;
             PoolBasin = Group(PoolBasinName, structure);
+            notWalkable.Add(PoolBasin);
             Slab("Pool Floor", PoolBasin, pool, -depth, 0.2f, Finish.PoolTile);
             const float side = 0.2f;
             float y = -depth * 0.5f;
@@ -209,6 +220,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             Vector2 along = (wall.b - wall.a).normalized;
             float length = wall.Length;
             Transform group = Group($"{wall.kind} Wall", structure);
+            notWalkable.Add(group);
             // Outside walls wear brick on the face away from the hotel's middle.
             Vector2 normal = new(-along.y, along.x);
             if (Vector2.Dot(normal, MM_HotelPlan.House.center - (wall.a + wall.b) * 0.5f) > 0f)

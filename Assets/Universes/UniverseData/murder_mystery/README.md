@@ -213,14 +213,21 @@ Both maps live in `murder_mystery_start.unity`, each under a root with an `MM_Ma
 light and moon). Only the map being played is active: `MM_MapSite.Show` switches roots and applies the
 night, the server re-samples the NavMesh (`ServerPathfinding.Invalidate`), forgets the lamp spots and
 clears coins, then sends `MM_MapBroadcast` (also in every `MM_StateBroadcast` and to anyone who joins).
-Clients follow it and show the map's name with a whoosh (`MM_MapPresenter`).
+Clients follow it and show the map's name on a dark backdrop with a whoosh (`MM_MapPresenter`); the server
+waits the same `MM_Maps.TitleSeconds` before anyone spawns, so the name plays alone, then the role card.
+New characters face their longest clear view (`SpawnRotationFunction`), so a round never opens on a wall.
+Each map card on the vote shows the map's `MM_MapSite.preview`, rendered from the map's "Preview View" child by
+**Ryan > Murder Mystery > Render Map Previews** (`Editor/MM_MapPreviews.cs`, into `Materials/MapPreviews/`); the vote
+names the picture set (`SharedDynamicVote.imageSet`, `ClientVote.RegisterImages`). Both maps share a night sky
+(`Materials/MM_NightSky.mat`, `MM_MapSite.sky`).
 
 Rebuild the hotel with **Ryan > Murder Mystery > Build Hotel** in a client Editor. It is generated from
 plan data in metres (`Editor/Hotel/MM_HotelPlan*.cs`: rooms, walls with doors, arches and windows,
 blocks, props), scaled by 5.6/1.8 so a 1.8 m person is the game's robot, textured with Poly Haven
 materials (`map_hotel/Materials`), lit by `MM_HotelLighting` and checked against URP's 8 lights per
 object. It saves `map_hotel/MM_MapHotel.prefab` (one switched-off instance in the scene) and its own
-`map_hotel/NavMesh-Hotel.asset`, baked for the mansion's agent type, with the pool marked not walkable.
+`map_hotel/NavMesh-Hotel.asset`, baked for the mansion's agent type, with the pool, roof, walls and all furniture
+marked not walkable (`MM_HotelBuilder.NotWalkable`; `Tests/MM_HotelNavMeshTests.cs` fails on any walkable top).
 **Wire Maps** gathers the mansion's scene pieces under its `Map Mansion` root; it is safe to run again.
 
 ## Saved progress

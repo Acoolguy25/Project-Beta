@@ -30,6 +30,18 @@ namespace Universes.UniverseData.murder_mystery {
             new(MM_MapId.Hotel, "Hotel Aurora", "A pool court ringed by lobby, kitchen and ballroom"),
         };
 
+        /// <summary>The picture set the map vote names: each client registers the maps' previews under it.</summary>
+        public const string VoteImageSet = "murder_mystery.maps";
+
+        /// <summary>
+        /// How long a new map's name holds the screen. The server waits this long after a map change before
+        /// anyone spawns, and the client shows the name (over a dark backdrop) for the same time.
+        /// </summary>
+        public const float TitleSeconds = 2.4f;
+
+        /// <summary>Hotel Aurora is drawn in plan metres and scaled by this (world units per metre): a 1.8 m person is the game's 5.6 m robot.</summary>
+        public const float HotelPlanScale = 5.6f / 1.8f;
+
         public static int Count => All.Length;
 
         public static MM_MapInfo Info(MM_MapId id) => All[Clamp((int)id)];

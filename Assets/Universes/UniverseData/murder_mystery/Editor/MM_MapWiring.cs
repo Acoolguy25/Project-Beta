@@ -18,6 +18,13 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// <summary>Editor leftovers that were never part of a round (both are switched off): they go under the mansion too, out of the way.</summary>
         static readonly string[] MansionLeftovers = { "Capsule", "Camera" };
 
+        const string NightSkyPath = MM_Authoring.Root + "/Materials/MM_NightSky.mat";
+        // The night sky's look (Skybox/Procedural): a thin, dim atmosphere with no sun.
+        static readonly Color NightSkyTint = new(0.2f, 0.26f, 0.45f), NightGround = new(0.03f, 0.03f, 0.04f);
+        const float NightAtmosphere = 0.35f, NightExposure = 0.22f;
+        /// <summary>The mansion's vote picture is taken from here (world space; the mansion's root sits at the origin): the lamp-lit tiled hall by the distributor.</summary>
+        static readonly Vector3 MansionViewFrom = new(990f, 28f, 1005f), MansionViewAt = new(1012f, 19f, 1050f);
+
         [MenuItem("Ryan/Murder Mystery/Wire Maps")]
         public static void Wire() {
             MM_Authoring.EditInStartScene(scene => {
@@ -37,6 +44,10 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 CopyNight(site, scene);
                 Undo.RegisterCreatedObjectUndo(root, "Murder mystery mansion root");
             }
+            MM_MapSite mansion = root.GetComponent<MM_MapSite>();
+            if (mansion.sky == null)
+                mansion.sky = NightSky();
+            MM_MapPreviews.PlaceView(root.transform, root.transform.InverseTransformPoint(MansionViewFrom), root.transform.InverseTransformPoint(MansionViewAt));
             foreach (GameObject part in scene.GetRootGameObjects())
                 if (MansionParts.Contains(part.name) || MansionLeftovers.Contains(part.name))
                     Undo.SetTransformParent(part.transform, root.transform, true, "Gather the mansion");
@@ -45,6 +56,26 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 if (light.type == LightType.Directional)
                     Undo.SetTransformParent(light.transform, null, true, "Moonlight to the scene root");
             return root.transform;
+        }
+
+        /// <summary>
+        /// The night sky every map shares (made on first use): a procedural sky with no sun, dimmed to a deep
+        /// blue at the horizon fading to black, so an open court or a window shows night instead of a day sky.
+        /// </summary>
+        public static Material NightSky() {
+            Material sky = AssetDatabase.LoadAssetAtPath<Material>(NightSkyPath);
+            if (sky == null) {
+                sky = new Material(Shader.Find("Skybox/Procedural"));
+                AssetDatabase.CreateAsset(sky, NightSkyPath);
+            }
+            sky.SetFloat("_SunDisk", 0f);
+            sky.SetFloat("_SunSize", 0f);
+            sky.SetFloat("_AtmosphereThickness", NightAtmosphere);
+            sky.SetColor("_SkyTint", NightSkyTint);
+            sky.SetColor("_GroundColor", NightGround);
+            sky.SetFloat("_Exposure", NightExposure);
+            EditorUtility.SetDirty(sky);
+            return sky;
         }
 
         /// <summary>Keeps the mansion's look as it is: its site takes the scene's fog, ambient light and moon.</summary>

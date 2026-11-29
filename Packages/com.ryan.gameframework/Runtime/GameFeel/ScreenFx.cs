@@ -23,6 +23,9 @@ namespace RyanAssets.GameFeel {
         /// <summary>A full-screen flash: <paramref name="color"/>'s alpha at the peak, fading over <paramref name="seconds"/>.</summary>
         public static void Flash(Color color, float seconds = 0.25f) => Overlay()?.Flash(color, seconds);
 
+        /// <summary>A full-screen colour held for <paramref name="holdSeconds"/>, then faded out over <paramref name="seconds"/>: a backdrop for a title card.</summary>
+        public static void Flash(Color color, float seconds, float holdSeconds) => Overlay()?.Flash(color, seconds, holdSeconds);
+
         /// <summary>A red vignette pulse; <paramref name="strength"/> 0..1 (bigger hits, stronger pulses).</summary>
         public static void DamagePulse(float strength = 1f) => Overlay()?.DamagePulse(strength);
 

@@ -69,7 +69,7 @@ namespace RyanAssets.GameFeel {
         [SerializeField, Min(8f)] float centerMinFontSize = 48f;
 
         Color flashColor;
-        float flashAge = float.PositiveInfinity, flashDuration = 1f;
+        float flashAge = float.PositiveInfinity, flashDuration = 1f, flashHold;
         float damageAge = float.PositiveInfinity, damageStrength;
         float lowHealth01 = 1f, lowHealthPhase, lowHealthCap = 1f;
         float dangerTarget, dangerCurrent, dangerMaxAlpha = 0.55f, dangerRate, dangerPhase;
@@ -110,9 +110,13 @@ namespace RyanAssets.GameFeel {
             }
         }
 
-        public void Flash(Color color, float seconds) {
+        public void Flash(Color color, float seconds) => Flash(color, seconds, 0f);
+
+        /// <summary>A flash that stays at full strength for <paramref name="holdSeconds"/>, then fades over <paramref name="seconds"/>.</summary>
+        public void Flash(Color color, float seconds, float holdSeconds) {
             flashColor = color;
             flashDuration = Mathf.Max(0.01f, seconds);
+            flashHold = Mathf.Max(0f, holdSeconds);
             flashAge = 0f;
         }
 
@@ -240,7 +244,7 @@ namespace RyanAssets.GameFeel {
             if (flash == null || float.IsPositiveInfinity(flashAge))
                 return;
             flashAge += dt;
-            float t = flashAge / flashDuration;
+            float t = Mathf.Max(0f, flashAge - flashHold) / flashDuration;
             if (t >= 1f) {
                 flashAge = float.PositiveInfinity;
                 SetAlpha(flash, 0f);

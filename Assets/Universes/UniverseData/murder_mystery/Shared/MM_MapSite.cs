@@ -16,12 +16,17 @@ namespace Universes.UniverseData.murder_mystery {
         [Tooltip("Which map this root holds.")]
         public MM_MapId id;
 
+        [Tooltip("The map's picture on the map vote (rendered by Ryan > Murder Mystery > Render Map Previews).")]
+        public Sprite preview;
+
         [Header("Night (applied when the map is shown)")]
         public Color fogColor = new(0.05f, 0.06f, 0.09f);
         [Min(0f)] public float fogDensity = 0.004f;
         public Color ambientSky = new(0.16f, 0.18f, 0.26f);
         public Color ambientEquator = new(0.12f, 0.11f, 0.12f);
         public Color ambientGround = new(0.06f, 0.05f, 0.05f);
+        [Tooltip("The sky behind the map (a skybox material). Empty leaves the scene's sky as it is.")]
+        public Material sky;
         [Tooltip("The scene's moonlight (the one directional light) is set to this colour and intensity on this map.")]
         public Color moonColor = new(0.62f, 0.7f, 0.95f);
         [Min(0f)] public float moonIntensity = 0.35f;
@@ -83,7 +88,7 @@ namespace Universes.UniverseData.murder_mystery {
             return true;
         }
 
-        /// <summary>Puts this map's fog, ambient light and moon into the scene's render settings.</summary>
+        /// <summary>Puts this map's fog, ambient light, sky and moon into the scene's render settings.</summary>
         public void ApplyNight() {
             RenderSettings.fog = fogDensity > 0f;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
@@ -93,6 +98,8 @@ namespace Universes.UniverseData.murder_mystery {
             RenderSettings.ambientSkyColor = ambientSky;
             RenderSettings.ambientEquatorColor = ambientEquator;
             RenderSettings.ambientGroundColor = ambientGround;
+            if (sky != null)
+                RenderSettings.skybox = sky;
             Light moon = RenderSettings.sun != null ? RenderSettings.sun : FindMoon();
             if (moon != null) {
                 moon.color = moonColor;

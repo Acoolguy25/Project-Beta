@@ -131,10 +131,12 @@ namespace RyanAssets.Server.ServerFeatures {
         /// <summary>
         /// Runs a vote whose title and options are only known at runtime, such as an accusation. Only players
         /// accepted by <paramref name="canVote"/> may vote, and the vote ends early once all of them chose.
-        /// The result's winner is -1 when nobody voted or the top options tied.
+        /// The result's winner is -1 when nobody voted or the top options tied. <paramref name="imageSet"/> names
+        /// the clients' picture set for the options (see <see cref="SharedDynamicVote.imageSet"/>).
         /// </summary>
         public static async UniTask<VoteResult> StartDynamicVote(string title, string description, string[] options,
-            string[] optionDescriptions, float duration, CancellationToken token, Func<PlayerData, bool> canVote = null) {
+            string[] optionDescriptions, float duration, CancellationToken token, Func<PlayerData, bool> canVote = null,
+            string imageSet = null) {
             if (options == null || options.Length == 0)
                 throw new ArgumentException("A dynamic vote needs at least one option.", nameof(options));
 
@@ -147,6 +149,7 @@ namespace RyanAssets.Server.ServerFeatures {
                 options = options,
                 optionDescriptions = optionDescriptions ?? new string[options.Length],
                 voterClientIds = voterIds,
+                imageSet = imageSet,
             };
             return await RunVote(VoteEnum.Dynamic, options.Length, duration, canVote, true, token);
         }

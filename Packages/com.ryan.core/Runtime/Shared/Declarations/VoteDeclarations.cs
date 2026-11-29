@@ -24,6 +24,11 @@ namespace RyanAssets.Shared.Declarations {
         public string[] optionDescriptions;
         /// <summary>Client ids allowed to vote. Null or empty means every player may vote.</summary>
         public int[] voterClientIds;
+        /// <summary>
+        /// Optional: the name of a picture set a client registered (ClientVote.RegisterImages), one picture per
+        /// option, for votes whose options have art (a map vote). Null or empty shows no pictures.
+        /// </summary>
+        public string imageSet;
 
         public int OptionCount => options?.Length ?? 0;
 

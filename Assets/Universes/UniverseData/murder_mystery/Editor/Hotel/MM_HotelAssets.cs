@@ -18,12 +18,14 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         const string NavMeshPath = Folder + "/NavMesh-Hotel.asset";
         /// <summary>The built map is a prefab: the scene holds one instance of it, so a rebuild changes the prefab, not the scene file.</summary>
         const string PrefabPath = Folder + "/MM_MapHotel.prefab";
-        /// <summary>World units per plan metre: a 1.8 m person is the game's 5.6 m robot.</summary>
-        public const float MapScale = 5.6f / 1.8f;
+        /// <summary>World units per plan metre (<see cref="MM_Maps.HotelPlanScale"/>).</summary>
+        public const float MapScale = MM_Maps.HotelPlanScale;
         /// <summary>Where the plan's origin (the hotel's south-west corner) sits in the world: north of the mansion, on its ground level.</summary>
         public static readonly Vector3 Origin = new(860f, 12f, 1500f);
-        /// <summary>The NavMesh area the pool's basin is given, so NPCs, coins and spawns stay out of the water.</summary>
+        /// <summary>The NavMesh area given to the pool, roof, walls and furniture (<see cref="MM_HotelBuilder.NotWalkable"/>), so NPCs, coins and spawns stay on the floors.</summary>
         const int NotWalkableArea = 1;
+        /// <summary>The map vote picture's camera, in plan metres: in the court's south doorway at eye height, looking over the pool.</summary>
+        static readonly Vector3 PreviewFrom = new(28f, 2.6f, 12.6f), PreviewAt = new(28f, 0.4f, 24f);
 
         [MenuItem("Ryan/Murder Mystery/Build Hotel")]
         public static void Build() {
@@ -46,11 +48,14 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 site.ambientGround = MM_HotelLighting.AmbientGround;
                 site.moonColor = MM_HotelLighting.MoonColor;
                 site.moonIntensity = MM_HotelLighting.MoonIntensity;
+                site.sky = MM_MapWiring.NightSky();
 
-                NavMeshModifier pool = builder.PoolBasin.gameObject.AddComponent<NavMeshModifier>();
-                pool.overrideArea = true;
-                pool.area = NotWalkableArea;
-                pool.applyToChildren = true;
+                foreach (Transform part in builder.NotWalkable) {
+                    NavMeshModifier modifier = part.gameObject.AddComponent<NavMeshModifier>();
+                    modifier.overrideArea = true;
+                    modifier.area = NotWalkableArea;
+                    modifier.applyToChildren = true;
+                }
                 BakeNavMesh(root.gameObject, MM_MapWiring.AgentTypeOfMansion(scene));
 
                 (int lights, string where) = builder.CheckLightReach();
@@ -58,8 +63,12 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 if (lights > MM_HotelLighting.MaxLightsPerObject)
                     Debug.LogWarning($"[MM] Hotel: {reach}, over URP's {MM_HotelLighting.MaxLightsPerObject} per object; lamp pools there will pop.");
                 Debug.Log($"[MM] Built {MM_HotelPlan.MapName}: {MM_HotelPlan.Rooms.Length} rooms, {MM_HotelPlan.Props.Length} props, {builder.LightCount} lights, {reach}.");
-                // Saved off: MM_MapSite.Show turns on the map being played.
+                // The vote picture: the pool court from the lobby's back wall.
+                MM_MapPreviews.PlaceView(root, PreviewFrom, PreviewAt);
+                MM_MapPreviews.Render(scene, site);
+                // Saved off: MM_MapSite.Show turns on the map being played; the scene keeps the mansion's night.
                 root.gameObject.SetActive(false);
+                MM_MapWiring.MansionSite(scene).ApplyNight();
                 PrefabUtility.SaveAsPrefabAssetAndConnect(root.gameObject, PrefabPath, InteractionMode.AutomatedAction);
                 return true;
             });

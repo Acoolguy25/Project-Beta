@@ -133,8 +133,13 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             // The corridor: a console table with a lamp at the west end, plants between the doors.
             p.Add(Solid("furniture/cabinet_small_decorated", 0.6f, 32f, 90f));
             p.Add(Lamp("furniture/lamp_table", 0.6f, 32f, 0f, 0.8f));
-            foreach (float x in new[] { 11.2f, 22.4f, 33.6f, 44.8f })
-                p.Add(Solid("furniture/cactus_small_A", x, 33.5f));
+            // Between the guest room doors: a plant under a picture.
+            string[] pictures = { "furniture/pictureframe_large_A", "furniture/pictureframe_medium", "furniture/pictureframe_large_B", "furniture/pictureframe_medium" };
+            float[] between = { 11.2f, 22.4f, 33.6f, 44.8f };
+            for (int i = 0; i < between.Length; i++) {
+                p.Add(Solid("furniture/cactus_small_A", between[i], 33.5f));
+                p.Add(Flat(pictures[i], between[i], 33.85f, 180f, 1f, 1.7f));
+            }
             p.Add(Flat("furniture/rug_rectangle_stripes_B", 28f, 32f, 90f, 2.2f));
         }
 
@@ -156,7 +161,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             // The drive: a taxi at the door, a car parked, street lamps down to the gate.
             p.Add(Solid("city/car_taxi", 21f, -5f, 90f));
             p.Add(Solid("city/car_sedan", 38f, -8f, -90f));
-            p.Add(Solid("halloween/tree_pine_orange_medium", 28f, -10f, 0f, 1f, 0.9f));
+            p.Add(Solid("halloween/tree_pine_orange_medium", 28f, -14f, 0f, 1f, 0.9f));
             foreach (float x in new[] { 15f, 41f })
             foreach (float z in new[] { -3f, -14f })
                 p.Add(Lamp("city/streetlight", x, z, x < 28f ? 90f : -90f));

@@ -28,9 +28,9 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// <summary>Exponential squared fog density in world units: the far garden wall fades, the court does not.</summary>
         public const float FogDensity = 0.0055f;
         // Close to the mansion's: the robots' colours and the walls far from a lamp must still read.
-        public static readonly Color AmbientSky = new(0.3f, 0.33f, 0.46f);
-        public static readonly Color AmbientEquator = new(0.26f, 0.25f, 0.29f);
-        public static readonly Color AmbientGround = new(0.16f, 0.15f, 0.19f);
+        public static readonly Color AmbientSky = new(0.42f, 0.46f, 0.62f);
+        public static readonly Color AmbientEquator = new(0.4f, 0.37f, 0.4f);
+        public static readonly Color AmbientGround = new(0.25f, 0.22f, 0.24f);
         public static readonly Color MoonColor = new(0.66f, 0.74f, 1f);
         public const float MoonIntensity = 0.42f;
 

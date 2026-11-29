@@ -73,6 +73,10 @@ namespace Universes.murder_mystery.Server {
                  "this in any of the horizontal directions tested at Spawn Clearance Height (metres). 0 = no check.")]
         [SerializeField, Min(0f)]
         float spawnClearance = 7f;
+        [Tooltip("How far a new player's view is tested in each direction: they spawn facing the longest clear view, " +
+                 "so a round never opens on a blank wall (metres).")]
+        [SerializeField, Min(1f)]
+        float spawnViewDistance = 40f;
         [Tooltip("Height above the floor of the clearance test: about where the camera sits (metres).")]
         [SerializeField, Min(0f)]
         float spawnClearanceHeight = 4f;
@@ -126,6 +130,7 @@ namespace Universes.murder_mystery.Server {
             SpawnMultiplier = 1f;
             ServerPlayerCharacter.CanSpawnFunction = CanSpawnFunction;
             ServerPlayerCharacter.SpawnLocationFunction = SpawnLocationFunction;
+            ServerPlayerCharacter.SpawnRotationFunction = SpawnRotationFunction;
 
             base.SetTeamKillEnabled(true);
             float npcSpeed = DebugMotionlessNpc.Value ? 0f : 1f;
@@ -144,7 +149,19 @@ namespace Universes.murder_mystery.Server {
         }
 
         Vector3 SpawnLocationFunction(NetworkConnection player) {
-            return DebugSingleNpc.Value ? new Vector3(1120.56995f, 12.12100029f, 1008.34003f) : LitSpawnPoint();
+            Vector3 point = DebugSingleNpc.Value ? new Vector3(1120.56995f, 12.12100029f, 1008.34003f) : LitSpawnPoint();
+            pendingSpawns[player] = point;
+            return point;
+        }
+
+        // Each player's latest spawn point, for the facing of the character placed there.
+        readonly Dictionary<NetworkConnection, Vector3> pendingSpawns = new();
+
+        /// <summary>Faces a new character down its longest clear view, so the orbit camera behind it shows the room.</summary>
+        Quaternion SpawnRotationFunction(NetworkConnection player) {
+            if (!pendingSpawns.Remove(player, out Vector3 point))
+                return Quaternion.identity;
+            return Quaternion.LookRotation(OpenestDirection(point), Vector3.up);
         }
 
         /// <summary>A random NavMesh point, preferring one near a lamp: the first frame of a round should never be black.</summary>
@@ -195,12 +212,35 @@ namespace Universes.murder_mystery.Server {
             float shortest = spawnClearance;
             for (int i = 0; i < ClearanceRays; i++) {
                 Vector3 direction = Quaternion.Euler(0f, i * 360f / ClearanceRays, 0f) * Vector3.forward;
-                int count = Physics.RaycastNonAlloc(origin, direction, spawnHits, spawnClearance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-                for (int h = 0; h < count; h++)
-                    if (spawnHits[h].distance < shortest && spawnHits[h].collider.GetComponentInParent<GameCharacter>() == null)
-                        shortest = spawnHits[h].distance;
+                shortest = Mathf.Min(shortest, NearestWall(origin, direction, spawnClearance));
             }
             return shortest;
+        }
+
+        /// <summary>The horizontal direction, of <see cref="ClearanceRays"/> tested at camera height, with the most room before a wall.</summary>
+        Vector3 OpenestDirection(Vector3 point) {
+            Vector3 origin = point + Vector3.up * spawnClearanceHeight;
+            Vector3 best = Vector3.forward;
+            float longest = -1f;
+            for (int i = 0; i < ClearanceRays; i++) {
+                Vector3 direction = Quaternion.Euler(0f, i * 360f / ClearanceRays, 0f) * Vector3.forward;
+                float open = NearestWall(origin, direction, spawnViewDistance);
+                if (open > longest) {
+                    best = direction;
+                    longest = open;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>The distance to the first non-character hit along the ray, or <paramref name="range"/>.</summary>
+        float NearestWall(Vector3 origin, Vector3 direction, float range) {
+            float nearest = range;
+            int count = Physics.RaycastNonAlloc(origin, direction, spawnHits, range, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int h = 0; h < count; h++)
+                if (spawnHits[h].distance < nearest && spawnHits[h].collider.GetComponentInParent<GameCharacter>() == null)
+                    nearest = spawnHits[h].distance;
+            return nearest;
         }
 
         static List<Vector3> FindLamps() {
@@ -774,6 +814,8 @@ namespace Universes.murder_mystery.Server {
                 ServerPlayerCharacter.CanSpawnFunction = null;
             if (ServerPlayerCharacter.SpawnLocationFunction == SpawnLocationFunction)
                 ServerPlayerCharacter.SpawnLocationFunction = null;
+            if (ServerPlayerCharacter.SpawnRotationFunction == SpawnRotationFunction)
+                ServerPlayerCharacter.SpawnRotationFunction = null;
             base.OnDestroy();
         }
 

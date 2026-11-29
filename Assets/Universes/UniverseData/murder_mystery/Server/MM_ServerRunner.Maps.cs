@@ -45,23 +45,26 @@ namespace Universes.murder_mystery.Server {
             int winner = -1;
             if (!DebugNoIntermission.Value && !MM_Maps.IsValid(pinnedMap) && MM_Maps.Count > 1) {
                 string[] pitches = Array.ConvertAll(MM_Maps.All, map => map.pitch);
-                VoteResult result = await ServerVote.StartDynamicVote("Pick a map", string.Empty, MM_Maps.VoteOptions(), pitches, mapVoteSeconds, token);
+                VoteResult result = await ServerVote.StartDynamicVote("Pick a map", string.Empty, MM_Maps.VoteOptions(), pitches,
+                    mapVoteSeconds, token, imageSet: MM_Maps.VoteImageSet);
                 winner = result.winner;
             }
             MM_MapId next = DebugNoIntermission.Value && !MM_Maps.IsValid(pinnedMap)
                 ? MM_MapSite.Current
                 : MM_Maps.Choose(MM_MapSite.Current, winner, pinnedMap);
-            ShowMap(next);
+            // A new map: its name plays on its own (MM_MapPresenter) before anyone spawns and the role card shows.
+            if (ShowMap(next))
+                await UniTask.Delay(TimeSpan.FromSeconds(MM_Maps.TitleSeconds), cancellationToken: token);
         }
 
         /// <summary>
         /// Switches the server to <paramref name="map"/> (its NavMesh, lamps and spawns) and tells every client.
-        /// The characters standing on the old map are left for the round's spawn, which follows at once.
+        /// The characters standing on the old map are left for the round's spawn. Returns true when the map changed.
         /// </summary>
-        void ShowMap(MM_MapId map) {
+        bool ShowMap(MM_MapId map) {
             MM_MapId before = MM_MapSite.Current;
             if (!MM_MapSite.Show(map))
-                return;
+                return false;
             if (map != before) {
                 // The sampled NavMesh, the lamps and the coins all belonged to the old map.
                 ServerPathfinding.Invalidate();
@@ -71,6 +74,7 @@ namespace Universes.murder_mystery.Server {
             }
             if (InstanceFinder.ServerManager != null && InstanceFinder.ServerManager.Started)
                 InstanceFinder.ServerManager.Broadcast(new MM_MapBroadcast { map = map });
+            return map != before;
         }
     }
 }
