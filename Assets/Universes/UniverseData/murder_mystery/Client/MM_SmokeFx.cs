@@ -35,13 +35,16 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Min(1f)] public float audibleDistance = 50f;
 
         Vector3 cloudAt;
+        // The colour of the cloud that is up: the thrower's smoke style, or the default grey.
+        Color tint;
         int refillsLeft;
         float nextRefillAt;
         FxHandle trail;
         float trailUntil, speedLinesUntil;
 
-        /// <summary>A bomb went off at <paramref name="position"/>; <paramref name="runner"/> is whoever threw it (may be null).</summary>
-        public void Play(Vector3 position, Transform runner, bool yours, float boostSeconds, Vector3 listener) {
+        /// <summary>A bomb went off at <paramref name="position"/>; <paramref name="runner"/> is whoever threw it (may be null); <paramref name="style"/> is their <see cref="MM_SmokeStyles"/> colour.</summary>
+        public void Play(Vector3 position, Transform runner, bool yours, float boostSeconds, Vector3 listener, byte style = 0) {
+            tint = style == 0 ? cloudColor : MM_SmokeStyles.Get(style).color;
             cloudAt = position;
             Puff(position);
             refillsLeft = refills;
@@ -52,7 +55,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
             }
             if (runner != null && trailScale > 0f && boostSeconds > 0f) {
                 trail.Stop();
-                trail = GameFx.Attach(FxKind.Trail, runner, Vector3.up * trailHeight, cloudColor, trailScale);
+                trail = GameFx.Attach(FxKind.Trail, runner, Vector3.up * trailHeight, tint, trailScale);
                 trailUntil = Time.time + boostSeconds;
             }
             if (yours && speedLines > 0f && boostSeconds > 0f) {
@@ -91,14 +94,14 @@ namespace Universes.UniverseData.murder_mystery.Client {
 
         void Puff(Vector3 at, bool refill = false) {
             if (!refill)
-                GameFx.Poof(at, 5.6f, cloudColor, poofScale);
+                GameFx.Poof(at, 5.6f, tint, poofScale);
             for (int i = 0; i < ringPuffs; i++) {
                 float angle = (i + (refill ? 0.5f : 0f)) / Mathf.Max(1, ringPuffs) * Mathf.PI * 2f;
                 Vector3 offset = new(Mathf.Cos(angle) * ringRadius, 0.6f, Mathf.Sin(angle) * ringRadius);
-                GameFx.Play(FxKind.Smoke, at + offset, cloudColor, ringPuffScale);
+                GameFx.Play(FxKind.Smoke, at + offset, tint, ringPuffScale);
             }
             for (int i = 0; i < columnPuffs; i++)
-                GameFx.Play(FxKind.Smoke, at + Vector3.up * (1f + i * columnSpacing), cloudColor, ringPuffScale);
+                GameFx.Play(FxKind.Smoke, at + Vector3.up * (1f + i * columnSpacing), tint, ringPuffScale);
         }
     }
 }

@@ -44,8 +44,6 @@ namespace Universes.UniverseData.murder_mystery {
         public Vector3 gunPosition;
         /// <summary>This player's chance (0-100) of being dealt murderer / sheriff next round.</summary>
         public byte murdererChance, sheriffChance;
-        /// <summary>Coins this player has collected in murder mystery, ever (knife-skin progress between rounds).</summary>
-        public int lifetimeCoins;
         /// <summary>Innocents: what a smoke bomb costs, and seconds until the next one may be thrown (0 = ready).</summary>
         public int smokeCost;
         public float smokeCooldown;
@@ -55,24 +53,6 @@ namespace Universes.UniverseData.murder_mystery {
         public byte heartbeat;
         /// <summary>Sixth Sense perk: seconds until the next ping.</summary>
         public float senseCooldown;
-    }
-
-    /// <summary>Client asks to switch the perk in one slot to the next (step +1) or previous (-1) unlocked one.</summary>
-    public struct MM_PerkRequest : IBroadcast {
-        public MM_PerkSlot slot;
-        public int step;
-    }
-
-    /// <summary>
-    /// The receiving player's perks: what they picked for each slot, and the rounds they have played (which unlock
-    /// perks, <see cref="MM_Perks"/>). Sent on joining, after each change and when a round starts.
-    /// </summary>
-    public struct MM_PerksBroadcast : IBroadcast {
-        public MM_Perk murdererPerk, innocentPerk;
-        public int roundsPlayed;
-        /// <summary>The player changed <see cref="changedSlot"/> (show the pick), rather than a refresh.</summary>
-        public bool changed;
-        public MM_PerkSlot changedSlot;
     }
 
     /// <summary>Sixth Sense: where every living non-murderer stood at the moment of the ping. Sent to that murderer only.</summary>
@@ -99,6 +79,8 @@ namespace Universes.UniverseData.murder_mystery {
         public bool yours;
         /// <summary>How long the thrower runs faster (seconds).</summary>
         public float boostSeconds;
+        /// <summary>The thrower's smoke colour (<see cref="MM_SmokeStyles"/>).</summary>
+        public byte style;
     }
 
     /// <summary>A knife left someone's hand. Sent to everyone; the flight is simulated by the server.</summary>
@@ -166,8 +148,8 @@ namespace Universes.UniverseData.murder_mystery {
     }
 
     /// <summary>
-    /// Weapon skins as the server tells clients about them: a tool's object id and its skin. Murderers' knives
-    /// wear the skin in full; a sheriff's or hero's gun is tinted with its owner's best skin.
+    /// Weapon skins as the server tells clients about them: a tool's object id and its skin. A murderer's knife
+    /// wears a <see cref="MM_KnifeSkins"/> skin in full; a sheriff's or hero's gun is tinted with a <see cref="MM_GunSkins"/> skin.
     /// </summary>
     public struct MM_KnifeSkinsBroadcast : IBroadcast {
         public int[] toolObjectIds;
@@ -199,8 +181,6 @@ namespace Universes.UniverseData.murder_mystery {
         /// <summary>The receiving player's round: whether their side won, coins bagged and XP earned.</summary>
         public bool youWon;
         public int yourCoins, yourXp;
-        /// <summary>Lifetime coins collected in murder mystery, which unlock knife skins.</summary>
-        public int lifetimeCoins;
         public byte murdererChance, sheriffChance;
         /// <summary>The receiving player's Classic wins in a row (0 after a loss) and their best streak.</summary>
         public int winStreak, bestWinStreak;

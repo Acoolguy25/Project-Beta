@@ -153,13 +153,23 @@ namespace Universes.murder_mystery.Server {
         }
 
         /// <summary>The perk a player brings as <paramref name="role"/>; NPCs have none.</summary>
-        static MM_Perk PerkFor(PlayerData player, MM_Role role) {
+        MM_Perk PerkFor(PlayerData player, MM_Role role) {
             if (player == null)
                 return MM_Perk.None;
-            MM_SaveData save = MM_SaveData.Of(player);
-            return MM_Perks.ForRole(role,
-                MM_Perks.Sanitize(save.murdererPerk, MM_PerkSlot.Murderer, save.roundsPlayed),
-                MM_Perks.Sanitize(save.innocentPerk, MM_PerkSlot.Innocent, save.roundsPlayed));
+            return MM_Perks.ForRole(role, WornPerk(player, MM_ShopCatalog.MurdererPerkSlot), WornPerk(player, MM_ShopCatalog.InnocentPerkSlot));
+        }
+
+        MM_Perk WornPerk(PlayerData player, string slot) {
+            IReadOnlyList<string> worn = runner.Shop.Equipped(player.Owner, slot);
+            return worn.Count > 0 ? MM_ShopCatalog.PerkOf(worn[0]) : MM_Perk.None;
+        }
+
+        /// <summary>The index of the item a player wears in a one-item shop slot, from <paramref name="indexOf"/> (0 for NPCs and bare slots).</summary>
+        byte WornSkin(PlayerData player, string slot, Func<string, byte> indexOf) {
+            if (player == null)
+                return 0;
+            IReadOnlyList<string> worn = runner.Shop.Equipped(player.Owner, slot);
+            return worn.Count > 0 ? indexOf(worn[0]) : (byte)0;
         }
 
         /// <summary>The perk this character has this round (None for NPCs and anyone not dealt in).</summary>
@@ -188,7 +198,7 @@ namespace Universes.murder_mystery.Server {
 
         /// <summary>
         /// Gives a sheriff (dealt, NPC or hero) the gun with this round's clip and reload. A player's gun wears
-        /// the best skin their coins have unlocked, so coins show in every role.
+        /// the gun skin they have equipped.
         /// </summary>
         public ToolBaseShared ArmSheriff(GameCharacter character, PlayerData player = null) {
             ToolBaseShared gun = ServerTool.Instance.SpawnTool(character.NetworkObject, ToolEnum.Pistol, tool => {
@@ -196,7 +206,7 @@ namespace Universes.murder_mystery.Server {
                 tool.reloadDurationSync.Value = tuning.gunReloadSeconds;
             });
             if (gun != null && player != null) {
-                byte skin = MM_KnifeSkins.Unlocked(MM_SaveData.Of(player).coinsCollected);
+                byte skin = WornSkin(player, MM_ShopCatalog.GunSlot, MM_ShopCatalog.GunIndex);
                 if (skin > 0) {
                     toolSkins[gun.NetworkObject.ObjectId] = skin;
                     if (Phase == MM_Phase.Hunt)
@@ -212,7 +222,7 @@ namespace Universes.murder_mystery.Server {
             if (dagger == null)
                 return null;
             byte skin = player != null
-                ? MM_KnifeSkins.Unlocked(MM_SaveData.Of(player).coinsCollected)
+                ? WornSkin(player, MM_ShopCatalog.KnifeSlot, MM_ShopCatalog.KnifeIndex)
                 : (byte)UnityEngine.Random.Range(0, Mathf.Min(tuning.npcKnifeSkinMax, MM_KnifeSkins.All.Length - 1) + 1);
             toolSkins[dagger.NetworkObject.ObjectId] = skin;
             return dagger;
@@ -358,7 +368,7 @@ namespace Universes.murder_mystery.Server {
             float cooldown = tuning.ThrowCooldownFor(PerkOf(thrower));
             nextThrowAt[thrower] = Time.time + cooldown;
             lastThrowAt[thrower] = Time.time;
-            throws.Launch(thrower, target, SkinOf(dagger), dagger.NetworkObject.ObjectId, cooldown);
+            throws.Launch(thrower, target, SkinOf(dagger), dagger.NetworkObject.ObjectId, cooldown, tuning.ThrowRangeFor(PerkOf(thrower)));
             return true;
         }
 
@@ -446,17 +456,14 @@ namespace Universes.murder_mystery.Server {
             smokedUntil[character] = now + tuning.smokeHideSeconds;
             p.coins -= tuning.smokeCoinCost;
             if (p.player != null) {
-                int cost = tuning.smokeCoinCost;
-                PlayerProgress.Modify<MM_SaveData>(p.player, save => {
-                    save.coinsCollected = MM_SmokeRules.LifetimeAfterSpending(save.coinsCollected, cost);
-                    save.smokeBombs++;
-                });
+                PlayerProgress.Modify<MM_SaveData>(p.player, save => save.smokeBombs++);
                 Boost(p.player, now + boostSeconds);
             }
             MM_SmokeBroadcast message = new() {
                 position = character.transform.position,
                 characterObjectId = character.NetworkObject.ObjectId,
                 boostSeconds = boostSeconds,
+                style = WornSkin(p.player, MM_ShopCatalog.SmokeSlot, MM_ShopCatalog.SmokeIndex),
             };
             InstanceFinder.ServerManager.BroadcastExcept(conn, message);
             message.yours = true;
@@ -808,10 +815,14 @@ namespace Universes.murder_mystery.Server {
                 if (won) Award(p, tuning.xpForWinning);
                 if (survived) Award(p, tuning.xpForSurviving);
                 MM_Role role = p.role;
+                int milestoneGold = 0;
                 PlayerProgress.Modify<MM_SaveData>(p.player, save => {
                     save.RecordRound(role, won, survived);
                     if (survived) save.survivals++;
+                    milestoneGold = save.ClaimMilestones();
                 });
+                if (milestoneGold > 0)
+                    LevelsServer.AwardPlayerGold(p.player, (ulong)milestoneGold);
             }
             RefreshOdds(force: true);
 
@@ -874,7 +885,6 @@ namespace Universes.murder_mystery.Server {
                 youWon = me != null && MM_RoundRules.IsWinner(me.role, Outcome),
                 yourCoins = me?.coins ?? 0,
                 yourXp = me?.xp ?? 0,
-                lifetimeCoins = save.coinsCollected,
                 murdererChance = murdererChance,
                 sheriffChance = sheriffChance,
                 winStreak = save.winStreak,
@@ -951,7 +961,6 @@ namespace Universes.murder_mystery.Server {
                 gunPosition = gunDropped ? droppedGun.transform.position : Vector3.zero,
                 murdererChance = murdererChance,
                 sheriffChance = sheriffChance,
-                lifetimeCoins = MM_SaveData.Of(player).coinsCollected,
             };
             Participant me = Active ? FindPlayer(player) : null;
             state.role = me != null ? me.role : Active && classic ? MM_Role.Spectator : MM_Role.None;

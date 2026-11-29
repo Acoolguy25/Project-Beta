@@ -177,6 +177,8 @@ namespace Universes.UniverseData.murder_mystery {
         [Tooltip("Ninja: a drawn knife makes townsfolk and NPC sheriffs notice the murderer only this close (metres). " +
                  "Kills and throws are noticed as usual.")]
         [Min(0f)] public float ninjaKnifeNoticeDistance = 8f;
+        [Tooltip("Longshot: a murderer's thrown knife flies this many times as far.")]
+        [Min(1f)] public float longshotRangeMultiplier = 1.6f;
         [Tooltip("Sixth Sense: seconds between pings (the first comes this long after the grace period ends).")]
         [Min(1f)] public float sixthSenseIntervalSeconds = 20f;
         [Tooltip("Sixth Sense: how long the ping's markers stay on the murderer's screen (seconds).")]
@@ -212,6 +214,9 @@ namespace Universes.UniverseData.murder_mystery {
 
         /// <summary>Seconds between knife throws for a murderer with <paramref name="perk"/>.</summary>
         public float ThrowCooldownFor(MM_Perk perk) => throwCooldownSeconds * (perk == MM_Perk.Haste ? hasteThrowCooldownMultiplier : 1f);
+
+        /// <summary>How far a knife thrown by a murderer with <paramref name="perk"/> flies.</summary>
+        public float ThrowRangeFor(MM_Perk perk) => throwRange * (perk == MM_Perk.Longshot ? longshotRangeMultiplier : 1f);
 
         /// <summary>Seconds between smoke bombs, and the burst's length, for an innocent with <paramref name="perk"/>.</summary>
         public float SmokeCooldownFor(MM_Perk perk) => smokeCooldownSeconds * (perk == MM_Perk.LightFeet ? lightFeetSmokeCooldownMultiplier : 1f);

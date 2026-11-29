@@ -19,6 +19,7 @@ namespace Universes.murder_mystery.Server {
             public GameCharacter thrower;
             public Vector3 position, direction;
             public float travelled;
+            public float range;
         }
 
         enum Stop { None, Character, Surface }
@@ -47,7 +48,7 @@ namespace Universes.murder_mystery.Server {
         /// may. <paramref name="knifeObjectId"/> is the knife tool, which clients hide from the thrower's hand for
         /// <paramref name="returnSeconds"/>.
         /// </summary>
-        public void Launch(GameCharacter thrower, Vector3 target, byte skin, int knifeObjectId, float returnSeconds) {
+        public void Launch(GameCharacter thrower, Vector3 target, byte skin, int knifeObjectId, float returnSeconds, float range) {
             Vector3 origin = Origin(thrower);
             // The cursor usually rests on the floor: a throw at nobody flies level rather than into the floor.
             if (tuning.levelThrowsAimedAtNobody && !AimedAtSomeone(target, thrower))
@@ -61,6 +62,7 @@ namespace Universes.murder_mystery.Server {
                 thrower = thrower,
                 position = origin,
                 direction = direction,
+                range = range,
             };
             flights.Add(flight);
             InstanceFinder.ServerManager.Broadcast(new MM_KnifeThrownBroadcast {
@@ -68,7 +70,7 @@ namespace Universes.murder_mystery.Server {
                 origin = origin,
                 direction = direction,
                 speed = tuning.throwSpeed,
-                maxDistance = tuning.throwRange,
+                maxDistance = range,
                 skin = skin,
                 knifeObjectId = knifeObjectId,
                 knifeReturnSeconds = returnSeconds,
@@ -94,9 +96,9 @@ namespace Universes.murder_mystery.Server {
         public void Tick(float deltaTime) {
             for (int i = flights.Count - 1; i >= 0; i--) {
                 Flight flight = flights[i];
-                float step = Mathf.Min(tuning.throwSpeed * deltaTime, tuning.throwRange - flight.travelled);
+                float step = Mathf.Min(tuning.throwSpeed * deltaTime, flight.range - flight.travelled);
                 Stop stop = Advance(flight, step, out Vector3 landedAt);
-                if (stop != Stop.None || flight.travelled >= tuning.throwRange) {
+                if (stop != Stop.None || flight.travelled >= flight.range) {
                     flights.RemoveAt(i);
                     InstanceFinder.ServerManager.Broadcast(new MM_KnifeLandedBroadcast {
                         throwId = flight.id,

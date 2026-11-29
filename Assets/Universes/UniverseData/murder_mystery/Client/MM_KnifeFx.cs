@@ -280,9 +280,9 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 renderer.sharedMaterial = material;
         }
 
-        /// <summary>A player's gun takes a tint of their best skin, so coins show in every role.</summary>
+        /// <summary>A player's gun takes a tint of the gun skin they wear.</summary>
         void TintGun(GameObject gun, byte skinIndex) {
-            MM_KnifeSkins.Skin skin = MM_KnifeSkins.Get(skinIndex);
+            MM_GunSkins.Skin skin = MM_GunSkins.Get(skinIndex);
             Color tint = Color.Lerp(Color.white, skin.tint, gunSkinTint);
             foreach (MeshRenderer renderer in gun.GetComponentsInChildren<MeshRenderer>(true)) {
                 renderer.GetPropertyBlock(block);
