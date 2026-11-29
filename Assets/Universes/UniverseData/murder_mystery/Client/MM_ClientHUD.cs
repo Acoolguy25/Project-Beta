@@ -22,7 +22,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
     /// <summary>
     /// Murder mystery HUD and round "moments". The role card at the start of a round (and when an innocent
     /// picks up the gun and becomes the hero), the role chip with the coin bag, the E action prompt (the
-    /// murderer's knife throw with its cooldowns, or an innocent's smoke bomb with its price), the lobby odds, the shop (<see cref="ShopPanel"/>, key B), the
+    /// murderer's knife throw with its cooldowns, or an innocent's smoke bomb with its price), the lobby odds, the shop (<see cref="ShopPanel"/>, key P), the
     /// announcements everyone hears (sheriff down, gun taken, last survivor), the final-seconds countdown and
     /// the end-of-round reveal with this player's coins, XP, win streak. Also the kill and
     /// coin feedback, the dropped gun (glow, beam and a compass to it) and the scene mood.
@@ -51,7 +51,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         public Image throwKey;
 
         [Header("Shop")]
-        [Tooltip("The shared shop window (key B): knife, gun and smoke skins and perks, bought with account gold.")]
+        [Tooltip("The shared shop window (key P): knife, gun and smoke skins and perks, bought with account gold.")]
         public ShopPanel shop;
 
         [Header("Lobby")]

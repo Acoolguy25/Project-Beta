@@ -69,7 +69,7 @@ lobby and on the results card.
 
 Coins appear round the house (30 at the start, then one every 0.8 s up to 45 on the map). Each player's bag
 holds 40 a round; the coin chip on the role chip counts it and a full bag says so. Every coin also pays account
-gold, which the **shop** spends (key **B**, or the button bottom right; the shared shop kit in
+gold, which the **shop** spends (key **P**, or the button bottom right; the shared shop kit in
 `Packages/com.ryan.gameframework/Runtime/Shop`). The catalog is `Shared/MM_ShopCatalog.cs`, built from four lists:
 knife skins (`MM_KnifeSkins`, 12 from Rusty to Eclipse), gun skins (`MM_GunSkins`, 7), smoke colours
 (`MM_SmokeStyles`, 7) and the perks (`MM_Perks`). Items are bought once and equipped any time; an equipped
