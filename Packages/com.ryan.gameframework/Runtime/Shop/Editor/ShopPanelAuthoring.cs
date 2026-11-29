@@ -68,6 +68,10 @@ namespace RyanAssets.Shop.Editor {
             openRect.anchoredPosition = new Vector2(16f, 124f);
             RectTransform keyHint = KeyHint(openRect, "B");
             keyHint.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            // Out of the button's layout, nothing sizes the cap: it kept a new RectTransform's 100x100 and
+            // covered the HUD beside the button as a blank grey square. Fit it to its key instead.
+            var fit = keyHint.gameObject.AddComponent<ContentSizeFitter>();
+            fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             keyHint.anchorMin = keyHint.anchorMax = new Vector2(1f, 0f);
             keyHint.pivot = new Vector2(0.5f, 0.5f);
             keyHint.anchoredPosition = new Vector2(-4f, 6f);

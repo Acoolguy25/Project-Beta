@@ -66,6 +66,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Damage number look: a bit bigger and longer-lived than the kit default (0.8 s), so a " +
                  "one-shot-per-second pistol hit stays readable.")]
         public FloatingTextStyle damageNumberStyle = new(new Color(1f, 0.32f, 0.28f), 1.1f, 1.6f, 1.3f, 1.8f, 0.4f);
+        [Tooltip("Damage numbers while you are overcharged: orange (the power-up's colour) and a little bigger.")]
+        public FloatingTextStyle overchargedNumberStyle = new(new Color(1f, 0.55f, 0.15f), 1.35f, 1.8f, 1.3f, 2.1f, 0.4f);
         [Tooltip("Height of the robot, for the puff where someone is eliminated.")]
         [Min(0.1f)] public float poofHeight = 5.6f;
         [Min(0.1f)] public float poofScale = 0.9f;
@@ -221,7 +223,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             Camera view = Camera.main;
             Vector3 side = view != null ? view.transform.right : Vector3.zero;
             FloatingText.Spawn(message.position + Vector3.up * damageNumberHeight + side * damageNumberSide,
-                DamageText(message.damage), damageNumberStyle);
+                DamageText(message.damage), message.overcharged ? overchargedNumberStyle : damageNumberStyle);
             // 2D: the shooter must hear the confirm at any range.
             GameSfx.Play(SfxCue.Hit);
         }

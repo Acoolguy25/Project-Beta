@@ -77,6 +77,8 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         [Min(0f)] public float closeInBelowRange = 35f;
         [Tooltip("A hurt bot detours to a ready health power-up within this many metres.")]
         [Min(0f)] public float healthSearchRange = 45f;
+        [Tooltip("A midfielder detours to a ready overcharge power-up within this many metres (0 = never), so players are not the only ones who take it.")]
+        [Min(0f)] public float overchargeSearchRange = 40f;
         [Tooltip("Height of a bot's eyes and of the point it aims at on a target (metres; the robot is about 5.6 m tall).")]
         [Min(0f)] public float aimHeight = 3.2f;
         [Tooltip("Degrees per second a bot turns to face what it shoots at.")]

@@ -6,9 +6,10 @@ namespace Universes.UniverseData.capture_the_flag {
     public enum CTF_FlagState : byte { Home, Carried, Dropped }
     /// <summary>
     /// What a power-up gives. Stored in the map scene, so only ever append. Radar shows the taker's
-    /// team every enemy on the minimap for a while (see <see cref="CTF_MapMath"/>).
+    /// team every enemy on the minimap for a while (see <see cref="CTF_MapMath"/>). Overcharge makes the
+    /// taker's gun hit harder for a while (see <see cref="CTF_Rules.OverchargedDamage"/>).
     /// </summary>
-    public enum CTF_PowerUpKind : byte { Health, Speed, Radar }
+    public enum CTF_PowerUpKind : byte { Health, Speed, Radar, Overcharge }
     /// <summary>How someone died, for the kill feed icon. Only ever append.</summary>
     public enum CTF_KillCause : byte { Other, Gun, Melee, Fall }
 
@@ -176,6 +177,42 @@ namespace Universes.UniverseData.capture_the_flag {
         public static bool IsBotId(int actorId) => actorId >= BotIdBase;
 
         public static int BotId(int slot) => BotIdBase + Math.Max(0, slot);
+
+        /// <summary>
+        /// Damage of one round while overcharged: the gun's damage times <paramref name="multiplier"/>,
+        /// rounded up so a boost never rounds away (1 when the multiplier is below 1).
+        /// </summary>
+        public static int OverchargedDamage(int damage, float multiplier) =>
+            Math.Max(1, (int)Math.Ceiling(Math.Max(1, damage) * Math.Max(1f, multiplier) - 1e-4f));
+
+        /// <summary>
+        /// The launch velocity that carries a body from <paramref name="from"/> to <paramref name="to"/>
+        /// over an arc peaking <paramref name="apexAboveHigher"/> metres above the higher of the two, under
+        /// <paramref name="gravity"/> (m/s², positive). Used to aim the arena's jump pads.
+        /// A character's launch momentum fades in the air (<paramref name="airDamping"/> per second, after
+        /// <paramref name="dampDelay"/> seconds: the robot's External Motion settings), so the sideways
+        /// speed is raised to cover the same ground anyway.
+        /// </summary>
+        public static Vector3 LaunchVelocity(Vector3 from, Vector3 to, float apexAboveHigher, float gravity, float airDamping = 0f, float dampDelay = 0f) {
+            gravity = Mathf.Max(0.01f, gravity);
+            float apex = Mathf.Max(from.y, to.y) + Mathf.Max(0.1f, apexAboveHigher);
+            float rise = apex - from.y, fall = apex - to.y;
+            float up = Mathf.Sqrt(2f * gravity * rise);
+            float flight = up / gravity + Mathf.Sqrt(2f * fall / gravity);
+            Vector3 planar = to - from;
+            planar.y = 0f;
+            return planar / CoastDistance(flight, airDamping, dampDelay) + Vector3.up * up;
+        }
+
+        /// <summary>
+        /// Metres covered in <paramref name="seconds"/> by 1 m/s of momentum that holds for
+        /// <paramref name="delay"/> seconds and then fades at <paramref name="damping"/> per second.
+        /// </summary>
+        public static float CoastDistance(float seconds, float damping, float delay) {
+            float held = Mathf.Min(Mathf.Max(0f, delay), seconds), fading = seconds - held;
+            if (damping <= 1e-4f) return seconds;
+            return held + (1f - Mathf.Exp(-damping * fading)) / damping;
+        }
 
         /// <summary>How much a health power-up actually restores (never above max; 0 means "don't take it").</summary>
         public static long HealAmount(long health, long maxHealth, long heal) =>

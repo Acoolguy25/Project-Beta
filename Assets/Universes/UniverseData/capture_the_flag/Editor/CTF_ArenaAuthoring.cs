@@ -18,6 +18,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
     /// top), sandbags, a tank and a health power-up on each half. North/south: a hangar, a raised
     /// catwalk and a bunker, oil tanks, an APC, containers and crates.</item>
     /// <item>Lane dividers of containers, rocks and trees with gaps to rotate through.</item>
+    /// <item>Jump pads: from the mid lane onto the bridge, from the side road onto the catwalk (where the
+    /// overcharge power-up sits) and onto the bunker roof (<see cref="LaunchPads"/>).</item>
     /// </list>
     /// Art: Cartoon Military pack, KayKit Space Base / Prototype / Medieval Hexagon (CC0) and Poly Haven
     /// textures (CC0), see CREDITS.md. Layout numbers are in metres; the robot is about 5.6 m tall.
@@ -84,6 +86,30 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const float HealthPowerUpX = -48f;
         /// <summary>Radar pads sit on the half-way line of each side lane (clear of the catwalk ramps and containers).</summary>
         const float RadarPowerUpZ = LaneZ + 2f;
+        // ---- raised spots (red half; the catwalk is on the north lane, the bunker on the south)
+        const float CatwalkX = -24f, CatwalkZ = 54f, CatwalkHeight = 4f, CatwalkLength = 20f, CatwalkDepth = 8f;
+        const float BunkerX = -67f, BunkerZ = -57f, BunkerHeight = 4f, BunkerLength = 14f, BunkerDepth = 10f;
+        /// <summary>The overcharge pad: the far (west) end of the catwalk, away from its ramp, so the jump pad is the quick way up.</summary>
+        static readonly Vector3 OverchargeSpot = new(CatwalkX - 6f, CatwalkHeight, CatwalkZ);
+
+        // ---- jump pads
+        /// <summary>
+        /// Gravity the pads are aimed for (m/s²): PlayerData's default character gravity, which Flag Wars
+        /// keeps. Air steering corrects a small miss.
+        /// </summary>
+        const float PadGravity = 15f;
+        /// <summary>How the robot's launch momentum fades in the air (CharacterMovement's External Air Damping and Launch Protection Time on the shared Client prefab).</summary>
+        const float PadAirDamping = 0.6f, PadDampDelay = 0.2f;
+        /// <summary>Bridge pads: beside the bridge, over the rail (its top is 8 m up) onto the speed pad.</summary>
+        static readonly Vector3 BridgePadFrom = new(0f, 0f, -(BridgeWidth * 0.5f + 5.5f)), BridgePadTo = new(0f, BridgeHeight, -1.5f);
+        /// <summary>High enough that the feet clear the rail by over a metre (CTF_PadsAndOverchargeTests checks it).</summary>
+        const float BridgePadApex = 6f;
+        /// <summary>Catwalk pads: from the north road up onto the overcharge end of the catwalk.</summary>
+        static readonly Vector3 CatwalkPadFrom = new(OverchargeSpot.x, 0f, LaneZ + 1f), CatwalkPadTo = new(OverchargeSpot.x, CatwalkHeight, CatwalkZ);
+        const float CatwalkPadApex = 3f;
+        /// <summary>Bunker pads: from the south lane beside the bunker onto its roof, a lookout over the base's side ramp.</summary>
+        static readonly Vector3 BunkerPadFrom = new(BunkerX + 13f, 0f, BunkerZ + 1f), BunkerPadTo = new(BunkerX + 2f, BunkerHeight, BunkerZ);
+        const float BunkerPadApex = 3f;
         /// <summary>
         /// Where players wait for the match: on the south lane road, 46 m from the centre, facing the
         /// bridge, so a lone player sees the arena and the "FLAG WARS" title instead of a wall.
@@ -146,7 +172,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         public static UnityEngine.Rect FieldRect => UnityEngine.Rect.MinMaxRect(-HalfLength, -HalfWidth, HalfLength, HalfWidth);
 
         /// <summary>Opens a new scene, builds the arena and returns the configured map object.</summary>
-        public static GameObject Build(GameObject[] powerUpPrefabs) {
+        public static GameObject Build(GameObject[] powerUpPrefabs, GameObject launchPadPrefab) {
             CTF_Authoring.Kit.NewLitScene(SkyTint, FogColor, FogStart, FogEnd, SunEuler, SunIntensity);
             TuneSky();
             var m = BuildMaterials();
@@ -176,6 +202,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             Dividers(world, m);
             Scenery(world, m);
             map.powerUps = PowerUps(mapGo.transform, powerUpPrefabs);
+            LaunchPads(world, launchPadPrefab);
             return mapGo;
         }
 
@@ -503,10 +530,11 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             Mirrored((p, y) => Crates(lane, p, y, m), new Vector3(-38f, 0f, 39f), -10f);
             Mirrored((p, y) => BlastWall(lane, p, y, m), new Vector3(-72f, 0f, 49f), 0f);
             // Raised catwalk with a ramp toward the centre: height over the lane.
-            const float catHeight = 4f;
-            Mirrored((p, y) => Deck("Catwalk", lane, p.x, p.z, 20f, 8f, catHeight, m.concrete), new Vector3(-24f, 0f, 54f), 0f);
-            Mirrored((p, y) => Ramp("CatwalkRamp", lane, p, Quaternion.Euler(0f, y, 0f) * Vector3.right, 10f, 6f, m.concrete), new Vector3(-14f, catHeight, 54f), 0f);
-            Mirrored((p, y) => Cube("CatwalkRail", lane, p, new Vector3(20f, RailHeight, 0.6f), m.sandbag), new Vector3(-24f, catHeight + RailHeight * 0.5f, 57.7f), 0f);
+            Mirrored((p, y) => Deck("Catwalk", lane, p.x, p.z, CatwalkLength, CatwalkDepth, CatwalkHeight, m.concrete), new Vector3(CatwalkX, 0f, CatwalkZ), 0f);
+            Mirrored((p, y) => Ramp("CatwalkRamp", lane, p, Quaternion.Euler(0f, y, 0f) * Vector3.right, 10f, 6f, m.concrete),
+                new Vector3(CatwalkX + CatwalkLength * 0.5f, CatwalkHeight, CatwalkZ), 0f);
+            Mirrored((p, y) => Cube("CatwalkRail", lane, p, new Vector3(CatwalkLength, RailHeight, 0.6f), m.sandbag),
+                new Vector3(CatwalkX, CatwalkHeight + RailHeight * 0.5f, CatwalkZ + CatwalkDepth * 0.5f - 0.3f), 0f);
         }
 
         static void SouthLane(Transform world, Mats m) {
@@ -520,10 +548,10 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             Mirrored((p, y) => Prop(Proto + "Barrel_C.fbx", lane, p, 2.6f, y, m.proto, Solid.Box), new Vector3(-50f, 0f, -34f), 0f);
             Mirrored((p, y) => BlastWall(lane, p, y, m), new Vector3(-42f, 0f, -38.5f), 0f);
             // Bunker roof with a ramp down onto the lane.
-            const float bunkerHeight = 4f;
-            Mirrored((p, y) => Deck("Bunker", lane, p.x, p.z, 14f, 10f, bunkerHeight, m.concrete), new Vector3(-67f, 0f, -57f), 0f);
-            Mirrored((p, y) => Ramp("BunkerRamp", lane, p, Quaternion.Euler(0f, y, 0f) * Vector3.forward, 10f, 6f, m.concrete), new Vector3(-67f, bunkerHeight, -52f), 0f);
-            Mirrored((p, y) => Sandbags(lane, p, 10f, y, m.sandbag), new Vector3(-67f, bunkerHeight, -61.5f), 0f);
+            Mirrored((p, y) => Deck("Bunker", lane, p.x, p.z, BunkerLength, BunkerDepth, BunkerHeight, m.concrete), new Vector3(BunkerX, 0f, BunkerZ), 0f);
+            Mirrored((p, y) => Ramp("BunkerRamp", lane, p, Quaternion.Euler(0f, y, 0f) * Vector3.forward, 10f, 6f, m.concrete),
+                new Vector3(BunkerX, BunkerHeight, BunkerZ + BunkerDepth * 0.5f), 0f);
+            Mirrored((p, y) => Sandbags(lane, p, 10f, y, m.sandbag), new Vector3(BunkerX, BunkerHeight, BunkerZ - 4.5f), 0f);
         }
 
         /// <summary>Broken walls between the lanes: block long sight lines, leave gaps to rotate through.</summary>
@@ -580,7 +608,37 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             spots.Add(PowerUp(prefabs[(int)CTF_PowerUpKind.Speed], mapRoot, new Vector3(0f, BridgeHeight, 0f)));
             // A radar in each side lane, at the half-way line: a reason to take the long way round.
             Mirrored((p, y) => spots.Add(PowerUp(prefabs[(int)CTF_PowerUpKind.Radar], mapRoot, p)), new Vector3(0f, 0f, RadarPowerUpZ), 0f);
+            // Appended last, so the indexes of the older spots (sent over the wire) stay put.
+            Mirrored((p, y) => spots.Add(PowerUp(prefabs[(int)CTF_PowerUpKind.Overcharge], mapRoot, p)), OverchargeSpot, 0f);
             return spots.ToArray();
+        }
+
+        /// <summary>Six jump pads, three per half: bridge hop, catwalk (overcharge) and bunker roof.</summary>
+        static void LaunchPads(Transform world, GameObject prefab) {
+            if (prefab == null) {
+                Debug.LogWarning("[FlagWars] No jump pad prefab: the arena has no jump pads.");
+                return;
+            }
+            var pads = Empty("LaunchPads", world).transform;
+            void Pad(Vector3 from, Vector3 to, float apex) =>
+                Mirrored((p, _) => LaunchPad(prefab, pads, p, MirrorOf(from, p, to), apex), from, 0f);
+            Pad(BridgePadFrom, BridgePadTo, BridgePadApex);
+            Pad(CatwalkPadFrom, CatwalkPadTo, CatwalkPadApex);
+            Pad(BunkerPadFrom, BunkerPadTo, BunkerPadApex);
+        }
+
+        /// <summary>The landing spot that goes with pad position <paramref name="at"/>: <paramref name="to"/> itself, or its point mirror for the mirrored pad.</summary>
+        static Vector3 MirrorOf(Vector3 from, Vector3 at, Vector3 to) => at == from ? to : new Vector3(-to.x, to.y, -to.z);
+
+        static void LaunchPad(GameObject prefab, Transform parent, Vector3 from, Vector3 to, float apex) {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            go.transform.position = from;
+            Vector3 velocity = CTF_Rules.LaunchVelocity(from, to, apex, PadGravity, PadAirDamping, PadDampDelay);
+            Vector3 planar = new(velocity.x, 0f, velocity.z);
+            go.transform.rotation = planar.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(planar) : Quaternion.identity;
+            var pad = go.GetComponentInChildren<RyanAssets.Platformer.LaunchPad>();
+            pad.Configure(pad.transform.InverseTransformDirection(velocity));
+            EditorUtility.SetDirty(pad);
         }
 
         static CTF_PowerUp PowerUp(GameObject prefab, Transform parent, Vector3 position) {

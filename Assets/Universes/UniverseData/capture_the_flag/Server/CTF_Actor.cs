@@ -41,6 +41,8 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         public readonly List<(int attackerId, float time)> RecentAttackers = new();
         /// <summary>A running speed power-up ends at this Time.time (0 = none).</summary>
         public float BoostedUntil;
+        /// <summary>A running overcharge power-up ends at this Time.time (0 = none). It belongs to one body: a new life starts without it.</summary>
+        public float OverchargedUntil;
         /// <summary>How much of the match had gone when this player was dealt in (0 = from the start), for <see cref="CTF_Rules.WinCounts"/>.</summary>
         public float JoinedAtShare;
 
@@ -58,6 +60,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
 
         public bool IsBot => Connection == null;
         public bool Boosted(float now) => now < BoostedUntil;
+        public bool Overcharged(float now) => now < OverchargedUntil;
 
         /// <summary>Remembers that <paramref name="attackerId"/> hurt this life at <paramref name="now"/> (one entry per attacker).</summary>
         public void NoteAttacker(int attackerId, float now) {
@@ -66,8 +69,11 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             RecentAttackers.Add((attackerId, now));
         }
 
-        /// <summary>A new life: nobody has hurt it yet.</summary>
-        public void NewLife() => RecentAttackers.Clear();
+        /// <summary>A new life: nobody has hurt it yet, and the last body's overcharge died with it.</summary>
+        public void NewLife() {
+            RecentAttackers.Clear();
+            OverchargedUntil = 0f;
+        }
         public bool IsAlive => Character != null && Character.IsSpawned && !Character.IsDead;
 
         /// <summary>Starts a match: stats, streaks and the payback target begin again.</summary>
@@ -77,6 +83,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             LastKillerId = -1;
             RecentAttackers.Clear();
             BoostedUntil = 0f;
+            OverchargedUntil = 0f;
         }
 
         public override string ToString() => IsBot ? $"bot {BotName} ({Team})" : $"player {Id} ({Team})";

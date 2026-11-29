@@ -8,6 +8,7 @@ using RyanAssets.Characters.Shared;
 using RyanAssets.Client.ClientUI.NameTag;
 using RyanAssets.Client.ClientUI.Topbar;
 using RyanAssets.GameFeel;
+using RyanAssets.Platformer;
 using RyanAssets.Retention.Client;
 using RyanAssets.Rounds;
 using RyanAssets.Shop.Client;
@@ -93,6 +94,13 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public Color radarColor = new(0.4f, 0.88f, 1f);
         [Tooltip("Today's twist chip colour.")]
         public Color twistColor = new(0.55f, 0.85f, 1f);
+        [Tooltip("Who is overcharged (the catwalk power-up): embers on their robot, an orange screen edge for you.")]
+        public CTF_OverchargeAuras overcharge = new();
+        [Header("Jump pads (the ring where you take off, and a moment of speed lines)")]
+        [Tooltip("Matches CTF_Authoring.LaunchPadColor.")]
+        public Color launchColor = new(0.58f, 0.32f, 1f);
+        [Min(0.1f)] public float launchRingScale = 1.6f;
+        [Min(0f)] public float launchLinesSeconds = 0.8f;
         [Tooltip("Perk effects (Adrenaline's burst, the healing perks): centre text size and the ring/heal effect size on the player.")]
         [Range(0.1f, 1f)] public float perkTextSize = 0.35f;
         [Min(0.1f)] public float perkFxScale = 1.2f;
@@ -170,6 +178,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         CTF_CombatFeedback combat;
         int shownLeft = -1, shownPhase = -1, objectiveKey = -1, shownRed = -1, shownBlue = -1;
         bool dangerOn, shownSuddenDeath;
+        /// <summary>Cached <see cref="ActorBody"/> for per-frame callers (a method group allocates on every use).</summary>
+        System.Func<int, Transform> bodyOf;
 
         public bool HasTeam => hasTeam;
         public CTF_Team MyTeam => myTeam;
@@ -230,12 +240,24 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             tagView.NameOutlineWidth = tagNameOutline;
             tagView.NameColorLift = tagNameLift;
             tagView.NameOutlineColor = Color.black;
+            LaunchPad.Launched += OnLaunched;
         }
 
         void OnDisable() {
             if (NameTagManager.CharacterTagFilter == ShowTag) NameTagManager.CharacterTagFilter = null;
             tagView?.Dispose();
             tagView = null;
+            LaunchPad.Launched -= OnLaunched;
+            overcharge.Clear();
+        }
+
+        /// <summary>A jump pad threw you: a whoosh, a ring on the pad and a moment of speed lines.</summary>
+        void OnLaunched(LaunchPad pad, CharacterMovement movement) {
+            GameSfx.Play(SfxCue.Whoosh);
+            GameFx.Play(FxKind.ShockwaveRing, pad.transform.position, launchColor, launchRingScale);
+            if (launchLinesSeconds <= 0f) return;
+            ScreenFx.SetSpeedLines(speedLines);
+            speedLinesUntil = Mathf.Max(speedLinesUntil, Time.time + launchLinesSeconds);
         }
 
         /// <summary>No name tag over the top HUD (the score and its chips), over the open board, or at the result.</summary>
@@ -252,6 +274,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             map = GetComponentInParent<CTF_Map>();
             loadout = GetComponent<CTF_LoadoutHud>();
             combat = GetComponent<CTF_CombatFeedback>();
+            bodyOf = ActorBody;
             redScoreLabel.text = blueScoreLabel.text = "0";
             timerLabel.text = "--:--";
             timerColor = timerLabel.color;
@@ -318,6 +341,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 ScreenFx.SetSpeedLines(0f);
             }
             if (!hasState) return;
+            overcharge.Tick(bodyOf, MyId);
             PlaceFlag(0, state.redFlag);
             PlaceFlag(1, state.blueFlag);
             RefreshPowerUps();
@@ -346,6 +370,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                     hasResultNote = false;
                 }
                 ShowResultsLayout(state.phase == CTF_Phase.Results);
+                // The server ends every boost at the result.
+                if (state.phase == CTF_Phase.Results) overcharge.Clear();
                 // The bots/twist chip is a briefing: up during the countdown only.
                 infoChipsShown = state.phase == CTF_Phase.Countdown;
                 ShowBotsChip();
@@ -793,6 +819,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 OnRadar(message, color);
                 return;
             }
+            if (message.kind == CTF_PowerUpKind.Overcharge) {
+                overcharge.Begin(message.playerId, ActorBody(message.playerId), message.seconds);
+                if (message.playerId == MyId) ScreenFx.ShowText("OVERCHARGE", color, powerUpTextSeconds, powerUpTextSize);
+                return;
+            }
             if (message.playerId != MyId) return;
             bool health = message.kind == CTF_PowerUpKind.Health;
             ScreenFx.ShowText(health ? "+HEALTH" : "SPEED", color, powerUpTextSeconds, powerUpTextSize);
@@ -821,6 +852,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         Color PowerUpColor(CTF_PowerUpKind kind) => kind switch {
             CTF_PowerUpKind.Health => healthColor,
             CTF_PowerUpKind.Radar => radarColor,
+            CTF_PowerUpKind.Overcharge => overcharge.color,
             _ => speedColor,
         };
 

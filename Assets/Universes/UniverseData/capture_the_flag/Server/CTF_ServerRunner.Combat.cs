@@ -90,7 +90,8 @@ namespace Universes.UniverseData.capture_the_flag.Server {
                 victimId = victim.Id,
                 position = body.transform.position,
                 damage = (int)Math.Min(damage, int.MaxValue),
-                killed = killed
+                killed = killed,
+                overcharged = shooter.Overcharged(Time.time),
             });
         }
 

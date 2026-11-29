@@ -1,21 +1,22 @@
+using System;
 using RyanAssets.GameFeel;
 using UnityEngine;
 
 namespace Universes.UniverseData.capture_the_flag.Client {
     /// <summary>
     /// The shared edge-only danger vignette (the centre of the view stays clear) has one setting; two
-    /// things in Flag Wars want it: an enemy carrying your flag, and one hit left. Each sets its own
-    /// source here and the stronger one shows.
+    /// things in Flag Wars want it: an enemy carrying your flag, one hit left, and your own overcharge
+    /// (a soft orange glow). Each sets its own source here and the strongest one shows.
     /// </summary>
     public static class CTF_EdgeVignette {
-        public enum Source { FlagTaken, LowHealth }
+        public enum Source { FlagTaken, LowHealth, Overcharge }
 
         struct Want {
             public float strength, maxAlpha, pulses;
             public Color color;
         }
 
-        static readonly Want[] wants = new Want[2];
+        static readonly Want[] wants = new Want[Enum.GetValues(typeof(Source)).Length];
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() {

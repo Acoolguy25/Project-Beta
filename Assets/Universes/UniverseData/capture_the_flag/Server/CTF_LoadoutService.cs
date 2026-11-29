@@ -166,6 +166,15 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             return pistol;
         }
 
+        /// <summary>
+        /// Rewrites only the replicated half of the gun on <paramref name="body"/> (damage, clip, reload),
+        /// leaving its ammo and firing pattern alone. For timed boosts such as the overcharge power-up.
+        /// </summary>
+        public static void Retune(GameCharacter body, in CTF_GunStats stats) {
+            if (body == null || ServerTool.Instance == null) return;
+            CTF_GunSetup.ApplyReplicated(ServerTool.Instance.GetTool(body.NetworkObject, ToolEnum.Pistol), stats);
+        }
+
         void Send(CTF_Actor actor, bool changed, CTF_LoadoutSlot slot) {
             var connection = actor.Connection;
             if (connection == null || !connection.IsActive) return;

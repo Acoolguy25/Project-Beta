@@ -111,6 +111,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         internal static Color PowerUpColor(CTF_PowerUpKind kind) => kind switch {
             CTF_PowerUpKind.Health => new Color(0.35f, 1f, 0.45f),
             CTF_PowerUpKind.Radar => new Color(0.4f, 0.88f, 1f),
+            CTF_PowerUpKind.Overcharge => new Color(1f, 0.48f, 0.12f),
             _ => new Color(1f, 0.85f, 0.25f),
         };
 
@@ -122,8 +123,59 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         internal static string PowerUpIcon(CTF_PowerUpKind kind) => kind switch {
             CTF_PowerUpKind.Health => "favorite",
             CTF_PowerUpKind.Radar => "visibility",
+            CTF_PowerUpKind.Overcharge => "local_fire_department",
             _ => "bolt",
         };
+
+        /// <summary>Jump pads: violet, a colour no team, flag or power-up uses.</summary>
+        internal static readonly Color LaunchPadColor = new(0.58f, 0.32f, 1f);
+        /// <summary>Pad size in metres: wide enough for the robot (about 2.4 m across) to hit while running.</summary>
+        const float LaunchPadRadius = 1.9f, LaunchPadTriggerHeight = 2f;
+
+        /// <summary>
+        /// A jump pad: a dark plinth, a glowing ring around it, a glowing plate that squashes when it fires and two chevrons pointing
+        /// the way it throws. The arena turns each pad toward its landing spot and sets its velocity
+        /// (<see cref="RyanAssets.Platformer.LaunchPad.Configure"/>). No solid collider: bots walk over it
+        /// (they never launch: pads move only the local player's character).
+        /// </summary>
+        static GameObject BuildLaunchPad() {
+            var root = new GameObject("LaunchPad");
+            var plinth = Kit.Mat("LaunchPadPlinth", new Color(0.2f, 0.21f, 0.25f), smoothness: 0.5f, metallic: 0.5f);
+            // Low emission: at 1.2 bloom turned the plate white and hid the white chevrons (first live look).
+            var plate = Kit.Mat("LaunchPadPlate", LaunchPadColor, emission: 0.35f);
+            var glow = Kit.Mat("GlowLaunchPad", LaunchPadColor, emission: PowerUpRingEmission, alpha: PowerUpRingAlpha);
+            float d = LaunchPadRadius * 2f;
+            Primitive(PrimitiveType.Cylinder, "Plinth", root.transform, new Vector3(0f, 0.08f, 0f), new Vector3(d, 0.08f, d), plinth, false);
+            var visual = Empty("Visual", root.transform, new Vector3(0f, 0.16f, 0f));
+            Primitive(PrimitiveType.Cylinder, "Plate", visual.transform, new Vector3(0f, 0.05f, 0f), new Vector3(d * 0.8f, 0.05f, d * 0.8f), plate, false);
+            for (int i = 0; i < 2; i++) {
+                var chevron = new GameObject($"Chevron{i}", typeof(SpriteRenderer));
+                chevron.transform.SetParent(visual.transform, false);
+                // Flat on the plate, pointing along the pad's +z (its launch direction).
+                chevron.transform.localPosition = new Vector3(0f, 0.12f, -0.45f + i * 0.9f);
+                chevron.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                chevron.transform.localScale = Vector3.one * 1.6f;
+                var sprite = chevron.GetComponent<SpriteRenderer>();
+                sprite.color = Color.white;
+                sprite.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+#if !UNITY_SERVER
+                sprite.sprite = UIThemeAssets.Icon("keyboard_arrow_up");
+#endif
+            }
+            // A glowing ring on the ground, like the power-ups', a little wider than the pad.
+            var ring = Primitive(PrimitiveType.Cylinder, "Ring", root.transform, new Vector3(0f, 0.04f, 0f), new Vector3(d * 1.35f, 0.02f, d * 1.35f), glow, false);
+            NoShadows(ring);
+            var trigger = Empty("Trigger", root.transform);
+            var box = trigger.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.center = new Vector3(0f, LaunchPadTriggerHeight * 0.5f, 0f);
+            box.size = new Vector3(d * 0.85f, LaunchPadTriggerHeight, d * 0.85f);
+            var pad = trigger.AddComponent<RyanAssets.Platformer.LaunchPad>();
+            pad.stretchVisual = visual.transform;
+            pad.stretchAmount = 1.5f;
+            pad.cooldown = 0.6f;
+            return Kit.Save(root, "", root.name);
+        }
 
         /// <summary>
         /// A power-up: a small landing pad, a glowing ring as wide as the pickup reach, and the
@@ -167,8 +219,9 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             var hud = CTF_HudAuthoring.Build();
             var flags = new[] { BuildFlag(CTF_Team.Red), BuildFlag(CTF_Team.Blue) };
             // In CTF_PowerUpKind order: the arena indexes this array by kind.
-            var powerUps = new[] { BuildPowerUp(CTF_PowerUpKind.Health), BuildPowerUp(CTF_PowerUpKind.Speed), BuildPowerUp(CTF_PowerUpKind.Radar) };
-            var mapGo = CTF_ArenaAuthoring.Build(powerUps);
+            var kinds = (CTF_PowerUpKind[])System.Enum.GetValues(typeof(CTF_PowerUpKind));
+            var powerUps = System.Array.ConvertAll(kinds, BuildPowerUp);
+            var mapGo = CTF_ArenaAuthoring.Build(powerUps, BuildLaunchPad());
             var map = mapGo.GetComponent<CTF_Map>();
             map.flagPrefabs = flags;
             map.clientPrefab = hud;

@@ -183,6 +183,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         float PowerUpSeconds(CTF_PowerUpKind kind) => kind switch {
             CTF_PowerUpKind.Speed => speedBoostSeconds,
             CTF_PowerUpKind.Radar => radarSeconds,
+            CTF_PowerUpKind.Overcharge => overchargeSeconds,
             _ => 0f,
         };
 
@@ -203,28 +204,42 @@ namespace Universes.UniverseData.capture_the_flag.Server {
                     // Nothing changes on the server: every client already knows where everyone is, and the
                     // taker's team's minimaps show the enemies for the broadcast's seconds.
                     return true;
+                case CTF_PowerUpKind.Overcharge:
+                    SetOvercharge(actor, true);
+                    return true;
                 default:
                     Debug.LogWarning($"Flag Wars has no rule for power-up kind {kind}.", this);
                     return false;
             }
         }
 
-        void ExpireBoosts() {
+        /// <summary>
+        /// Starts or ends an overcharge: the actor's gun deals <see cref="overchargeMultiplier"/> times its
+        /// life's damage and reloads faster (players and bots alike: both live on the replicated tool).
+        /// </summary>
+        void SetOvercharge(CTF_Actor actor, bool on) {
+            actor.OverchargedUntil = on ? Time.time + overchargeSeconds : 0f;
+            CTF_GunStats stats = loadoutTuning.StatsFor(actor.LiveWeapon, actor.LivePerk);
+            if (on) {
+                stats.damage = CTF_Rules.OverchargedDamage(stats.damage, overchargeMultiplier);
+                stats.reloadSeconds *= overchargeReload;
+            }
+            CTF_LoadoutService.Retune(actor.Character, stats);
+        }
+
+        /// <summary>Ends the speed boosts and overcharges that have run out (all of them with <paramref name="all"/>, at a match's end).</summary>
+        void ExpireBoosts(bool all = false) {
             float now = Time.time;
             foreach (var actor in actors) {
-                if (actor.BoostedUntil <= 0f || now < actor.BoostedUntil) continue;
-                actor.BoostedUntil = 0f;
-                RefreshSpeed(actor);
+                if (actor.BoostedUntil > 0f && (all || now >= actor.BoostedUntil)) {
+                    actor.BoostedUntil = 0f;
+                    RefreshSpeed(actor);
+                }
+                if (actor.OverchargedUntil > 0f && (all || now >= actor.OverchargedUntil)) SetOvercharge(actor, false);
             }
         }
 
-        void ClearBoosts() {
-            foreach (var actor in actors) {
-                if (actor.BoostedUntil <= 0f) continue;
-                actor.BoostedUntil = 0f;
-                RefreshSpeed(actor);
-            }
-        }
+        void ClearBoosts() => ExpireBoosts(all: true);
 
         void Event(CTF_EventKind kind, CTF_Team flag, CTF_Actor actor) {
             InstanceFinder.ServerManager.Broadcast(new CTF_EventBroadcast {

@@ -25,7 +25,8 @@
         "Unity.InputSystem",
         "RyanAssets.Client.ClientUI.NameTag",
         "RyanAssets.Retention.Client",
-        "RyanAssets.Client.ClientUI.Topbar"
+        "RyanAssets.Client.ClientUI.Topbar",
+        "RyanAssets.Platformer"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

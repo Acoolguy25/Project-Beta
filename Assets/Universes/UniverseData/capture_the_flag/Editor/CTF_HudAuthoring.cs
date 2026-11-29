@@ -98,11 +98,16 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             hud.waypoints.topMargin = WaypointTopMargin;
             NestRetention(root);
             hud.shop = RyanAssets.Shop.Editor.ShopPanelAuthoring.AddTo(root, CTF_ShopCatalog.Catalog);
+            // The kit's bottom-left default sat on the loadout card; bottom right, over the ammo card, is free.
+            hud.shop.SetOpenButtonPlacement(ShopButtonAnchor, ShopButtonOffset);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(hud.shop);
             return CTF_Authoring.Kit.Save(root.gameObject, "", "FlagWarsHUD");
 #endif
         }
 
 #if !UNITY_SERVER
+        static readonly Vector2 ShopButtonAnchor = new(1f, 0f), ShopButtonOffset = new(-16f, 124f);
+
         /// <summary>Waypoints stay below the scoreboard, its flag chips and the bots chip (share of the screen height).</summary>
         const float WaypointTopMargin = 0.3f;
         /// <summary>

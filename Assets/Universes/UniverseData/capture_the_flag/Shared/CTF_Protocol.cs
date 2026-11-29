@@ -69,6 +69,8 @@ namespace Universes.UniverseData.capture_the_flag {
         public Vector3 position;
         public int damage;
         public bool killed;
+        /// <summary>The attacker was overcharged (the number shows in the overcharge colour).</summary>
+        public bool overcharged;
     }
 
     /// <summary>Someone died: the kill feed, the killer's kill sound and the victim's respawn countdown.</summary>
@@ -95,7 +97,7 @@ namespace Universes.UniverseData.capture_the_flag {
         public int index;
         public CTF_PowerUpKind kind;
         public int playerId;
-        /// <summary>For a speed boost: how long it lasts.</summary>
+        /// <summary>For a timed power-up (speed, radar, overcharge): how long it lasts.</summary>
         public float seconds;
     }
 

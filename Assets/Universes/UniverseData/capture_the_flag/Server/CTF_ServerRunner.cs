@@ -59,6 +59,11 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         [SerializeField, Min(0.5f)] float speedBoostSeconds = 8f;
         [Tooltip("Seconds a side-lane radar shows the taker's team every enemy on the minimap.")]
         [SerializeField, Min(0.5f)] float radarSeconds = 8f;
+        [Tooltip("Overcharge (on the catwalks): the taker's rounds deal this many times their damage. The sidearm stays a two-hit kill (150 of 200), the automatics need a third fewer hits, and a Marksman hit kills outright unless the target wears Iron Skin.")]
+        [SerializeField, Range(1f, 3f)] float overchargeMultiplier = 1.5f;
+        [Tooltip("Overcharge: reload time multiplier, so the one-round sidearm gains as much as the automatics.")]
+        [SerializeField, Range(0.2f, 1f)] float overchargeReload = 0.6f;
+        [SerializeField, Min(0.5f)] float overchargeSeconds = 10f;
         [Tooltip("Seconds of speed boost for taking a flag off its stand, so the carrier can clear the base before the defenders respawn beside it (try 1: 1 to 3 captures in an 8-minute match without it). 0 turns it off.")]
         [SerializeField, Min(0f)] float grabHeadStartSeconds = 5f;
         [Tooltip("Seconds a carrier cannot be hurt after taking a flag off its stand (live run before this: the carrier died within 2 s of 39 of 40 grabs). 0 turns it off.")]

@@ -145,11 +145,17 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             pad = default;
             long max = character.MaxHealth.Value;
             if (max <= 0 || character.Health.Value > max * tier.seekHealthBelow) return false;
-            float best = brain.healthSearchRange * brain.healthSearchRange;
+            return NearestReady(CTF_PowerUpKind.Health, brain.healthSearchRange, out pad);
+        }
+
+        /// <summary>The nearest ready power-up of <paramref name="kind"/> within <paramref name="range"/> metres.</summary>
+        bool NearestReady(CTF_PowerUpKind kind, float range, out Vector3 pad) {
+            pad = default;
+            float best = range * range;
             bool found = false;
             var spots = world.Map.powerUps;
             for (int i = 0; i < spots.Length; i++) {
-                if (spots[i] == null || spots[i].kind != CTF_PowerUpKind.Health || !world.PowerUpReady(i)) continue;
+                if (spots[i] == null || spots[i].kind != kind || !world.PowerUpReady(i)) continue;
                 float d = (spots[i].Position - transform.position).sqrMagnitude;
                 if (d >= best) continue;
                 best = d;
@@ -196,6 +202,8 @@ namespace Universes.UniverseData.capture_the_flag.Server {
                     point = Patrol(map.Stand(mine), brain.defendRadius);
                     return true;
                 case CTF_BotGoal.HoldMiddle:
+                    // Midfielders take a ready overcharge on the way (the catwalk ramps are on the NavMesh).
+                    if (NearestReady(CTF_PowerUpKind.Overcharge, brain.overchargeSearchRange, out point)) return true;
                     point = Patrol((map.Stand(mine) + map.Stand(theirs)) * 0.5f, brain.middleRadius);
                     return true;
                 default:
