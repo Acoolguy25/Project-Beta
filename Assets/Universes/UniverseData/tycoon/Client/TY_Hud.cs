@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using FishNet;
 using RyanAssets.GameFeel;
 using RyanAssets.Retention.Client;
+using RyanAssets.Shop.Client;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -52,7 +53,7 @@ namespace Universes.UniverseData.tycoon.Client {
         public Button planToggle;
         public Image planChevron;
         public Sprite planOpenIcon, planClosedIcon;
-        public Key planKey = Key.B;
+        public Key planKey = Key.V;
         public Image buildFill;
         public TMP_Text buildText;
         public TY_BuildCard[] laneCards;
@@ -83,6 +84,11 @@ namespace Universes.UniverseData.tycoon.Client {
             toastRebirth = new(1f, 0.42f, 0.84f), toastGold = new(1f, 0.79f, 0.24f), toastFull = new(1f, 0.71f, 0.28f), toastRush = new(1f, 0.62f, 0.15f),
             toastGoal = new(0.36f, 0.85f, 1f);
         [Min(0.5f)] public float toastGoalSeconds = 3.5f, toastChestSeconds = 3.5f;
+
+        [Header("Shop (brick skins, trails, abilities)")]
+        public ShopPanel shopPanel;
+        [Tooltip("The retention kit: its level unlocks the shop's locked items.")]
+        public RetentionHud retentionHud;
 
         [Header("Perk shop")]
         public Button perksButton;
@@ -126,6 +132,7 @@ namespace Universes.UniverseData.tycoon.Client {
         void Awake() {
             toast.alpha = 0f;
             perksPanel.SetActive(false);
+            if (shopPanel != null) shopPanel.Bind(TY_Shop.Catalog, () => retentionHud != null ? retentionHud.Level : 1);
             rebirthCard.SetActive(false);
             buildPanel.SetActive(false);
             planToggle.onClick.AddListener(TogglePlan);

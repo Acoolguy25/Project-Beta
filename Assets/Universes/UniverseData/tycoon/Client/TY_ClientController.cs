@@ -113,7 +113,7 @@ namespace Universes.UniverseData.tycoon.Client {
         TY_PetFollowers pets;
         TY_TrailFollowers trails;
         TY_AbilityInput abilityInput;
-        readonly MaterialPropertyBlock skinBlock = new();
+        MaterialPropertyBlock skinBlock;
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         void Start() {
@@ -431,6 +431,7 @@ namespace Universes.UniverseData.tycoon.Client {
                     TY_BrickSkin skin = TY_Cosmetics.Brick(v.state.brick);
                     if (skinned) {
                         tint = skin.Stage(stage);
+                        skinBlock ??= new MaterialPropertyBlock();
                         ore.view.body.GetPropertyBlock(skinBlock);
                         skinBlock.SetColor(BaseColor, tint);
                         ore.view.body.SetPropertyBlock(skinBlock);

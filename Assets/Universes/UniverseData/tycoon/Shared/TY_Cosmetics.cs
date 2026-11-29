@@ -29,7 +29,7 @@ namespace Universes.UniverseData.tycoon {
         public readonly Color tint;
         public readonly float scale;
 
-        public TY_Trail(string id, string name, int price, TY_TrailStyle style, Color tint, float scale = 0.7f) {
+        public TY_Trail(string id, string name, int price, TY_TrailStyle style, Color tint, float scale = 1.1f) {
             this.id = id; this.name = name; this.price = price; this.style = style; this.tint = tint; this.scale = scale;
         }
     }

@@ -31,8 +31,8 @@ namespace Universes.UniverseData.tycoon {
         public static readonly TY_Ability[] All = {
             new(TY_AbilityId.Dash, "Brick Dash", "bolt", true, 120, 260, 520),
             new(TY_AbilityId.Overdrive, "Overdrive", "local_fire_department", true, 200, 420, 800),
-            new(TY_AbilityId.Magnet, "Coin Magnet", "attractions", false, 100, 240, 480),
-            new(TY_AbilityId.Radar, "Coin Radar", "radar", false, 100, 240, 480),
+            new(TY_AbilityId.Magnet, "Coin Magnet", "paid", false, 100, 240, 480),
+            new(TY_AbilityId.Radar, "Coin Radar", "explore", false, 100, 240, 480),
         };
 
         public static TY_Ability Get(TY_AbilityId id) => All[(int)id];

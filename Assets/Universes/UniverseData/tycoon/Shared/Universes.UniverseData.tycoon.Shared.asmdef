@@ -6,7 +6,7 @@
         "RyanAssets.Core",
         "RyanAssets.Rounds",
         "Unity.TextMeshPro",
-        "RyanAssets.Retention"
+        "RyanAssets.Retention", "RyanAssets.Shop"
     ],
     "autoReferenced": true
 }

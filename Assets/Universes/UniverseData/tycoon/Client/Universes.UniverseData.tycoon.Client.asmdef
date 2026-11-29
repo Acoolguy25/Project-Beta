@@ -14,7 +14,7 @@
         "Unity.ugui",
         "Unity.InputSystem",
         "RyanAssets.UI",
-        "RyanAssets.Retention",
+        "RyanAssets.Retention", "RyanAssets.Shop", "RyanAssets.Shop.Client",
         "RyanAssets.Retention.Client"
     ],
     "includePlatforms": [],

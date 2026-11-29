@@ -31,7 +31,7 @@ namespace Universes.UniverseData.tycoon.Editor {
         const string SignSpritePath = TY_Authoring.Root + "/UI/SignBack.png";
         const string WhiteSpritePath = TY_Authoring.Root + "/UI/White.png";
         const string GlowSpritePath = TY_Authoring.Root + "/UI/Glow.png";
-        const string PrefabPath = TY_Authoring.Root + "/Prefabs/TycoonHUD.prefab";
+        internal const string PrefabPath = TY_Authoring.Root + "/Prefabs/TycoonHUD.prefab";
 
         static readonly Color Pink = new(1f, 0.42f, 0.84f);
         static readonly Color GoalColor = new(0.36f, 0.85f, 1f);
@@ -248,6 +248,8 @@ namespace Universes.UniverseData.tycoon.Editor {
             RetentionHud kit = RetentionHudAuthoring.AddTo(root);
             // The tycoon's toasts wait while the rebirth card is open (TY_Hud).
             hud.summaryCard = kit.GetComponentInChildren<RetentionSummaryCard>(true);
+            hud.retentionHud = kit;
+            TY_ShopAuthoring.AddTo(root, hud);
             float chipY = margin + HintHeight + CentreGap;
             kit.SetPlacement(RetentionHudPart.LevelChip, new RetentionPlacement(new Vector2(0.5f, 0f), new Vector2(0f, chipY)));
             kit.SetPlacement(RetentionHudPart.ChallengesPanel, new RetentionPlacement(new Vector2(0.5f, 0f), new Vector2(0f, chipY + LevelChipHeight + CentreGap)));
@@ -386,7 +388,7 @@ namespace Universes.UniverseData.tycoon.Editor {
             RectTransform card = Card(root, "BuildPlan", new Vector2(1f, 0f), new Vector2(-margin, margin), 410f, 14, 8f);
             hud.buildPanel = card.gameObject;
 
-            // The header is a button: the lane list below it folds away (B), so the plan costs one line of screen by default.
+            // The header is a button: the lane list below it folds away (V), so the plan costs one line of screen by default.
             RectTransform header = HRow(card, "Header", 8f, 28f);
             TyIcon(header, "construction", 22f, UIKit.Theme.warning);
             Label(header, "Title", "Build", UIText.Title, UIColorRole.TextPrimary).fontSize = 20f;

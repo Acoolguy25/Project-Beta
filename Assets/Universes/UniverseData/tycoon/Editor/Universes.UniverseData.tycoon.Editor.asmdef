@@ -16,7 +16,7 @@
         "RyanAssets.UI.Editor",
         "RyanAssets.GameFeel",
         "Unity.InputSystem",
-        "RyanAssets.Retention",
+        "RyanAssets.Retention", "RyanAssets.Shop", "RyanAssets.Shop.Client", "RyanAssets.Shop.Editor",
         "RyanAssets.Retention.Client",
         "RyanAssets.Retention.Editor"
     ],

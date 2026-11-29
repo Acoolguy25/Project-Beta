@@ -1,6 +1,9 @@
 using FishNet.Connection;
+using RyanAssets.DataService;
 using RyanAssets.Rounds;
 using RyanAssets.Shared.Declarations;
+using RyanAssets.Shop;
+using RyanAssets.Shop.Server;
 using UnityEngine;
 using Channel = FishNet.Transporting.Channel;
 
@@ -83,16 +86,41 @@ namespace Universes.UniverseData.tycoon.Server {
         float RadarFactorOf(NetworkConnection owner) =>
             owner != null && players.TryGetValue(owner, out Tycooner t) ? TY_Abilities.RadarFactor(t.loadout.abilities.radar) : 1f;
 
-        void LoadLoadout(Tycooner t, TY_SaveData save) {
-            t.loadout.brick = (byte)save.brickSkin;
-            t.loadout.trail = (byte)save.trail;
-            t.loadout.abilities = save.abilities;
+        // ---------------------------------------------------------------- shop
+        void CreateShop() {
+            shop = new ShopService<TY_SaveData>(TY_Shop.Catalog, save => save.shop) {
+                LevelOf = connection => retention != null ? retention.LevelOf(connection) : 1,
+            };
+            shop.LoadoutChanged += OnShopChanged;
+            shop.Purchased += OnShopPurchased;
         }
 
-        void CaptureLoadout(Tycooner t, TY_SaveData save) {
-            save.brickSkin = t.loadout.brick;
-            save.trail = t.loadout.trail;
-            save.abilities = t.loadout.abilities;
+        void DisposeShop() {
+            if (shop == null) return;
+            shop.LoadoutChanged -= OnShopChanged;
+            shop.Purchased -= OnShopPurchased;
+            shop.Dispose();
+        }
+
+        void OnShopChanged(NetworkConnection connection) {
+            if (players.TryGetValue(connection, out Tycooner t)) RefreshLoadout(connection, t);
+        }
+
+        void OnShopPurchased(NetworkConnection connection, ShopItem item, int rank) {
+            if (players.TryGetValue(connection, out Tycooner t)) RefreshLoadout(connection, t);
+        }
+
+        /// <summary>Reads what the player wears and owns from the shop into the live loadout, and tells everyone.</summary>
+        void RefreshLoadout(NetworkConnection connection, Tycooner t) {
+            if (shop == null) return;
+            Loadout l = t.loadout;
+            l.brick = (byte)TY_Shop.BrickIndex(shop.Equipped(connection, TY_Shop.BrickSlot));
+            l.trail = (byte)TY_Shop.TrailIndex(shop.Equipped(connection, TY_Shop.TrailSlot));
+            foreach (TY_Ability ability in TY_Abilities.All)
+                l.abilities = l.abilities.WithLevel(ability.id, shop.Rank(connection, TY_Shop.AbilityItem(ability.id)));
+            if (PlayerData.TryGetPlayerData(connection, out PlayerData player)) ApplySpeed(player, t);
+            plotsDirty = true;
+            SendWallet(connection);
         }
 
         /// <summary>Wallet fields of the loadout: levels, looks and the seconds left on each ability.</summary>

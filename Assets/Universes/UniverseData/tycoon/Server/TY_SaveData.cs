@@ -1,6 +1,7 @@
 using System;
 using RyanAssets.Progress;
 using RyanAssets.Retention;
+using RyanAssets.Shop;
 
 namespace Universes.UniverseData.tycoon.Server {
     /// <summary>
@@ -42,9 +43,8 @@ namespace Universes.UniverseData.tycoon.Server {
         /// <summary>Pet crates opened in total, and since the last Epic or better (the pity counter).</summary>
         public int hatches, sinceEpic;
 
-        /// <summary>The equipped brick skin and trail (indices of <see cref="TY_Cosmetics"/>) and the abilities bought (levels).</summary>
-        public int brickSkin, trail;
-        public TY_AbilityLevels abilities;
+        /// <summary>What the player bought and wears from the shop (brick skins, trails, abilities; <see cref="TY_Shop"/>).</summary>
+        public ShopInventorySave shop = new();
 
         /// <summary>Levels, daily challenges and the play streak (retention kit).</summary>
         public RetentionSave retention = new();
@@ -52,7 +52,7 @@ namespace Universes.UniverseData.tycoon.Server {
         /// <summary>True for a player who has never earned or built anything (nothing to restore).</summary>
         public bool IsEmpty => cash <= 0 && lifetime <= 0 && rebirths == 0 && tokens == 0 && built == 0 && perks.Equals(default(TY_PerkLevels))
             && goalIndex <= 0 && coins == 0 && collects == 0 && chestDay == RetentionDay.None && invested == 0
-            && peakIncome <= 0 && brickSkin == 0 && trail == 0 && abilities.Equals(default(TY_AbilityLevels)) && hatches == 0 && TY_Pets.Found(PetLevels()) == 0;
+            && peakIncome <= 0 && shop.items.Count == 0 && shop.equipped.Count == 0 && hatches == 0 && TY_Pets.Found(PetLevels()) == 0;
 
         /// <summary>The saved pets as the live collection (repaired to the current pet list).</summary>
         public byte[] PetLevels() {
@@ -83,10 +83,8 @@ namespace Universes.UniverseData.tycoon.Server {
             invested = Math.Max(0, invested);
             peakIncome = Finite(peakIncome);
             SetPetLevels(PetLevels());
-            brickSkin = Math.Clamp(brickSkin, 0, TY_Cosmetics.BrickCount - 1);
-            trail = Math.Clamp(trail, 0, TY_Cosmetics.TrailCount - 1);
-            foreach (TY_Ability ability in TY_Abilities.All)
-                abilities = abilities.WithLevel(ability.id, abilities.Level(ability.id));
+            shop ??= new ShopInventorySave();
+            ShopRules.Repair(TY_Shop.Catalog, shop);
             hatches = Math.Max(0, hatches);
             sinceEpic = Math.Max(0, sinceEpic);
             retention = RetentionSave.Repair(retention);

@@ -10,6 +10,7 @@ using RyanAssets.DataService;
 using RyanAssets.Retention;
 using RyanAssets.Retention.Server;
 using RyanAssets.Rounds;
+using RyanAssets.Shop.Server;
 using RyanAssets.Server.ServerCore;
 using RyanAssets.Server.ServerFeatures;
 using RyanAssets.Shared.Declarations;
@@ -115,6 +116,7 @@ namespace Universes.UniverseData.tycoon.Server {
             public readonly Dictionary<int, float> refusedAt = new();
         }
 
+        ShopService<TY_SaveData> shop;
         readonly Dictionary<NetworkConnection, Tycooner> players = new();
         readonly Dictionary<NetworkConnection, float> requestTimes = new();
         /// <summary>Clients that asked for the state, so their handlers are registered and events are not lost.</summary>
@@ -135,6 +137,7 @@ namespace Universes.UniverseData.tycoon.Server {
             InstanceFinder.ServerManager.RegisterBroadcast<TY_StateRequest>(OnStateRequest);
             InstanceFinder.ServerManager.RegisterBroadcast<TY_PerkRequest>(OnPerkRequest);
             InstanceFinder.ServerManager.RegisterBroadcast<TY_AbilityRequest>(OnAbilityRequest);
+            CreateShop();
             rushHour.Validate();
             petCrate.Validate();
             ValidateRetentionTuning();
@@ -636,6 +639,7 @@ namespace Universes.UniverseData.tycoon.Server {
             if (InstanceFinder.ServerManager != null) {
                 InstanceFinder.ServerManager.UnregisterBroadcast<TY_StateRequest>(OnStateRequest);
                 InstanceFinder.ServerManager.UnregisterBroadcast<TY_PerkRequest>(OnPerkRequest);
+                DisposeShop();
                 InstanceFinder.ServerManager.UnregisterBroadcast<TY_AbilityRequest>(OnAbilityRequest);
             }
             base.OnDestroy();

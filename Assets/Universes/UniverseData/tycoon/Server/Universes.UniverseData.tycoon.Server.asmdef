@@ -20,7 +20,7 @@
         "RyanAssets.Progress",
         "RyanAssets.Commands.Server",
         "RyanAssets.Commands.Shared",
-        "RyanAssets.Retention",
+        "RyanAssets.Retention", "RyanAssets.Shop", "RyanAssets.Shop.Server",
         "RyanAssets.Retention.Server"
     ],
     "includePlatforms": [],

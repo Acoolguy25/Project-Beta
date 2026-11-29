@@ -424,8 +424,9 @@ namespace Universes.UniverseData.tycoon.Client {
                 GameSfx.Play(SfxCue.Whoosh);
                 return;
             }
+            // The server's toast names it; the screen flashes and the plot's cash registers answer.
             ScreenFx.Flash(rushFlash);
-            ScreenFx.ShowText("OVERDRIVE", rushColor, bannerSeconds, bannerSize);
+            GameFx.Play(FxKind.CoinBurst, at + Vector3.up * 1.5f, rushColor, 1.4f);
             GameSfx.Play(SfxCue.Horn);
         }
 
