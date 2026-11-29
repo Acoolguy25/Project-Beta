@@ -366,7 +366,7 @@ MonoBehaviour:
       mixChance: 0.1
       restBetweenSegments: 1
       proGapFraction: 0.78
-      introduces: 040506020a0d13120b1c1dy
+      introduces: 040506020a0d13120b1c1d21y
       proHops: 1
     - segments: {x: 3, y: 3}
       gapFraction: {x: 0.58, y: 0.76}
@@ -376,7 +376,7 @@ MonoBehaviour:
       mixChance: 0.25
       restBetweenSegments: 1
       proGapFraction: 0.82
-      introduces: 080e10110c17191f1ey
+      introduces: 080e10110c17191f1e22y
       proHops: 1
     - segments: {x: 3, y: 4}
       gapFraction: {x: 0.66, y: 0.84}
@@ -386,7 +386,7 @@ MonoBehaviour:
       mixChance: 0.45
       restBetweenSegments: 0
       proGapFraction: 0.86
-      introduces: 0f161ay
+      introduces: 0f161a23y
       proHops: 2
     - segments: {x: 4, y: 4}
       gapFraction: {x: 0.72, y: 0.89}
@@ -812,6 +812,51 @@ MonoBehaviour:
         bob: 0.25
         thickness: 0.35
         parFactor: 1
+      springTower:
+        floors:
+          easy: 2
+          hard: 4
+        rise:
+          easy: 5
+          hard: 8
+        ledgeWidth:
+          easy: 5
+          hard: 3.2
+        ledgeDepth: 6
+        springForward: 0.5
+        padReach: 2.2
+        overshoot: 2.5
+        jink: 1.5
+        parPerFloor: 4
+      donuts:
+        steps:
+          easy: 6
+          hard: 10
+        size:
+          easy: 2.6
+          hard: 1.8
+        riseShare: {x: 0.45, y: 0.8}
+        jink: 1.2
+        fuse:
+          easy: 1.6
+          hard: 0.7
+        tension: -0.15
+        thickness: 0.6
+      beatStairs:
+        steps:
+          easy: 5
+          hard: 9
+        size:
+          easy: 2.8
+          hard: 2
+        period:
+          easy: 4.8
+          hard: 2.6
+        riseShare: {x: 0.35, y: 0.7}
+        jink: 1.2
+        tension: -0.15
+        thickness: 0.8
+        parShare: 0.25
       crumbleMix:
         fuse:
           easy: 0.8

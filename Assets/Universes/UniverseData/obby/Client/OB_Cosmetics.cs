@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using RyanAssets.Characters.Shared;
 using RyanAssets.Characters.Client;
 using RyanAssets.GameFeel;
 using RyanAssets.Retention.Client;
@@ -60,6 +61,16 @@ namespace Universes.UniverseData.obby.Client {
         float nextSpark;
         readonly List<FxHandle> starBeams = new();
 
+        /// <summary>A shop trail drawn behind another racer (their level trail is private to them).</summary>
+        struct RemoteTrail {
+            public TrailStyle style;
+            public Transform body;
+            public FxHandle handle;
+        }
+
+        readonly Dictionary<int, RemoteTrail> remoteTrails = new();
+        readonly List<int> staleTrails = new();
+
         public int Level => retentionHud != null ? retentionHud.Level : 1;
 
         bool Owns(string unlockId) => OB_Retention.Owns(Level, unlockId);
@@ -68,17 +79,21 @@ namespace Universes.UniverseData.obby.Client {
         TrailStyle Style {
             get {
                 foreach (string id in ShopState.Equipped) {
-                    switch (id) {
-                        case OB_Shop.BubbleTrail: return TrailStyle.Bubble;
-                        case OB_Shop.LeafTrail: return TrailStyle.Leaf;
-                        case OB_Shop.EmberTrail: return TrailStyle.Ember;
-                        case OB_Shop.NeonTrail: return TrailStyle.Neon;
-                        case OB_Shop.StarTrail: return TrailStyle.Star;
-                    }
+                    TrailStyle worn = ShopTrail(id);
+                    if (worn != TrailStyle.None) return worn;
                 }
                 return LevelStyle;
             }
         }
+
+        static TrailStyle ShopTrail(string itemId) => itemId switch {
+            OB_Shop.BubbleTrail => TrailStyle.Bubble,
+            OB_Shop.LeafTrail => TrailStyle.Leaf,
+            OB_Shop.EmberTrail => TrailStyle.Ember,
+            OB_Shop.NeonTrail => TrailStyle.Neon,
+            OB_Shop.StarTrail => TrailStyle.Star,
+            _ => TrailStyle.None
+        };
 
         TrailStyle LevelStyle =>
             Owns(OB_Retention.ChampionTrailUnlock) ? TrailStyle.Champion
@@ -89,13 +104,41 @@ namespace Universes.UniverseData.obby.Client {
             : TrailStyle.None;
 
         void OnDisable() {
+            foreach (var remote in remoteTrails.Values) remote.handle.Stop();
+            remoteTrails.Clear();
             trail.Stop();
             shownStyle = TrailStyle.None;
             trailTarget = null;
             StopBeams();
         }
 
+        /// <summary>Keeps one trail behind every other racer who wears a shop trail, and drops the ones that left or took it off.</summary>
+        void UpdateRemoteTrails() {
+            staleTrails.Clear();
+            foreach (int clientId in remoteTrails.Keys) staleTrails.Add(clientId);
+            foreach (var pair in LocalCharacter.Characters) {
+                LocalCharacter character = pair.Value;
+                if (pair.Key == null || character == null || character.IsDead || pair.Key.IsLocalClient) continue;
+                int clientId = pair.Key.ClientId;
+                TrailStyle style = ShopTrail(ShopState.EquippedIn(OB_Shop.Catalog, clientId, OB_Shop.TrailSlot));
+                if (style == TrailStyle.None) continue;
+                staleTrails.Remove(clientId);
+                Transform body = character.transform;
+                if (remoteTrails.TryGetValue(clientId, out RemoteTrail known) && known.style == style && known.body == body) continue;
+                known.handle.Stop();
+                remoteTrails[clientId] = new RemoteTrail {
+                    style = style, body = body,
+                    handle = GameFx.Attach(FxKind.Trail, body, trailOffset, TrailColor(style), TrailScale(style))
+                };
+            }
+            foreach (int clientId in staleTrails) {
+                remoteTrails[clientId].handle.Stop();
+                remoteTrails.Remove(clientId);
+            }
+        }
+
         void Update() {
+            UpdateRemoteTrails();
             var player = CharacterMovement.Local;
             Transform body = player != null && player.Body != null ? player.Body.transform : null;
             TrailStyle style = body != null ? Style : TrailStyle.None;

@@ -334,6 +334,10 @@ namespace Universes.UniverseData.obby {
         public OB_RingTuning rings = new();
         public OB_SwingTuning swings = new();
         public OB_RopeTuning rope = new();
+        // Round 5 (OB_Round5Rules.cs).
+        public OB_SpringTowerTuning springTower = new();
+        public OB_DonutTuning donuts = new();
+        public OB_BeatStairsTuning beatStairs = new();
         // The original segments and the gravity segments (OB_ClassicRules.cs).
         public OB_CrumbleMixTuning crumbleMix = new();
         public OB_HopTuning hops = new();
@@ -412,6 +416,8 @@ namespace Universes.UniverseData.obby {
             Positive(nameof(swings) + ".period", swings.period);
             Positive(nameof(swings) + ".rope", swings.rope);
             Positive(nameof(rope) + ".fuse", rope.fuse);
+            Positive(nameof(donuts) + ".fuse", donuts.fuse);
+            Positive(nameof(beatStairs) + ".period", beatStairs.period);
             if (honey.keep.easy > 1f || honey.keep.hard > 1f) throw new ArgumentException("Mechanics: honey.keep must lie in (0, 1].");
             if (ghosts.window.easy > ghosts.period.easy || ghosts.window.hard > ghosts.period.hard)
                 throw new ArgumentException("Mechanics: ghosts.window cannot be longer than ghosts.period.");
@@ -420,6 +426,8 @@ namespace Universes.UniverseData.obby {
             Ordered(nameof(rings) + ".flight", rings.flight);
             Ordered(nameof(rings) + ".rise", rings.rise);
             Ordered(nameof(rings) + ".islandRise", rings.islandRise);
+            Ordered(nameof(donuts) + ".riseShare", donuts.riseShare);
+            Ordered(nameof(beatStairs) + ".riseShare", beatStairs.riseShare);
             if (rings.flight.x <= 0f) throw new ArgumentException("Mechanics: rings.flight must be positive.");
             AtLeastOne(nameof(lifts) + ".lifts", lifts.lifts);
             AtLeastOne(nameof(ghosts) + ".blocks", ghosts.blocks);

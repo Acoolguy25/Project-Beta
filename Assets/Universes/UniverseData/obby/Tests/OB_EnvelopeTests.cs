@@ -18,7 +18,8 @@ namespace Universes.UniverseData.obby.Tests {
                     yield return OB_CourseGenerator.Generate(seed * 7919 + n, n, Move, Start, 0f, Lobby, Rules);
         }
 
-        static string Where(OB_CourseLayout c, in OB_Piece p) => $"seed {c.seed} ({c.StageCount} stages) stage {p.stage} segment {p.segment} {p.kind}";
+        static string Where(OB_CourseLayout c, in OB_Piece p) =>
+            $"seed {c.seed} ({c.StageCount} stages) stage {p.stage} segment {p.segment} {p.kind} of {(p.stage >= 0 && p.stage < c.stages.Length && p.segment >= 0 && p.segment < c.stages[p.stage].segments.Length ? c.stages[p.stage].segments[p.segment].ToString() : "?")}";
 
         /// <summary>Where a racer's middle is when standing on the top face at <paramref name="top"/>: half the body above the feet.</summary>
         static Vector3 Middle(Vector3 top) => top + Vector3.up * (Move.bodyHeight * 0.5f);
@@ -145,7 +146,8 @@ namespace Universes.UniverseData.obby.Tests {
                                 float forward = Move.Carry(local.z, t) + extra * t, side = Move.Carry(local.x, t);
                                 Vector3 feet = p.position + turn * new Vector3(side, local.y * t - 0.5f * Move.gravity * t * t, forward);
                                 samples++;
-                                Assert.IsTrue(env.Allows(reached, Middle(feet)), $"{Where(c, p)}: the flight is outside the envelope at t={t:0.00} (extra {extra:0.0} m/s) at {feet}");
+                                // Zones only: a dash held through the flight can overshoot an island into the next segment's wall guard, which is not a margin problem.
+                                Assert.IsTrue(env.IsInside(reached, Middle(feet)), $"{Where(c, p)}: the flight is outside the envelope at t={t:0.00} (extra {extra:0.0} m/s) at {feet}");
                             }
                         }
                     } else if (p.kind == OB_PieceKind.Mover) {
@@ -167,7 +169,8 @@ namespace Universes.UniverseData.obby.Tests {
                     } else if (IsFloor(p) && i + 1 < c.pieces.Count) {
                         // A dash jump from this floor to the next floor of the stage: the straight line plus the jump's apex.
                         var q = c.pieces[i + 1];
-                        if (!IsFloor(q) || q.stage != p.stage) continue;
+                        // Within one segment only: a pro-route star platform trails its segment, and the next segment's first floor is not a jump from it.
+                        if (!IsFloor(q) || q.stage != p.stage || q.segment != p.segment) continue;
                         float gap = Vector2.Distance(new Vector2(p.position.x, p.position.z), new Vector2(q.position.x, q.position.z));
                         if (gap > Move.sprintSpeed * 1.6f) continue;
                         arcs++;

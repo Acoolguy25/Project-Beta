@@ -421,6 +421,9 @@ namespace Universes.UniverseData.obby {
                 case OB_StageKind.BoostRings: BoostRings(d); break;
                 case OB_StageKind.Swings: Swings(d); break;
                 case OB_StageKind.RopeBridge: RopeBridge(d); break;
+                case OB_StageKind.SpringTower: SpringTower(d); break;
+                case OB_StageKind.DonutStairs: DonutStairs(d); break;
+                case OB_StageKind.BeatStairs: BeatStairs(d); break;
                 default: Hops(d); break;
             }
         }

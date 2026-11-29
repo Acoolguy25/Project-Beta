@@ -35,7 +35,9 @@ namespace Universes.UniverseData.obby {
         // Added in phase B of the overhaul.
         WindGaps, IceRink,
         // Added in round 2 (2026-11-25).
-        LiftShaft, GhostPath, HoneySwamp, BoostRings, Swings, RopeBridge
+        LiftShaft, GhostPath, HoneySwamp, BoostRings, Swings, RopeBridge,
+        // Added in round 5 (2026-11-29): the sky towers.
+        SpringTower, DonutStairs, BeatStairs
     }
 
     /// <summary>

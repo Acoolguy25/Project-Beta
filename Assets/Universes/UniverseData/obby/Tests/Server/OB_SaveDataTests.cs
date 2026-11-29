@@ -74,7 +74,7 @@ namespace Universes.UniverseData.obby.Tests {
             Assert.AreEqual(OB_Tiers.Count, old.tierBestStars.Length);
             Assert.AreEqual((2, 1, 0), (old.tierBestStars[0], old.tierBestStars[1], old.tierBestStars[2]), "existing entries are kept");
             Assert.AreEqual(0, old.totalStars);
-            Assert.AreEqual(4, new OB_SaveData().LatestVersion);
+            Assert.AreEqual(5, new OB_SaveData().LatestVersion);
             Assert.AreEqual(0UL, old.seenMechanics, "an old save has seen no mechanic yet, so every hint shows once");
         }
 

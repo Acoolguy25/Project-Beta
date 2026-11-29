@@ -35,6 +35,9 @@ namespace Universes.UniverseData.obby.Client {
             OB_StageKind.BoostRings => "Boost Rings",
             OB_StageKind.Swings => "Trapeze",
             OB_StageKind.RopeBridge => "Rope Bridge",
+            OB_StageKind.SpringTower => "Spring Tower",
+            OB_StageKind.DonutStairs => "Donut Stairs",
+            OB_StageKind.BeatStairs => "Beat Stairs",
             _ => kind.ToString()
         };
 
@@ -72,6 +75,9 @@ namespace Universes.UniverseData.obby.Client {
             OB_StageKind.BoostRings => "Fly through the rings",
             OB_StageKind.Swings => "Ride the trapeze",
             OB_StageKind.RopeBridge => "Planks drop: run!",
+            OB_StageKind.SpringTower => "Spring up the tower",
+            OB_StageKind.DonutStairs => "Stairs fall: climb fast",
+            OB_StageKind.BeatStairs => "Climb on the beat",
             _ => ""
         };
     }

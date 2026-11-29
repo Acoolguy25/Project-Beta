@@ -120,18 +120,18 @@ namespace Universes.UniverseData.obby {
                 platformSize = new Vector2(2.6f, 3.3f), beamWidth = 1.5f, mixChance = 0.1f, restBetweenSegments = true, proGapFraction = 0.78f, proHops = 1,
                 introduces = new[] { OB_StageKind.Crumble, OB_StageKind.Beat, OB_StageKind.WallJump, OB_StageKind.MoonLeap,
                     OB_StageKind.Boost, OB_StageKind.OnOff, OB_StageKind.Cannons, OB_StageKind.Turntables, OB_StageKind.WallWalk,
-                    OB_StageKind.GhostPath, OB_StageKind.HoneySwamp }
+                    OB_StageKind.GhostPath, OB_StageKind.HoneySwamp, OB_StageKind.SpringTower }
             },
             new OB_TierRule {
                 segments = new Vector2Int(3, 3), gapFraction = new Vector2(0.58f, 0.76f), riseFraction = 0.68f,
                 platformSize = new Vector2(2.2f, 2.8f), beamWidth = 1.2f, mixChance = 0.25f, restBetweenSegments = true, proGapFraction = 0.82f, proHops = 1,
                 introduces = new[] { OB_StageKind.Spinner, OB_StageKind.Hammers, OB_StageKind.Lasers, OB_StageKind.LogRoll,
-                    OB_StageKind.CeilingRun, OB_StageKind.GravityFlip, OB_StageKind.WindGaps, OB_StageKind.Swings, OB_StageKind.BoostRings }
+                    OB_StageKind.CeilingRun, OB_StageKind.GravityFlip, OB_StageKind.WindGaps, OB_StageKind.Swings, OB_StageKind.BoostRings, OB_StageKind.DonutStairs }
             },
             new OB_TierRule {
                 segments = new Vector2Int(3, 4), gapFraction = new Vector2(0.66f, 0.84f), riseFraction = 0.72f,
                 platformSize = new Vector2(1.8f, 2.4f), beamWidth = 1f, mixChance = 0.45f, restBetweenSegments = false, proGapFraction = 0.86f, proHops = 2,
-                introduces = new[] { OB_StageKind.Crushers, OB_StageKind.Corkscrew, OB_StageKind.IceRink }
+                introduces = new[] { OB_StageKind.Crushers, OB_StageKind.Corkscrew, OB_StageKind.IceRink, OB_StageKind.BeatStairs }
             },
             new OB_TierRule {
                 segments = new Vector2Int(4, 4), gapFraction = new Vector2(0.72f, 0.89f), riseFraction = 0.76f,

@@ -51,6 +51,8 @@ namespace Universes.UniverseData.obby {
         public const string RidesStat = "sky_rides";
         /// <summary>Ghost Path or Rope Bridge stages cleared (blocks that vanish under you).</summary>
         public const string VanishStat = "vanishing_paths";
+        /// <summary>Spring Tower, Donut Stairs or Beat Stairs stages cleared (the sky towers).</summary>
+        public const string TowersStat = "sky_towers";
         /// <summary>"?" blocks bumped (power-ups collected).</summary>
         public const string PowerUpsStat = "power_ups";
         /// <summary>Hazards a Bubble Shield blocked.</summary>
@@ -73,6 +75,7 @@ namespace Universes.UniverseData.obby {
             new("rings_2", RingsStat, 2, 120, 30, "{target} ring chains"),
             new("rides_3", RidesStat, 3, 120, 30, "{target} rides"),
             new("vanish_3", VanishStat, 3, 130, 35, "{target} vanishing paths"),
+            new("towers_2", TowersStat, 2, 130, 35, "{target} towers"),
             new("power_ups_4", PowerUpsStat, 4, 110, 30, "Bump {target} ? blocks"),
             new("shield_saves_2", ShieldSavesStat, 2, 130, 35, "{target} shield saves"),
         };
