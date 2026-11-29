@@ -97,6 +97,14 @@ namespace RyanAssets.Server.ServerFeatures{
         static void Init() {
             didBuild = false;
         }
+        /// <summary>
+        /// Forgets the sampled NavMesh, so the next random position is drawn from the NavMesh as it is now.
+        /// Call it after NavMesh data was added or removed (a map switched on or off).
+        /// </summary>
+        public static void Invalidate() {
+            didBuild = false;
+        }
+
         public static void Build() {
             if (didBuild)
                 return;

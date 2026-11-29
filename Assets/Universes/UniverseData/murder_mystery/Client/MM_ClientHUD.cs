@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using FishNet;
 using FishNet.Managing.Client;
 using FishNet.Object;
@@ -100,6 +100,9 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Tooltip("Post-processing look applied while this HUD is in the scene.")]
         public MoodPreset mood = MoodPreset.WarmIndoor;
         [Min(0f)] public float moodFadeSeconds = 2f;
+
+        [Header("Maps")]
+        public MM_MapTitleSettings mapTitle = new();
 
         [Header("Sounds")]
         [Tooltip("Your role card appears (round start, or you became the hero).")]
@@ -283,7 +286,10 @@ namespace Universes.UniverseData.murder_mystery.Client {
         MM_Role chipRole;
         bool chipAlive, chipHero;
 
+        MM_MapPresenter maps;
+
         void Awake() {
+            maps = new MM_MapPresenter(mapTitle);
             roleReveal.Popup.HideImmediate();
             roleChip.HideImmediate();
             throwPrompt.HideImmediate();
@@ -320,10 +326,12 @@ namespace Universes.UniverseData.murder_mystery.Client {
         }
 
         void OnDestroy() {
+            maps?.Dispose();
             if (gunGlow != null)
                 Destroy(gunGlow);
             if (manager == null)
                 return;
+            manager.UnregisterBroadcast<MM_MapBroadcast>(OnMap);
             manager.UnregisterBroadcast<MM_StateBroadcast>(OnState);
             manager.UnregisterBroadcast<MM_ResultsBroadcast>(OnResults);
             manager.UnregisterBroadcast<MM_KillBroadcast>(OnKill);
@@ -335,6 +343,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         void Update() {
             if (manager == null && InstanceFinder.ClientManager != null) {
                 manager = InstanceFinder.ClientManager;
+                manager.RegisterBroadcast<MM_MapBroadcast>(OnMap);
                 manager.RegisterBroadcast<MM_StateBroadcast>(OnState);
                 manager.RegisterBroadcast<MM_ResultsBroadcast>(OnResults);
                 manager.RegisterBroadcast<MM_KillBroadcast>(OnKill);
@@ -368,7 +377,10 @@ namespace Universes.UniverseData.murder_mystery.Client {
 
         // ---------- network ----------
 
+        void OnMap(MM_MapBroadcast message, Channel channel) => maps.Follow(message.map);
+
         void OnState(MM_StateBroadcast next, Channel channel) {
+            maps.Follow(next.map);
             state = next;
             hasState = true;
             smokeReadyAt = Time.unscaledTime + next.smokeCooldown;

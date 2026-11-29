@@ -32,3 +32,11 @@ with emission added.
 The thrown knife (`Prefabs/MM_ThrownKnife.prefab`) reuses the murderers' dagger model,
 `RoughDagger02_Red` from the One-Handed Melee Weapons Lite pack already in the game framework
 (`Packages/com.ryan.gameframework/Runtime/Tools/Melees/One-Handed Melee Weapons Lite/`).
+
+## Hotel Aurora
+
+Furniture, restaurant, Halloween and street props (cars, streetlights, trees) are from **KayKit Furniture
+Bits**, **Restaurant Bits**, **Halloween Bits** and **City Builder Bits** by Kay Lousberg
+(www.kaylousberg.com), CC0 1.0, already in the project at `Assets/ThirdParty/KayKit/`.
+Floor, wall and roof textures are from **Poly Haven** (polyhaven.com), CC0 1.0, at
+`Assets/ThirdParty/PolyHaven/Textures/` (license in that folder).

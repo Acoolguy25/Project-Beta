@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using RyanAssets.GameFeel;
@@ -238,14 +238,21 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             GameObject lampPrefab = BuildLampPrefab();
             GameObject cornerPrefab = BuildLampCornerPrefab(lampPrefab);
             EditInStartScene(scene => {
-                RenderSettings.fog = true;
-                RenderSettings.fogMode = FogMode.ExponentialSquared;
-                RenderSettings.fogColor = FogColor;
-                RenderSettings.fogDensity = FogDensity;
-                RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-                RenderSettings.ambientSkyColor = AmbientSky;
-                RenderSettings.ambientEquatorColor = AmbientEquator;
-                RenderSettings.ambientGroundColor = AmbientGround;
+                // The mansion's night travels with its root (MM_MapSite), since another map may be shown first.
+                Transform mansion = MM_MapWiring.MansionRoot(scene);
+                MM_MapSite site = mansion.GetComponent<MM_MapSite>();
+                Undo.RecordObject(site, "Murder mystery mansion night");
+                site.fogColor = FogColor;
+                site.fogDensity = FogDensity;
+                site.ambientSky = AmbientSky;
+                site.ambientEquator = AmbientEquator;
+                site.ambientGround = AmbientGround;
+                site.moonColor = VisibilityFillColor;
+                site.moonIntensity = VisibilityFillIntensity;
+                bool mansionShown = mansion.gameObject.activeSelf;
+                if (!mansionShown)
+                    mansion.gameObject.SetActive(true);
+                site.ApplyNight();
                 Physics.SyncTransforms();
                 PhysicsScene physics = scene.GetPhysicsScene();
                 List<Light> fills = new();
@@ -289,11 +296,13 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                     fill.color = FillLight;
                     fill.shadows = LightShadows.None;
                 }
-                List<Transform> lamps = PlaceLamps(scene, physics, lampPrefab, cornerPrefab, ceilingLights, fills);
+                List<Transform> lamps = PlaceLamps(mansion, physics, lampPrefab, cornerPrefab, ceilingLights, fills);
                 ReplaceNearestFills(lamps, fills);
-                AddExtraFills(scene.GetRootGameObjects().First(o => o.name == LampsRoot).transform);
-                PlaceBackdrop(scene);
+                AddExtraFills(mansion.Find(LampsRoot));
+                PlaceBackdrop(mansion);
                 Debug.Log($"[MM] Atmosphere: {lamps.Count} lamps, {fills.Count(f => !f.enabled)} of {fills.Count} room fills replaced by a lamp.");
+                if (!mansionShown)
+                    mansion.gameObject.SetActive(false);
                 return true;
             });
         }
@@ -446,13 +455,13 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// of the room rather than in the walkway. Skips spots too close to a lamp already placed. Where there
         /// is room, the lamp comes with its corner furniture. Re-running replaces the set.
         /// </summary>
-        static List<Transform> PlaceLamps(UnityEngine.SceneManagement.Scene scene, PhysicsScene physics, GameObject lampPrefab,
+        static List<Transform> PlaceLamps(Transform mansion, PhysicsScene physics, GameObject lampPrefab,
             GameObject cornerPrefab, List<Light> ceilingLights, List<Light> fills) {
-            foreach (GameObject rootObject in scene.GetRootGameObjects())
-                if (rootObject.name == LampsRoot)
-                    Undo.DestroyObjectImmediate(rootObject);
+            Transform oldLamps = mansion.Find(LampsRoot);
+            if (oldLamps != null)
+                Undo.DestroyObjectImmediate(oldLamps.gameObject);
             GameObject lampsRoot = new(LampsRoot);
-            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(lampsRoot, scene);
+            lampsRoot.transform.SetParent(mansion, false);
             Physics.SyncTransforms();
 
             List<Transform> lamps = new();
@@ -517,12 +526,12 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             }
         }
 
-        static void PlaceBackdrop(UnityEngine.SceneManagement.Scene scene) {
-            foreach (GameObject rootObject in scene.GetRootGameObjects())
-                if (rootObject.name == BackdropRoot)
-                    Undo.DestroyObjectImmediate(rootObject);
+        static void PlaceBackdrop(Transform mansion) {
+            Transform oldBackdrop = mansion.Find(BackdropRoot);
+            if (oldBackdrop != null)
+                Undo.DestroyObjectImmediate(oldBackdrop.gameObject);
             GameObject root = new(BackdropRoot);
-            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, scene);
+            root.transform.SetParent(mansion, false);
             Material material = BuildBackdropMaterial();
             Mesh quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             foreach (var panel in BackdropPanels) {
@@ -603,7 +612,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         static float HorizontalDistance(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
 
         /// <summary>Runs <paramref name="edit"/> on the start scene (opening it if needed) and saves it when the edit says so.</summary>
-        static void EditInStartScene(System.Func<UnityEngine.SceneManagement.Scene, bool> edit) {
+        internal static void EditInStartScene(System.Func<UnityEngine.SceneManagement.Scene, bool> edit) {
             var scene = EditorSceneManager.GetSceneByPath(StartScene);
             bool opened = !scene.isLoaded;
             if (opened)

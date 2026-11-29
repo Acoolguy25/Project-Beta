@@ -1,4 +1,4 @@
-using FishNet.Broadcast;
+﻿using FishNet.Broadcast;
 using UnityEngine;
 
 namespace Universes.UniverseData.murder_mystery {
@@ -53,6 +53,8 @@ namespace Universes.UniverseData.murder_mystery {
         public byte heartbeat;
         /// <summary>Sixth Sense perk: seconds until the next ping.</summary>
         public float senseCooldown;
+        /// <summary>The map being played; a client that missed <see cref="MM_MapBroadcast"/> catches up from this.</summary>
+        public MM_MapId map;
     }
 
     /// <summary>Sixth Sense: where every living non-murderer stood at the moment of the ping. Sent to that murderer only.</summary>
@@ -60,6 +62,11 @@ namespace Universes.UniverseData.murder_mystery {
         public Vector3[] positions;
         /// <summary>How long the markers stay up (seconds).</summary>
         public float seconds;
+    }
+
+    /// <summary>The map being played (<see cref="MM_MapSite.Show"/>). Sent to everyone when it changes and to each player who joins.</summary>
+    public struct MM_MapBroadcast : IBroadcast {
+        public MM_MapId map;
     }
 
     /// <summary>Client (a murderer holding the knife) asks to throw it at a point in the world.</summary>

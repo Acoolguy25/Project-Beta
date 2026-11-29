@@ -1,4 +1,4 @@
-using Cysharp.Threading.Tasks;
+﻿using Cysharp.Threading.Tasks;
 using FishNet;
 using FishNet.Connection;
 using FishNet.Object;
@@ -35,7 +35,7 @@ namespace Universes.murder_mystery.Server {
     /// rounds. Classic (MM2 style: murderer, sheriff, innocents, coins, the dropped gun) is run by
     /// <see cref="MM_ClassicRound"/>; the older NPCs vs Players and Infection modes run here on a timer.
     /// </summary>
-    public class MM_ServerRunner : ServerRunner {
+    public partial class MM_ServerRunner : ServerRunner {
         // Infection needs a broad, team-neutral search radius so infected NPCs actively
         // hunt both innocents and sheriffs without restoring the sheriff-only override.
         private const float InfectionAttackDetectionMultiplier = 6f;
@@ -98,7 +98,7 @@ namespace Universes.murder_mystery.Server {
         /// <summary>What players own and wear in the shop (skins, smoke colours, perks).</summary>
         public ShopService<MM_SaveData> Shop { get; private set; }
         int roundNumber;
-        // The map's lamps (point and spot lights), found once on the first spawn.
+        // The current map's lamps (point and spot lights), found on the first spawn after the map is shown.
         List<Vector3> lampPositions;
 
         protected override void Awake() {
@@ -233,6 +233,8 @@ namespace Universes.murder_mystery.Server {
             base.OnPlayerAdded(player);
             LoadProgress(player).Forget(exception => Debug.LogException(exception, this));
             player.cameraTypes.Add(GameCameraType.ThirdPersonCamera);
+            if (InstanceFinder.ServerManager != null)
+                InstanceFinder.ServerManager.Broadcast(player.Owner, new MM_MapBroadcast { map = MM_MapSite.Current });
             switch (mode) {
                 case MM_Mode.NPCsVsPlayers:
                 case MM_Mode.Unarmed:
@@ -610,6 +612,7 @@ namespace Universes.murder_mystery.Server {
 
             if (!DebugNoIntermission.Value)
                 mode = (MM_Mode)await ServerVote.StartVote(VoteEnum.MM_VoteMode, 15f, token);
+            await ChooseMapAsync(token);
             SetLeaderboardEnabled("Kills", mode != MM_Mode.Classic);
             List<PlayerData> players = PlayerData.Players.Values
                 .Where(player => player.Owner.IsValid && player.Owner.IsAuthenticated)
@@ -715,6 +718,7 @@ namespace Universes.murder_mystery.Server {
                         state.secondsLeft = gameDurationLeft;
                         state.classic = mode == MM_Mode.Classic;
                     }
+                    state.map = MM_MapSite.Current;
                     InstanceFinder.ServerManager.Broadcast(player.Owner, state);
                 }
             }

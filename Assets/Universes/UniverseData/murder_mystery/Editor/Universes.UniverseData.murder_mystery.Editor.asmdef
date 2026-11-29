@@ -10,7 +10,8 @@
         "RyanAssets.Shop.Client",
         "RyanAssets.Shop.Editor",
         "RyanAssets.UI.Editor",
-        "RyanAssets.GameFeel"
+        "RyanAssets.GameFeel",
+        "Unity.AI.Navigation"
     ],
     "includePlatforms": [
         "Editor"

@@ -200,6 +200,29 @@ wall) come from the colour-grading pass of the shared mood volume on the softwar
 the same frame with the volume off is a smooth gradient. The post-processing look
 (`MoodPreset.WarmIndoor`) is applied at runtime by the HUD; judge the result in Play mode.
 
+## Maps
+
+Two maps: the **Mansion** (the original) and **Hotel Aurora**, a ring of lounge, lobby, restaurant,
+ballroom, kitchen, back office, linen room and five guest rooms round an open pool court, with a drive,
+cars and a garden outside. Every round starts with the mode vote, then a map vote (`mapVoteSeconds`,
+10 s). A tie or no votes moves on to the next map in the list (`Shared/MM_Maps.cs`, tested in
+`Tests/MM_MapTests.cs`), so a quiet lobby still sees both. `pinnedMap` on the runner (an `MM_MapId`
+index, -1 for none) plays one map every round. With `DebugNoIntermission` and no pin, the map does not change.
+
+Both maps live in `murder_mystery_start.unity`, each under a root with an `MM_MapSite` (its fog, ambient
+light and moon). Only the map being played is active: `MM_MapSite.Show` switches roots and applies the
+night, the server re-samples the NavMesh (`ServerPathfinding.Invalidate`), forgets the lamp spots and
+clears coins, then sends `MM_MapBroadcast` (also in every `MM_StateBroadcast` and to anyone who joins).
+Clients follow it and show the map's name with a whoosh (`MM_MapPresenter`).
+
+Rebuild the hotel with **Ryan > Murder Mystery > Build Hotel** in a client Editor. It is generated from
+plan data in metres (`Editor/Hotel/MM_HotelPlan*.cs`: rooms, walls with doors, arches and windows,
+blocks, props), scaled by 5.6/1.8 so a 1.8 m person is the game's robot, textured with Poly Haven
+materials (`map_hotel/Materials`), lit by `MM_HotelLighting` and checked against URP's 8 lights per
+object. It saves `map_hotel/MM_MapHotel.prefab` (one switched-off instance in the scene) and its own
+`map_hotel/NavMesh-Hotel.asset`, baked for the mansion's agent type, with the pool marked not walkable.
+**Wire Maps** gathers the mansion's scene pieces under its `Map Mansion` root; it is safe to run again.
+
 ## Saved progress
 
 `Server/MM_SaveData.cs` (version 5): rounds played, Classic wins per role, the current and best win
@@ -209,6 +232,7 @@ without the role.
 
 ## Code
 
+- `Server/MM_ServerRunner.Maps.cs` the map vote and switching (see Maps). `Shared/MM_Maps.cs`, `Shared/MM_MapSite.cs`, `Client/MM_MapPresenter.cs`.
 - `Server/MM_ServerRunner.cs` spawning, roles, tools, win conditions, mode vote; sends each player an `MM_StateBroadcast` twice a second.
 - `Server/MM_ClassicRound.cs` the Classic phases above: deaths, the gun drop and the hero, coins, knife throws, results, XP and saves.
 - `Server/MM_KnifeThrows.cs` server-simulated thrown knives. `Server/MM_NpcSheriff.cs` the NPC sheriff. `Server/MM_Sight.cs` line-of-sight checks.
