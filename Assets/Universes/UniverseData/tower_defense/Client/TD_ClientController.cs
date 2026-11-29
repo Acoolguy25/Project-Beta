@@ -74,7 +74,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Header("Retention")]
         [Tooltip("The nested shared retention HUD: its level decides which towers and abilities show as locked.")]
         public RetentionHud retentionHud;
-        [Tooltip("The shared shop (key B): skins, bought abilities and perks, paid with account gold.")]
+        [Tooltip("The shared shop (key P): skins, bought abilities and perks, paid with account gold.")]
         public ShopPanel shopPanel;
 
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -300,7 +300,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             hud.ShowState(state, ready, fastVote);
         }
 
-        const string ShopKey = "B";
+        const string ShopKey = "P";
 
         /// <summary>Whether the player may use the ability: a level for Airstrike and EMP, the server's word for bought ones.</summary>
         bool OwnsAbility(TD_Ability ability) => TD_Abilities.IsBought(ability)

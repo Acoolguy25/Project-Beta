@@ -46,6 +46,7 @@ namespace Universes.UniverseData.tower_defense {
             for (int i = 0; i < Skins.Length; i++)
                 items.Add(new ShopItem(Skins[i].id, SkinSlot, SkinTitles[i], "Ring at the foot of your towers", "", SkinPrices[i]) {
                     Tint = i == 0 ? new Color(0.8f, 0.8f, 0.85f) : Skins[i].color,
+                    EquippedByDefault = i == 0,
                 });
             items.Add(new ShopItem(TD_Abilities.OverclockItem, AbilitySlot, "Overclock", "Every tower fires faster for a while", "speed", 250, 400, 600) { Tint = TD_Palette.Ability(TD_Ability.Overclock) });
             items.Add(new ShopItem(TD_Abilities.RepairItem, AbilitySlot, "Repair", "Restores base health", "shield", 250, 400, 600) { Tint = TD_Palette.Ability(TD_Ability.Repair) });

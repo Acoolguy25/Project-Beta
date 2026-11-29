@@ -120,7 +120,7 @@ namespace Universes.UniverseData.tower_defense.Server {
             retention = new RetentionService<TD_SaveData>(TD_Retention.Rules(retentionTuning), save => save.retention);
             retention.Unlocked += OnUnlocked;
             retention.Ready += OnRetentionReady;
-            shop = new ShopService<TD_SaveData>(TD_Shop.Catalog, save => save.shop) { LevelOf = connection => retention.LevelOf(connection) };
+            shop = new ShopService<TD_SaveData>(TD_Shop.Catalog, save => save.shop) { LevelOf = connection => retention.LevelOf(connection), EquipOnPurchase = true };
             shop.LoadoutChanged += OnShopLoadoutChanged;
             shop.Purchased += OnShopPurchased;
             var server = InstanceFinder.ServerManager;
