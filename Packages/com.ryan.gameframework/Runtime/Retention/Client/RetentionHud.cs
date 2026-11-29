@@ -143,6 +143,15 @@ namespace RyanAssets.Retention.Client {
             }
         }
 
+        /// <summary>
+        /// Closes the match summary, shown or waiting, for a game whose next match starts before the
+        /// player dismissed it: last match's result must not sit over the new one.
+        /// </summary>
+        public void DismissSummary() {
+            hasPendingSummary = false;
+            if (summaryCard != null && summaryCard.Visible) summaryCard.Hide();
+        }
+
         public void ToggleChallenges() => ShowChallenges(!ChallengesOpen);
 
         public void ShowChallenges(bool show) {

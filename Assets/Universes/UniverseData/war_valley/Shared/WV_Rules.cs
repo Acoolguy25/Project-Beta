@@ -231,6 +231,11 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// <summary>How much of the commander's colour washes into <see cref="StructureBaseColor"/>.</summary>
         public const float StructureBaseHueShare = 0.14f;
 
+        /// <summary>Share of the UI colour's saturation a building's roof paint keeps.</summary>
+        public const float CommanderPaintSaturation = 0.6f;
+        /// <summary>Share of the UI colour's brightness a building's roof paint keeps.</summary>
+        public const float CommanderPaintValue = 0.8f;
+
         /// <summary>
         /// <paramref name="authored"/> moved onto <paramref name="clientId"/>'s colour scheme: a ramp
         /// from a deep shade of their colour to olive-drab concrete faintly washed with it. The authored
@@ -256,11 +261,12 @@ namespace Universes.UniverseData.war_valley.Shared {
 
         /// <summary>
         /// The commander colour as painted onto a building's main body: their colour at full hue,
-        /// a touch less saturated and bright than the UI colour so it reads as paint, not neon.
+        /// well below the UI colour's saturation and brightness so a whole roof reads as weathered
+        /// paint, not as a flat neon tint.
         /// </summary>
         public static Color GetCommanderPaintColor(int clientId) {
             Color.RGBToHSV(GetCommanderUIColor(clientId), out float h, out float s, out float v);
-            return Color.HSVToRGB(h, s * 0.85f, v * 0.88f);
+            return Color.HSVToRGB(h, s * CommanderPaintSaturation, v * CommanderPaintValue);
         }
 
         /// <summary>A finished structure starts repairing itself once it has gone this long without a hit.</summary>
@@ -472,6 +478,18 @@ namespace Universes.UniverseData.war_valley.Shared {
 
         /// <summary>How far from its barracks spawn point a newly trained troop is placed.</summary>
         public const float TroopSpawnRadius = 5f;
+
+        /// <summary>
+        /// Where fresh troops gather by default: <paramref name="distance"/> from the flag on the side
+        /// facing <paramref name="building"/> (never past the building itself), at the flag's height.
+        /// </summary>
+        public static Vector3 FlagGuardPoint(Vector3 flag, Vector3 building, float distance) {
+            Vector3 toward = building - flag;
+            toward.y = 0f;
+            if (toward.sqrMagnitude < 0.01f)
+                toward = Vector3.forward;
+            return flag + toward.normalized * Mathf.Min(distance, toward.magnitude);
+        }
 
         /// <summary>Aircraft ignore the NavMesh and hold this altitude above their ground target.</summary>
         public static float GetCruiseAltitude(WV_UnitKind kind) => kind switch {

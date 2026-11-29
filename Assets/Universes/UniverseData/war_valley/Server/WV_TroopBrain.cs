@@ -32,6 +32,16 @@ namespace Universes.UniverseData.war_valley.Server {
         const float DefendLeash = 10f;
 
         /// <summary>
+        /// How far from its post an idle troop goes after a wave soldier on its own (m). Its eyes reach
+        /// only a few metres, so without this a squad left beside the flag watched raiders take apart
+        /// the buildings round it; a held position (H) still never leaves its spot.
+        /// </summary>
+        const float GuardRadius = 75f;
+
+        /// <summary>Seconds between an idle troop's looks round its post for raiders.</summary>
+        const float GuardScanSeconds = 0.5f;
+
+        /// <summary>
         /// Radii searched, nearest first, for walkable ground around an ordered point. A formation
         /// slot fanned out around a click can land inside a building, on a wall, or just off the
         /// mesh; the troop takes the nearest point it can reach there instead of ignoring the order.
@@ -63,6 +73,7 @@ namespace Universes.UniverseData.war_valley.Server {
         Vector3 requestedPosition;
         float nextPathAttempt;
         int pathFailures;
+        float nextGuardScan;
 
         public int OwnerClientId { get; private set; } = WV_Owned.NoOwner;
         public GameCharacter Character => gameCharacter;
@@ -284,8 +295,34 @@ namespace Universes.UniverseData.war_valley.Server {
                 return;
             }
 
+            if (leash > 0f && Time.time >= nextGuardScan) {
+                nextGuardScan = Time.time + GuardScanSeconds;
+                GameCharacter raider = NearestRaider();
+                if (raider != null && localNPC.TargetCharacter(raider))
+                    return;
+            }
+
             if (localNPC.TargetingType != NPCTargetingType.None)
                 localNPC.SetTargetingType(NPCTargetingType.None);
+        }
+
+        /// <summary>The wave soldier closest to this troop's post, within <see cref="GuardRadius"/> of it.</summary>
+        GameCharacter NearestRaider() {
+            if (!GameCharacter.TeamToCharacter.TryGetValue(WV_Alliances.GetWaveSide(), out List<GameCharacter> wave))
+                return null;
+            TeamConfig team = gameCharacter.GetTeam();
+            GameCharacter nearest = null;
+            float best = GuardRadius * GuardRadius;
+            foreach (GameCharacter enemy in wave) {
+                if (enemy == null || !WV_Combat.IsValidTarget(enemy, team))
+                    continue;
+                float distance = (enemy.transform.position - holdOrigin).sqrMagnitude;
+                if (distance < best) {
+                    best = distance;
+                    nearest = enemy;
+                }
+            }
+            return nearest;
         }
 
         bool HasArrived(Vector3 destination) {

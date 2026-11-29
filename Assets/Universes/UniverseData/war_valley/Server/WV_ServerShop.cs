@@ -22,7 +22,7 @@ namespace Universes.UniverseData.war_valley.Server {
 
         /// <param name="levelOf">The commander's level in the retention track (for items that need one).</param>
         public WV_ServerShop(Func<NetworkConnection, int> levelOf) {
-            service = new ShopService<WV_SaveData>(WV_ShopCatalog.Catalog, save => save.shop) { LevelOf = levelOf };
+            service = new ShopService<WV_SaveData>(WV_ShopCatalog.Catalog, save => save.shop) { LevelOf = levelOf, EquipOnPurchase = true };
             service.LoadoutChanged += HandleLoadoutChanged;
         }
 

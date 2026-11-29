@@ -76,6 +76,8 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField] WV_BattleFeedbackTuning battleFeedback = new();
         [Tooltip("Ground pings, the acknowledgement blip, and selection ring pulses for orders.")]
         [SerializeField] WV_OrderFeedbackTuning orderFeedback = new();
+        [Tooltip("Coloured rings on the ground under every soldier and vehicle, by side.")]
+        [SerializeField] WV_UnitMarkerTuning unitMarkers = new();
 
         [Header("Camera")]
         [Tooltip("How far the commander's camera may pull back over the valley.")]
@@ -98,6 +100,7 @@ namespace Universes.UniverseData.war_valley.Client {
         WV_OrderFeedback orders;
         readonly WV_CameraPostProcessing postProcessing = new();
         WV_CommanderCamera cameraRange;
+        WV_UnitMarkers markers;
         PointerEventData uiPointer;
         EventSystem uiPointerSystem;
         float nextSummaryTime;
@@ -153,6 +156,7 @@ namespace Universes.UniverseData.war_valley.Client {
             battle = new WV_BattleFeedback(battleFeedback, selection);
             orders = new WV_OrderFeedback(orderFeedback, selection);
             cameraRange = new WV_CommanderCamera(commanderCamera);
+            markers = new WV_UnitMarkers(unitMarkers, IsOwnEntity);
             BindBattlefieldHud();
             BindShop();
             hud.SellClicked += RequestSell;
@@ -297,6 +301,7 @@ namespace Universes.UniverseData.war_valley.Client {
             donations?.Dispose();
             doctrines?.Dispose();
             mood?.Dispose();
+            markers?.Dispose();
             GameHelp.Changed -= HandleGameHelpChanged;
             if (hud != null && hud.WaveDrama != null)
                 hud.WaveDrama.FlagAlarmRaised -= ClearViewForAlarm;
@@ -394,6 +399,9 @@ namespace Universes.UniverseData.war_valley.Client {
             }
             if (hud != null && hud.WaveDrama != null)
                 hud.WaveDrama.ShowBattlefield(WV_Battlefield.Active);
+            // A new round is starting: last round's result card would only cover the new map.
+            if (hud != null && hud.RetentionHud != null)
+                hud.RetentionHud.DismissSummary();
         }
 
         void HandleBriefing(WV_RoundBriefing briefing, Channel channel) {
@@ -457,6 +465,7 @@ namespace Universes.UniverseData.war_valley.Client {
             alerts.Tick(LocalClientId);
             postProcessing.Tick();
             cameraRange.Tick();
+            markers.Draw(Camera.main);
         }
 
         // --- Build menu gates -------------------------------------------------

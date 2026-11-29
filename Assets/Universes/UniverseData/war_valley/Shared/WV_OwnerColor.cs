@@ -154,9 +154,11 @@ namespace Universes.UniverseData.war_valley.Shared {
             float corrosion = Corrosion;
             float flash = Flash;
             bool palette = UsesStructurePalette;
+            // Damage rusts the body, never the team paint: a battered building must still read as
+            // whose it is, not as if it changed hands.
             Color paint = Finish(
                 palette ? WV_Rules.GetCommanderPaintColor(owned.OwnerClientId) : WV_Rules.GetCommanderUIColor(owned.OwnerClientId),
-                corrosion, flash);
+                0f, flash);
 
             for (int r = 0; r < tintedRenderers.Length; r++) {
                 Renderer renderer = tintedRenderers[r];

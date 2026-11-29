@@ -359,7 +359,7 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             var arrows = new Object[WV_WavePlan.ApproachCount];
             for (int i = 0; i < arrows.Length; i++) {
                 string side = ((WV_Approach)i).ToString();
-                arrows[i] = BuildArrow(layerObject.transform, $"Approach{side}", side.ToUpperInvariant(), WaveArrowColor);
+                arrows[i] = BuildArrow(layerObject.transform, $"Approach{side}", null, WaveArrowColor);
             }
             RectTransform flagArrow = BuildArrow(layerObject.transform, "FlagArrow", "FLAG", FlagArrowColor);
 
@@ -449,10 +449,14 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             Anchor(glyph, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(ArrowSize, ArrowSize));
 
-            TextMeshProUGUI label = Label(container, "Caption", caption, ArrowCaptionSize, color, TextAlignmentOptions.Top, bold: true);
-            label.fontSharedMaterial = UIThemeAssets.ShadowMaterial(label.font);
-            Anchor(label, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -2f), new Vector2(140f, ArrowCaptionSize + 6f));
+            // The approach arrows go uncaptioned: the camera is not north-up, so a compass word beside
+            // an arrow pointing elsewhere on screen only confused. The arrow itself says where.
+            if (!string.IsNullOrEmpty(caption)) {
+                TextMeshProUGUI label = Label(container, "Caption", caption, ArrowCaptionSize, color, TextAlignmentOptions.Top, bold: true);
+                label.fontSharedMaterial = UIThemeAssets.ShadowMaterial(label.font);
+                Anchor(label, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 1f),
+                    new Vector2(0f, -2f), new Vector2(140f, ArrowCaptionSize + 6f));
+            }
 
             container.gameObject.SetActive(false);
             return container;

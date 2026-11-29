@@ -274,7 +274,9 @@ namespace Universes.UniverseData.war_valley.Client {
             // second line; a boss wave names its boss there instead of the theme's advice.
             // One short line: how many and from where. A themed wave adds only its name (the
             // arrows already show the sides), a boss wave names its boss.
-            string subtitle = $"{wave.enemyCount} {(wave.enemyCount == 1 ? "enemy" : "enemies")}  ·  {DescribeSides()}";
+            // How many, not from where: the arrows at the screen edge already point the way, and a
+            // compass word cannot, since the commander camera is not north-up.
+            string subtitle = $"{wave.enemyCount} {(wave.enemyCount == 1 ? "enemy" : "enemies")}";
             if (wave.hasBoss)
                 subtitle += $"\n<size={detailTextPercent}%>{(string.IsNullOrEmpty(wave.bossName) ? WV_WaveBoss.DefaultName : wave.bossName).ToUpperInvariant()}</size>";
             else if (theme != WV_WaveTheme.Standard)
@@ -355,15 +357,6 @@ namespace Universes.UniverseData.war_valley.Client {
             GameSfx.Play(SfxCue.Pickup, 1f, GameSfx.Semitones(starsShown * 3f));
             if (starsShown == WV_Campaign.MaxStars)
                 GameSfx.Play(SfxCue.LevelUp, 0.7f);
-        }
-
-        /// <summary>The wave's sides in one compact word or two ("North + East", "All sides").</summary>
-        string DescribeSides() {
-            if (activeApproaches.Count >= WV_WavePlan.ApproachCount)
-                return "all sides";
-            if (activeApproaches.Count == 0)
-                return "the valley";
-            return string.Join(" + ", activeApproaches);
         }
 
         // --- Per frame ----------------------------------------------------------

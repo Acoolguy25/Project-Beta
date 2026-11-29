@@ -68,7 +68,7 @@ namespace Universes.UniverseData.war_valley.Client {
                  "this much (canvas pixels, horizontal and vertical), so a swarm reads as a few bars, not a slab.")]
         [SerializeField] Vector2 crowdSpacing = new(56f, 18f);
         [Tooltip("Most wave-enemy bars drawn in one frame; bosses, the hovered and the selected are not counted.")]
-        [SerializeField, Min(0)] int crowdBarLimit = 8;
+        [SerializeField, Min(0)] int crowdBarLimit = 6;
         [Tooltip("Size of a wave soldier's bar against a defender's, so the army's bars stand out from the swarm.")]
         [SerializeField, Range(0.4f, 1f)] float waveBarScale = 0.75f;
         [Tooltip("Size of a boss's bar, drawn on top of the swarm.")]
@@ -432,8 +432,10 @@ namespace Universes.UniverseData.war_valley.Client {
             if (boost > 0f && boostTint.TryGetValue(entity, out Color tint))
                 color = Color.Lerp(color, Color.Lerp(tint, Color.white, 0.35f), Mathf.Clamp01(boost * 1.5f));
             bar.SetHealth(health, color);
+            // A boss's name is white on a dark plate: its big orange bar already says "boss", and orange text
+            // over a red swarm could not be read.
             bar.SetName(named ? GetLabel(entry) : null,
-                entry.Kind == Kind.Flag ? flagColor : entry.IsBoss ? bossColor : nameColor);
+                entry.Kind == Kind.Flag ? flagColor : entry.IsBoss ? Color.white : nameColor, plated: entry.IsBoss);
             return true;
         }
 

@@ -49,8 +49,12 @@ namespace Universes.UniverseData.war_valley.Shared {
         [SerializeField] WV_TroopKind[] producibleTroops = Array.Empty<WV_TroopKind>();
         [Tooltip("Where a finished unit appears. Should sit clear of the building's own collider.")]
         [SerializeField] Transform spawnPoint;
-        [Tooltip("Default gather point offset from the spawn point, in local space.")]
+        [Tooltip("Gather point offset from the spawn point, in local space, used when the map has no flag.")]
         [SerializeField] Vector3 defaultRallyOffset = new(0f, 0f, 6f);
+        [Tooltip("Until the commander sets a rally point, what this building turns out gathers this far " +
+                 "from the flag, on the building's side (m). The flag is what every wave goes for, so an " +
+                 "army nobody has ordered yet is useful there, not idling at a barracks off the lanes.")]
+        [SerializeField, Min(0f)] float flagGuardDistance = 14f;
         [SerializeField, Min(1)] int maxQueueLength = 6;
 
         /// <summary>
@@ -212,7 +216,16 @@ namespace Universes.UniverseData.war_valley.Shared {
 
         public override void OnStartServer() {
             base.OnStartServer();
-            rallyPoint.Value = SpawnPoint.TransformPoint(defaultRallyOffset);
+            rallyPoint.Value = DefaultRallyPoint();
+        }
+
+        /// <summary>A guard post beside the flag, on the side facing this building, so fresh troops come straight in.</summary>
+        Vector3 DefaultRallyPoint() {
+            Vector3 beside = SpawnPoint.TransformPoint(defaultRallyOffset);
+            WV_Battlefield battlefield = WV_Battlefield.Active;
+            if (battlefield == null)
+                return beside;
+            return WV_Rules.FlagGuardPoint(battlefield.FlagPosition, beside, flagGuardDistance);
         }
 
         /// <summary>Moves the gather point. Callers validate ownership before reaching this.</summary>

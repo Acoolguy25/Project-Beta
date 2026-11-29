@@ -13,6 +13,10 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField] Image fill;
         [Tooltip("The name line above the bar. Hidden unless the soldier is hovered or selected.")]
         [SerializeField] TextMeshProUGUI nameLabel;
+
+        /// <summary>The dark band behind a plated name (TextMesh Pro mark colour, with alpha).</summary>
+        const string PlateColor = "#0B0D12D9";
+        bool shownPlated;
         [Tooltip("Fades the whole bar with distance.")]
         [SerializeField] CanvasGroup group;
 
@@ -30,7 +34,7 @@ namespace Universes.UniverseData.war_valley.Client {
         }
 
         /// <summary>Shows <paramref name="displayName"/> over the bar, or hides the name when null.</summary>
-        public void SetName(string displayName, Color color) {
+        public void SetName(string displayName, Color color, bool plated = false) {
             if (nameLabel == null)
                 return;
             bool show = !string.IsNullOrEmpty(displayName);
@@ -39,9 +43,11 @@ namespace Universes.UniverseData.war_valley.Client {
             if (!show)
                 return;
             // Names change rarely; skipping the assignment avoids a mesh rebuild every frame.
-            if (!ReferenceEquals(shownName, displayName)) {
+            if (!ReferenceEquals(shownName, displayName) || shownPlated != plated) {
                 shownName = displayName;
-                nameLabel.text = displayName;
+                shownPlated = plated;
+                // A plated name sits on a dark band, so it still reads over a swarm and its hit sparks.
+                nameLabel.text = plated ? $"<mark={PlateColor}> {displayName} </mark>" : displayName;
             }
             nameLabel.color = color;
         }
