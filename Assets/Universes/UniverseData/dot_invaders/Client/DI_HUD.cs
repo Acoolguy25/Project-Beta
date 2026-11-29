@@ -242,6 +242,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         public bool ContainsPointer(Vector2 position) =>
             powerBar != null && powerBar.ContainsPointer(position) ||
             perkPanel != null && perkPanel.ContainsPointer(position) ||
+            shopPanel != null && shopPanel.ContainsPointer(position) ||
             Contains(commander, position) ||
             timeline != null && Contains((RectTransform)timeline.transform, position);
 

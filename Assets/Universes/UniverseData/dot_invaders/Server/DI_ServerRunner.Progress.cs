@@ -33,6 +33,7 @@ namespace Universes.UniverseData.dot_invaders {
             retention.Ready += OnProgressReady;
             retention.Unlocked += OnUnlocked;
             shop = new ShopService<DI_SaveData>(DI_Shop.Catalog, save => save.shop) {
+                EquipOnPurchase = true,
                 LevelOf = connection => retention != null && retention.IsReady(connection) ? retention.LevelOf(connection) : 1,
             };
         }
