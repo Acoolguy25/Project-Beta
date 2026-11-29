@@ -12,6 +12,7 @@ using RyanAssets.Retention.Server;
 using RyanAssets.Rounds;
 using RyanAssets.Server.ServerCore;
 using RyanAssets.Server.ServerFeatures;
+using RyanAssets.Shop.Server;
 using RyanAssets.Shared.Declarations;
 using RyanAssets.Shared.Global;
 using UnityEngine;
@@ -99,6 +100,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             doorTuning.Validate();
             pumpkinTuning.Validate();
             retention = new RetentionService<HS_SaveData>(HS_Retention.Rules(retentionTuning), save => save.retention, () => Now);
+            shop = new ShopService<HS_SaveData>(HS_Shop.Catalog, save => save.shop) { LevelOf = retention.LevelOf, EquipOnPurchase = true };
             retention.Unlocked += OnUnlocked;
             retention.Ready += OnRetentionReady;
             var server = InstanceFinder.ServerManager;
@@ -386,6 +388,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             int points = HS_Rules.TauntReward(NearestSeekerDistance(position), braveTauntRange, scoring.tauntPoints, scoring.braveTauntPoints, out bool brave);
             // The taunt's own popup shows what it paid, so the points arrive without a second popup.
             AddPoints(connection, points, brave ? "Brave taunt" : "Taunt", false);
+            retention.Count(connection, HS_Retention.Stats.Taunts);
             if (brave) retention.Count(connection, HS_Retention.Stats.BraveTaunts);
             PlayerProgress.Modify<HS_SaveData>(connection, save => save.RecordTaunt(brave));
             InstanceFinder.ServerManager.Broadcast(connection, new HS_TauntBroadcast { clientId = connection.ClientId, position = position, xp = scoring.Xp(points), brave = brave, used = used + 1 });
@@ -500,6 +503,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 server.UnregisterBroadcast<HS_DoorRequest>(OnDoorRequest);
                 server.OnRemoteConnectionState -= OnRemoteConnectionState;
             }
+            shop?.Dispose();
             if (retention != null) {
                 retention.Unlocked -= OnUnlocked;
                 retention.Ready -= OnRetentionReady;

@@ -16,7 +16,9 @@
         "RyanAssets.UI",
         "RyanAssets.GameFeel",
         "RyanAssets.Retention",
-        "RyanAssets.Retention.Client"
+        "RyanAssets.Retention.Client",
+        "RyanAssets.Shop",
+        "RyanAssets.Shop.Client"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -164,6 +164,8 @@ namespace Universes.UniverseData.hide_and_seek {
         public float angle;
         /// <summary>Dash / Rush: the user owns the Ghost Trail cosmetic, so everyone sees a trail behind them.</summary>
         public bool flair;
+        /// <summary>Dash / Rush: the trail's colour from the shop (alpha 0 = the Ghost Trail's own colour).</summary>
+        public UnityEngine.Color trailTint;
     }
 
     /// <summary>Server -> one player: round points just earned, with the reason ("Close call") and the round total.</summary>

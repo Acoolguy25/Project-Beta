@@ -11,6 +11,7 @@ using RyanAssets.GameFeel;
 using RyanAssets.Input;
 using RyanAssets.Retention.Client;
 using RyanAssets.Rounds;
+using RyanAssets.Shop.Client;
 using RyanAssets.UI;
 using TMPro;
 using UnityEngine;
@@ -133,6 +134,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
 
         [Header("Shared retention HUD (level, challenges, match summary)")]
         public RetentionHud retentionHud;
+        /// <summary>The shared shop window (key B); its catalog is Hide and Seek's <see cref="HS_Shop"/>.</summary>
+        public ShopPanel shopPanel;
 
         [Header("Abilities")]
         [Tooltip("Icon per ability, indexed by HS_Ability (index 0 unused).")]
@@ -308,6 +311,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             Show(banner, false, 0f);
             Show(pointsChip, false, 0f);
             Show(eventChip, false, 0f);
+            if (shopPanel != null) shopPanel.Bind(HS_Shop.Catalog, () => retentionHud != null ? retentionHud.Level : 1);
         }
 
         void OnEnable() {

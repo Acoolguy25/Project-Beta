@@ -78,6 +78,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             if (IsActive(c, HS_Ability.Dash)) scale *= StatsOf(c, HS_Ability.Dash).power;
             if (IsActive(c, HS_Ability.Rush)) scale *= StatsOf(c, HS_Ability.Rush).power;
             if (IsDazzled(c)) scale *= abilityTuning.dazzledSpeedScale;
+            if (phase == HS_Phase.Hiding && role == HS_Role.Hider) scale *= PerkOf(c).hidingSpeed;
             if (activeEvent == HS_RoundEvent.Frenzy && Seeks(role)) scale *= events.frenzySpeedScale;
             return scale;
         }
@@ -115,7 +116,8 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             HS_AbilityStats stats = abilityTuning.Stats(ability, upgraded);
             Vector3 feet = character.transform.position;
             Vector3 aim = HS_Abilities.SafeDirection(request.direction, character.transform.forward);
-            state.readyAt[(int)ability] = Time.time + abilityTuning.Cooldown(ability, upgraded, retention.IsUnlocked(connection, HS_Retention.UnlockIds.QuickRecovery));
+            state.readyAt[(int)ability] = Time.time + CooldownOf(connection, ability, upgraded, retention.IsUnlocked(connection, HS_Retention.UnlockIds.QuickRecovery));
+            Color shopTrail = TrailTintOf(connection);
             switch (ability) {
                 case HS_Ability.Dash:
                 case HS_Ability.Rush:
@@ -124,7 +126,8 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                     ApplyMovement(connection);
                     InstanceFinder.ServerManager.Broadcast(new HS_AbilityBroadcast {
                         clientId = connection.ClientId, ability = ability, position = feet, direction = aim, seconds = stats.duration, range = stats.power,
-                        flair = ability != HS_Ability.Blend && retention.IsUnlocked(connection, HS_Retention.UnlockIds.GhostTrail),
+                        flair = ability != HS_Ability.Blend && (retention.IsUnlocked(connection, HS_Retention.UnlockIds.GhostTrail) || shopTrail.a > 0f),
+                        trailTint = ability != HS_Ability.Blend ? shopTrail : default,
                     });
                     break;
                 case HS_Ability.Decoy:
@@ -182,33 +185,36 @@ namespace Universes.UniverseData.hide_and_seek.Server {
 
         /// <summary>The user gets blurred fixes on hiders (not blended ones) and decoys in range; those hiders are warned.</summary>
         void SweepRadar(NetworkConnection seeker, Vector3 feet, HS_AbilityStats stats) {
+            HS_PerkEffect perk = PerkOf(seeker);
+            float range = stats.power * perk.radarRange, scatter = abilityTuning.radarScatter * perk.radarScatter;
             var positions = new List<Vector3>();
             foreach (var pair in roles) {
                 if (pair.Value != HS_Role.Hider || IsBlended(pair.Key) || !TryGetLiveCharacter(pair.Key, out LocalCharacter hider)) continue;
-                if (Vector3.Distance(feet, hider.transform.position) > stats.power) continue;
+                if (Vector3.Distance(feet, hider.transform.position) > range) continue;
                 positions.Add(Blur(hider.transform.position, abilityTuning.radarScatter));
                 InstanceFinder.ServerManager.Broadcast(pair.Key, new HS_ResultBroadcast { accepted = true, message = "RADAR! Move!", ability = HS_Ability.Radar });
             }
-            AddDecoyPositions(positions, feet, stats.power, abilityTuning.radarScatter);
+            AddDecoyPositions(positions, feet, range, scatter);
             InstanceFinder.ServerManager.Broadcast(seeker, new HS_AbilityBroadcast {
-                clientId = seeker.ClientId, ability = HS_Ability.Radar, position = feet, seconds = stats.duration, range = stats.power, positions = positions.ToArray(),
+                clientId = seeker.ClientId, ability = HS_Ability.Radar, position = feet, seconds = stats.duration, range = range, positions = positions.ToArray(),
             });
             // Everyone else sees the sweep go out (not what it found).
             var others = new HashSet<NetworkConnection>();
             foreach (var pair in roles) if (pair.Key != seeker && pair.Key.IsActive) others.Add(pair.Key);
             InstanceFinder.ServerManager.Broadcast(others, new HS_AbilityBroadcast {
-                clientId = seeker.ClientId, ability = HS_Ability.Radar, position = feet, seconds = stats.duration, range = stats.power,
+                clientId = seeker.ClientId, ability = HS_Ability.Radar, position = feet, seconds = stats.duration, range = range,
             });
         }
 
         /// <summary>Hiders inside the beam with nothing in between are dazzled: slowed, revealed to seekers, and un-blended.</summary>
         void FireFlashlight(NetworkConnection seeker, Vector3 feet, Vector3 aim, HS_AbilityStats stats) {
             Vector3 eye = feet + Vector3.up * abilityEyeHeight;
+            float cone = abilityTuning.flashlightConeDegrees * PerkOf(seeker).flashlightCone;
             targetScratch.Clear();
             foreach (var pair in roles) {
                 if (pair.Value != HS_Role.Hider || !TryGetLiveCharacter(pair.Key, out LocalCharacter hider)) continue;
                 Vector3 chest = hider.transform.position + Vector3.up * abilityTargetHeight;
-                if (!HS_Abilities.InCone(eye, aim, chest, stats.power, abilityTuning.flashlightConeDegrees)) continue;
+                if (!HS_Abilities.InCone(eye, aim, chest, stats.power, cone)) continue;
                 Vector3 to = chest - eye;
                 if (TryHitWorld(eye, to.normalized, to.magnitude, out _)) continue;
                 AbilityState state = AbilitiesOf(pair.Key);
@@ -220,7 +226,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             }
             InstanceFinder.ServerManager.Broadcast(new HS_AbilityBroadcast {
                 clientId = seeker.ClientId, ability = HS_Ability.Flashlight, position = eye, direction = aim, seconds = stats.duration, range = stats.power,
-                angle = abilityTuning.flashlightConeDegrees, targets = targetScratch.ToArray(),
+                angle = cone, targets = targetScratch.ToArray(),
             });
         }
 
@@ -335,7 +341,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                     unlocked = retention.IsUnlocked(c, info.UnlockId),
                     unlockLevel = HS_Retention.UnlockLevel(info.UnlockId),
                     upgraded = upgraded,
-                    cooldown = abilityTuning.Cooldown(ability, upgraded, quick),
+                    cooldown = CooldownOf(c, ability, upgraded, quick),
                     readyIn = state != null ? Mathf.Max(0f, state.readyAt[(int)ability] - Time.time) : 0f,
                     duration = stats.duration,
                     activeLeft = state != null ? Mathf.Max(0f, state.activeUntil[(int)ability] - Time.time) : 0f,

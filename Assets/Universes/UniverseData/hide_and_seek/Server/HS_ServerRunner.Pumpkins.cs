@@ -52,8 +52,9 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 HS_PumpkinTake take = HS_Pumpkins.TakeBy(pair.Value);
                 if (take == HS_PumpkinTake.None || !pair.Key.IsActive || !TryGetLiveCharacter(pair.Key, out LocalCharacter character)) continue;
                 Vector3 feet = character.transform.position;
+                float reach = pumpkinTuning.pickupRadius * PerkOf(pair.Key).pumpkinReach;
                 for (int i = 0; i < pumpkins.Count; i++) {
-                    if (!HS_Pumpkins.InReach(feet, pumpkins[i].position, pumpkinTuning.pickupRadius, pumpkinTuning.verticalReach)) continue;
+                    if (!HS_Pumpkins.InReach(feet, pumpkins[i].position, reach, pumpkinTuning.verticalReach)) continue;
                     HS_Pumpkin taken = pumpkins[i];
                     pumpkins.RemoveAt(i);
                     // Paying changes the leaderboard and saves, never roles, so the walk over roles can go on.
@@ -85,17 +86,19 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             pumpkinsTaken[taker] = count;
             InstanceFinder.ServerManager.Broadcast(new HS_PumpkinBroadcast { id = pumpkin.id, position = pumpkin.position, take = take, clientId = taker.ClientId, count = count });
             MarkDirty();
+            HS_PerkEffect perk = PerkOf(taker);
             bool paid = count <= pumpkinTuning.paidPerRound;
             if (take == HS_PumpkinTake.Collected) {
                 retention.Count(taker, HS_Retention.Stats.Pumpkins);
                 PlayerProgress.Modify<HS_SaveData>(taker, save => save.pumpkins++);
                 if (!paid) return;
                 int inBag = HS_Pumpkins.InBag(count, pumpkinTuning.bagSize);
-                AddPoints(taker, pumpkinTuning.collectPoints, $"Pumpkin {inBag}/{pumpkinTuning.bagSize}", true, "Pumpkin");
-                if (HS_Pumpkins.FillsBag(count, pumpkinTuning.bagSize)) AddPoints(taker, pumpkinTuning.bagPoints, "Full bag", true);
+                AddPoints(taker, HS_Perks.Scale(pumpkinTuning.collectPoints, perk.pumpkinPoints), $"Pumpkin {inBag}/{pumpkinTuning.bagSize}", true, "Pumpkin");
+                if (HS_Pumpkins.FillsBag(count, pumpkinTuning.bagSize)) AddPoints(taker, HS_Perks.Scale(pumpkinTuning.bagPoints, perk.pumpkinPoints), "Full bag", true);
             } else {
+                retention.Count(taker, HS_Retention.Stats.Snuffed);
                 PlayerProgress.Modify<HS_SaveData>(taker, save => save.pumpkinsSnuffed++);
-                if (paid) AddPoints(taker, pumpkinTuning.snuffPoints, "Snuffed", true);
+                if (paid) AddPoints(taker, HS_Perks.Scale(pumpkinTuning.snuffPoints, perk.snuffPoints), "Snuffed", true);
             }
         }
 

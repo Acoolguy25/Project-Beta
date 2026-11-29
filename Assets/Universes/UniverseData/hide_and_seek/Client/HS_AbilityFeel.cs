@@ -158,7 +158,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             if (message.flair) {
                 LocalCharacter user = CharacterLookup.ByClientId(message.clientId);
                 if (user != null)
-                    timed.Add((GameFx.Attach(FxKind.Trail, user.transform, Vector3.up * trailHeight, trailColor, flairTrailScale), Time.unscaledTime + message.seconds));
+                    timed.Add((GameFx.Attach(FxKind.Trail, user.transform, Vector3.up * trailHeight, message.trailTint.a > 0f ? message.trailTint : trailColor, flairTrailScale), Time.unscaledTime + message.seconds));
             }
             if (Mine(message)) {
                 GameSfx.Play(dashSound);

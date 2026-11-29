@@ -121,6 +121,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
         /// </summary>
         void AddPoints(NetworkConnection c, int points, string reason, bool highlight, string summaryReason = null) {
             if (points <= 0 || !c.IsActive) return;
+            points = HS_Perks.Scale(points, PerkOf(c).points);
             retention.AddXp(c, scoring.Xp(points), summaryReason ?? reason, announce: false);
             Score(c, points, reason, highlight);
         }
@@ -255,9 +256,14 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             }
         }
 
-        /// <summary>A player's name with the Manor Legend title in front when they own it (MVP lines).</summary>
-        string TitledName(NetworkConnection c) =>
-            retention.IsUnlocked(c, HS_Retention.UnlockIds.ManorLegend) ? $"{HS_Retention.LegendTitle} {NameOf(c)}" : NameOf(c);
+        /// <summary>
+        /// A player's name with a title in front (MVP lines): the one they equipped in the shop, else Manor Legend
+        /// when they own it.
+        /// </summary>
+        string TitledName(NetworkConnection c) {
+            string name = HS_Cosmetics.WithTitle(EquippedId(c, HS_Shop.TitleSlot), NameOf(c));
+            return name != NameOf(c) || !retention.IsUnlocked(c, HS_Retention.UnlockIds.ManorLegend) ? name : $"{HS_Retention.LegendTitle} {name}";
+        }
 
         /// <summary>
         /// Pays a play that belongs to <paramref name="play"/>'s event: multiplied, under <paramref name="featuredReason"/>,

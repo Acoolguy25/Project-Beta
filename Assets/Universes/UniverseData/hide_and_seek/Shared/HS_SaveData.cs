@@ -1,6 +1,7 @@
 using System;
 using RyanAssets.Progress;
 using RyanAssets.Retention;
+using RyanAssets.Shop;
 
 namespace Universes.UniverseData.hide_and_seek {
     /// <summary>
@@ -40,6 +41,8 @@ namespace Universes.UniverseData.hide_and_seek {
         public int roomsSearched;
         /// <summary>Glowing pumpkins this player grabbed as a hider, and snuffed out as a seeker.</summary>
         public int pumpkins, pumpkinsSnuffed;
+        /// <summary>What the player bought in the shop and wears (account gold pays; saved here per game).</summary>
+        public ShopInventorySave shop = new();
 
         public void RecordRound(bool survivedHiding) {
             roundsPlayed++;
@@ -81,6 +84,8 @@ namespace Universes.UniverseData.hide_and_seek {
             taunts = Math.Max(0, taunts);
             braveTaunts = Math.Clamp(braveTaunts, 0, taunts);
             retention = RetentionSave.Repair(retention);
+            shop ??= new ShopInventorySave();
+            ShopRules.Repair(HS_Shop.Catalog, shop);
             roundsWon = Math.Max(0, roundsWon);
             winStreak = Math.Max(0, winStreak);
             bestWinStreak = Math.Max(bestWinStreak, winStreak);

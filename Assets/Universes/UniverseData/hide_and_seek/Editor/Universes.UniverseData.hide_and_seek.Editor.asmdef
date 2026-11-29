@@ -19,7 +19,10 @@
         "RyanAssets.GameFeel",
         "RyanAssets.Retention",
         "RyanAssets.Retention.Client",
-        "RyanAssets.Retention.Editor"
+        "RyanAssets.Retention.Editor",
+        "RyanAssets.Shop",
+        "RyanAssets.Shop.Client",
+        "RyanAssets.Shop.Editor"
     ],
     "includePlatforms": [
         "Editor"

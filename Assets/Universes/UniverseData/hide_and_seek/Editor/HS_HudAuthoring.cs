@@ -5,6 +5,7 @@ using System.Linq;
 using RyanAssets.GameFeel;
 using RyanAssets.Retention.Client;
 using RyanAssets.Retention.Editor;
+using RyanAssets.Shop.Editor;
 using RyanAssets.UI;
 using RyanAssets.UI.Editor;
 using TMPro;
@@ -66,6 +67,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             BuildEventChip(canvas, hud);
             BuildAbilityBar(canvas, hud);
             BuildRetention(canvas, hud);
+            BuildShop(canvas, hud);
             hud.hiderIcon = UIThemeAssets.Icon(HiderIcon);
             hud.seekerIcon = UIThemeAssets.Icon(SeekerIcon);
             hud.caughtIcon = UIThemeAssets.Icon(CaughtIcon);
@@ -706,6 +708,14 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             RecordRect(retention.GetComponentInChildren<RetentionChallengesPanel>(true));
             RecordRect(retention.GetComponentInChildren<RetentionSummaryCard>(true));
             hud.retentionHud = retention;
+        }
+
+        /// <summary>The shared shop window; its small open button sits above the challenges panel's spot, bottom right.</summary>
+        static void BuildShop(RectTransform canvas, HS_ClientController hud) {
+            var panel = ShopPanelAuthoring.AddTo(canvas, HS_Shop.Catalog);
+            panel.SetOpenButtonPlacement(new Vector2(1f, 0f), new Vector2(-16f, 124f));
+            PrefabUtility.RecordPrefabInstancePropertyModifications(panel);
+            hud.shopPanel = panel;
         }
 
         static void RecordRect(Component part) {

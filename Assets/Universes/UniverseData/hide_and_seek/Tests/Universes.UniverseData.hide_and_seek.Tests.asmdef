@@ -6,7 +6,8 @@
         "RyanAssets.Core",
         "RyanAssets.Progress",
         "RyanAssets.Retention",
-        "FishNet.Runtime"
+        "FishNet.Runtime",
+        "RyanAssets.Shop"
     ],
     "includePlatforms": [
         "Editor"

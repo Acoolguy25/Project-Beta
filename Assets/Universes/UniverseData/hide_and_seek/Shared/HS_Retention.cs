@@ -23,11 +23,11 @@ namespace Universes.UniverseData.hide_and_seek {
         public static class Stats {
             public const string Rounds = "rounds", Survived = "survived", Tags = "tags", CloseCalls = "close_calls", BraveTaunts = "brave_taunts",
                 Abilities = "abilities", Wins = "wins", Mvp = "mvp", LastHider = "last_hider", HiddenSeconds = "hidden_seconds", FirstFind = "first_find",
-                Bluffs = "bluffs", RoomsSearched = "rooms_searched", Pumpkins = "pumpkins";
+                Bluffs = "bluffs", RoomsSearched = "rooms_searched", Pumpkins = "pumpkins", Snuffed = "snuffed", Taunts = "taunts";
             /// <summary>Reported with <c>Reach</c>: the player's points in one round.</summary>
             public const string RoundPoints = "round_points";
 
-            public static readonly string[] All = { Rounds, Survived, Tags, CloseCalls, BraveTaunts, Abilities, Wins, Mvp, LastHider, HiddenSeconds, FirstFind, RoundPoints, Bluffs, RoomsSearched, Pumpkins };
+            public static readonly string[] All = { Rounds, Survived, Tags, CloseCalls, BraveTaunts, Abilities, Wins, Mvp, LastHider, HiddenSeconds, FirstFind, RoundPoints, Bluffs, RoomsSearched, Pumpkins, Snuffed, Taunts };
         }
 
         /// <summary>
@@ -81,6 +81,12 @@ namespace Universes.UniverseData.hide_and_seek {
             new("bluffs_2", Stats.Bluffs, 2, 120, 30, "Closet bluffs") { shortText = "Closet bluffs x{target}" },
             new("search_rooms_15", Stats.RoomsSearched, 15, 90, 20, "Search rooms") { shortText = "Rooms searched x{target}" },
             new("pumpkins_5", Stats.Pumpkins, 5, 110, 25, "Grab pumpkins") { shortText = "Pumpkins x{target}" },
+            new("pumpkins_10", Stats.Pumpkins, 10, 160, 40, "Grab many pumpkins") { shortText = "Pumpkins x{target}" },
+            new("snuff_4", Stats.Snuffed, 4, 100, 25, "Snuff pumpkins") { shortText = "Snuffed x{target}" },
+            new("taunts_6", Stats.Taunts, 6, 90, 20, "Taunt the seekers") { shortText = "Taunts x{target}" },
+            new("tag_8", Stats.Tags, 8, 160, 40, "Tag many hiders") { shortText = "Tags x{target}" },
+            new("win_5", Stats.Wins, 5, 170, 45, "Win many rounds") { shortText = "Wins x{target}" },
+            new("survive_4", Stats.Survived, 4, 160, 40, "Survive many rounds") { shortText = "Survived x{target}" },
         };
 
         static Dictionary<string, int> unlockLevels;

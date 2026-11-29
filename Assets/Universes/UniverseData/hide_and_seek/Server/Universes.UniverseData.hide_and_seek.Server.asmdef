@@ -19,7 +19,9 @@
         "RyanAssets.Core",
         "RyanAssets.Progress",
         "RyanAssets.Retention",
-        "RyanAssets.Retention.Server"
+        "RyanAssets.Retention.Server",
+        "RyanAssets.Shop",
+        "RyanAssets.Shop.Server"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
