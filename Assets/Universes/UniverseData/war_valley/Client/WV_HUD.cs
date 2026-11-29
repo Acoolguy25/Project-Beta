@@ -130,6 +130,9 @@ namespace Universes.UniverseData.war_valley.Client {
         public WV_AbilityBar AbilityBar => abilityBar;
         public WV_CampaignCard CampaignCard => campaignCard;
         public RetentionHud RetentionHud => retentionHud;
+
+        /// <summary>True from the round's first wave until its result: the field needs the room then.</summary>
+        public bool BattleUnderway { get; set; }
         public WV_TierChoicePanel TierChoice => tierChoice;
         public WV_CampaignReveal CampaignReveal => campaignReveal;
 
@@ -217,8 +220,9 @@ namespace Universes.UniverseData.war_valley.Client {
                 retentionHud.SetHidden(voting);
             // The campaign card shares the left edge with the challenges panel and the round summary.
             bool summaryVisible = retentionSummary != null && retentionSummary.Visible;
+            // It also steps aside once the waves come: the goal matters between rounds, the field during one.
             if (campaignCard != null)
-                campaignCard.SetCovered(voting || (retentionHud != null && retentionHud.ChallengesOpen) || summaryVisible);
+                campaignCard.SetCovered(voting || BattleUnderway || (retentionHud != null && retentionHud.ChallengesOpen) || summaryVisible);
             if (summaryWasVisible && !summaryVisible)
                 SummaryClosed?.Invoke();
             summaryWasVisible = summaryVisible;

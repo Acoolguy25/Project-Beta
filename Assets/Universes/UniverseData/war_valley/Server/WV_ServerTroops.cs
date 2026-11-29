@@ -30,6 +30,9 @@ namespace Universes.UniverseData.war_valley.Server {
     public sealed class WV_ServerTroops : MonoBehaviour {
         public static WV_ServerTroops Instance { get; private set; }
 
+        /// <summary>Radius of the spread a building's troops take round its rally point (m).</summary>
+        const float RallySpread = 6f;
+
         GameObject troopPrefab;
 
         readonly Dictionary<int, List<WV_TroopBrain>> squads = new();
@@ -102,8 +105,10 @@ namespace Universes.UniverseData.war_valley.Server {
             }
 
             // A trained troop walks to the same gather point a produced vehicle does, so one rally
-            // flag controls everything a building turns out.
-            brain.OrderMove(building.RallyPoint);
+            // flag controls everything a building turns out. Each takes its own spot round it, so a
+            // squad stands as a squad rather than one stack of bodies on a single point.
+            Vector2 spot = UnityEngine.Random.insideUnitCircle * RallySpread;
+            brain.OrderMove(building.RallyPoint + new Vector3(spot.x, 0f, spot.y));
             TroopDelivered?.Invoke(clientId, kind);
         }
 

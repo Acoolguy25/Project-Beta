@@ -16,6 +16,8 @@ namespace Universes.UniverseData.war_valley.Client {
 
         /// <summary>The dark band behind a plated name (TextMesh Pro mark colour, with alpha).</summary>
         const string PlateColor = "#0B0D12D9";
+        /// <summary>A plated name is a boss's: half again the size of a soldier's, so it reads at the commander's height.</summary>
+        const int PlatedSizePercent = 150;
         bool shownPlated;
         [Tooltip("Fades the whole bar with distance.")]
         [SerializeField] CanvasGroup group;
@@ -47,7 +49,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 shownName = displayName;
                 shownPlated = plated;
                 // A plated name sits on a dark band, so it still reads over a swarm and its hit sparks.
-                nameLabel.text = plated ? $"<mark={PlateColor}> {displayName} </mark>" : displayName;
+                nameLabel.text = plated ? $"<size={PlatedSizePercent}%><mark={PlateColor}> {displayName} </mark></size>" : displayName;
             }
             nameLabel.color = color;
         }

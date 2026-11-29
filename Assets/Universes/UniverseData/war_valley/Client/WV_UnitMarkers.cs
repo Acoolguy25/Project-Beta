@@ -21,10 +21,10 @@ namespace Universes.UniverseData.war_valley.Client {
         [Min(0.1f)] public float maxDiameter = 9f;
         [Tooltip("Height of the ring above the unit's feet (m), so it is not lost in the ground.")]
         [Min(0f)] public float lift = 0.35f;
-        [Tooltip("Enemy rings within this distance of the flag shrink, so a swarm on it stays a crowd of " +
-                 "rings around a visible flag instead of one red disc over it (m).")]
+        [Tooltip("Rings within this distance of the flag shrink, so a swarm on it, or the squad guarding it, " +
+                 "stays a crowd of rings around a visible flag instead of one disc over it (m).")]
         [Min(0f)] public float flagCrowdRadius = 14f;
-        [Tooltip("Size of an enemy ring inside the flag crowd radius, as a share of its normal size.")]
+        [Tooltip("Size of a ring inside the flag crowd radius, as a share of its normal size.")]
         [Range(0.2f, 1f)] public float flagCrowdScale = 0.55f;
         [Tooltip("Units further than this from the camera get no ring (m).")]
         [Min(10f)] public float maxDistance = 320f;
@@ -127,7 +127,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 : isOwn != null && isOwn(entity) ? own
                 : allies;
             float diameter = Mathf.Clamp(distance * tuning.screenShare, tuning.minDiameter, tuning.maxDiameter);
-            if (side == enemies && FlatDistanceSquared(feet, flag) < tuning.flagCrowdRadius * tuning.flagCrowdRadius)
+            if (FlatDistanceSquared(feet, flag) < tuning.flagCrowdRadius * tuning.flagCrowdRadius)
                 diameter *= tuning.flagCrowdScale;
             feet.y += tuning.lift;
             side.matrices.Add(Matrix4x4.TRS(feet, Quaternion.identity, new Vector3(diameter, 1f, diameter)));

@@ -359,6 +359,7 @@ namespace Universes.UniverseData.war_valley.Client {
 
         void HandleWaveStarted(WV_WaveStarted wave, Channel channel) {
             alerts.Muted = false;
+            hud.BattleUnderway = true;
             if (hud.WaveDrama != null)
                 hud.WaveDrama.ShowWave(wave);
         }
@@ -377,6 +378,7 @@ namespace Universes.UniverseData.war_valley.Client {
         void HandleRoundEnded(WV_RoundEnded result, Channel channel) {
             // A base knocked about under the result banner is not news.
             alerts.Muted = true;
+            hud.BattleUnderway = false;
             // The round is decided: an open doctrine hand has nothing left to buy.
             if (hud.DoctrinePanel != null)
                 hud.DoctrinePanel.Hide();
