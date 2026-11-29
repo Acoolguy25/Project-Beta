@@ -17,7 +17,7 @@ namespace RyanAssets.Shop.Client {
     /// The shop window: one tab per <see cref="ShopSlot"/>, a grid of <see cref="ShopItemCard"/>s and the
     /// player's gold. It lives on the root of the generated ShopPanel prefab, which a game nests in its
     /// HUD (<c>ShopPanelAuthoring.AddTo</c>) and binds to its catalog with <see cref="Bind"/>. The
-    /// <see cref="openInput"/> key (B) or the small shop button opens it. It sends requests and draws
+    /// <see cref="openInput"/> key (P) or the small shop button opens it. It sends requests and draws
     /// the answers; the server decides everything.
     /// <para>
     /// Never deactivate the root (it would miss broadcasts); close the window with <see cref="Close"/>.
@@ -47,7 +47,7 @@ namespace RyanAssets.Shop.Client {
 
         [Header("Input")]
         [Tooltip("Opens and closes the shop.")]
-        [SerializeField] InputAction openInput = new("Shop", InputActionType.Button, "<Keyboard>/b");
+        [SerializeField] InputAction openInput = new("Shop", InputActionType.Button, "<Keyboard>/p");
 
         [Header("Layout (applied in Awake)")]
         [SerializeField] bool showOpenButton = true;
@@ -75,6 +75,15 @@ namespace RyanAssets.Shop.Client {
             openButtonAnchor = anchor;
             openButtonOffset = offset;
             ApplyLayout();
+        }
+
+        /// <summary>Moves the open shortcut off its default (P) when the game already uses that key; takes an Input System path such as "&lt;Keyboard&gt;/p".</summary>
+        public void SetOpenKey(string bindingPath) {
+            bool enabled = openInput.enabled;
+            openInput.Disable();
+            openInput = new InputAction("Shop", InputActionType.Button, bindingPath);
+            if (enabled) openInput.Enable();
+            if (keyLabel != null) keyLabel.text = openInput.GetBindingDisplayString(0);
         }
 
         /// <summary>

@@ -8,7 +8,7 @@ No backend change or migration is needed.
 |---|---|---|
 | Rules | `Shared` (`RyanAssets.Shop`) | `ShopCatalog` (slots + items), `ShopInventorySave`, pure `ShopRules` (tested in EditMode), wire structs |
 | Server | `Server` (`RyanAssets.Shop.Server`) | `ShopService<TSave>`: checks and applies every request, deducts gold, tells clients |
-| Client | `Client` (`RyanAssets.Shop.Client`) | `ShopPanel` (window, key **B**, open button), `ShopState` (my ranks, what everyone wears) |
+| Client | `Client` (`RyanAssets.Shop.Client`) | `ShopPanel` (window, key **P**, open button), `ShopState` (my ranks, what everyone wears) |
 | Editor | `Editor` (`RyanAssets.Shop.Editor`) | `ShopPanelAuthoring` builds `Generated/ShopPanel.prefab`; menu Ryan > Shop > Rebuild Panel |
 
 ## Adding a shop to a game
@@ -31,3 +31,10 @@ Gold itself is never stored by the kit: it lives in `PlayerData.gold`. A game th
 retention rewards should pay enough for its prices (a few hundred gold a round is a good rhythm).
 
 Equipping is allowed any time; a game decides when an equipped item takes effect.
+
+## Notes
+
+- The open key defaults to **P** (B is the shared Build panel). `ShopPanel.SetOpenKey("<Keyboard>/x")` moves it.
+- `ShopPanel.ContainsPointer(screenPoint)` tells a board or world click it landed on the shop.
+- `ShopService.EquipOnPurchase = true` makes a buy also equip the item in one step.
+- `ShopItem.EquippedByDefault` puts a free starter item on the player once (first save).
