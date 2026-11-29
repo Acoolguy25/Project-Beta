@@ -1,6 +1,9 @@
 {
     "name": "Universes.UniverseData.classic_horror.Editor",
     "references": [
+        "RyanAssets.Shop",
+        "RyanAssets.Shop.Client",
+        "RyanAssets.Shop.Editor",
         "Universes.UniverseData.classic_horror.Shared",
         "Universes.UniverseData.classic_horror.Client",
         "RyanAssets.Tools.Shared",

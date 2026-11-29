@@ -2,26 +2,42 @@ using System.Collections.Generic;
 using FishNet.Connection;
 using RyanAssets.Characters.Shared;
 using RyanAssets.DataService;
+using RyanAssets.Shop.Server;
 using RyanAssets.Tools.Shared;
 
 namespace Universes.UniverseData.classic_horror.Server {
     public sealed partial class CH_ServerRunner {
-        /// <summary>The perk each investigator brought into the night, by their connection.</summary>
+        ShopService<CH_SaveData> shop;
+        /// <summary>The perks each investigator brought into the night, by their connection.</summary>
         readonly Dictionary<NetworkConnection, CH_PerkEffects> perks = new();
-
-        /// <summary>Sets the perk an investigator carries (an empty id clears it) and applies the parts that last all night.</summary>
-        public void SetPerk(NetworkConnection connection, string perkId) {
-            if (connection == null) return;
-            perks[connection] = CH_PerkEffects.Of(perkId);
-            if (PlayerData.TryGetPlayerData(connection, out PlayerData player)) PreparePlayer(player);
-        }
-
         readonly Dictionary<NetworkConnection, string> lanternSkinOf = new();
         readonly Dictionary<NetworkConnection, ToolFlashlightShared> flashlights = new();
 
-        /// <summary>Sets the colour of an investigator's beam; it takes effect now and on each flashlight they are given later.</summary>
-        public void SetLanternSkin(NetworkConnection connection, string skinId) {
-            if (connection == null) return;
+        void CreateShop() {
+            shop = new ShopService<CH_SaveData>(CH_Shop.Catalog, save => save.shop);
+            shop.LoadoutChanged += ApplyLoadout;
+        }
+
+        void DisposeShop() {
+            if (shop == null) return;
+            shop.LoadoutChanged -= ApplyLoadout;
+            shop.Dispose();
+            shop = null;
+        }
+
+        /// <summary>
+        /// Puts what an investigator wears in the shop into play: their perks change their stamina, speed and how far he hears
+        /// them from now on, and their beam takes its colour. Called when they join and whenever they change it.
+        /// </summary>
+        void ApplyLoadout(NetworkConnection connection) {
+            if (connection == null || !connection.IsActive) return;
+            perks[connection] = CH_PerkEffects.Combine(shop.Equipped(connection, CH_Shop.PerkSlot));
+            IReadOnlyList<string> beam = shop.Equipped(connection, CH_Shop.LanternSlot);
+            SetLanternSkin(connection, beam.Count > 0 ? beam[0] : CH_LanternSkins.Candle);
+            if (PlayerData.TryGetPlayerData(connection, out PlayerData player)) PreparePlayer(player);
+        }
+
+        void SetLanternSkin(NetworkConnection connection, string skinId) {
             lanternSkinOf[connection] = skinId;
             if (flashlights.TryGetValue(connection, out ToolFlashlightShared flashlight) && flashlight != null)
                 flashlight.BeamColor.Value = CH_LanternSkins.BeamOf(skinId);
@@ -33,7 +49,7 @@ namespace Universes.UniverseData.classic_horror.Server {
         /// <summary>How far he hears <paramref name="character"/>'s footsteps compared with an investigator without a perk.</summary>
         public float HearingScaleOf(LocalCharacter character) => character == null ? 1f : PerkOf(character.Owner).HearingScale;
 
-        /// <summary>The lives an investigator starts a night with, perk included.</summary>
+        /// <summary>The lives an investigator starts a night with, perks included.</summary>
         int StartingLivesFor(NetworkConnection connection) => StartingLives + PerkOf(connection).ExtraLives;
     }
 }

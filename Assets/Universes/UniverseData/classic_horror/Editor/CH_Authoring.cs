@@ -3,6 +3,7 @@ using FishNet.Managing.Object;
 using FishNet.Object;
 using RyanAssets.Characters.Shared;
 using RyanAssets.GameFeel;
+using RyanAssets.Shop.Editor;
 using RyanAssets.Shared.Declarations;
 using RyanAssets.Tools.Client;
 using RyanAssets.Tools.Shared;
@@ -659,6 +660,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             BuildHiding(canvas, client);
             BuildRadio(canvas, client.radio);
             BuildJournal(canvas, client.journal);
+            client.shop = ShopPanelAuthoring.AddTo(canvas, CH_Shop.Catalog);
             BuildEnding(canvas, client);
             BuildCutsceneLayer(canvas, client.cutscenes);
             BuildAudio(root, client);

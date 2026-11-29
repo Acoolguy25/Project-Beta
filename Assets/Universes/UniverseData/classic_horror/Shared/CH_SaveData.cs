@@ -1,6 +1,7 @@
 using System;
 using Newtonsoft.Json.Linq;
 using RyanAssets.Progress;
+using RyanAssets.Shop;
 
 namespace Universes.UniverseData.classic_horror {
     /// <summary>
@@ -35,6 +36,8 @@ namespace Universes.UniverseData.classic_horror {
         public int hymnsSung;
         /// <summary>Wrong notes, missed strikes and wrong locks: each one he heard (version 3).</summary>
         public int mistakesMade;
+        /// <summary>What the investigator bought from the shop and wears (perks, beam colour).</summary>
+        public ShopInventorySave shop = new();
 
         public void RecordEnding(byte ending, int nightSeconds) {
             nightsPlayed++;
@@ -80,6 +83,8 @@ namespace Universes.UniverseData.classic_horror {
             puzzlesSolved = Math.Max(0, puzzlesSolved);
             hymnsSung = Math.Clamp(hymnsSung, 0, puzzlesSolved);
             mistakesMade = Math.Max(0, mistakesMade);
+            shop ??= new ShopInventorySave();
+            ShopRules.Repair(CH_Shop.Catalog, shop);
         }
     }
 }

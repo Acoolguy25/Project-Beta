@@ -21,7 +21,11 @@ namespace Universes.UniverseData.classic_horror.Client {
         [Tooltip("How quickly the glow follows focus changes (per second).")]
         [SerializeField, Min(0.1f)] float focusBlendRate = 6f;
 
+        /// <summary>How much further every item glows (the Keen Eye perk); the client controller sets it from the shop.</summary>
+        public static float ReachScale { get; set; } = 1f;
+
         MaterialPropertyBlock block;
+        float baseRange;
         float focus, phase;
         bool focused;
 
@@ -46,6 +50,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             block = new MaterialPropertyBlock();
             // Items lying side by side should not pulse in lockstep.
             phase = Random.value * pulseSeconds;
+            if (glowLight != null) baseRange = glowLight.range;
         }
 
         /// <summary>Disabled (carried or set down), the item is just an object: no outline and no glow.</summary>
@@ -72,7 +77,10 @@ namespace Universes.UniverseData.classic_horror.Client {
                 block.SetFloat(RimStrength, rim);
                 target.SetPropertyBlock(block);
             }
-            if (glowLight != null) glowLight.intensity = Mathf.Lerp(idleLight * pulse, focusedLight, focus);
+            if (glowLight != null) {
+                glowLight.intensity = Mathf.Lerp(idleLight * pulse, focusedLight, focus);
+                glowLight.range = baseRange * ReachScale;
+            }
         }
     }
 }

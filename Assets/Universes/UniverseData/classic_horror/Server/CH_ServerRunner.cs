@@ -67,7 +67,7 @@ namespace Universes.UniverseData.classic_horror.Server {
         [SerializeField] ulong deliveryXPReward = 15;
         [SerializeField] ulong deliveryCreditReward = 5;
         [SerializeField] ulong escapeXPReward = 120;
-        [SerializeField] ulong escapeCreditReward = 60;
+        [SerializeField] ulong escapeCreditReward = 100;
         [SerializeField] ulong trueEndingBonusXP = 80;
 
         [Header("Father Crane")]
@@ -164,6 +164,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             InstanceFinder.ServerManager.RegisterBroadcast<CH_InteractRequest>(OnInteract);
             InstanceFinder.ServerManager.RegisterBroadcast<CH_StateRequest>(OnStateRequest);
             RegisterPuzzleHandlers();
+            CreateShop();
         }
 
         // ---- Players ---------------------------------------------------------------------------------------------------
@@ -1334,6 +1335,7 @@ namespace Universes.UniverseData.classic_horror.Server {
                 InstanceFinder.ServerManager.UnregisterBroadcast<CH_StateRequest>(OnStateRequest);
             }
             UnregisterPuzzleHandlers();
+            DisposeShop();
             base.OnDestroy();
         }
     }

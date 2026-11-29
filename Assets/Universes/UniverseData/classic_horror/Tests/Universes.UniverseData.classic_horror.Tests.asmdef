@@ -1,6 +1,7 @@
 {
   "name": "Universes.UniverseData.classic_horror.Tests",
   "references": [
+    "RyanAssets.Shop",
     "Universes.UniverseData.classic_horror.Shared",
     "RyanAssets.Core",
     "RyanAssets.Progress",

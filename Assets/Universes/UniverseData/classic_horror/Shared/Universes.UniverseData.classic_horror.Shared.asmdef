@@ -2,6 +2,7 @@
   "name": "Universes.UniverseData.classic_horror.Shared",
   "rootNamespace": "Universes.UniverseData.classic_horror",
   "references": [
+    "RyanAssets.Shop",
     "FishNet.Runtime",
     "RyanAssets.Core",
     "RyanAssets.Progress",
