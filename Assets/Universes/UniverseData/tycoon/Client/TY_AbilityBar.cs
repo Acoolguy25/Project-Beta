@@ -14,6 +14,8 @@ namespace Universes.UniverseData.tycoon.Client {
         static readonly TY_AbilityId[] Triggered = { TY_AbilityId.Dash, TY_AbilityId.Overdrive };
 
         TY_AbilityInput input;
+        /// <summary>Key cap text per triggered ability, read once when the keys are bound.</summary>
+        readonly string[] keyNames = { "Q", "E" };
 
         void Awake() {
             foreach (TY_AbilitySlotView slot in slots) slot.gameObject.SetActive(false);
@@ -24,6 +26,8 @@ namespace Universes.UniverseData.tycoon.Client {
             if (input != null) input.Pressed -= OnPressed;
             input = abilityInput;
             if (input != null) input.Pressed += OnPressed;
+            for (int i = 0; i < Triggered.Length; i++)
+                if (input != null) keyNames[i] = input.KeyOf(Triggered[i]).ToString().ToUpperInvariant();
         }
 
         void OnDestroy() {
@@ -40,11 +44,9 @@ namespace Universes.UniverseData.tycoon.Client {
                 if (slots[i].gameObject.activeSelf != owned) slots[i].gameObject.SetActive(owned);
                 if (!owned) continue;
                 float readyIn = id == TY_AbilityId.Dash ? wallet.dashReady : wallet.overdriveReady;
-                slots[i].Bind(id, level, readyIn, KeyName(id), now);
+                slots[i].Bind(id, level, readyIn, keyNames[i], now);
             }
         }
-
-        string KeyName(TY_AbilityId id) => input != null ? input.KeyOf(id).ToString().ToUpperInvariant() : id == TY_AbilityId.Dash ? "Q" : "E";
 
         void Update() {
             float now = Time.unscaledTime;

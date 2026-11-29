@@ -32,6 +32,9 @@ namespace Universes.UniverseData.tycoon.Client {
         bool wasReady = true;
         Color iconColor = Color.white;
 
+        /// <summary>From this many seconds the timer counts in minutes ("2m"): three digits would cover the icon.</summary>
+        const int LongWait = 100;
+
         public TY_AbilityId Ability => ability;
 
         /// <summary>Shows <paramref name="id"/> at <paramref name="abilityLevel"/>, ready in <paramref name="secondsToReady"/> as of <paramref name="now"/> (unscaled).</summary>
@@ -42,8 +45,8 @@ namespace Universes.UniverseData.tycoon.Client {
             readyIn = Mathf.Max(0f, secondsToReady);
             cooldown = TY_Abilities.Cooldown(id, abilityLevel);
             receivedAt = now;
-            keyLabel.text = key;
-            levelLabel.text = $"Lv {abilityLevel}";
+            if (keyLabel.text != key) keyLabel.text = key;
+            if (!sameAbility) levelLabel.text = $"Lv {abilityLevel}";
             shownSeconds = -1;
             // A newly shown ability starts quietly; the same one keeps its ready state, so a wallet refresh does not punch.
             if (!sameAbility) wasReady = ReadyIn(now) <= 0f;
@@ -66,7 +69,7 @@ namespace Universes.UniverseData.tycoon.Client {
             int seconds = !ready && !active ? Mathf.CeilToInt(left) : 0;
             if (seconds != shownSeconds) {
                 shownSeconds = seconds;
-                timerLabel.text = seconds > 0 ? seconds.ToString() : "";
+                timerLabel.text = seconds <= 0 ? "" : seconds < LongWait ? seconds.ToString() : $"{Mathf.CeilToInt(seconds / 60f)}m";
             }
             if (ready && !wasReady) Punch.Scale(punchTarget, readyPunch);
             wasReady = ready;

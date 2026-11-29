@@ -66,14 +66,24 @@ namespace Universes.UniverseData.tycoon.Client {
         [Header("Lucky bricks")]
         [Tooltip("Body, glow and sparkle colour of a Gold, Diamond and Cosmic brick. Gold is kept paler than the top brick stage's yellow, so a Gold brick never passes for a plain one.")]
         public Color luckyGold = new(1f, 0.95f, 0.62f), luckyDiamond = new(0.45f, 0.92f, 1f), luckyCosmic = new(0.82f, 0.42f, 1f);
-        [Tooltip("Size of the sparkle trail behind a lucky brick (rarer tiers get a little more).")]
-        [Min(0f)] public float luckySparkleScale = 0.9f;
+        [Tooltip("Size of the sparkle bursts a riding lucky brick throws off (rarer tiers get a little more).")]
+        [Min(0f)] public float luckySparkleScale = 0.5f;
         [Tooltip("Size of the light pillar that rises from a lucky brick as it rides (the gold coin's beacon, scaled down).")]
-        [Min(0f)] public float luckyBeamScale = 0.3f;
+        [Min(0f)] public float luckyBeamScale = 0.6f;
+        [Tooltip("How far the light pillar's colour is lifted toward white, so even a Gold pillar reads against the sky.")]
+        [Range(0f, 1f)] public float luckyBeamWhiten = 0.45f;
         [Tooltip("Size of the tier's name that pops up over a Diamond or Cosmic brick, relative to a callout.")]
         [Min(0f)] public float luckyCalloutSize = 0.7f;
+        [Tooltip("Text colour of the Diamond and Cosmic callouts: deeper than the bricks' own pale colours, so the word reads over the pale floor.")]
+        public Color diamondCallout = new(0.1f, 0.5f, 0.95f), cosmicCallout = new(0.6f, 0.2f, 0.95f);
+        [Tooltip("Seconds a lucky callout stays up.")]
+        [Min(0.5f)] public float luckyCalloutSeconds = 1.8f;
+        [Tooltip("Size of the '+$' over someone else's lucky brick at their furnace, relative to popupSize.")]
+        [Min(0f)] public float neighbourLuckyPopupScale = 0.7f;
         [Tooltip("Part of the view (0-1 across and up) a lucky callout's centre is kept inside, so the word never runs off the screen's edge.")]
         public Rect calloutViewport = Rect.MinMaxRect(0.3f, 0.15f, 0.7f, 0.8f);
+        [Tooltip("How far past the screen's edge (share of the view) a lucky brick may be and still get its callout.")]
+        [Range(0f, 1f)] public float calloutReach = 0.15f;
         [Tooltip("Size of the burst when a lucky brick falls into the furnace.")]
         [Min(0f)] public float luckyBurstScale = 1.2f;
         [Tooltip("Pitch of the owner's chime when their lucky brick drops, per tier above the pickup cue (Gold, Diamond, Cosmic).")]
@@ -280,13 +290,13 @@ namespace Universes.UniverseData.tycoon.Client {
             _ => values.x,
         };
 
-        /// <summary>A sparkle trail that follows a lucky brick; stop the handle when the brick goes.</summary>
-        public FxHandle StartLuckySparkle(Transform brick, TY_LuckyTier tier) =>
-            GameFx.Attach(FxKind.Trail, brick, Vector3.zero, LuckyColor(tier), luckySparkleScale * (1f + 0.25f * ((int)tier - 1)));
+        /// <summary>One of the sparkle bursts a riding lucky brick throws off.</summary>
+        public void LuckySparkle(Vector3 brick, TY_LuckyTier tier) =>
+            GameFx.Play(FxKind.Sparks, brick, LuckyColor(tier), luckySparkleScale * (1f + 0.25f * ((int)tier - 1)));
 
         /// <summary>A short light pillar that rises from a lucky brick as it rides; stop the handle when the brick goes.</summary>
         public FxHandle StartLuckyBeam(Transform brick, TY_LuckyTier tier) =>
-            GameFx.Attach(FxKind.BeaconBeam, brick, Vector3.zero, LuckyColor(tier), luckyBeamScale);
+            GameFx.Attach(FxKind.BeaconBeam, brick, Vector3.zero, Color.Lerp(LuckyColor(tier), Color.white, luckyBeamWhiten), luckyBeamScale);
 
         /// <summary>
         /// A lucky brick dropped onto the belt at <paramref name="brick"/>. Everyone sees a burst there; the owner also
@@ -298,26 +308,37 @@ namespace Universes.UniverseData.tycoon.Client {
             GameFx.Play(FxKind.Sparks, brick, color, luckyBurstScale * 0.6f);
             if (!mine) return;
             GameSfx.PlayAt(SfxCue.Pickup, brick, luckyDropVolume, GameSfx.Semitones(PerTier(luckyDropSemitones, tier)));
-            if (tier != TY_LuckyTier.Gold && !BannerShowing)
-                FloatingText.Callout(OnScreen(brick + Vector3.up * popupHeight), TY_LuckyBricks.Name(tier).ToUpperInvariant() + "!", color, luckyCalloutSize);
+            // A brick well out of view (the player is across the map) gets no callout: the toast and the furnace pay say it.
+            if (tier != TY_LuckyTier.Gold && !BannerShowing && NearView(brick, out Vector3 at))
+                FloatingText.Callout(at, TY_LuckyBricks.Name(tier).ToUpperInvariant() + "!",
+                    tier == TY_LuckyTier.Cosmic ? cosmicCallout : diamondCallout, luckyCalloutSize, luckyCalloutSeconds);
         }
 
         /// <summary>
-        /// <paramref name="world"/> moved, at the same depth, into the middle of the view (<see cref="calloutViewport"/>),
-        /// so a callout for something at the screen's edge (a dropper the camera just misses) is read whole.
+        /// Whether a callout over <paramref name="brick"/> belongs on screen: the brick is in view or just past its edge
+        /// (<see cref="calloutReach"/>). <paramref name="at"/> is the callout's spot, moved at the same depth into the
+        /// middle of the view (<see cref="calloutViewport"/>) so a word for a brick at the edge is read whole.
         /// </summary>
-        Vector3 OnScreen(Vector3 world) {
+        bool NearView(Vector3 brick, out Vector3 at) {
+            at = brick + Vector3.up * popupHeight;
             Camera view = Camera.main;
-            if (view == null) return world;
-            Vector3 point = view.WorldToViewportPoint(world);
-            if (point.z <= 0f) return world;
+            if (view == null) return true;
+            Vector3 point = view.WorldToViewportPoint(at);
+            if (point.z <= 0f || point.x < -calloutReach || point.x > 1f + calloutReach || point.y < -calloutReach || point.y > 1f + calloutReach) return false;
             point.x = Mathf.Clamp(point.x, calloutViewport.xMin, calloutViewport.xMax);
             point.y = Mathf.Clamp(point.y, calloutViewport.yMin, calloutViewport.yMax);
-            return view.ViewportToWorldPoint(point);
+            at = view.ViewportToWorldPoint(point);
+            return true;
         }
 
-        /// <summary>A lucky brick fell into the furnace (any plot): a burst in its colour. The owner's pay comes with <see cref="LuckyBrickSold"/>.</summary>
-        public void LuckyBrickBurned(Vector3 brick, TY_LuckyTier tier) => GameFx.Play(FxKind.Sparks, brick, LuckyColor(tier), luckyBurstScale);
+        /// <summary>
+        /// A lucky brick fell into the furnace (any plot): a burst in its colour, and for someone else's brick a small
+        /// "+$" of what it paid them (<paramref name="neighbourValue"/>; 0 for your own, whose pay comes with <see cref="LuckyBrickSold"/>).
+        /// </summary>
+        public void LuckyBrickBurned(Vector3 brick, TY_LuckyTier tier, long neighbourValue) {
+            GameFx.Play(FxKind.Sparks, brick, LuckyColor(tier), luckyBurstScale);
+            if (neighbourValue > 0) MoneyPopup(brick, neighbourValue, popupSize * neighbourLuckyPopupScale);
+        }
 
         /// <summary>The server paid the owner for a lucky brick: a "+$" popup over the furnace and a register run; a Cosmic brick also flashes.</summary>
         public void LuckyBrickSold(Vector3 furnace, TY_LuckyTier tier, long amount) {

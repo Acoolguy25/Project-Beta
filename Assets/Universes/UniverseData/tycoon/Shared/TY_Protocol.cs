@@ -105,7 +105,7 @@ namespace Universes.UniverseData.tycoon {
         /// <summary>Catalog index of the dropper it falls from.</summary>
         public byte dropper;
         public TY_LuckyTier tier;
-        /// <summary>Cash it pays the owner.</summary>
+        /// <summary>Cash it pays the owner (other players see it pop up at the furnace).</summary>
         public long value;
     }
 

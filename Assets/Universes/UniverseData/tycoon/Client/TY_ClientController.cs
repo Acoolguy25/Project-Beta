@@ -44,6 +44,12 @@ namespace Universes.UniverseData.tycoon.Client {
         [SerializeField, Min(1f)] float luckyScale = 1.3f;
         [Tooltip("Degrees a lucky brick turns per second as it rides.")]
         [SerializeField] float luckySpinSpeed = 120f;
+        [Tooltip("How much a lucky brick swells and shrinks as it rides (0.1 = ±10%), so it throbs among the plain ones.")]
+        [SerializeField, Range(0f, 0.3f)] float luckyPulse = 0.12f;
+        [Tooltip("Swells of a lucky brick per second.")]
+        [SerializeField, Min(0.1f)] float luckyPulseRate = 2.5f;
+        [Tooltip("Seconds between the sparkle bursts a lucky brick throws off as it rides.")]
+        [SerializeField, Min(0.05f)] float luckySparkleSeconds = 0.35f;
 
         [Header("Auto-collector")]
         [Tooltip("Seconds between the '+$' popups of an auto-collecting plot.")]
@@ -53,9 +59,11 @@ namespace Universes.UniverseData.tycoon.Client {
 
         sealed class Ore {
             public Transform t; public TY_OreView view; public float distance; public int stage; public float scale;
-            /// <summary>A lucky brick's tier (None for a plain brick), its sparkle trail and its light pillar.</summary>
+            /// <summary>A lucky brick's tier (None for a plain brick), what it pays, its light pillar and its next sparkle burst.</summary>
             public TY_LuckyTier lucky;
-            public FxHandle sparkle, beam;
+            public long luckyValue;
+            public FxHandle beam;
+            public float sparkleAt;
         }
 
         sealed class PlotVisual {
@@ -456,7 +464,8 @@ namespace Universes.UniverseData.tycoon.Client {
                     if (upgraded && mine) feedback.BrickUpgraded(ore.t.position, tint);
                 }
                 if (ore.distance >= end) {
-                    if (ore.lucky != TY_LuckyTier.None) feedback.LuckyBrickBurned(ore.t.position, ore.lucky);
+                    // Someone else's lucky brick shows what it paid them; the owner's own pay pops up with the server's event.
+                    if (ore.lucky != TY_LuckyTier.None) feedback.LuckyBrickBurned(ore.t.position, ore.lucky, mine ? 0 : ore.luckyValue);
                     RecycleOre(ore);
                     v.ores.RemoveAt(i);
                     continue;
@@ -464,11 +473,19 @@ namespace Universes.UniverseData.tycoon.Client {
                 // The brick grows about its centre, so lift it with its size: its bottom (and the light under it) stays on the belt.
                 float size = ore.t.localScale.y;
                 ore.t.position = plot.TransformPoint(new Vector3(TY_Catalog.BeltStartX + ore.distance, TY_Catalog.BeltTop + brickHalfHeight * size, TY_Catalog.BeltZ));
-                // A lucky brick turns as it rides, so it reads as special even from far away.
-                ore.t.rotation = ore.lucky != TY_LuckyTier.None
-                    ? plot.rotation * Quaternion.Euler(0f, ore.distance / TY_Catalog.BeltSpeed * luckySpinSpeed, 0f)
-                    : plot.rotation;
+                ore.t.rotation = plot.rotation;
+                if (ore.lucky != TY_LuckyTier.None) AnimateLucky(ore, plot);
             }
+        }
+
+        /// <summary>A lucky brick turns, throbs and throws off sparkles as it rides, so it reads as special even from far away.</summary>
+        void AnimateLucky(Ore ore, Transform plot) {
+            float time = Time.time;
+            ore.t.rotation = plot.rotation * Quaternion.Euler(0f, ore.distance / TY_Catalog.BeltSpeed * luckySpinSpeed, 0f);
+            ore.t.localScale = Vector3.one * (ore.scale * luckyScale * (1f + luckyPulse * Mathf.Sin(time * luckyPulseRate * 2f * Mathf.PI)));
+            if (time < ore.sparkleAt) return;
+            ore.sparkleAt = time + luckySparkleSeconds;
+            feedback.LuckySparkle(ore.t.position, ore.lucky);
         }
 
         /// <summary>
@@ -602,7 +619,7 @@ namespace Universes.UniverseData.tycoon.Client {
             return ore;
         }
 
-        /// <summary>Hides a brick and returns it to the pool (a lucky brick stops its sparkles).</summary>
+        /// <summary>Hides a brick and returns it to the pool (a lucky brick stops its light pillar).</summary>
         void RecycleOre(Ore ore) {
             MakePlain(ore);
             ore.t.gameObject.SetActive(false);
@@ -620,9 +637,8 @@ namespace Universes.UniverseData.tycoon.Client {
 
         /// <summary>Takes a brick's lucky tier and effects away.</summary>
         static void MakePlain(Ore ore) {
-            ore.sparkle.Stop(true);
             ore.beam.Stop(true);
-            ore.sparkle = ore.beam = default;
+            ore.beam = default;
             ore.lucky = TY_LuckyTier.None;
         }
 
@@ -651,7 +667,8 @@ namespace Universes.UniverseData.tycoon.Client {
             ore.lucky = message.tier;
             // Restyled on the next frame by the stage check (as a lucky brick), whatever stage it had reached.
             ore.stage = -1;
-            ore.sparkle = feedback.StartLuckySparkle(ore.t, message.tier);
+            ore.luckyValue = message.value;
+            ore.sparkleAt = 0f;
             ore.beam = feedback.StartLuckyBeam(ore.t, message.tier);
             bool mine = v.state.ownerId == LocalClientId;
             feedback.LuckyBrickDropped(plot.TransformPoint(new Vector3(TY_Catalog.BeltStartX + drop, TY_Catalog.BeltTop, TY_Catalog.BeltZ)), message.tier, mine);

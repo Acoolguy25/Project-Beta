@@ -271,7 +271,6 @@ namespace Universes.UniverseData.tycoon.Client {
             || (hud != null && TY_HudMask.ScreenRect(view, slot.signBack, out Rect sign) && (hud.Covers(sign) || hud.LeavesScreen(sign)));
 
         /// <summary>Whether the open sign of <paramref name="slot"/> sits over the player's body on screen.</summary>
-
         bool CoversPlayer(Slot slot, Camera view, Transform player) {
             if (!TY_HudMask.ScreenRect(view, slot.signBack, out Rect sign)) return false;
             Bounds body = PlayerBody(player);

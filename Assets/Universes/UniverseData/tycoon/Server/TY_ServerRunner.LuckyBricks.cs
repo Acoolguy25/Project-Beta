@@ -13,20 +13,9 @@ namespace Universes.UniverseData.tycoon.Server {
         [Tooltip("Shining bricks that now and then ride a plot's belt and pay its owner seconds of income at the furnace.")]
         [SerializeField] TY_LuckyBricks luckyBricks = new();
 
-        /// <summary>A lucky brick on its way to the furnace.</summary>
-        readonly struct RidingBrick {
-            public readonly NetworkConnection owner;
-            public readonly int plot;
-            public readonly TY_LuckyTier tier;
-            public readonly long value;
-            public readonly float arrivesAt;
-
-            public RidingBrick(NetworkConnection owner, int plot, TY_LuckyTier tier, long value, float arrivesAt) {
-                this.owner = owner; this.plot = plot; this.tier = tier; this.value = value; this.arrivesAt = arrivesAt;
-            }
-        }
-
-        readonly List<RidingBrick> ridingBricks = new();
+        readonly TY_RidingBricks<NetworkConnection> ridingBricks = new();
+        /// <summary>Bricks that reached the furnace this tick (reused).</summary>
+        readonly List<TY_RidingBrick<NetworkConnection>> arrivedBricks = new();
         /// <summary>Owned droppers of the plot being rolled (reused).</summary>
         readonly List<int> dropperBuffer = new();
 
@@ -45,21 +34,20 @@ namespace Universes.UniverseData.tycoon.Server {
             int dropper = dropperBuffer[Random.Range(0, dropperBuffer.Count)];
             TY_LuckyTier tier = luckyBricks.Roll(Random.value);
             long value = luckyBricks.Reward(IncomeOf(plot, t), tier);
-            ridingBricks.Add(new RidingBrick(plot.owner, t.plot, tier, value, now + TY_LuckyBricks.TravelSeconds(dropper)));
+            ridingBricks.Add(new TY_RidingBrick<NetworkConnection>(plot.owner, t.plot, tier, value, now + TY_LuckyBricks.TravelSeconds(dropper)));
             var message = new TY_LuckyBrickBroadcast { plot = (byte)t.plot, dropper = (byte)dropper, tier = tier, value = value };
             foreach (NetworkConnection listener in listeners)
                 if (listener.IsActive) InstanceFinder.ServerManager.Broadcast(listener, message);
         }
 
         /// <summary>Drops the lucky bricks riding on plot <paramref name="plot"/>: their value came from a run that just ended (a rebirth).</summary>
-        void DropRidingBricks(int plot) => ridingBricks.RemoveAll(brick => brick.plot == plot);
+        void DropRidingBricks(int plot) => ridingBricks.DropPlot(plot);
 
         /// <summary>Pays the lucky bricks that have reached the furnace. A brick whose owner has left is dropped.</summary>
         void PayArrivedLuckyBricks(float now) {
-            for (int i = ridingBricks.Count - 1; i >= 0; i--) {
-                RidingBrick brick = ridingBricks[i];
-                if (now < brick.arrivesAt) continue;
-                ridingBricks.RemoveAt(i);
+            if (ridingBricks.Count == 0) return;
+            ridingBricks.TakeArrived(now, arrivedBricks);
+            foreach (TY_RidingBrick<NetworkConnection> brick in arrivedBricks) {
                 if (!players.TryGetValue(brick.owner, out Tycooner t) || !OwnsPlot(brick.owner, t) || t.plot != brick.plot) continue;
                 Pay(brick.owner, t, brick.value);
                 t.luckyBricks++;

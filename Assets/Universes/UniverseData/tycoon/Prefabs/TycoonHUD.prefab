@@ -16739,8 +16739,8 @@ MonoBehaviour:
   luckyGold: {r: 1, g: 0.95, b: 0.62, a: 1}
   luckyDiamond: {r: 0.45, g: 0.92, b: 1, a: 1}
   luckyCosmic: {r: 0.82, g: 0.42, b: 1, a: 1}
-  luckySparkleScale: 0.9
-  luckyBeamScale: 0.3
+  luckySparkleScale: 0.5
+  luckyBeamScale: 0.6
   luckyCalloutSize: 0.7
   luckyBurstScale: 1.2
   luckyDropSemitones: {x: 5, y: 9, z: 12}
