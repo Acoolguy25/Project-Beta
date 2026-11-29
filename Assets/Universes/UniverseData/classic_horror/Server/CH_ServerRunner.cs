@@ -183,7 +183,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             player.SetPlayerTeam(new TeamConfig(TeamColor.Blue));
             player.cameraTypes.Clear();
             player.LockCamera(GameCameraType.FirstPersonCamera);
-            player.staminaMax.Value = CH_MonsterTuning.InvestigatorStamina;
+            player.staminaMax.Value = CH_MonsterTuning.InvestigatorStamina * PerkOf(player.Owner).StaminaScale;
             player.staminaRegen.Value = CH_MonsterTuning.StaminaRegenPerSecond;
             player.staminaCooldown.Value = CH_MonsterTuning.StaminaRegenDelay;
             ApplyMovement(player);
@@ -197,7 +197,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             bool hiding = character != null && (hidden.ContainsKey(character) || openStations.ContainsKey(player.Owner));
             bool heavy = night != null && night.CarriedBy(CarrierKey(player.Owner))?.Kind == CH_ItemKind.Fuel;
             player.walkSpeed.Value = hiding ? 0f : heavy ? heavyWalkSpeed : walkSpeed;
-            player.sprintSpeed.Value = hiding ? 0f : heavy ? heavyWalkSpeed : sprintSpeed;
+            player.sprintSpeed.Value = hiding ? 0f : heavy ? heavyWalkSpeed : sprintSpeed + PerkOf(player.Owner).SprintBonus;
             player.jumpHeight.Value = hiding ? 0f : jumpHeight;
         }
 
@@ -209,7 +209,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             LoadProgress(player).Forget();
             string account = AccountKey(player.Owner);
             bool active = night != null && !night.IsOver;
-            player.lives.Value = account != null && active && accountLives.TryGetValue(account, out int left) ? left : StartingLives;
+            player.lives.Value = account != null && active && accountLives.TryGetValue(account, out int left) ? left : StartingLivesFor(player.Owner);
             if (account != null && active && eliminatedAccounts.Contains(account)) {
                 eliminated.Add(player.Owner);
                 player.LockCamera(GameCameraType.SpectateCamera);
@@ -224,7 +224,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             character.SetScale(Vector3.one * 1.05f);
             character.CanSpectate.Value = true;
             if (PlayerData.TryGetPlayerData(character.Owner, out var player)) PreparePlayer(player);
-            ServerTool.Instance.SpawnTool(character.NetworkObject, ToolEnum.Flashlight, PrepareFlashlight);
+            ServerTool.Instance.SpawnTool(character.NetworkObject, ToolEnum.Flashlight, tool => PrepareFlashlight(tool, character.Owner));
             if (night != null) nextApparition[character.Owner] = Time.time + RandomRange(apparitionInterval);
         }
 
@@ -239,8 +239,11 @@ namespace Universes.UniverseData.classic_horror.Server {
             InstanceFinder.ServerManager.Broadcast(player.Owner, save.ToBroadcast());
         }
 
-        static void PrepareFlashlight(ToolBaseShared tool) {
-            if (tool is ToolFlashlightShared flashlight) flashlight.LightOn.Value = true;
+        void PrepareFlashlight(ToolBaseShared tool, NetworkConnection owner) {
+            if (tool is not ToolFlashlightShared flashlight) return;
+            flashlight.LightOn.Value = true;
+            flashlights[owner] = flashlight;
+            flashlight.BeamColor.Value = CH_LanternSkins.BeamOf(lanternSkinOf.GetValueOrDefault(owner));
         }
 
         void OnPlayerLeft(PlayerData player) {
@@ -251,6 +254,9 @@ namespace Universes.UniverseData.classic_horror.Server {
             reviving.Remove(player.Owner);
             warnings.Remove(player.Owner);
             nextApparition.Remove(player.Owner);
+            perks.Remove(player.Owner);
+            lanternSkinOf.Remove(player.Owner);
+            flashlights.Remove(player.Owner);
             if (night == null) return;
             // Whatever they carried drops where they stood, before their dry-ground record goes.
             LocalCharacter character = player.GetCharacter();
@@ -281,7 +287,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             CacheTitles();
             CacheStationTitles();
             ResetNightState();
-            foreach (var player in PlayerData.Players.Values) { player.lives.Value = StartingLives; PreparePlayer(player); }
+            foreach (var player in PlayerData.Players.Values) { player.lives.Value = StartingLivesFor(player.Owner); PreparePlayer(player); }
             acceptingPlayers = true;
             caseStartSpawn = true;
             try { ServerPlayerCharacter.Instance.SpawnAllPlayerCharacters(); }

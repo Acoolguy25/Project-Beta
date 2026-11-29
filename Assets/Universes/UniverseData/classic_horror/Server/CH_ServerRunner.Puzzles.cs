@@ -44,11 +44,12 @@ namespace Universes.UniverseData.classic_horror.Server {
         /// <summary>How far he hears <paramref name="character"/> working a station (0 when they are not).</summary>
         public float PuzzleNoiseOf(LocalCharacter character) {
             if (character == null || !openStations.TryGetValue(character.Owner, out OpenStation open) || open.character != character) return 0f;
-            return open.station.Kind switch {
+            float work = open.station.Kind switch {
                 CH_PuzzleKind.Engine => puzzleTuning.engineWorkNoise,
                 CH_PuzzleKind.Hymn => puzzleTuning.hymnWorkNoise,
                 _ => puzzleTuning.lockWorkNoise
             };
+            return work * PerkOf(character.Owner).WorkNoiseScale;
         }
 
         public bool IsWorkingStation(LocalCharacter character) => character != null && openStations.TryGetValue(character.Owner, out OpenStation open) && open.character == character;
@@ -150,7 +151,7 @@ namespace Universes.UniverseData.classic_horror.Server {
                 CH_PuzzleKind.Hymn => puzzleTuning.hymnWrongNoise,
                 _ => puzzleTuning.lockClankNoise
             };
-            float noise = baseNoise * (1f + puzzleTuning.mistakeNoiseGrowth * Mathf.Max(0, open.run.Mistakes - 1));
+            float noise = baseNoise * (1f + puzzleTuning.mistakeNoiseGrowth * Mathf.Max(0, open.run.Mistakes - 1)) * PerkOf(open.connection).WorkNoiseScale;
             Vector3 at = station.Position;
             var scare = station.Kind switch {
                 CH_PuzzleKind.Engine => CH_AmbientScare.DoorSlam,

@@ -9,9 +9,12 @@ namespace RyanAssets.Tools.Shared {
     public sealed class ToolFlashlightShared : ToolBaseShared {
         public readonly SyncVar<bool> LightOn = new(false);
         public readonly SyncVar<Vector3> AimDirection = new(Vector3.forward);
+        /// <summary>A game's tint for the beam (a lantern skin); alpha 0 keeps the prefab's own colour. Set on the server.</summary>
+        public readonly SyncVar<Color> BeamColor = new(default(Color));
         [SerializeField] Light beam;
         [SerializeField] float toggleCooldown = 0.2f;
         float nextToggle, nextAim;
+        Color defaultBeamColor = Color.white;
         public bool IsIlluminating => LightOn.Value && equipped;
         public Vector3 BeamDirection => AimDirection.Value.normalized;
 
@@ -36,9 +39,15 @@ namespace RyanAssets.Tools.Shared {
             AimDirection.Value = direction.normalized;
         }
 
+        protected override void Awake() {
+            base.Awake();
+            if (beam != null) defaultBeamColor = beam.color;
+        }
+
         void LateUpdate() {
             if (beam == null) return;
             beam.enabled = IsIlluminating;
+            beam.color = BeamColor.Value.a > 0f ? BeamColor.Value : defaultBeamColor;
             if (connectedCharacter == null) return;
             // The owner sees a beam from their lens; observers see the same light
             // aimed from the character. Only direction is accepted over the wire.
