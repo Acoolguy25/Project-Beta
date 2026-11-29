@@ -163,7 +163,7 @@ namespace Universes.UniverseData.dot_invaders {
         /// warp is <see cref="DI_Rules.WarpLegLength"/> long). Movement, routing and bot timing all use this.
         /// </summary>
         float LegLength(int a, int b) =>
-            bases[a].warpPartner == b ? DI_Rules.WarpLegLength : Vector2.Distance(bases[a].position, bases[b].position);
+            DI_Rules.LegLength(bases[a].position, bases[b].position, bases[a].warpPartner == b);
 
         /// <summary>True while <paramref name="dot"/> is inside a warp: it cannot clash or be shot.</summary>
         bool IsWarping(DotState dot) => bases[dot.sourceBaseId].warpPartner == dot.targetBaseId;

@@ -32,6 +32,18 @@ namespace Universes.UniverseData.dot_invaders.Tests {
         }
 
         [Test]
+        public void AWarpBringsATeamCloseForTheBounty() {
+            // Base 1 sits beside team 0 and far from team 1 by road, but a warp (gates 2 and 3) lands team 1 next to it.
+            Vector2[] positions = { new(0f, 0f), new(10f, 0f), new(12f, 0f), new(200f, 0f), new(205f, 0f), new(100f, 80f) };
+            int[] teams = { 0, -1, -1, -1, 1, -1 };
+            int[] warps = { -1, -1, 3, 2, -1, -1 };
+            float withoutWarp = DI_Bounty.ContestScore(positions, teams, positions.Length, 1);
+            float withWarp = DI_Bounty.ContestScore(positions, teams, positions.Length, 1, warps);
+            Assert.That(withoutWarp, Is.EqualTo(195f).Within(0.01f));
+            Assert.That(withWarp, Is.EqualTo(2f + DI_Rules.WarpLegLength + 5f).Within(0.01f));
+        }
+
+        [Test]
         public void NoBountyWhileOnlyOneTeamIsOnTheBoard() {
             Vector2[] positions = { new(0f, 0f), new(10f, 0f) };
             Assert.That(DI_Bounty.PickBase(positions, new[] { 0, -1 }, new[] { false, true }, 3, new System.Random(1)), Is.EqualTo(-1));

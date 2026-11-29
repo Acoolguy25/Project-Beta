@@ -101,7 +101,8 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             int stepsPerSample = Mathf.RoundToInt(SampleEverySeconds / step);
             var report = new StringBuilder($"Wormhole, {WormholeSeeds} NPC-only matches of {layout.matchSeconds} s\n");
             var cornerWins = new Dictionary<string, int>();
-            int decided = 0, totalWarped = 0, gateLeaderWon = 0, gateLeaderMatches = 0;
+            int decided = 0, totalWarped = 0, gateLeaderWon = 0, gateLeaderMatches = 0, gateTies = 0;
+            int captures = 0, warpCaptures = 0;
 
             for (int match = 1; match <= WormholeSeeds; match++) {
                 StartBoard(layout, match, layout.matchSeconds);
@@ -118,6 +119,8 @@ namespace Universes.UniverseData.dot_invaders.Tests {
                         starts[team] = Corner((Vector2)Field(bases[i], "position"));
                 }
                 var warped = new HashSet<object>();
+                var owners = new int[bases.Count];
+                var warpingInto = new HashSet<(int target, int team)>();
                 var timeline = new StringBuilder();
                 int elapsedSteps = 0, survivor = -2, maxSteps = Mathf.RoundToInt(layout.matchSeconds / step);
                 string earlyGates = string.Empty;
@@ -125,7 +128,22 @@ namespace Universes.UniverseData.dot_invaders.Tests {
                     Call("RefreshTeamSpeedBases");
                     Call("UpdateNpcTeams", step);
                     Call("UpdateBases", step);
+                    // Before moving: who holds each base, and which teams have troops inside a warp landing where.
+                    warpingInto.Clear();
+                    foreach (object dot in dots)
+                        if ((bool)Call("IsWarping", dot))
+                            warpingInto.Add(((int)Field(dot, "targetBaseId"), (int)Field(dot, "teamId")));
+                    for (int i = 0; i < bases.Count; i++)
+                        owners[i] = (int)Field(bases[i], "teamId");
                     Call("UpdateDots", step);
+                    for (int i = 0; i < bases.Count; i++) {
+                        int owner = (int)Field(bases[i], "teamId");
+                        if (owner == owners[i] || owner < 0)
+                            continue;
+                        captures++;
+                        if (warpingInto.Contains((i, owner)))
+                            warpCaptures++;
+                    }
                     if (elapsedSteps == Mathf.RoundToInt(EarlyHolderMinute * 60f / step))
                         earlyGates = Holders(bases, gates);
                     foreach (object dot in dots)
@@ -144,6 +162,8 @@ namespace Universes.UniverseData.dot_invaders.Tests {
                     cornerWins.TryGetValue(corner, out int wins);
                     cornerWins[corner] = wins + 1;
                     int leader = MostCommon(earlyGates);
+                    if (leader == Tie)
+                        gateTies++;
                     if (leader >= 0) {
                         gateLeaderMatches++;
                         if (leader == winner)
@@ -151,23 +171,33 @@ namespace Universes.UniverseData.dot_invaders.Tests {
                     }
                 }
                 totalWarped += warped.Count;
-                report.Append($"Match {match}: winner team {winner} from {corner} by {(eliminated ? "elimination" : "time")} after " +
+                var occupied = new List<string>(starts.Values);
+                occupied.Sort();
+                report.Append($"Match {match} (teams in {string.Join(", ", occupied)}): winner team {winner} from {corner} by {(eliminated ? "elimination" : "time")} after " +
                               $"{elapsedSteps * step / 60f:0.0} min; gates {Join(gates)}; {warped.Count} warp crossings\n")
                       .Append(timeline);
             }
             foreach (var pair in cornerWins)
                 report.Append($"{pair.Key}: {pair.Value} wins\n");
-            report.Append($"The team holding most gates at {EarlyHolderMinute} min won {gateLeaderWon} of {gateLeaderMatches} decided matches.\n");
+            report.Append($"A team holding more gates than any other at {EarlyHolderMinute} min won {gateLeaderWon} of " +
+                          $"{gateLeaderMatches} such matches; {gateTies} matches were tied for gates then.\n");
+            report.Append($"{warpCaptures} of {captures} captures were made by troops landing from a warp.\n");
             report.Append($"{totalWarped} warp crossings in {WormholeSeeds} matches.\n");
             TestContext.WriteLine(report.ToString());
             Assert.That(decided, Is.GreaterThan(0), "No match produced a winner.");
             Assert.That(totalWarped, Is.GreaterThan(0), "Bots never used a warp.");
         }
 
-        /// <summary>The team id appearing most often in a comma list of holders (-1 when no team holds any).</summary>
+        const int Tie = -2;
+
+        /// <summary>
+        /// The team id appearing most often in a comma list of holders: -1 when no team holds any, <see cref="Tie"/>
+        /// when two teams hold the most alike.
+        /// </summary>
         static int MostCommon(string holders) {
             var counts = new Dictionary<int, int>();
             int best = -1, bestCount = 0;
+            bool tied = false;
             foreach (string part in holders.Split(',')) {
                 if (!int.TryParse(part, out int team) || team < 0)
                     continue;
@@ -176,9 +206,12 @@ namespace Universes.UniverseData.dot_invaders.Tests {
                 if (count > bestCount) {
                     best = team;
                     bestCount = count;
+                    tied = false;
+                } else if (count == bestCount && team != best) {
+                    tied = true;
                 }
             }
-            return best;
+            return tied ? Tie : best;
         }
 
         static string Corner(Vector2 position) => (position.y >= 0f ? "top" : "bottom") + (position.x >= 0f ? "-right" : "-left");

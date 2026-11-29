@@ -42,14 +42,16 @@ namespace Universes.UniverseData.dot_invaders {
             var positions = new Vector2[count];
             var teams = new int[count];
             var eligible = new bool[count];
+            var warpPartners = new int[count];
             for (int i = 0; i < count; i++) {
                 positions[i] = bases[i].position;
+                warpPartners[i] = bases[i].warpPartner;
                 teams[i] = bases[i].teamId;
                 // Plain bases only (special bases already have labels and are objectives in their own right), and
                 // never a team's last base: a bounty there would just mark who is about to be eliminated.
                 eligible[i] = !IsSpecial(bases[i]) && (bases[i].teamId < 0 || TeamBaseCount(bases[i].teamId) > 1);
             }
-            int picked = DI_Bounty.PickBase(positions, teams, eligible, bounty.candidatePool, boardRandom);
+            int picked = DI_Bounty.PickBase(positions, teams, eligible, bounty.candidatePool, boardRandom, warpPartners);
             if (picked < 0) {
                 nextBountyAt = matchElapsed + BountyRetrySeconds;
                 return false;

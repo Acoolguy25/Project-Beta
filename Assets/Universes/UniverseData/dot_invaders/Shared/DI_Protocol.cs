@@ -203,7 +203,11 @@ namespace Universes.UniverseData.dot_invaders {
         /// road's length, or <see cref="WarpLegLength"/> through a warp.
         /// </summary>
         public static float LegLength(Vector2[] positions, int[] warpPartners, int a, int b) =>
-            IsWarp(warpPartners, a, b) ? WarpLegLength : Vector2.Distance(positions[a], positions[b]);
+            LegLength(positions[a], positions[b], IsWarp(warpPartners, a, b));
+
+        /// <summary>The one leg-length rule: <see cref="WarpLegLength"/> through a warp, else the straight distance.</summary>
+        public static float LegLength(Vector2 from, Vector2 to, bool warp) =>
+            warp ? WarpLegLength : Vector2.Distance(from, to);
 
         /// <summary>
         /// Which warp pair base <paramref name="baseId"/> belongs to, counted 0, 1, ... in the order of each

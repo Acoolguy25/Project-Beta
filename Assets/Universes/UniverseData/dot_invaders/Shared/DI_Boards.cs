@@ -308,16 +308,21 @@ namespace Universes.UniverseData.dot_invaders {
         const float WarpCornerX = 0.9f;
         const float WarpCornerY = 0.85f;
         // Gates are picked among this many bases nearest each corner, for the clearest line between them.
-        const int WarpCandidates = 10;
+        const int WarpCandidates = 12;
         /// <summary>A warp's line keeps at least this far from every other base's centre when the board allows it.</summary>
         public const float WarpClearance = 7f;
         // Board units of objective distance one unit of clearance is worth when picking gates.
         const float WarpClearanceWeight = 3f;
+        // Penalties when picking gates, largest first: a line through a base, a warp too short to cross the board,
+        // a gate inside a turret's range, a line over a base's drawn rim. Each outweighs every smaller concern put together.
         const float BlockedWarpPenalty = 10000f;
-        // Clearance from a base's centre that keeps a warp line off its drawn rim.
-        const float WarpRimClearance = 7f;
+        const float ShortWarpPenalty = 7500f;
+        const float CoveredGatePenalty = 6000f;
+        const float RimWarpPenalty = 5000f;
+        /// <summary>Clearance from a base's centre that keeps a warp line off its drawn rim.</summary>
+        public const float WarpRimClearance = 7f;
         /// <summary>A warp is at least this long when the board allows it (most of a board's width).</summary>
-        public const float MinWarpLength = DI_Arena.HalfWidth * 1.05f;
+        public const float MinWarpLength = DI_Arena.HalfWidth;
         // Board units of objective distance one unit of turret-circle crossing costs.
         const float WarpTurretWeight = 1.5f;
         static readonly Vector2[][] WarpObjectives = {
@@ -821,9 +826,11 @@ namespace Universes.UniverseData.dot_invaders {
                             Vector2.Distance(points[a], objectiveA) - Vector2.Distance(points[b], objectiveB) -
                             TurretCrossing(kinds, a, b) * WarpTurretWeight -
                             (clearance < RoadClearance ? BlockedWarpPenalty : 0f) -
-                            (clearance < WarpRimClearance ? BlockedWarpPenalty * 0.5f : 0f) -
+                            (clearance < WarpRimClearance ? RimWarpPenalty : 0f) -
+                            // A gate under a turret would have its arrivals shot the moment they land.
+                            (InTurretRange(kinds, a) || InTurretRange(kinds, b) ? CoveredGatePenalty : 0f) -
                             // A warp is a shortcut across the board; a short one is just a road with a gate on it.
-                            (Vector2.Distance(points[a], points[b]) < MinWarpLength ? BlockedWarpPenalty * 0.75f : 0f);
+                            (Vector2.Distance(points[a], points[b]) < MinWarpLength ? ShortWarpPenalty : 0f);
                         if (score > bestScore) {
                             bestScore = score;
                             bestA = a;
@@ -859,6 +866,13 @@ namespace Universes.UniverseData.dot_invaders {
                 if (plain.Count > WarpCandidates)
                     plain.RemoveRange(WarpCandidates, plain.Count - WarpCandidates);
                 return plain;
+            }
+
+            bool InTurretRange(DI_BaseKind[] kinds, int baseId) {
+                for (int i = 0; i < points.Count; i++)
+                    if (kinds[i] == DI_BaseKind.Turret && Vector2.Distance(points[i], points[baseId]) <= DI_Rules.DefaultTurretRange)
+                        return true;
+                return false;
             }
 
             /// <summary>Gives the plain base nearest <paramref name="objective"/> a role; its index, or -1 when none is left.</summary>

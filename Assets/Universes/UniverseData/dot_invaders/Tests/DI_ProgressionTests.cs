@@ -106,13 +106,43 @@ namespace Universes.UniverseData.dot_invaders.Tests {
                     Assert.That(plan.warpPartners[partner], Is.EqualTo(i), $"{id} seed {seed}: gate {i}'s partner points elsewhere");
                     Assert.That(links.Contains(new Vector2Int(Mathf.Min(i, partner), Mathf.Max(i, partner))), Is.True,
                         $"{id} seed {seed}: gates {i} and {partner} have no warp");
-                    Assert.That((plan.positions[i] - plan.positions[partner]).magnitude, Is.GreaterThan(DI_Arena.HalfWidth),
+                    Assert.That((plan.positions[i] - plan.positions[partner]).magnitude, Is.GreaterThanOrEqualTo(DI_BoardGenerator.MinWarpLength),
                         $"{id} seed {seed}: a warp should cross the board");
                     pairs.Add(DI_Rules.WarpPairIndex(plan.warpPartners, i));
                 }
                 Assert.That(pairs, Is.EquivalentTo(Enumerable.Range(0, layout.warpPairs)), $"{id} seed {seed}: pair numbering");
             }
         }
+
+        [TestCaseSource(nameof(BoardIds))]
+        public void WarpsAreLongClearOfBaseRimsAndLandOutsideTurretRange(string id) {
+            DI_BoardLayout layout = DI_BoardLayouts.Find(id);
+            // A crowded board (Grand Frontier) can leave no long warp that misses every rim; the generator then
+            // keeps the length and the clearance from base centres, and only a few seeds may graze a rim.
+            int grazing = 0, warps = 0;
+            for (int seed = 0; seed < SeedsPerBoard; seed++) {
+                DI_BoardPlan plan = DI_BoardGenerator.Generate(layout, seed);
+                for (int gate = 0; gate < plan.Count; gate++) {
+                    int partner = plan.warpPartners[gate];
+                    if (partner < gate)
+                        continue;
+                    Assert.That(Vector2.Distance(plan.positions[gate], plan.positions[partner]),
+                        Is.GreaterThanOrEqualTo(DI_BoardGenerator.MinWarpLength), $"{id} seed {seed}: warp {gate}-{partner} is short");
+                    warps++;
+                    if (DI_BoardGenerator.Clearance(plan.positions, gate, partner) < DI_BoardGenerator.WarpRimClearance)
+                        grazing++;
+                    for (int turret = 0; turret < plan.Count; turret++)
+                        if (plan.kinds[turret] == DI_BaseKind.Turret)
+                            foreach (int end in new[] { gate, partner })
+                                Assert.That(Vector2.Distance(plan.positions[turret], plan.positions[end]),
+                                    Is.GreaterThan(DI_Rules.DefaultTurretRange), $"{id} seed {seed}: gate {end} sits under turret {turret}");
+                }
+            }
+            Assert.That(grazing, Is.LessThanOrEqualTo(warps / MaxGrazingShare), $"{id}: {grazing} of {warps} warps graze a base rim");
+        }
+
+        // At most one warp in this many may graze a base rim.
+        const int MaxGrazingShare = 10;
 
         [Test]
         public void SomeBoardsHaveWarpGates() =>

@@ -49,6 +49,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Range(0f, 1f)] float warpLitLineAlpha = 0.3f;
         [Tooltip("Board units of order arrow drawn into the exit gate when an order ends at the far side of a warp.")]
         [SerializeField, Min(1f)] float warpLandingArrowLength = 24f;
+        [SerializeField, Min(1f)] float warpLandingArrowWidthFactor = 1.4f;
         [SerializeField, Min(0.05f)] float warpLineWidth = 0.45f;
         [SerializeField, Min(0f)] float warpLinePulseStrength = 0.6f;
         [Tooltip("The warp line's dots: board units apart, share of the gap each covers, and how thin (0-1).")]
@@ -532,7 +533,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     float rim = exitGate < baseViews.Count && baseViews[exitGate] != null ? baseViews[exitGate].PickRadius : 0f;
                     landingArrow[0] = exit + back * (rim + warpLandingArrowLength);
                     landingArrow[1] = exit + back * rim;
-                    dragLink.SetRoute(landingArrow, LandingArrowRoute, arrow, orderArrowWidth, orderArrowHeight);
+                    // Full team colour and a little wider: it is short, and must still read as this team's order.
+                    dragLink.SetRoute(landingArrow, LandingArrowRoute, team, orderArrowWidth * warpLandingArrowWidthFactor,
+                        orderArrowHeight);
                 } else {
                     dragLink.SetLine(start, end, aimingLineColor, aimingLineWidth);
                 }
