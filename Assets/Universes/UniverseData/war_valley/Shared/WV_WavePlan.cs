@@ -108,7 +108,11 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// <summary>Heavy bruisers from a single approach, slowly, around a Warlord boss.</summary>
         Siege = 4,
         /// <summary>A surge from every approach at once.</summary>
-        Pincer = 5
+        Pincer = 5,
+        /// <summary>Heavy Punks marching behind a screen of Gunners: armour in front, fire behind.</summary>
+        Vanguard = 6,
+        /// <summary>Speedy flankers and Gunners raiding from several sides at a quick, steady pace.</summary>
+        Raiders = 7
     }
 
     /// <summary>The four ways into the valley, by compass direction. Wave groups each arrive along one.</summary>
@@ -122,6 +126,12 @@ namespace Universes.UniverseData.war_valley.Shared {
     /// <summary>A wave's boss: one oversized troop with a name of its own and many times the health.</summary>
     public sealed class WV_WaveBoss {
         public const string DefaultName = "Warlord";
+        public const string JuggernautName = "Juggernaut";
+        public const string OverseerName = "Overseer";
+
+        /// <summary>True for the display name of any boss, so a client can tell one from a soldier.</summary>
+        public static bool IsBossName(string name) =>
+            name == DefaultName || name == JuggernautName || name == OverseerName;
 
         public WV_TroopKind Kind { get; }
         public string DisplayName { get; }
@@ -299,12 +309,16 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// </summary>
         const float SwarmStrengthBonus = 1.25f;
 
+        /// <summary>Vanguard and Raiders join the rotation here, so the opening waves keep the rhythm commanders learn.</summary>
+        const int LateThemesFirstWave = 11;
+
         /// <summary>The first two waves are always plain assaults, whatever the tuning says.</summary>
         const int MinimumFirstThemedWave = 3;
 
         /// <summary>Themes that rotate through ordinary waves, in the order they first become possible.</summary>
         static readonly WV_WaveTheme[] RotatingThemes = {
-            WV_WaveTheme.Standard, WV_WaveTheme.Swarm, WV_WaveTheme.Marksmen, WV_WaveTheme.Blitz
+            WV_WaveTheme.Standard, WV_WaveTheme.Swarm, WV_WaveTheme.Marksmen, WV_WaveTheme.Blitz,
+            WV_WaveTheme.Vanguard, WV_WaveTheme.Raiders
         };
 
         public static WV_Wave Build(int waveNumber, WV_WaveTuning tuning) => Build(waveNumber, tuning, WV_WaveScaling.None);
@@ -333,7 +347,7 @@ namespace Universes.UniverseData.war_valley.Shared {
                 Mathf.RoundToInt(tuning.FirstIntermissionSeconds - tuning.IntermissionShrinkPerWave * step));
             return new WV_Wave(
                 waveNumber, groups, health, intermission, surge, theme,
-                boss ? BuildBoss(tuning) : null, GetSpawnSpacingMultiplier(theme),
+                boss ? BuildBoss(waveNumber, tuning) : null, GetSpawnSpacingMultiplier(theme),
                 AssignApproaches(waveNumber, theme, groups.Count),
                 GetEarlyWaveScale(waveNumber, tuning.EarlyWaves, tuning.FirstWaveSpeedScale));
         }
@@ -407,14 +421,18 @@ namespace Universes.UniverseData.war_valley.Shared {
             }
             // Stepping by a number coprime to most list lengths makes the order feel shuffled while
             // staying deterministic, and the previous wave's theme is skipped so no theme repeats.
-            WV_WaveTheme theme = available[(waveNumber * 3) % available.Count];
+            // A step of 3 shares a factor with a list of six, which would skip half of it: use 5 there.
+            int step = available.Count == 6 ? 5 : 3;
+            WV_WaveTheme theme = available[(waveNumber * step) % available.Count];
             if (available.Count > 1 && theme == GetTheme(waveNumber - 1, tuning))
-                theme = available[(waveNumber * 3 + 1) % available.Count];
+                theme = available[(waveNumber * step + 1) % available.Count];
             return theme;
         }
 
         /// <summary>A theme rotates in once every troop it leans on fights in waves.</summary>
         static bool IsThemeUnlocked(WV_WaveTheme theme, int waveNumber) {
+            if ((theme == WV_WaveTheme.Vanguard || theme == WV_WaveTheme.Raiders) && waveNumber < LateThemesFirstWave)
+                return false;
             foreach (WV_TroopKind kind in GetFeaturedKinds(theme)) {
                 if (WV_TroopCatalog.Get(kind).FirstWave > waveNumber)
                     return false;
@@ -428,6 +446,8 @@ namespace Universes.UniverseData.war_valley.Shared {
             WV_WaveTheme.Blitz => new[] { WV_TroopKind.Speedy },
             WV_WaveTheme.Marksmen => new[] { WV_TroopKind.Gunner, WV_TroopKind.SkinnyLegend },
             WV_WaveTheme.Siege => new[] { WV_TroopKind.Punk, WV_TroopKind.Knife },
+            WV_WaveTheme.Vanguard => new[] { WV_TroopKind.Punk, WV_TroopKind.Gunner },
+            WV_WaveTheme.Raiders => new[] { WV_TroopKind.Speedy, WV_TroopKind.Gunner },
             _ => Array.Empty<WV_TroopKind>()
         };
 
@@ -435,6 +455,8 @@ namespace Universes.UniverseData.war_valley.Shared {
             WV_WaveTheme.Blitz => 0.45f,
             WV_WaveTheme.Swarm => 0.6f,
             WV_WaveTheme.Siege => 1.4f,
+            WV_WaveTheme.Raiders => 0.7f,
+            WV_WaveTheme.Vanguard => 1.15f,
             _ => 1f
         };
 
@@ -449,7 +471,7 @@ namespace Universes.UniverseData.war_valley.Shared {
             for (int i = 0; i < groupCount; i++) {
                 int side = theme switch {
                     WV_WaveTheme.Siege => first,
-                    WV_WaveTheme.Pincer or WV_WaveTheme.Blitz => first + i,
+                    WV_WaveTheme.Pincer or WV_WaveTheme.Blitz or WV_WaveTheme.Raiders => first + i,
                     _ => first + i % 2
                 };
                 approaches[i] = (WV_Approach)(side % ApproachCount);
@@ -457,13 +479,34 @@ namespace Universes.UniverseData.war_valley.Shared {
             return approaches;
         }
 
-        static WV_WaveBoss BuildBoss(WV_WaveTuning tuning) {
-            CharacterBuild punk = WV_TroopCatalog.Get(WV_TroopKind.Punk).Build;
-            var build = new CharacterBuild(
-                punk.Proportions * 1.45f, health: punk.HealthMultiplier,
-                speed: punk.SpeedMultiplier * 0.9f, damage: punk.DamageMultiplier * 1.6f);
-            return new WV_WaveBoss(WV_TroopKind.Punk, WV_WaveBoss.DefaultName,
-                Mathf.Max(1f, tuning.BossHealthMultiplier), build);
+        /// <summary>
+        /// The boss of a boss wave. Bosses rotate so each fight asks something new: the Warlord (a big
+        /// bruiser), the Juggernaut (slower, much tougher, bigger) and the Overseer (a Gunner boss that
+        /// out-ranges walls and hits hard). The count of boss waves so far picks the variant.
+        /// </summary>
+        static WV_WaveBoss BuildBoss(int waveNumber, WV_WaveTuning tuning) {
+            int index = tuning.BossEvery > 0 ? waveNumber / tuning.BossEvery : 0;
+            float health = Mathf.Max(1f, tuning.BossHealthMultiplier);
+            switch (index % 3) {
+                case 1: {
+                    CharacterBuild punk = WV_TroopCatalog.Get(WV_TroopKind.Punk).Build;
+                    var build = new CharacterBuild(punk.Proportions * 1.75f, health: punk.HealthMultiplier,
+                        speed: punk.SpeedMultiplier * 0.7f, damage: punk.DamageMultiplier * 1.3f);
+                    return new WV_WaveBoss(WV_TroopKind.Punk, WV_WaveBoss.JuggernautName, health * 1.5f, build);
+                }
+                case 2: {
+                    CharacterBuild gunner = WV_TroopCatalog.Get(WV_TroopKind.Gunner).Build;
+                    var build = new CharacterBuild(gunner.Proportions * 1.7f, health: gunner.HealthMultiplier,
+                        speed: gunner.SpeedMultiplier * 0.9f, damage: gunner.DamageMultiplier * 1.8f);
+                    return new WV_WaveBoss(WV_TroopKind.Gunner, WV_WaveBoss.OverseerName, health * 0.8f, build);
+                }
+                default: {
+                    CharacterBuild punk = WV_TroopCatalog.Get(WV_TroopKind.Punk).Build;
+                    var build = new CharacterBuild(punk.Proportions * 1.45f, health: punk.HealthMultiplier,
+                        speed: punk.SpeedMultiplier * 0.9f, damage: punk.DamageMultiplier * 1.6f);
+                    return new WV_WaveBoss(WV_TroopKind.Punk, WV_WaveBoss.DefaultName, health, build);
+                }
+            }
         }
 
         /// <summary>Funds each commander is paid for holding off wave <paramref name="waveNumber"/>.</summary>
@@ -492,6 +535,8 @@ namespace Universes.UniverseData.war_valley.Shared {
             WV_WaveTheme.Marksmen => "Marksmen",
             WV_WaveTheme.Siege => "Siege",
             WV_WaveTheme.Pincer => "Pincer",
+            WV_WaveTheme.Vanguard => "Vanguard",
+            WV_WaveTheme.Raiders => "Raiders",
             _ => "Assault"
         };
 
@@ -502,6 +547,8 @@ namespace Universes.UniverseData.war_valley.Shared {
             WV_WaveTheme.Marksmen => "ranged troops - close in with vehicles",
             WV_WaveTheme.Siege => "heavy bruisers on one side - mass your army there",
             WV_WaveTheme.Pincer => "every side at once - spread your defence",
+            WV_WaveTheme.Vanguard => "armoured Punks behind gunfire - break the screen first",
+            WV_WaveTheme.Raiders => "fast flankers from several sides - keep reserves near the flag",
             _ => "a mixed assault"
         };
 

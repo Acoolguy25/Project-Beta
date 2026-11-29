@@ -438,6 +438,7 @@ namespace Universes.UniverseData.war_valley.Server
                     enemyCount = currentWave.EnemyCount + frontEffect.ExtraHeavies,
                     isSurge = currentWave.IsSurge,
                     hasBoss = currentWave.Boss != null,
+                    bossName = currentWave.Boss != null ? currentWave.Boss.DisplayName : string.Empty,
                     difficulty = (byte)difficulty
                 });
                 // No countdown runs while a wave streams in, so nothing else would replace the

@@ -73,7 +73,7 @@ namespace Universes.UniverseData.war_valley.Shared {
             new("troops_15", TroopsStat, 15, 100, 30, "Train {target} troops"),
             new("vehicles_4", VehiclesStat, 4, 110, 35, "Build {target} vehicles"),
             new("structures_12", StructuresStat, 12, 100, 30, "Place {target} buildings"),
-            new("boss_1", BossStat, 1, 150, 50, "Defeat a Warlord"),
+            new("boss_1", BossStat, 1, 150, 50, "Defeat a boss"),
             new("stars_3", StarsStat, 3, 160, 60, "{target}-star win"),
             new("abilities_3", AbilitiesStat, 3, 110, 40, "Call {target} abilities"),
         };

@@ -258,7 +258,7 @@ namespace Universes.UniverseData.war_valley.Client {
             if (name == entry.NameSource)
                 return;
             entry.NameSource = name;
-            entry.IsBoss = entry.Kind == Kind.Soldier && name == WV_WaveBoss.DefaultName;
+            entry.IsBoss = entry.Kind == Kind.Soldier && WV_WaveBoss.IsBossName(name);
             entry.KindName = entry.Kind switch {
                 Kind.Soldier when WV_Rules.TryGetTroopKind(name, out WV_TroopKind troop) => WV_Rules.GetTroopDisplayName(troop),
                 Kind.Vehicle when entity is WV_Unit unit => WV_Rules.GetUnitDisplayName(unit.Kind),

@@ -35,12 +35,29 @@ namespace Universes.UniverseData.war_valley.Tests {
                 Assert.That(built.Boss, Is.Not.Null, $"wave {wave}");
                 Assert.That(built.Theme, Is.EqualTo(WV_WaveTheme.Siege), $"wave {wave}");
                 Assert.That(built.EnemyCount, Is.EqualTo(built.TotalCount + 1));
-                Assert.That(built.Boss.DisplayName, Is.EqualTo(WV_WaveBoss.DefaultName));
+                Assert.That(WV_WaveBoss.IsBossName(built.Boss.DisplayName), Is.True);
                 Assert.That(built.Boss.HealthMultiplier, Is.GreaterThan(1f));
                 Assert.That(built.Boss.Build.Proportions.y,
                     Is.GreaterThan(WV_TroopCatalog.Get(built.Boss.Kind).Build.Proportions.y));
             }
             Assert.That(WV_WavePlan.Build(11, tuning).Boss, Is.Null);
+        }
+
+        [Test]
+        public void BossWaves_RotateThroughDifferentBosses() {
+            var tuning = new WV_WaveTuning { WaveCount = 40, BossEvery = 10 };
+            var names = new HashSet<string>();
+            foreach (int wave in new[] { 10, 20, 30 })
+                names.Add(WV_WavePlan.Build(wave, tuning).Boss.DisplayName);
+            Assert.That(names.Count, Is.EqualTo(3), "each early boss fight is a different boss");
+            Assert.That(WV_WavePlan.Build(20, tuning).Boss.Kind, Is.Not.EqualTo(WV_WavePlan.Build(30, tuning).Boss.Kind));
+        }
+
+        [Test]
+        public void VanguardAndRaiders_WaitForTheLateRotation() {
+            WV_WaveTuning tuning = RotationOnly();
+            for (int wave = 1; wave < 11; wave++)
+                Assert.That(WV_WavePlan.GetTheme(wave, tuning), Is.Not.EqualTo(WV_WaveTheme.Vanguard).And.Not.EqualTo(WV_WaveTheme.Raiders), $"wave {wave}");
         }
 
         [Test]

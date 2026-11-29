@@ -49,7 +49,8 @@ namespace Universes.UniverseData.war_valley.Tests {
                 WV_CommanderModifiers m = effect.Modifiers;
                 bool changes = effect.EnemyHealthMultiplier > 1f || effect.XpBonus > 0f || effect.StartingFunds > 0
                                || m.BountyBonus > 0f || m.IncomeBonus > 0f || m.ProductionSpeedBonus > 0f
-                               || m.StructureHealthBonus > 0f || m.VehicleHealthBonus > 0f;
+                               || m.StructureHealthBonus > 0f || m.VehicleHealthBonus > 0f
+                               || m.TroopHealthBonus > 0f || m.TurretDamageBonus > 0f;
                 Assert.That(changes, Is.True, front.ToString());
                 Assert.That(WV_DailyFront.Describe(front, tuning), Does.StartWith(WV_DailyFront.Title(front) + ": "));
                 WV_DoctrineDefinition featured = WV_DoctrineCatalog.Get(effect.Featured);

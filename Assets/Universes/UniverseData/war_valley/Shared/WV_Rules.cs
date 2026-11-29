@@ -212,7 +212,7 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// Buildings come from several art packs with clashing colours; pulling every colour onto
         /// one ramp built from the commander's colour makes a base read as one player's kit.
         /// </summary>
-        public const float StructurePaletteStrength = 0.6f;
+        public const float StructurePaletteStrength = 0.82f;
 
         /// <summary>
         /// The same for walls, fences and gates, kept light. A wall is a long plain surface, and a
@@ -222,10 +222,10 @@ namespace Universes.UniverseData.war_valley.Shared {
         public const float WallPaletteStrength = 0.28f;
 
         /// <summary>Saturation share of the commander's colour at the bright end of the structure ramp.</summary>
-        public const float StructureTintSaturation = 0.5f;
+        public const float StructureTintSaturation = 0.85f;
 
         /// <summary>Brightness at the bright end of the structure ramp; below 1 so panels are not paper white.</summary>
-        public const float StructureTintValue = 0.74f;
+        public const float StructureTintValue = 0.68f;
 
         /// <summary>
         /// <paramref name="authored"/> moved onto <paramref name="clientId"/>'s colour scheme: a ramp

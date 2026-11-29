@@ -39,6 +39,8 @@ namespace Universes.UniverseData.war_valley.Client {
             WV_Front.EngineerCorps => "castle",
             WV_Front.RapidDeployment => "rally_troops",
             WV_Front.ArmoredFront => "battle_tank",
+            WV_Front.VeteranCorps => "shield",
+            WV_Front.GunLine => "castle",
             _ => "compass"
         };
 
@@ -50,6 +52,8 @@ namespace Universes.UniverseData.war_valley.Client {
             WV_Front.EngineerCorps => new Color(1f, 0.6f, 0.3f, 1f),
             WV_Front.RapidDeployment => new Color(0.44f, 0.84f, 1f, 1f),
             WV_Front.ArmoredFront => new Color(0.62f, 0.7f, 0.5f, 1f),
+            WV_Front.VeteranCorps => new Color(0.9f, 0.5f, 0.5f, 1f),
+            WV_Front.GunLine => new Color(0.8f, 0.62f, 1f, 1f),
             _ => new Color(0.95f, 0.72f, 0.32f, 1f)
         };
     }

@@ -242,7 +242,7 @@ namespace Universes.UniverseData.war_valley.Client {
             // arrows already show the sides), a boss wave names its boss.
             string subtitle = $"{wave.enemyCount} {(wave.enemyCount == 1 ? "enemy" : "enemies")}  ·  {DescribeSides()}";
             if (wave.hasBoss)
-                subtitle += $"\n<size={detailTextPercent}%>{WV_WaveBoss.DefaultName.ToUpperInvariant()}</size>";
+                subtitle += $"\n<size={detailTextPercent}%>{(string.IsNullOrEmpty(wave.bossName) ? WV_WaveBoss.DefaultName : wave.bossName).ToUpperInvariant()}</size>";
             else if (theme != WV_WaveTheme.Standard)
                 subtitle += $"\n<size={detailTextPercent}%>{WV_WavePlan.GetThemeName(theme).ToUpperInvariant()}</size>";
             if (banner != null)

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Universes.UniverseData.war_valley.Shared {
     /// <summary>The day's front: one rule change for every round of a UTC day. Sent as a byte: only ever append.</summary>
-    public enum WV_Front : byte { None, WarProfiteers, IronStorm, SupplyLines, EngineerCorps, RapidDeployment, ArmoredFront }
+    public enum WV_Front : byte { None, WarProfiteers, IronStorm, SupplyLines, EngineerCorps, RapidDeployment, ArmoredFront, VeteranCorps, GunLine }
 
     /// <summary>How strong each front is, and a QA switch to play another day.</summary>
     [Serializable]
@@ -44,6 +44,14 @@ namespace Universes.UniverseData.war_valley.Shared {
         [Range(0f, 1f)] public float ArmoredVehicleHealth = 0.25f;
         [Tooltip("Armored Front's second rule: share of a delivered vehicle's price handed back.")]
         [Range(0f, 1f)] public float ArmoredVehicleRebate = 0.2f;
+
+        [Tooltip("Veteran Corps: extra troop health, and extra troop damage.")]
+        [Range(0f, 1f)] public float VeteranTroopHealth = 0.2f;
+        [Range(0f, 1f)] public float VeteranTroopDamage = 0.15f;
+
+        [Tooltip("Gun Line: extra turret damage, and troops patch themselves up between fights.")]
+        [Range(0f, 1f)] public float GunLineTurretDamage = 0.3f;
+        [Min(0f)] public float GunLineTroopRegen = 0.02f;
 
         /// <summary>The clock the front and the daily challenges run on: now, moved by <see cref="PreviewDayOffset"/>.</summary>
         public DateTime Now(DateTime utcNow) => PreviewDayOffset == 0 ? utcNow : utcNow.AddDays(PreviewDayOffset);
@@ -91,6 +99,7 @@ namespace Universes.UniverseData.war_valley.Shared {
         static readonly WV_Front[] Fronts = {
             WV_Front.WarProfiteers, WV_Front.IronStorm, WV_Front.SupplyLines,
             WV_Front.EngineerCorps, WV_Front.RapidDeployment, WV_Front.ArmoredFront,
+            WV_Front.VeteranCorps, WV_Front.GunLine,
         };
 
         public static int Count => Fronts.Length;
@@ -145,6 +154,14 @@ namespace Universes.UniverseData.war_valley.Shared {
                     modifiers.VehicleHealthBonus = tuning.ArmoredVehicleHealth;
                     modifiers.VehicleRebate = tuning.ArmoredVehicleRebate;
                     break;
+                case WV_Front.VeteranCorps:
+                    modifiers.TroopHealthBonus = tuning.VeteranTroopHealth;
+                    modifiers.TroopDamageBonus = tuning.VeteranTroopDamage;
+                    break;
+                case WV_Front.GunLine:
+                    modifiers.TurretDamageBonus = tuning.GunLineTurretDamage;
+                    modifiers.TroopRegenPerSecond = tuning.GunLineTroopRegen;
+                    break;
             }
             return new WV_FrontEffect(modifiers, enemyHealth, xp, funds, FeaturedDoctrine(front), heavies, enemyScale, gunners);
         }
@@ -157,6 +174,8 @@ namespace Universes.UniverseData.war_valley.Shared {
             WV_Front.EngineerCorps => WV_DoctrineId.Fortifications,
             WV_Front.RapidDeployment => WV_DoctrineId.DrillSergeants,
             WV_Front.ArmoredFront => WV_DoctrineId.ArmoredColumns,
+            WV_Front.VeteranCorps => WV_DoctrineId.HardenedInfantry,
+            WV_Front.GunLine => WV_DoctrineId.Bastion,
             _ => WV_DoctrineId.WarBonds,
         };
 
@@ -168,6 +187,8 @@ namespace Universes.UniverseData.war_valley.Shared {
             WV_Front.EngineerCorps => "Engineer Corps",
             WV_Front.RapidDeployment => "Rapid Deployment",
             WV_Front.ArmoredFront => "Armored Front",
+            WV_Front.VeteranCorps => "Veteran Corps",
+            WV_Front.GunLine => "Gun Line",
             _ => "",
         };
 
@@ -181,6 +202,8 @@ namespace Universes.UniverseData.war_valley.Shared {
                 WV_Front.EngineerCorps => $"buildings +{Percent(tuning.EngineerStructureHealth)}% health, +{Percent(tuning.EngineerConstructionSpeed)}% speed",
                 WV_Front.RapidDeployment => $"+{Percent(tuning.RapidProductionSpeed)}% build speed, +{tuning.RapidFreeGunners} Gunners",
                 WV_Front.ArmoredFront => $"vehicles +{Percent(tuning.ArmoredVehicleHealth)}% health, {Percent(tuning.ArmoredVehicleRebate)}% refund",
+                WV_Front.VeteranCorps => $"troops +{Percent(tuning.VeteranTroopHealth)}% health, +{Percent(tuning.VeteranTroopDamage)}% damage",
+                WV_Front.GunLine => $"turrets +{Percent(tuning.GunLineTurretDamage)}% damage, troops heal",
                 _ => "",
             };
         }

@@ -139,6 +139,8 @@ namespace Universes.UniverseData.war_valley.Shared {
         public int enemyCount;
         public bool isSurge;
         public bool hasBoss;
+        /// <summary>The boss's name when <see cref="hasBoss"/>; empty otherwise.</summary>
+        public string bossName;
         /// <summary>A <see cref="WV_DifficultyTier"/> value: the round's tier. Appended in the retention pass.</summary>
         public byte difficulty;
     }
