@@ -45,6 +45,8 @@ namespace Universes.UniverseData.tower_defense {
         static readonly Color[] Abilities = {
             new(1f, 0.55f, 0.25f), // Airstrike
             new(0.45f, 0.75f, 1f), // EMP
+            new(1f, 0.85f, 0.2f), // Overclock
+            new(0.4f, 0.9f, 0.5f), // Repair
         };
 
         public static readonly Color HealthHigh = new(0.35f, 0.9f, 0.45f);

@@ -129,6 +129,7 @@ namespace Universes.UniverseData.tower_defense {
             BaseHealth = TD_Rules.BaseHealth;
             Wave = 0;
             Time = 0f;
+            OverclockUntil = 0f;
             Enemies.Clear();
             schedule.Clear();
             strikes.Clear();
@@ -260,12 +261,32 @@ namespace Universes.UniverseData.tower_defense {
             return true;
         }
 
+        /// <summary>Simulation time until which every tower fires faster (Overclock).</summary>
+        public float OverclockUntil { get; private set; }
+
+        /// <summary>Whether Overclock is running.</summary>
+        public bool Overclocked => Time < OverclockUntil;
+
+        /// <summary>
+        /// Overclock: every tower fires <see cref="TD_AbilityStats.amount"/> times faster for
+        /// <see cref="TD_AbilityStats.boostSeconds"/>. A second call only extends the time; it never stacks.
+        /// </summary>
+        public void Overclock() => OverclockUntil = Mathf.Max(OverclockUntil, Time + TD_Abilities.Get(TD_Ability.Overclock).boostSeconds);
+
+        /// <summary>Repair: restores base health (never above the maximum). Returns the health actually restored.</summary>
+        public int Repair() {
+            int before = BaseHealth;
+            if (before <= 0) return 0;
+            BaseHealth = Mathf.Min(TD_Rules.BaseHealth, before + Mathf.RoundToInt(TD_Abilities.Get(TD_Ability.Repair).amount));
+            return BaseHealth - before;
+        }
+
         void Fire(TD_SimTower tower, float dt) {
             tower.cooldown -= dt;
             if (tower.cooldown > 0f) return;
             var target = Target(tower);
             if (target == null) { tower.cooldown = 0f; return; }
-            tower.cooldown = 1f / (TD_Elites.FireRate(tower.kind, tower.level, tower.path, Modifier) * (1f + tower.perks.fireRateBonus));
+            tower.cooldown = 1f / (TD_Elites.FireRate(tower.kind, tower.level, tower.path, Modifier) * (1f + tower.perks.fireRateBonus) * (Overclocked ? TD_Abilities.Get(TD_Ability.Overclock).amount : 1f));
             var stats = TD_Rules.Tower(tower.kind);
             var elite = tower.Elite;
             float raw = TD_Elites.Damage(tower.kind, tower.level, tower.path) * tower.perks.damageScale;

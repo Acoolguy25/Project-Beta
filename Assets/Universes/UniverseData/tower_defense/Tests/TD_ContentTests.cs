@@ -227,6 +227,27 @@ namespace Universes.UniverseData.tower_defense.Tests {
         }
 
         [Test]
+        public void OverclockSpeedsEveryTowerForItsDurationAndRepairNeverOverheals() {
+            var sim = Sim();
+            Assert.IsFalse(sim.Overclocked);
+            sim.Overclock();
+            Assert.IsTrue(sim.Overclocked);
+            float until = sim.OverclockUntil;
+            sim.Overclock();
+            Assert.AreEqual(until, sim.OverclockUntil, "a second call does not stack");
+            sim.Tick(TD_Abilities.Get(TD_Ability.Overclock).boostSeconds + 0.1f);
+            Assert.IsFalse(sim.Overclocked, "it wears off");
+
+            sim.BaseHealth = 50;
+            Assert.AreEqual(25, sim.Repair());
+            Assert.AreEqual(75, sim.BaseHealth);
+            sim.BaseHealth = TD_Rules.BaseHealth - 5;
+            Assert.AreEqual(5, sim.Repair(), "capped at the maximum");
+            sim.BaseHealth = 0;
+            Assert.AreEqual(0, sim.Repair(), "a destroyed base stays destroyed");
+        }
+
+        [Test]
         public void ACalledAirstrikeLandsWhereTheLeadEnemyWillBe() {
             var sim = new TD_Simulation(); // no wave started: no spawns, only the enemies added here
             var lead = sim.AddEnemy(TD_EnemyKind.Apc, 150f, 1f);
@@ -307,7 +328,7 @@ namespace Universes.UniverseData.tower_defense.Tests {
             Assert.AreEqual(unlocks.Length, unlocks.Select(u => u.id).Distinct().Count());
             Assert.Greater(unlocks[0].level, 1, "level 1 starts with nothing extra");
             foreach (var tower in TD_Rules.Towers.Where(t => t.unlockId.Length > 0)) Assert.IsNotNull(TD_Retention.Find(tower.unlockId), tower.name);
-            for (int a = 0; a < TD_Abilities.Count; a++) Assert.IsNotNull(TD_Retention.Find(TD_Abilities.Get((TD_Ability)a).unlockId));
+            for (int a = 0; a < TD_Abilities.Count; a++) if (!TD_Abilities.IsBought((TD_Ability)a)) Assert.IsNotNull(TD_Retention.Find(TD_Abilities.Get((TD_Ability)a).unlockId));
             Assert.IsNotNull(TD_Retention.Find(TD_Retention.EndlessUnlock));
             Assert.AreEqual(TD_Retention.EndlessLevel, TD_Retention.LevelOf(TD_Retention.EndlessUnlock));
             Assert.IsTrue(TD_Retention.CanBuild(1, TD_TowerKind.Gunner));

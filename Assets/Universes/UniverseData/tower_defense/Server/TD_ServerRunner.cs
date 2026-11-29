@@ -641,12 +641,27 @@ namespace Universes.UniverseData.tower_defense.Server {
             _ => false,
         };
 
+        /// <summary>
+        /// Whether the player may use <paramref name="ability"/>: level-unlocked abilities come from the
+        /// retention table, bought ones (<see cref="TD_Abilities.IsBought"/>) from the player's shop inventory.
+        /// </summary>
+        bool OwnsAbility(NetworkConnection connection, TD_Ability ability) {
+            var stats = TD_Abilities.Get(ability);
+            return TD_Abilities.IsBought(ability) ? OwnsShopItem(connection, stats.unlockId) : retention.IsUnlocked(connection, stats.unlockId);
+        }
+
+        /// <summary>
+        /// Whether the player owns shop item <paramref name="itemId"/>. Placeholder until the shared shop kit
+        /// (Runtime/Shop) lands: nothing is owned, so bought abilities stay locked.
+        /// </summary>
+        bool OwnsShopItem(NetworkConnection connection, string itemId) => false;
+
         void OnAbilityRequest(NetworkConnection connection, TD_AbilityRequest request, Channel channel) {
             if (!connection.IsAuthenticated || !TD_Abilities.IsValid(request.ability) || !VoteAllowed(connection)) return;
             if (!runs.TryGetValue(connection, out var run)) return;
             var stats = TD_Abilities.Get(request.ability);
-            if (!retention.IsUnlocked(connection, stats.unlockId)) {
-                Refuse(connection, $"{stats.name}: Lv {TD_Retention.LevelOf(stats.unlockId)}");
+            if (!OwnsAbility(connection, request.ability)) {
+                Refuse(connection, TD_Abilities.IsBought(request.ability) ? $"{stats.name}: Shop" : $"{stats.name}: Lv {TD_Retention.LevelOf(stats.unlockId)}");
                 return;
             }
             if (phase != TD_Phase.Wave) {
@@ -663,7 +678,16 @@ namespace Universes.UniverseData.tower_defense.Server {
             int hits;
             // A second call in the same wave (by anyone) is weaker: abilities are per player, the army is not.
             float power = TD_Abilities.RepeatScale(request.ability == TD_Ability.Airstrike ? sim.StrikesThisWave : sim.EmpsThisWave);
-            if (request.ability == TD_Ability.Airstrike) {
+            if (request.ability == TD_Ability.Overclock) {
+                sim.Overclock();
+                hits = sim.Towers.Count(t => t != null);
+            } else if (request.ability == TD_Ability.Repair) {
+                hits = sim.Repair();
+                if (hits == 0) {
+                    Refuse(connection, "Base is fine");
+                    return;
+                }
+            } else if (request.ability == TD_Ability.Airstrike) {
                 if (!sim.CallAirstrike(connection.ClientId, airstrikeDelay, out distance, out hits)) {
                     Refuse(connection, "No targets");
                     return;
@@ -802,7 +826,7 @@ namespace Universes.UniverseData.tower_defense.Server {
             var left = new byte[TD_Abilities.Count];
             for (int i = 0; i < TD_Abilities.Count; i++) {
                 var ability = (TD_Ability)i;
-                unlocked[i] = retention.IsUnlocked(connection, TD_Abilities.Get(ability).unlockId);
+                unlocked[i] = OwnsAbility(connection, ability);
                 left[i] = (byte)Mathf.Clamp(TD_Abilities.WavesLeft(ability, run.lastUsed[i], Mathf.Max(1, wave)), 0, 255);
             }
             InstanceFinder.ServerManager.Broadcast(connection, new TD_AbilityStateBroadcast { unlocked = unlocked, wavesLeft = left });

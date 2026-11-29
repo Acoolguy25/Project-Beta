@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Universes.UniverseData.tower_defense {
     /// <summary>Player-called powers, unlocked by level. A wire enum: APPEND-ONLY.</summary>
-    public enum TD_Ability : byte { Airstrike, Emp }
+    public enum TD_Ability : byte { Airstrike, Emp, Overclock, Repair }
 
     public readonly struct TD_AbilityStats {
         public readonly string name;
@@ -16,8 +16,13 @@ namespace Universes.UniverseData.tower_defense {
         /// <summary>EMP: seconds every enemy stands still.</summary>
         public readonly float stunSeconds;
         public readonly string blurb;
+        /// <summary>Overclock: seconds every tower fires faster.</summary>
+        public readonly float boostSeconds;
+        /// <summary>Overclock: fire rate multiplier while it lasts. Repair: base health restored.</summary>
+        public readonly float amount;
 
-        public TD_AbilityStats(string name, string unlockId, int cooldownWaves, float damage, float radius, float stunSeconds, string blurb) {
+        public TD_AbilityStats(string name, string unlockId, int cooldownWaves, float damage, float radius, float stunSeconds, string blurb, float boostSeconds = 0f, float amount = 0f) {
+            this.boostSeconds = boostSeconds; this.amount = amount;
             this.name = name; this.unlockId = unlockId; this.cooldownWaves = cooldownWaves; this.damage = damage;
             this.radius = radius * TD_Rules.WorldScale; this.stunSeconds = stunSeconds; this.blurb = blurb;
         }
@@ -28,14 +33,22 @@ namespace Universes.UniverseData.tower_defense {
     /// shield). Each player has their own, recharging by waves; the server checks every use.
     /// </summary>
     public static class TD_Abilities {
-        public const int Count = 2;
+        public const int Count = 4;
+
+        /// <summary>Shop item ids of the abilities bought rather than unlocked by level (never rename a shipped id).</summary>
+        public const string OverclockItem = "ability_overclock", RepairItem = "ability_repair";
 
         static readonly TD_AbilityStats[] Abilities = {
             new("Airstrike", TD_Retention.AirstrikeUnlock, 1, 260f, 11f, 0f, "Bombs the lead enemies"),
             new("EMP Blast", TD_Retention.EmpUnlock, 3, 0f, 0f, 3f, "Stuns all, strips shields"),
+            new("Overclock", OverclockItem, 2, 0f, 0f, 0f, "Towers fire faster", boostSeconds: 8f, amount: 1.6f),
+            new("Repair", RepairItem, 3, 0f, 0f, 0f, "Restores base health", amount: 25f),
         };
 
         public static TD_AbilityStats Get(TD_Ability ability) => Abilities[(int)ability];
+
+        /// <summary>True for abilities bought in the shop (their <see cref="TD_AbilityStats.unlockId"/> is a shop item id) rather than unlocked by level.</summary>
+        public static bool IsBought(TD_Ability ability) => ability >= TD_Ability.Overclock;
 
         public static bool IsValid(TD_Ability ability) => (int)ability < Abilities.Length;
 
