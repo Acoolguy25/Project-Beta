@@ -485,10 +485,10 @@ MonoBehaviour:
   warpVolume: 0.3
   otherWarpVolume: 0.1
   warpPitch: 1.35
-  warpIntroText: WARP
-  warpIntroTextSize: 1.4
   warpIntroRingScale: 9
-  warpIntroTextLift: 7
+  warpIntroPulses: 12
+  warpIntroSeconds: 0.9
+  warpIntroPulseScale: 3
   warpIntroJoinSeconds: 5
   effectHeight: 0.6
 --- !u!1 &5060468652190620228

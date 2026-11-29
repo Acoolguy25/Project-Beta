@@ -1,6 +1,7 @@
 using UnityEngine;
 #if !UNITY_SERVER
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using RyanAssets.GameFeel;
 #endif
@@ -158,12 +159,12 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Range(0f, 1f)] float warpVolume = 0.3f;
         [SerializeField, Range(0f, 1f)] float otherWarpVolume = 0.1f;
         [SerializeField, Range(0.25f, 3f)] float warpPitch = 1.35f;
-        [Tooltip("Floated over every gate when a board with warps starts, so a new player sees what the portals are.")]
-        [SerializeField] string warpIntroText = "WARP";
-        [SerializeField, Min(0.1f)] float warpIntroTextSize = 1.4f;
         [SerializeField, Min(0f)] float warpIntroRingScale = 9f;
-        [Tooltip("Board units the WARP text sits from its gate, toward the middle of the board.")]
-        [SerializeField, Min(0f)] float warpIntroTextLift = 7f;
+        [Tooltip("When a board with warps starts, small portal rings run from both gates of each warp and meet in the " +
+                 "middle, so a new player sees which portals are joined without any text over the board.")]
+        [SerializeField, Min(1)] int warpIntroPulses = 12;
+        [SerializeField, Min(0.05f)] float warpIntroSeconds = 0.9f;
+        [SerializeField, Min(0f)] float warpIntroPulseScale = 3f;
         [Tooltip("A player whose first snapshot comes this many seconds or less into a board still gets the WARP intro.")]
         [SerializeField, Min(0f)] float warpIntroJoinSeconds = 5f;
 
@@ -510,9 +511,18 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 Vector3 position = World(board);
                 Color ring = Color.Lerp(DI_WarpStyle.PortalColor, Color.white, warpRingWhiten);
                 GameFx.Play(FxKind.ShockwaveRing, position, ring, warpIntroRingScale);
-                float inward = board.y > 0f ? -1f : 1f;
-                FloatingText.Spawn(position + Vector3.forward * (inward * warpIntroTextLift), warpIntroText,
-                    DI_WarpStyle.PortalColor, warpIntroTextSize);
+                Vector2 middle = (board + next.basePositions[partners[i]]) * 0.5f;
+                StartCoroutine(PulseAlong(board, middle));
+            }
+        }
+
+        /// <summary>Small rings running from <paramref name="from"/> to <paramref name="to"/> over the intro's time.</summary>
+        IEnumerator PulseAlong(Vector2 from, Vector2 to) {
+            var wait = new WaitForSeconds(warpIntroSeconds / warpIntroPulses);
+            for (int step = 1; step <= warpIntroPulses; step++) {
+                GameFx.Play(FxKind.ShockwaveRing, World(Vector2.Lerp(from, to, step / (float)warpIntroPulses)),
+                    DI_WarpStyle.PortalColor, warpIntroPulseScale);
+                yield return wait;
             }
         }
 
