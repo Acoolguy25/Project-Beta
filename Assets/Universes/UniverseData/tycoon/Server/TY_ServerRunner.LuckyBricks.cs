@@ -51,6 +51,9 @@ namespace Universes.UniverseData.tycoon.Server {
                 if (listener.IsActive) InstanceFinder.ServerManager.Broadcast(listener, message);
         }
 
+        /// <summary>Drops the lucky bricks riding on plot <paramref name="plot"/>: their value came from a run that just ended (a rebirth).</summary>
+        void DropRidingBricks(int plot) => ridingBricks.RemoveAll(brick => brick.plot == plot);
+
         /// <summary>Pays the lucky bricks that have reached the furnace. A brick whose owner has left is dropped.</summary>
         void PayArrivedLuckyBricks(float now) {
             for (int i = ridingBricks.Count - 1; i >= 0; i--) {

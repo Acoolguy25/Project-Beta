@@ -64,10 +64,16 @@ namespace Universes.UniverseData.tycoon.Client {
         [Min(0f)] public float confettiHeight = 1f;
 
         [Header("Lucky bricks")]
-        [Tooltip("Body, glow and sparkle colour of a Gold, Diamond and Cosmic brick.")]
-        public Color luckyGold = new(1f, 0.8f, 0.2f), luckyDiamond = new(0.45f, 0.92f, 1f), luckyCosmic = new(0.82f, 0.42f, 1f);
+        [Tooltip("Body, glow and sparkle colour of a Gold, Diamond and Cosmic brick. Gold is kept paler than the top brick stage's yellow, so a Gold brick never passes for a plain one.")]
+        public Color luckyGold = new(1f, 0.95f, 0.62f), luckyDiamond = new(0.45f, 0.92f, 1f), luckyCosmic = new(0.82f, 0.42f, 1f);
         [Tooltip("Size of the sparkle trail behind a lucky brick (rarer tiers get a little more).")]
-        [Min(0f)] public float luckySparkleScale = 0.55f;
+        [Min(0f)] public float luckySparkleScale = 0.9f;
+        [Tooltip("Size of the light pillar that rises from a lucky brick as it rides (the gold coin's beacon, scaled down).")]
+        [Min(0f)] public float luckyBeamScale = 0.3f;
+        [Tooltip("Size of the tier's name that pops up over a Diamond or Cosmic brick, relative to a callout.")]
+        [Min(0f)] public float luckyCalloutSize = 0.7f;
+        [Tooltip("Part of the view (0-1 across and up) a lucky callout's centre is kept inside, so the word never runs off the screen's edge.")]
+        public Rect calloutViewport = Rect.MinMaxRect(0.3f, 0.15f, 0.7f, 0.8f);
         [Tooltip("Size of the burst when a lucky brick falls into the furnace.")]
         [Min(0f)] public float luckyBurstScale = 1.2f;
         [Tooltip("Pitch of the owner's chime when their lucky brick drops, per tier above the pickup cue (Gold, Diamond, Cosmic).")]
@@ -278,16 +284,36 @@ namespace Universes.UniverseData.tycoon.Client {
         public FxHandle StartLuckySparkle(Transform brick, TY_LuckyTier tier) =>
             GameFx.Attach(FxKind.Trail, brick, Vector3.zero, LuckyColor(tier), luckySparkleScale * (1f + 0.25f * ((int)tier - 1)));
 
+        /// <summary>A short light pillar that rises from a lucky brick as it rides; stop the handle when the brick goes.</summary>
+        public FxHandle StartLuckyBeam(Transform brick, TY_LuckyTier tier) =>
+            GameFx.Attach(FxKind.BeaconBeam, brick, Vector3.zero, LuckyColor(tier), luckyBeamScale);
+
         /// <summary>
-        /// A lucky brick dropped. Everyone sees a burst at the dropper; the owner also hears a chime (higher for rarer
-        /// tiers) and, for Diamond and Cosmic, sees the tier's name pop up, so they can watch it ride to the furnace.
+        /// A lucky brick dropped onto the belt at <paramref name="brick"/>. Everyone sees a burst there; the owner also
+        /// hears a chime (higher for rarer tiers) and, for Diamond and Cosmic, sees the tier's name pop up over the brick,
+        /// so they can watch it ride to the furnace. The name waits out a banner (a rebirth's) rather than stack on it.
         /// </summary>
-        public void LuckyBrickDropped(Vector3 dropper, TY_LuckyTier tier, bool mine) {
+        public void LuckyBrickDropped(Vector3 brick, TY_LuckyTier tier, bool mine) {
             Color color = LuckyColor(tier);
-            GameFx.Play(FxKind.Sparks, dropper, color, luckyBurstScale * 0.6f);
+            GameFx.Play(FxKind.Sparks, brick, color, luckyBurstScale * 0.6f);
             if (!mine) return;
-            GameSfx.PlayAt(SfxCue.Pickup, dropper, luckyDropVolume, GameSfx.Semitones(PerTier(luckyDropSemitones, tier)));
-            if (tier != TY_LuckyTier.Gold) FloatingText.Callout(dropper + Vector3.up * popupHeight, TY_LuckyBricks.Name(tier).ToUpperInvariant() + "!", color);
+            GameSfx.PlayAt(SfxCue.Pickup, brick, luckyDropVolume, GameSfx.Semitones(PerTier(luckyDropSemitones, tier)));
+            if (tier != TY_LuckyTier.Gold && !BannerShowing)
+                FloatingText.Callout(OnScreen(brick + Vector3.up * popupHeight), TY_LuckyBricks.Name(tier).ToUpperInvariant() + "!", color, luckyCalloutSize);
+        }
+
+        /// <summary>
+        /// <paramref name="world"/> moved, at the same depth, into the middle of the view (<see cref="calloutViewport"/>),
+        /// so a callout for something at the screen's edge (a dropper the camera just misses) is read whole.
+        /// </summary>
+        Vector3 OnScreen(Vector3 world) {
+            Camera view = Camera.main;
+            if (view == null) return world;
+            Vector3 point = view.WorldToViewportPoint(world);
+            if (point.z <= 0f) return world;
+            point.x = Mathf.Clamp(point.x, calloutViewport.xMin, calloutViewport.xMax);
+            point.y = Mathf.Clamp(point.y, calloutViewport.yMin, calloutViewport.yMax);
+            return view.ViewportToWorldPoint(point);
         }
 
         /// <summary>A lucky brick fell into the furnace (any plot): a burst in its colour. The owner's pay comes with <see cref="LuckyBrickSold"/>.</summary>
@@ -303,9 +329,21 @@ namespace Universes.UniverseData.tycoon.Client {
             if (tier == TY_LuckyTier.Cosmic) {
                 GameFx.Play(FxKind.Confetti, at, LuckyColor(tier), luckyBurstScale);
                 ScreenFx.Flash(cosmicFlash);
-                GameSfx.PlayAt(SfxCue.Win, furnace);
+                // One fanfare at a time: a rush hour's or a rebirth's banner already has its own.
+                if (!BannerShowing) GameSfx.PlayAt(SfxCue.Win, furnace);
             }
             StartCoroutine(RegisterRun(furnace, (int)tier + 1));
+        }
+
+        float bannerUntil = float.NegativeInfinity;
+
+        /// <summary>Whether a big screen banner (rebirth, rush hour, landmark, pet) is up.</summary>
+        bool BannerShowing => Time.unscaledTime < bannerUntil;
+
+        /// <summary>A big screen banner; noted so smaller callouts and fanfares hold back while it shows.</summary>
+        void Banner(string text, Color color, float seconds, float size) {
+            bannerUntil = Mathf.Max(bannerUntil, Time.unscaledTime + seconds);
+            ScreenFx.ShowText(text, color, seconds, size);
         }
 
         // ---------------------------------------------------------------- building
@@ -467,14 +505,14 @@ namespace Universes.UniverseData.tycoon.Client {
         /// <summary>The rebirthing player's own screen: flash, banner and fanfare.</summary>
         public void RebirthScreen(int rebirths) {
             ScreenFx.Flash(rebirthFlash, rebirthFlashSeconds);
-            ScreenFx.ShowText($"REBIRTH {rebirths}!", rebirthColor, bannerSeconds, bannerSize);
+            Banner($"REBIRTH {rebirths}!", rebirthColor, bannerSeconds, bannerSize);
             GameSfx.Play(SfxCue.Win);
         }
 
         /// <param name="multiplier">The server's rush multiplier, or 0 when not known yet (the banner then leaves it out).</param>
         public void RushStarted(float multiplier) {
             ScreenFx.Flash(rushFlash);
-            ScreenFx.ShowText(multiplier > 1f ? $"RUSH x{multiplier:0.#}" : "RUSH HOUR", rushColor, bannerSeconds, bannerSize);
+            Banner(multiplier > 1f ? $"RUSH x{multiplier:0.#}" : "RUSH HOUR", rushColor, bannerSeconds, bannerSize);
             GameSfx.Play(SfxCue.Horn);
         }
 
@@ -498,7 +536,7 @@ namespace Universes.UniverseData.tycoon.Client {
         /// <summary>The local player built a landmark (a rebirth milestone's reward): banner, flash, gold confetti, a punch.</summary>
         public void LandmarkBuilt(Vector3 landmark, string name) {
             ScreenFx.Flash(landmarkFlash);
-            ScreenFx.ShowText($"{name.ToUpperInvariant()}!", landmarkColor, bannerSeconds, bannerSize);
+            Banner($"{name.ToUpperInvariant()}!", landmarkColor, bannerSeconds, bannerSize);
             GameSfx.Play(SfxCue.Win);
             StartCoroutine(LandmarkLanded(landmark));
         }
@@ -525,7 +563,7 @@ namespace Universes.UniverseData.tycoon.Client {
             yield return new WaitForSeconds(rocketPause);
             for (int n = 3; n >= 1; n--) {
                 if (rocket == null) yield break;
-                ScreenFx.ShowText(n.ToString(), landmarkColor, rocketCountStep * 0.9f, bannerSize);
+                Banner(n.ToString(), landmarkColor, rocketCountStep * 0.9f, bannerSize);
                 GameSfx.PlayAt(SfxCue.CountdownBeep, rocket.position);
                 yield return new WaitForSeconds(rocketCountStep);
             }
@@ -533,7 +571,7 @@ namespace Universes.UniverseData.tycoon.Client {
             Vector3 rest = rocket.localPosition;
             Vector3 pad = rocket.position;
             Transform nozzle = view.nozzle != null ? view.nozzle : rocket;
-            ScreenFx.ShowText("LIFTOFF!", landmarkColor, bannerSeconds, bannerSize);
+            Banner("LIFTOFF!", landmarkColor, bannerSeconds, bannerSize);
             GameSfx.PlayAt(SfxCue.Go, pad);
             GameSfx.PlayAt(SfxCue.ExplosionLarge, pad);
             GameFx.Play(FxKind.ExplosionSmall, nozzle.position, rocketFlame, 1.5f);
@@ -708,7 +746,7 @@ namespace Universes.UniverseData.tycoon.Client {
             // Rare and better get the screen banner (which names the pet); the others a callout over the crate.
             if (data.rarity >= TY_Rarity.Rare) {
                 ScreenFx.Flash(new Color(colour.r, colour.g, colour.b, 0.12f + 0.06f * (int)data.rarity));
-                ScreenFx.ShowText($"{TY_Pets.RarityName(data.rarity).ToUpperInvariant()}!\n<size=55%>{callout}</size>", colour, bannerSeconds + 0.8f, bannerSize);
+                Banner($"{TY_Pets.RarityName(data.rarity).ToUpperInvariant()}!\n<size=55%>{callout}</size>", colour, bannerSeconds + 0.8f, bannerSize);
             } else {
                 FloatingText.Callout(top + Vector3.up * 2.2f, callout, colour, 1.3f, petRevealSeconds + 0.6f);
             }

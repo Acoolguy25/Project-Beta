@@ -480,6 +480,7 @@ namespace Universes.UniverseData.tycoon.Server {
             plot.purchased = result.kept;
             plot.bank = 0;
             t.statsFrame = -1;
+            DropRidingBricks(t.plot);
             string opened = result.landmark >= 0 ? $"  ·  {TY_Catalog.Items[result.landmark].name} unlocked" : "";
             if (t.rebirths == luckyBricks.rebirths) opened += "  ·  Lucky bricks!";
             Event(connection, TY_EventKind.Rebirth, t.plot, TY_Catalog.RebirthIndex, t.rebirths,

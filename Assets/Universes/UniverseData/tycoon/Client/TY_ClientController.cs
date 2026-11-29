@@ -53,9 +53,9 @@ namespace Universes.UniverseData.tycoon.Client {
 
         sealed class Ore {
             public Transform t; public TY_OreView view; public float distance; public int stage; public float scale;
-            /// <summary>A lucky brick's tier (None for a plain brick) and its sparkle trail.</summary>
+            /// <summary>A lucky brick's tier (None for a plain brick), its sparkle trail and its light pillar.</summary>
             public TY_LuckyTier lucky;
-            public FxHandle sparkle;
+            public FxHandle sparkle, beam;
         }
 
         sealed class PlotVisual {
@@ -120,7 +120,11 @@ namespace Universes.UniverseData.tycoon.Client {
             return filter.sharedMesh.bounds.extents.y * body.localScale.y - body.localPosition.y;
         }
 
+        [Tooltip("The HUD panels and screen edges that world signs (pad cards, price tags, item plates) keep clear of.")]
+        [SerializeField] TY_HudMask hudMask = new();
+
         TY_BuildPreview preview;
+        TY_PlateMask plates;
         TY_PetFollowers pets;
         TY_TrailFollowers trails;
         TY_AbilityInput abilityInput;
@@ -131,9 +135,9 @@ namespace Universes.UniverseData.tycoon.Client {
             // Tycoon places nothing: the shared Build menu would also open on B, the shop's key.
             RyanAssets.Input.StructureControls.onToggleStructureMenuEvent = null;
             preview = gameObject.AddComponent<TY_BuildPreview>();
-            preview.Setup(map.ghostMaterial, PadLanes.Length);
-            Canvas hudCanvas = hud.GetComponentInParent<Canvas>();
-            preview.SetHud(hudCanvas != null ? hudCanvas.rootCanvas : null);
+            preview.Setup(map.ghostMaterial, PadLanes.Length, hudMask);
+            plates = gameObject.AddComponent<TY_PlateMask>();
+            plates.Setup(hudMask);
             pets = gameObject.AddComponent<TY_PetFollowers>();
             pets.Setup(map, feedback);
             trails = gameObject.AddComponent<TY_TrailFollowers>();
@@ -331,11 +335,11 @@ namespace Universes.UniverseData.tycoon.Client {
                 view.ownerLabel.text = owned
                     ? state.ownerName + (state.rebirths > 0 ? $"  <size=70%><color=#FF9CF2>R{state.rebirths}</color></size>" : "")
                     : "FREE PLOT";
-            if (view.bankLabel != null)
-                // Only a full collector is worth a sign: the HUD's gauge already shows the amount.
-                view.bankLabel.text = owned && !TY_Catalog.AutoCollects(state.purchased) && state.bank >= state.capacity
-                    ? "<color=#FF6B6B>FULL</color>" : "";
-            if (reborn) feedback.RebirthWorld(map.World(index, Vector3.zero));
+            if (reborn) {
+                feedback.RebirthWorld(map.World(index, Vector3.zero));
+                // The server drops lucky bricks still riding when the plot rebirths: they belong to the old run.
+                PlainLuckyBricks(v);
+            }
             int dropped = 0, torn = 0;
             // On a rebirth the starter collapses with the rest of the build and drops back in, so it shares the
             // tear-down spread; what the rebirth keeps (landmarks, a Head Office collector lane) stands still.
@@ -351,6 +355,7 @@ namespace Universes.UniverseData.tycoon.Client {
                     go.transform.localRotation = Quaternion.Euler(0f, data.itemYaw, 0f);
                     go.name = data.name;
                     v.items[item] = go;
+                    plates.Track(go);
                     if (animate) DropIn(go.transform, data.itemPosition, dropped++);
                 } else if (has && TY_Catalog.Owns(rebuilt, item)) {
                     // Restored by the rebirth: it collapses with the rest of the build, then drops back in.
@@ -599,11 +604,26 @@ namespace Universes.UniverseData.tycoon.Client {
 
         /// <summary>Hides a brick and returns it to the pool (a lucky brick stops its sparkles).</summary>
         void RecycleOre(Ore ore) {
-            ore.sparkle.Stop(true);
-            ore.sparkle = default;
-            ore.lucky = TY_LuckyTier.None;
+            MakePlain(ore);
             ore.t.gameObject.SetActive(false);
             orePool.Push(ore);
+        }
+
+        /// <summary>Turns the plot's riding lucky bricks back into plain ones (restyled on the next frame).</summary>
+        void PlainLuckyBricks(PlotVisual v) {
+            foreach (var ore in v.ores) {
+                if (ore.lucky == TY_LuckyTier.None) continue;
+                MakePlain(ore);
+                ore.stage = -1;
+            }
+        }
+
+        /// <summary>Takes a brick's lucky tier and effects away.</summary>
+        static void MakePlain(Ore ore) {
+            ore.sparkle.Stop(true);
+            ore.beam.Stop(true);
+            ore.sparkle = ore.beam = default;
+            ore.lucky = TY_LuckyTier.None;
         }
 
         void ClearOre(PlotVisual v) {
@@ -632,8 +652,9 @@ namespace Universes.UniverseData.tycoon.Client {
             // Restyled on the next frame by the stage check (as a lucky brick), whatever stage it had reached.
             ore.stage = -1;
             ore.sparkle = feedback.StartLuckySparkle(ore.t, message.tier);
+            ore.beam = feedback.StartLuckyBeam(ore.t, message.tier);
             bool mine = v.state.ownerId == LocalClientId;
-            feedback.LuckyBrickDropped(plot.TransformPoint(TY_Catalog.Items[message.dropper].itemPosition + Vector3.up * (TY_Catalog.BeltTop + brickDropHeight)), message.tier, mine);
+            feedback.LuckyBrickDropped(plot.TransformPoint(new Vector3(TY_Catalog.BeltStartX + drop, TY_Catalog.BeltTop, TY_Catalog.BeltZ)), message.tier, mine);
         }
 
         // ---------------------------------------------------------------- belt texture

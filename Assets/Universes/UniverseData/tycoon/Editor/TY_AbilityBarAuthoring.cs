@@ -15,7 +15,9 @@ namespace Universes.UniverseData.tycoon.Editor {
     /// </summary>
     public static class TY_AbilityBarAuthoring {
         const string BarName = "AbilityBar";
-        const float SlotSize = 64f, SlotGap = 10f, LabelHeight = 18f, Radius = 16f;
+        const float SlotSize = 64f, SlotGap = 10f, Radius = 16f;
+        /// <summary>Size of the level badge in the tile's bottom-right corner, opposite the key cap.</summary>
+        static readonly Vector2 BadgeSize = new(30f, 16f);
         /// <summary>Gap between the wallet card's right edge and the bar.</summary>
         const float GapFromStack = 14f;
 
@@ -25,7 +27,7 @@ namespace Universes.UniverseData.tycoon.Editor {
         /// <param name="stackWidth">Width of the bottom-left wallet stack the bar sits beside.</param>
         public static TY_AbilityBar AddTo(RectTransform root, TY_Hud hud, float margin, float stackWidth) {
             float width = Slots.Length * SlotSize + (Slots.Length - 1) * SlotGap;
-            RectTransform bar = UIKit.Pinned(root, BarName, Vector2.zero, new Vector2(margin + stackWidth + GapFromStack, margin), new Vector2(width, SlotSize + LabelHeight));
+            RectTransform bar = UIKit.Pinned(root, BarName, Vector2.zero, new Vector2(margin + stackWidth + GapFromStack, margin), new Vector2(width, SlotSize));
             var view = bar.gameObject.AddComponent<TY_AbilityBar>();
             var slots = new TY_AbilitySlotView[Slots.Length];
             for (int i = 0; i < Slots.Length; i++) slots[i] = BuildSlot(bar, Slots[i].id, Slots[i].key, new Vector2(i * (SlotSize + SlotGap), 0f));
@@ -40,7 +42,7 @@ namespace Universes.UniverseData.tycoon.Editor {
 
         static TY_AbilitySlotView BuildSlot(RectTransform bar, TY_AbilityId id, string key, Vector2 offset) {
             TY_Ability ability = TY_Abilities.Get(id);
-            RectTransform slot = UIKit.Pinned(bar, ability.name.Replace(" ", ""), Vector2.zero, offset, new Vector2(SlotSize, SlotSize + LabelHeight));
+            RectTransform slot = UIKit.Pinned(bar, ability.name.Replace(" ", ""), Vector2.zero, offset, new Vector2(SlotSize, SlotSize));
             var view = slot.gameObject.AddComponent<TY_AbilitySlotView>();
 
             // The face: an opaque raised tile (the tycoon's floor is near white), the icon, the sweeps and the seconds.
@@ -58,8 +60,10 @@ namespace Universes.UniverseData.tycoon.Editor {
             UIKit.Rounded(cap, UIColorRole.SurfaceInset, 6f, 1f, raycast: false);
             TextMeshProUGUI keyLabel = Label(UIKit.Fill(cap, "Label"), key, UIText.Caption, UIColorRole.TextPrimary, TextAlignmentOptions.Center, 12f);
 
-            RectTransform levelRect = UIKit.Pinned(slot, "Level", new Vector2(0.5f, 0f), Vector2.zero, new Vector2(SlotSize, LabelHeight));
-            TextMeshProUGUI level = Label(levelRect, "Lv 1", UIText.Caption, UIColorRole.TextSecondary, TextAlignmentOptions.Center, 12f);
+            // The level sits on its own inset badge inside the tile: bare text under it vanished over the pale floor.
+            RectTransform badge = UIKit.Pinned(face, "Level", new Vector2(1f, 0f), new Vector2(-5f, 5f), BadgeSize);
+            UIKit.Rounded(badge, UIColorRole.SurfaceInset, 6f, 1f, raycast: false);
+            TextMeshProUGUI level = Label(UIKit.Fill(badge, "Label"), "Lv 1", UIText.Caption, UIColorRole.TextPrimary, TextAlignmentOptions.Center, 11f);
 
             SerializedFields.Set(view, "icon", icon);
             SerializedFields.Set(view, "cooldownFill", cooldown);

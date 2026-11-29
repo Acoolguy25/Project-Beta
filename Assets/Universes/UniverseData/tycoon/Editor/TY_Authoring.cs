@@ -267,8 +267,6 @@ namespace Universes.UniverseData.tycoon.Editor {
             Cube("CollectPad", root.transform, TY_Catalog.CollectPosition + new Vector3(0f, 0.1f, 0f), new Vector3(TY_Catalog.PadSize.x, 0.2f, TY_Catalog.PadSize.z), m.collect);
             Kay(p, Pack.Proto, "Coin_A", Empty("CollectCoin", root.transform, TY_Catalog.CollectPosition + new Vector3(0f, 0.4f, 0f)).transform, 1.2f)
                 .transform.parent.gameObject.AddComponent<Spinner>().degreesPerSecond = new Vector3(0f, 90f, 0f);
-            view.bankLabel = WorldText("Bank", root.transform, TY_Catalog.CollectPosition + new Vector3(0f, 3f, 0f), "$0", 5f, new Color(0.6f, 0.95f, 1f), new Vector2(9f, 3f));
-            view.bankLabel.gameObject.FaceCamera();
 
             var sign = Empty("OwnerSign", root.transform, new Vector3(0f, 0f, TY_Catalog.PlotSize * 0.5f + 1.2f));
             Cube("PostL", sign.transform, new Vector3(-5.5f, 2.5f, 0f), new Vector3(0.4f, 5f, 0.4f), m.dark);
@@ -845,7 +843,6 @@ namespace Universes.UniverseData.tycoon.Editor {
                 var view = map.plots[plot];
                 view.claimPad.SetActive(false);
                 view.ownerLabel.text = plot == 0 ? "Ryan's Tycoon" : "Guest's Tycoon";
-                view.bankLabel.text = "$1.2K<size=55%> / $6K</size>";
                 for (int i = 0; i < TY_Catalog.Count; i++) {
                     if (map.itemPrefabs[i] == null || plot == 1 && TY_Catalog.Items[i].price > 2500) continue;
                     var go = (GameObject)PrefabUtility.InstantiatePrefab(map.itemPrefabs[i], view.itemRoot);
