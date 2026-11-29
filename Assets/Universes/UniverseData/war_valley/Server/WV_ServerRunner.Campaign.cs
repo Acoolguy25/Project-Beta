@@ -142,6 +142,7 @@ namespace Universes.UniverseData.war_valley.Server {
 
         /// <summary>The player's level is known: unlocks can be honoured and their campaign shown.</summary>
         private void HandleRetentionReady(NetworkConnection connection, int level) {
+            SendBattlefield(connection);
             SendCampaignStatus(connection);
             if (!roundLive)
                 return;
@@ -371,7 +372,7 @@ namespace Universes.UniverseData.war_valley.Server {
             if (funds > 0)
                 serverEconomy.Grant(clientId, funds, $"+{funds:N0} bonus funds");
 
-            Vector3 muster = spawnedFlag != null ? spawnedFlag.MusterPoint : FlagSpawnPosition;
+            Vector3 muster = spawnedFlag != null ? spawnedFlag.MusterPoint : WV_Battlefield.Active.FlagPosition;
             if (frontEffect.FreeGunners > 0) {
                 int reinforced = serverTroops.DeployFreeTroops(clientId, WV_TroopKind.Gunner, frontEffect.FreeGunners, muster);
                 if (reinforced > 0)

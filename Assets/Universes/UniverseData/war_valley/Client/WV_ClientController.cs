@@ -93,6 +93,7 @@ namespace Universes.UniverseData.war_valley.Client {
         WV_DonationsPresenter donations;
         WV_DoctrinePresenter doctrines;
         WV_BaseAlerts alerts;
+        WV_BattlefieldMoodPresenter mood;
         WV_BattleFeedback battle;
         WV_OrderFeedback orders;
         readonly WV_CameraPostProcessing postProcessing = new();
@@ -148,6 +149,7 @@ namespace Universes.UniverseData.war_valley.Client {
             donations = new WV_DonationsPresenter(hud, () => LocalClientId);
             doctrines = new WV_DoctrinePresenter(hud);
             alerts = new WV_BaseAlerts(hud.SetHint);
+            mood = new WV_BattlefieldMoodPresenter();
             battle = new WV_BattleFeedback(battleFeedback, selection);
             orders = new WV_OrderFeedback(orderFeedback, selection);
             cameraRange = new WV_CommanderCamera(commanderCamera);
@@ -284,6 +286,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 InstanceFinder.ClientManager.UnregisterBroadcast<WV_TierBallot>(doctrines.HandleBallot);
                 InstanceFinder.ClientManager.UnregisterBroadcast<WV_DoctrineEffect>(doctrines.HandleEffect);
                 InstanceFinder.ClientManager.UnregisterBroadcast<WV_RoundBriefing>(HandleBriefing);
+                InstanceFinder.ClientManager.UnregisterBroadcast<WV_BattlefieldShown>(HandleBattlefieldShown);
             }
             broadcastsRegistered = false;
         }
@@ -293,6 +296,7 @@ namespace Universes.UniverseData.war_valley.Client {
             UnbindCommandMenu();
             donations?.Dispose();
             doctrines?.Dispose();
+            mood?.Dispose();
             GameHelp.Changed -= HandleGameHelpChanged;
             if (hud != null && hud.WaveDrama != null)
                 hud.WaveDrama.FlagAlarmRaised -= ClearViewForAlarm;
@@ -320,6 +324,7 @@ namespace Universes.UniverseData.war_valley.Client {
             InstanceFinder.ClientManager.RegisterBroadcast<WV_TierBallot>(doctrines.HandleBallot);
             InstanceFinder.ClientManager.RegisterBroadcast<WV_DoctrineEffect>(doctrines.HandleEffect);
             InstanceFinder.ClientManager.RegisterBroadcast<WV_RoundBriefing>(HandleBriefing);
+            InstanceFinder.ClientManager.RegisterBroadcast<WV_BattlefieldShown>(HandleBattlefieldShown);
         }
 
         /// <summary>
@@ -374,6 +379,21 @@ namespace Universes.UniverseData.war_valley.Client {
                 hud.WaveDrama.ShowRoundEnd(result);
             if (hud.CampaignReveal != null)
                 hud.CampaignReveal.SetResult(result);
+        }
+
+        /// <summary>
+        /// The server named the round's map. Switching it moves the arrows, the build area and the
+        /// weather (<see cref="WV_BattlefieldMoodPresenter"/>), and a banner names the map as the
+        /// round opens.
+        /// </summary>
+        void HandleBattlefieldShown(WV_BattlefieldShown shown, Channel channel) {
+            var id = (WV_BattlefieldId)shown.battlefield;
+            if (!WV_Battlefield.Activate(id)) {
+                Debug.LogWarning($"War Valley: the server picked map {id}, which this client's scene does not have.", this);
+                return;
+            }
+            if (hud != null && hud.WaveDrama != null)
+                hud.WaveDrama.ShowBattlefield(WV_Battlefield.Active);
         }
 
         void HandleBriefing(WV_RoundBriefing briefing, Channel channel) {

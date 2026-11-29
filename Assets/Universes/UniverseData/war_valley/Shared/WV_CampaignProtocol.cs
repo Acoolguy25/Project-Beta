@@ -119,4 +119,12 @@ namespace Universes.UniverseData.war_valley.Shared {
     public struct WV_SummaryRead : IBroadcast {
         public byte reserved;
     }
+
+    /// <summary>
+    /// The map the coming round is fought on (a <see cref="WV_BattlefieldId"/>). Sent to everyone when
+    /// the server switches maps, and to each commander as they join.
+    /// </summary>
+    public struct WV_BattlefieldShown : IBroadcast {
+        public byte battlefield;
+    }
 }

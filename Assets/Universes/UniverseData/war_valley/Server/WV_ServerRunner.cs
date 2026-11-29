@@ -30,10 +30,7 @@ namespace Universes.UniverseData.war_valley.Server
     }
     public partial class WV_ServerRunner : ServerRunner
     {
-        // The half-scale terrain's central playable ground is around Y=75. Keep
-        // players clear of the terrain while their client Rigidbody initializes.
-        private static readonly Vector3 SpawnCenter = new Vector3(750, 75, 750);
-        private static readonly Vector3 FlagSpawnPosition = new Vector3(750f, 51.60288f, 750f);
+        // Where the flag and the commanders start comes from the round's map (WV_Battlefield).
         private const float SpawnRadius = 25f;
         [SerializeField]
         private StructureComponent[] _buildableStructures;
@@ -207,7 +204,12 @@ namespace Universes.UniverseData.war_valley.Server
             return true;
         }
         Vector3 SpawnLocationFunction(NetworkConnection conn) {
-            return ServerPathfinding.GetRandomPositionOnCircle(SpawnCenter, SpawnRadius);
+            WV_Battlefield battlefield = WV_Battlefield.Active;
+            if (battlefield == null) {
+                Debug.LogError($"{nameof(WV_ServerRunner)}: no War Valley map is loaded to spawn {conn} on.", this);
+                return Vector3.zero;
+            }
+            return ServerPathfinding.GetRandomPositionOnCircle(battlefield.CommanderSpawn, SpawnRadius);
         }
         protected override bool UpdateInGameBar(int durationLeft, bool interrupted) {
             // Account for wave index being zero-based
@@ -403,6 +405,7 @@ namespace Universes.UniverseData.war_valley.Server
             // are first published, and so players joining later are given the matching row.
             SetLeaderboardEnabled(WV_Rules.CoinsLeaderboard, true);
 
+            PrepareBattlefield();
             SpawnEconomy();
             SpawnFlag();
             BeginCampaignRound();
@@ -589,7 +592,12 @@ namespace Universes.UniverseData.war_valley.Server
                 return;
             }
 
-            GameObject clone = Instantiate(_flagPrefab.gameObject, FlagSpawnPosition, Quaternion.identity);
+            WV_Battlefield battlefield = WV_Battlefield.Active;
+            if (battlefield == null) {
+                Debug.LogError($"{nameof(WV_ServerRunner)}: no War Valley map is loaded to plant the flag on.", this);
+                return;
+            }
+            GameObject clone = Instantiate(_flagPrefab.gameObject, battlefield.FlagPosition, Quaternion.identity);
             MoveToStartScene(clone);
             spawnedFlag = clone.GetComponent<WV_Flag>();
             InstanceFinder.ServerManager.Spawn(clone);

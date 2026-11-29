@@ -266,20 +266,27 @@ namespace Universes.UniverseData.war_valley.Shared {
         public const int ApproachCount = 4;
 
         /// <summary>
-        /// Where each approach enters the valley, on the valley floor, indexed by <see cref="WV_Approach"/>.
-        /// The server spawns a wave's groups here and the client points its approach arrows here, so
-        /// both read the one table.
+        /// Where each approach enters the first map (War Valley itself), on the valley floor, indexed by
+        /// <see cref="WV_Approach"/>. Only used when no <see cref="WV_Battlefield"/> is loaded (tests);
+        /// otherwise the active battlefield knows its own entrances.
         /// </summary>
-        static readonly Vector3[] ApproachEntrances = {
+        static readonly Vector3[] ValleyEntrances = {
             new(34.47f, 52.07f, 752.17f),
             new(754.44f, 51.62f, 1458.77f),
             new(749.95f, 51.62f, 30.75f),
             new(1470.08f, 51.62f, 737.49f),
         };
 
-        /// <summary>Where <paramref name="approach"/> enters the valley.</summary>
-        public static Vector3 GetEntrance(WV_Approach approach) =>
-            ApproachEntrances[Mathf.Clamp((int)approach, 0, ApproachEntrances.Length - 1)];
+        /// <summary>
+        /// Where <paramref name="approach"/> enters the map the round is fought on. The server spawns a
+        /// wave's groups here and the client points its approach arrows here, so both read one source.
+        /// </summary>
+        public static Vector3 GetEntrance(WV_Approach approach) {
+            WV_Battlefield battlefield = WV_Battlefield.Active;
+            return battlefield != null
+                ? battlefield.GetEntrance(approach)
+                : ValleyEntrances[Mathf.Clamp((int)approach, 0, ValleyEntrances.Length - 1)];
+        }
 
         /// <summary>The approaches a wave uses as one bit per <see cref="WV_Approach"/>, for the wire.</summary>
         public static byte EncodeApproaches(IReadOnlyList<WV_Approach> approaches) {
