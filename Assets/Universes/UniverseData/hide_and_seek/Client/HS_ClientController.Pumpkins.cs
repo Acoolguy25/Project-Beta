@@ -41,7 +41,20 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         [Tooltip("Hot and cold on the event chip: within Hot Range (world units) it says HOT, within Warm Range WARM, else COLD.")]
         [Min(0f)] public float goldenHotRange = 25f;
         [Min(0f)] public float goldenWarmRange = 60f;
+        [Tooltip("COLD on the chip, and the Freeze event's colour.")]
         public Color coldColor = new(0.55f, 0.8f, 1f, 1f);
+        [Tooltip("The gold take's burst, relative to an ordinary pumpkin's.")]
+        [Min(0.1f)] public float goldenBurstScale = 1.8f;
+        [Tooltip("The taker's screen flash (alpha is its strength), shake and the big word over the view.")]
+        public Color goldenTakerFlash = new(1f, 0.82f, 0.25f, 0.35f);
+        [Range(0f, 1f)] public float goldenTakerShake = 0.22f;
+        [Min(0.05f)] public float goldenTakerShakeSeconds = 0.3f;
+        [Tooltip("The big word the taker sees: their grab as a hider, their snuff as a seeker.")]
+        public string goldenGrabWord = "GOLD!";
+        public string goldenSnuffWord = "SNUFFED!";
+        [Min(0.1f)] public float goldenGrabWordSeconds = 1.4f;
+        [Tooltip("The seekers' ring and '!' where another player grabbed the gold, relative to an ordinary pumpkin's.")]
+        [Min(0.1f)] public float goldenMarkScale = 1.5f;
 
         readonly Dictionary<int, HS_PumpkinView> pumpkinViews = new();
         readonly List<int> pumpkinScratch = new();
@@ -89,18 +102,20 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         void OnGoldenTaken(HS_PumpkinBroadcast message) {
             Vector3 burst = message.position + Vector3.up * pumpkinBurstHeight;
             bool grabbed = message.take == HS_PumpkinTake.Collected;
-            GameFx.Play(grabbed ? FxKind.CoinBurst : FxKind.Smoke, burst, goldenColor, pumpkinBurstScale * 1.8f);
+            GameFx.Play(grabbed ? FxKind.CoinBurst : FxKind.Smoke, burst, goldenColor, pumpkinBurstScale * goldenBurstScale);
             if (message.clientId == MyId) {
+                // The round's biggest single payout: a word across the view as well as the points popup.
                 GameSfx.Play(goldenGrabSound);
-                ScreenFx.Flash(new Color(goldenColor.r, goldenColor.g, goldenColor.b, 0.35f), flashSeconds);
-                CameraShake.Kick(0.22f, 0.3f);
+                ScreenFx.Flash(goldenTakerFlash, flashSeconds);
+                CameraShake.Kick(goldenTakerShake, goldenTakerShakeSeconds);
+                ScreenFx.ShowText(grabbed ? goldenGrabWord : goldenSnuffWord, goldenColor, goldenGrabWordSeconds);
                 return;
             }
             GameSfx.PlayAt(grabbed ? pumpkinCollectSound : pumpkinSnuffSound, message.position);
             Toast(grabbed ? "Gold grabbed!" : "Gold snuffed!", goldenIcon, null, ToastMedium);
             if (!grabbed || !Seeks(MyRole)) return;
-            GameFx.Play(FxKind.ShockwaveRing, message.position, goldenColor, pumpkinRingScale * 1.5f);
-            FloatingText.Callout(message.position + Vector3.up * tauntMarkHeight, "!", goldenColor, 1.2f, pumpkinMarkSeconds);
+            GameFx.Play(FxKind.ShockwaveRing, message.position, goldenColor, pumpkinRingScale * goldenMarkScale);
+            FloatingText.Callout(message.position + Vector3.up * tauntMarkHeight, "!", goldenColor, goldenMarkScale, pumpkinMarkSeconds);
         }
 
         /// <summary>Hot and cold for the gold pumpkin, from where the local player stands (None when there is none to find).</summary>

@@ -34,8 +34,8 @@ namespace Universes.UniverseData.hide_and_seek {
         [Min(0)] public int survivedGold = 15;
         [Tooltip("Paid during a Shuffle event to a hider who reaches a different room in time.")]
         [Min(0)] public int shufflePoints = 20;
-        [Tooltip("Paid at the end of a Freeze event to a hider who held still through it (and was not found).")]
-        [Min(0)] public int freezePoints = 15;
+        [Tooltip("Paid at the end of a Freeze event to a hider who held still through it while a seeker came near (and was not found).")]
+        [Min(0)] public int freezePoints = 20;
         [Tooltip("A hider grabbed the Gold Rush event's gold pumpkin.")]
         [Min(0)] public int goldenPoints = 40;
 
@@ -198,6 +198,9 @@ namespace Universes.UniverseData.hide_and_seek {
         [Tooltip("How far (world units, horizontally) a hider may drift during a Freeze before it counts as moving. Turning and " +
                  "jumping on the spot never count.")]
         [Min(0.1f)] public float freezeMoveTolerance = 2.5f;
+        [Tooltip("Holding still only pays when a seeker came this close (world units) during the Freeze: nerve near danger earns " +
+                 "it, a hider tucked away across the map does not.")]
+        [Min(0f)] public float freezeNearRange = 40f;
         [Tooltip("Gold Rush: one gold pumpkin lights up far from everyone until a hider grabs it, a seeker snuffs it or time runs out.")]
         [Min(5)] public int goldenSeconds = 25;
         [Tooltip("The gold pumpkin never lights up closer than this to a player (fewer when the map has no such spot).")]
@@ -241,6 +244,7 @@ namespace Universes.UniverseData.hide_and_seek {
             startWindow = new Vector2(a, b);
             freezeGraceSeconds = Mathf.Clamp(freezeGraceSeconds, 0f, freezeSeconds - 1f);
             freezeMoveTolerance = Mathf.Max(0.1f, freezeMoveTolerance);
+            freezeNearRange = Mathf.Max(0f, freezeNearRange);
             goldenMinPlayerDistance = Mathf.Max(0f, goldenMinPlayerDistance);
             blackoutWeight = Mathf.Max(0f, blackoutWeight);
             frenzyWeight = Mathf.Max(0f, frenzyWeight);

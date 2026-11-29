@@ -101,7 +101,18 @@ namespace Universes.UniverseData.hide_and_seek {
             return dx * dx + dz * dz > tolerance * tolerance;
         }
 
-        /// <summary>A hider is paid at the end of a Freeze when they never moved and are still hiding.</summary>
-        public static bool HeldStillThroughFreeze(bool moved, bool stillHiding) => !moved && stillHiding;
+        /// <summary>
+        /// A hider is paid at the end of a Freeze when they never moved, are still hiding, and a seeker came near them
+        /// meanwhile (so the pay is for nerve under pressure, not for a quiet corner).
+        /// </summary>
+        public static bool HeldStillThroughFreeze(bool moved, bool stillHiding, bool seekerCameNear) => !moved && stillHiding && seekerCameNear;
+
+        /// <summary>Whether any of <paramref name="seekers"/> is within <paramref name="range"/> of <paramref name="hider"/>.</summary>
+        public static bool AnyWithin(UnityEngine.Vector3 hider, IReadOnlyList<UnityEngine.Vector3> seekers, float range) {
+            float rangeSq = range * range;
+            for (int i = 0; i < seekers.Count; i++)
+                if ((seekers[i] - hider).sqrMagnitude <= rangeSq) return true;
+            return false;
+        }
     }
 }

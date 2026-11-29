@@ -243,7 +243,10 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         HS_StateBroadcast state;
         bool hasState;
         const int ToastQueueLimit = 3;
-        readonly Queue<(string message, Sprite icon, SfxSound sound, float seconds)> toastQueue = new();
+        /// <summary>Toasts waiting their turn; <c>during</c> is the map event a toast belongs to (None: any time).</summary>
+        readonly Queue<(string message, Sprite icon, SfxSound sound, float seconds, HS_RoundEvent during)> toastQueue = new();
+        /// <summary>The map event the toast on screen belongs to: it goes when that event ends.</summary>
+        HS_RoundEvent toastEvent;
         float toastShownAt;
         float stateAt, toastUntil, alertAt = -1f, alertUntil, nextRequest, nextLocation;
         readonly Dictionary<int, HS_Role> roles = new();
@@ -420,7 +423,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                 // The event's help follows its title, so the chip, the title and the toast never stack in one column.
                 eventToastAt = -1f;
                 if (activeEvent == eventToastKind) Show(eventChip, true);
-                if (activeEvent == eventToastKind) Toast(EventHelp(eventToastKind, MyRole), EventIcon(eventToastKind), null, ToastLong);
+                if (activeEvent == eventToastKind) Toast(EventHelp(eventToastKind, MyRole), EventIcon(eventToastKind), null, ToastLong, eventToastKind);
             }
             RefreshTimer();
             RefreshPrompt();

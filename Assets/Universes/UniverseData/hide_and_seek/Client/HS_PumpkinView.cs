@@ -26,11 +26,14 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         [SerializeField, Min(0.1f)] float haloSeconds = 0.9f;
         [Header("Gold Rush")]
         [Tooltip("The gold pumpkin's size relative to an ordinary one.")]
-        [SerializeField, Min(0.1f)] float goldenScale = 1.6f;
+        [SerializeField, Min(0.1f)] float goldenScale = 2f;
         [Tooltip("How gold the model and its beam turn (0 is plain white metal, 1 the full gold colour).")]
         [SerializeField, Range(0f, 1f)] float goldenTint = 1f;
         [Tooltip("The gold halo's brightness relative to an ordinary one's (additive, and gold reads brighter than orange, so keep it under 1).")]
         [SerializeField, Min(0f)] float goldenHaloBoost = 0.7f;
+        [Tooltip("The gold material's shine (URP Lit metallic and smoothness).")]
+        [SerializeField, Range(0f, 1f)] float goldenMetallic = 0.4f;
+        [SerializeField, Range(0f, 1f)] float goldenSmoothness = 0.75f;
 
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         MaterialPropertyBlock block;
@@ -74,7 +77,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             // orange texture only reads as a deeper orange). The halo keeps its own material, recoloured each frame.
             foreach (Renderer part in GetComponentsInChildren<Renderer>()) {
                 if (part == halo || part.sharedMaterial == null) continue;
-                part.sharedMaterial = GoldMaterial(part.sharedMaterial, Color.Lerp(Color.white, gold, goldenTint));
+                part.sharedMaterial = GoldMaterial(part.sharedMaterial, Color.Lerp(Color.white, gold, goldenTint), goldenMetallic, goldenSmoothness);
             }
             chime = chimeSound;
             chimeEvery = Mathf.Max(0.5f, chimeSeconds);
@@ -85,8 +88,12 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         static readonly int BaseMap = Shader.PropertyToID("_BaseMap"), Metallic = Shader.PropertyToID("_Metallic"), Smoothness = Shader.PropertyToID("_Smoothness"),
             EmissionColor = Shader.PropertyToID("_EmissionColor");
 
+        /// <summary>Forgets the gold copies when play starts again (domain reload may be off in the Editor).</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetGoldCopies() => goldCopies.Clear();
+
         /// <summary>A gold copy of <paramref name="source"/>, made once per source material and shared by every gold pumpkin.</summary>
-        static Material GoldMaterial(Material source, Color gold) {
+        static Material GoldMaterial(Material source, Color gold, float metallic, float smoothness) {
             if (goldCopies.TryGetValue(source, out Material copy) && copy != null) return copy;
             copy = new Material(source) { name = source.name + " (Gold)" };
             if (copy.HasProperty(BaseMap)) copy.SetTexture(BaseMap, null);
@@ -96,8 +103,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                 float level = Mathf.Max(glow.r, glow.g, glow.b);
                 copy.SetColor(EmissionColor, new Color(gold.r * level, gold.g * level, gold.b * level, glow.a));
             }
-            if (copy.HasProperty(Metallic)) copy.SetFloat(Metallic, 0.4f);
-            if (copy.HasProperty(Smoothness)) copy.SetFloat(Smoothness, 0.75f);
+            if (copy.HasProperty(Metallic)) copy.SetFloat(Metallic, metallic);
+            if (copy.HasProperty(Smoothness)) copy.SetFloat(Smoothness, smoothness);
             goldCopies[source] = copy;
             return copy;
         }

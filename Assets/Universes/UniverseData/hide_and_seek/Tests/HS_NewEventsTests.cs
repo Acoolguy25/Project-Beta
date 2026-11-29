@@ -15,10 +15,20 @@ namespace Universes.UniverseData.hide_and_seek.Tests {
         }
 
         [Test]
-        public void FreezePaysOnlyStillHidersWhoAreStillHiding() {
-            Assert.That(HS_RoundEnd.HeldStillThroughFreeze(false, true), Is.True);
-            Assert.That(HS_RoundEnd.HeldStillThroughFreeze(true, true), Is.False, "moved");
-            Assert.That(HS_RoundEnd.HeldStillThroughFreeze(false, false), Is.False, "found meanwhile");
+        public void FreezePaysOnlyStillHidersASeekerCameNear() {
+            Assert.That(HS_RoundEnd.HeldStillThroughFreeze(false, true, true), Is.True);
+            Assert.That(HS_RoundEnd.HeldStillThroughFreeze(true, true, true), Is.False, "moved");
+            Assert.That(HS_RoundEnd.HeldStillThroughFreeze(false, false, true), Is.False, "found meanwhile");
+            Assert.That(HS_RoundEnd.HeldStillThroughFreeze(false, true, false), Is.False, "no seeker came near: a quiet corner pays nothing");
+        }
+
+        [Test]
+        public void ASeekerIsNearWithinTheRangeOnly() {
+            var hider = new Vector3(0f, 0f, 0f);
+            Assert.That(HS_RoundEnd.AnyWithin(hider, new List<Vector3>(), 40f), Is.False, "no seekers");
+            Assert.That(HS_RoundEnd.AnyWithin(hider, new List<Vector3> { new(100f, 0f, 0f), new(30f, 0f, 20f) }, 40f), Is.True);
+            Assert.That(HS_RoundEnd.AnyWithin(hider, new List<Vector3> { new(40f, 0f, 0f) }, 40f), Is.True, "the edge counts");
+            Assert.That(HS_RoundEnd.AnyWithin(hider, new List<Vector3> { new(41f, 0f, 0f) }, 40f), Is.False);
         }
 
         [Test]

@@ -40,7 +40,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             WaitingIcon = "groups", HidingIcon = "visibility_off", SeekingIcon = "search", ResultsIcon = "emoji_events",
             PingIcon = "my_location", TagIcon = "pan_tool", DoorIcon = "door_front", InfoIcon = "timer", LocationIcon = "home", TimerIcon = "timer",
             TauntIcon = "campaign", PointsIcon = "star", LockIcon = "lock", BlackoutIcon = "candle", FrenzyIcon = "siren", ShuffleIcon = "run", PumpkinIcon = "local_fire_department",
-            FreezeIcon = "pan_tool", GoldenIcon = "monetization_on";
+            FreezeIcon = "ac_unit", GoldenIcon = "monetization_on";
 
         const string AudioFolder = HS_Authoring.Root + "/Audio";
         /// <summary>The kit's edge-only vignette (clear centre), reused for the blended hider's tint.</summary>

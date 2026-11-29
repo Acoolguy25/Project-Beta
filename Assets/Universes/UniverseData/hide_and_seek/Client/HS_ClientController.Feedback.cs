@@ -108,27 +108,51 @@ namespace Universes.UniverseData.hide_and_seek.Client {
 
         /// <summary>
         /// Shows a toast, or queues it while a headline (GO!, an event title, LAST HIDER) is up or the current toast
-        /// is still fresh, so two lines never stack or swap before they can be read.
+        /// is still fresh, so two lines never stack or swap before they can be read. A toast tied to a map event
+        /// (<paramref name="during"/>) is dropped if that event is over by its turn, and leaves when the event ends.
         /// </summary>
-        void Toast(string message, Sprite icon, SfxSound sound, float seconds) {
+        void Toast(string message, Sprite icon, SfxSound sound, float seconds, HS_RoundEvent during = HS_RoundEvent.None) {
             if (ToastBusy) {
                 if (toastQueue.Count >= ToastQueueLimit) toastQueue.Dequeue();
-                toastQueue.Enqueue((message, icon, sound, seconds));
+                toastQueue.Enqueue((message, icon, sound, seconds, during));
                 return;
             }
-            ShowToast(message, icon, sound, seconds);
+            ShowToast(message, icon, sound, seconds, during);
         }
 
         /// <summary>A headline is up, or the toast on screen has been there less than <see cref="toastMinSeconds"/>.</summary>
         bool ToastBusy => alertAt >= 0f || (toast.isVisible && Time.unscaledTime < toastShownAt + toastMinSeconds && Time.unscaledTime < toastUntil);
 
         void FlushToastQueue() {
-            if (toastQueue.Count == 0 || ToastBusy) return;
-            var (message, icon, sound, seconds) = toastQueue.Dequeue();
-            ShowToast(message, icon, sound, seconds);
+            while (toastQueue.Count > 0 && !ToastBusy) {
+                var (message, icon, sound, seconds, during) = toastQueue.Dequeue();
+                if (during != HS_RoundEvent.None && during != activeEvent) continue; // its event is over: stale
+                ShowToast(message, icon, sound, seconds, during);
+                return;
+            }
         }
 
-        void ShowToast(string message, Sprite icon, SfxSound sound, float seconds) {
+        /// <summary>
+        /// A map event ended: its title headline and help toast go with it, whether on screen or still waiting, so
+        /// nothing tells you to find a gold pumpkin somebody just took.
+        /// </summary>
+        void DropEventFeedback(HS_RoundEvent ended) {
+            if (ended == HS_RoundEvent.None) return;
+            if (alertAt >= 0f && alertLabel.text == EventTitle(ended)) alertUntil = Time.unscaledTime;
+            if (eventToastKind == ended) eventToastAt = -1f;
+            if (toastEvent == ended && toast.isVisible) {
+                toastUntil = Time.unscaledTime;
+                Show(toast, false, toastFadeOutSeconds);
+            }
+            int count = toastQueue.Count;
+            for (int i = 0; i < count; i++) {
+                var entry = toastQueue.Dequeue();
+                if (entry.during != ended) toastQueue.Enqueue(entry);
+            }
+        }
+
+        void ShowToast(string message, Sprite icon, SfxSound sound, float seconds, HS_RoundEvent during = HS_RoundEvent.None) {
+            toastEvent = during;
             toastShownAt = Time.unscaledTime;
             FitToastText(message);
             toastLabel.text = message;

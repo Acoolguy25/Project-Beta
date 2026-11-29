@@ -80,6 +80,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
 
         void SetEvent(HS_RoundEvent kind, int seconds, bool announce) {
             bool starting = kind != HS_RoundEvent.None && kind != activeEvent;
+            if (kind != activeEvent) DropEventFeedback(activeEvent);
             activeEvent = kind;
             eventEndsAt = Time.unscaledTime + seconds;
             shownEventSeconds = -1;
@@ -88,12 +89,13 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                 return;
             }
             eventIcon.sprite = EventIcon(kind);
+            eventIcon.color = EventColor(kind);
             // A new event's chip waits for its title headline to go, with the help toast (see Update).
             Show(eventChip, !(starting && announce));
             RefreshEventChip();
             if (!starting || !announce) return;
             GameSfx.Play(eventSound);
-            ShowAlert(EventTitle(kind), Theme.warning, lastHiderTextSeconds);
+            ShowAlert(EventTitle(kind), EventColor(kind), lastHiderTextSeconds);
             // Freeze: a hider's screen goes cold for a beat, so the call lands even mid-sprint.
             if (kind == HS_RoundEvent.Freeze && MyRole == HS_Role.Hider) ScreenFx.Flash(freezeFlash, flashSeconds);
             // The help toast waits for the title to go (see Update).
@@ -110,9 +112,10 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             shownEventSeconds = left;
             shownWarmth = warmth;
             string clock = $"<color=#{UITheme.ToRichTextHex(Theme.textSecondary)}>{RoundFormat.Clock(left)}</color>";
+            string title = $"<color=#{UITheme.ToRichTextHex(EventColor(activeEvent))}>{EventTitle(activeEvent)}</color>";
             eventLabel.text = warmth == HS_Warmth.None
-                ? $"{EventTitle(activeEvent)}  {clock}"
-                : $"{EventTitle(activeEvent)}  <color=#{UITheme.ToRichTextHex(WarmthColor(warmth))}>{WarmthWord(warmth)}</color>  {clock}";
+                ? $"{title}  {clock}"
+                : $"{title}  <color=#{UITheme.ToRichTextHex(WarmthColor(warmth))}>{WarmthWord(warmth)}</color>  {clock}";
         }
 
         Sprite EventIcon(HS_RoundEvent kind) => kind switch {
@@ -122,6 +125,13 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             HS_RoundEvent.Freeze => freezeIcon,
             HS_RoundEvent.Golden => goldenIcon,
             _ => infoIcon,
+        };
+
+        /// <summary>The event's own colour on its title, chip and icon: cold blue for Freeze, gold for Gold Rush, else warning.</summary>
+        Color EventColor(HS_RoundEvent kind) => kind switch {
+            HS_RoundEvent.Freeze => coldColor,
+            HS_RoundEvent.Golden => goldenColor,
+            _ => Theme.warning,
         };
 
         Color WarmthColor(HS_Warmth warmth) => warmth switch {

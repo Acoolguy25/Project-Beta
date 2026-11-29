@@ -28,6 +28,9 @@ namespace Universes.UniverseData.hide_and_seek.Server {
         /// <summary>Freeze: where each hider stood when moving started to count, and the hiders who have moved since.</summary>
         readonly Dictionary<NetworkConnection, Vector3> freezeSpots = new();
         readonly HashSet<NetworkConnection> frozeMoved = new();
+        /// <summary>Freeze: hiders a seeker came near while they held still (only they are paid).</summary>
+        readonly HashSet<NetworkConnection> frozeNear = new();
+        readonly List<Vector3> seekerSpots = new();
         float freezeArmsAt;
         bool freezeArmed;
 
@@ -67,6 +70,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             if (kind == HS_RoundEvent.Freeze) {
                 freezeSpots.Clear();
                 frozeMoved.Clear();
+                frozeNear.Clear();
                 freezeArmed = false;
                 freezeArmsAt = Time.time + events.freezeGraceSeconds;
             }
@@ -89,7 +93,8 @@ namespace Universes.UniverseData.hide_and_seek.Server {
 
         /// <summary>
         /// Freeze, once the grace is over: notes where every hider stands, then pings (once) each one who drifts
-        /// from there. Hiders found meanwhile drop out; blended hiders are rooted, so they never move.
+        /// from there, and marks the still ones a seeker comes near (only they are paid). Hiders found meanwhile
+        /// drop out; blended hiders are rooted, so they never move.
         /// </summary>
         void CheckFreeze() {
             if (Time.time < freezeArmsAt) return;
@@ -100,35 +105,41 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                         freezeSpots[pair.Key] = hider.transform.position;
                 return;
             }
+            seekerSpots.Clear();
+            foreach (var pair in roles)
+                if (Seeks(pair.Value) && TryGetLiveCharacter(pair.Key, out LocalCharacter seeker)) seekerSpots.Add(seeker.transform.position);
             foreach (var pair in freezeSpots) {
                 if (frozeMoved.Contains(pair.Key) || RoleOf(pair.Key) != HS_Role.Hider || !TryGetLiveCharacter(pair.Key, out LocalCharacter hider)) continue;
                 Vector3 now = hider.transform.position;
-                if (!HS_RoundEnd.MovedDuringFreeze(pair.Value, now, events.freezeMoveTolerance)) continue;
-                frozeMoved.Add(pair.Key);
-                NetworkConnection mover = pair.Key;
-                SendPing(new List<Vector3> { HS_Rules.Blur(now, random) }, "MOVED! Pinged!", other => other.Key == mover);
+                if (HS_RoundEnd.MovedDuringFreeze(pair.Value, now, events.freezeMoveTolerance)) {
+                    frozeMoved.Add(pair.Key);
+                    NetworkConnection mover = pair.Key;
+                    SendPing(new List<Vector3> { HS_Rules.Blur(now, random) }, "MOVED! Pinged!", other => other.Key == mover);
+                    continue;
+                }
+                if (HS_RoundEnd.AnyWithin(now, seekerSpots, events.freezeNearRange)) frozeNear.Add(pair.Key);
             }
         }
 
-        /// <summary>A Freeze that ran its course pays every hider who held still through it and is still hiding.</summary>
+        /// <summary>Pays every hider who held still through the Freeze while a seeker came near, and is still hiding.</summary>
         void PayStillHiders() {
             if (!freezeArmed) return;
             foreach (var pair in freezeSpots) {
-                if (!pair.Key.IsActive || !HS_RoundEnd.HeldStillThroughFreeze(frozeMoved.Contains(pair.Key), RoleOf(pair.Key) == HS_Role.Hider)) continue;
+                if (!pair.Key.IsActive || !HS_RoundEnd.HeldStillThroughFreeze(frozeMoved.Contains(pair.Key), RoleOf(pair.Key) == HS_Role.Hider, frozeNear.Contains(pair.Key))) continue;
                 PlayerProgress.Modify<HS_SaveData>(pair.Key, save => save.freezesHeld++);
                 AddFeaturedPoints(pair.Key, scoring.freezePoints, HS_RoundEvent.Freeze, "Held still", "Held still x2");
             }
         }
 
         /// <summary>
-        /// Ends the running event. A shuffle that ran its course pings every hider who stayed put, a freeze pays
-        /// every hider who held still (before the event is cleared, so its featured double still applies), and a
-        /// gold pumpkin nobody took goes out.
+        /// Ends the running event. A shuffle that ran its course pings every hider who stayed put; a freeze, even one
+        /// cut short by the round's end, pays every hider who held still near a seeker (before the event is cleared,
+        /// so its featured double still applies); a gold pumpkin nobody took goes out.
         /// </summary>
         void EndEvent(bool roundOver) {
             HS_RoundEvent kind = activeEvent;
             if (kind == HS_RoundEvent.None) return;
-            if (kind == HS_RoundEvent.Freeze && !roundOver) PayStillHiders();
+            if (kind == HS_RoundEvent.Freeze) PayStillHiders();
             activeEvent = HS_RoundEvent.None;
             if (kind == HS_RoundEvent.Shuffle && !roundOver) PingStayers();
             if (kind == HS_RoundEvent.Golden) PutOutGoldenPumpkin();
