@@ -30,6 +30,8 @@ namespace Universes.UniverseData.obby {
         public static readonly Color PaperDim = new(0.97f, 0.98f, 1f, 0.33f);
         public static readonly Color Gold = Hex(0xFFC940);
         public static readonly Color Lava = Hex(0xFF4D2E);
+        /// <summary>"Behind" on a split: a lighter coral than Lava, so a small "+0.2" still reads on dark neon skies.</summary>
+        public static readonly Color Behind = Hex(0xFF9A84);
         public static readonly Color Gravity = Hex(0x43E0FF);
         public static readonly Color Go = Hex(0x5BE38A);
         public static readonly Color Silver = Hex(0xD3DCEF);

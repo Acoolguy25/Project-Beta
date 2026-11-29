@@ -138,6 +138,13 @@ namespace Universes.UniverseData.obby.Client {
         ulong hintsShown;
         string hintText = "";
         OB_StageKind hintKind;
+
+        /// <summary>
+        /// What the toast is announcing right now. While it says the new tier or the medal, the tier chip and the
+        /// card's medal line stay quiet, so the same word is never on screen twice; they come back when it ends.
+        /// </summary>
+        enum Headline { None, Tier, Medal }
+        Headline headline;
         // The segment of the current stage the local player is on (named on the stage card).
         int segmentStage = -1, shownSegment;
         float nextTrack;
@@ -215,6 +222,7 @@ namespace Universes.UniverseData.obby.Client {
                 manager.Broadcast(new OB_ViewClock { time = PlatformerClock.Now }, Channel.Unreliable);
             }
             if (resultsPanel.activeSelf && Time.unscaledTime > resultsUntil) resultsPanel.SetActive(false);
+            if (headline != Headline.None && Time.unscaledTime >= toastUntil) ReleaseHeadline();
             RefreshTimer();
             AnimateHud();
             TrackLocalPlayer();
@@ -302,7 +310,7 @@ namespace Universes.UniverseData.obby.Client {
                     bool newTier = tier > tierBefore;
                     Color accent = OB_Themes.Get(tier).accent;
                     if (newTier)
-                        Toast(OB_Tiers.Name(tier).ToUpperInvariant(), accent, 3f);
+                        Toast(OB_Tiers.Name(tier).ToUpperInvariant(), accent, 3f, Headline.Tier);
                     else if (!HintJustShown)
                         // Same numbering as the stage card: reaching checkpoint 3 starts stage 4. A new mechanic's
                         // hint says enough on its own, so the toast stays quiet then (one line in the centre, not two).
@@ -327,7 +335,8 @@ namespace Universes.UniverseData.obby.Client {
                 }
                 case OB_ProgressReason.Finish:
                     // No medal is not gold: a plain finish gets the "go" green.
-                    Toast(FinishToast(message), message.medal == OB_Medal.None ? OB_Palette.Go : OB_Palette.Medal(message.medal), 5f);
+                    Toast(FinishToast(message), message.medal == OB_Medal.None ? OB_Palette.Go : OB_Palette.Medal(message.medal), 5f,
+                        message.medal == OB_Medal.None ? Headline.None : Headline.Medal);
                     Punch.Pop(stageCard, stagePopFrom, stagePopSeconds);
                     if (fx != null) fx.Finish(course.Layout.finishTop, message.personalBest);
                     if (cosmetics != null) cosmetics.Finish(course.Layout.finishTop);
@@ -352,12 +361,13 @@ namespace Universes.UniverseData.obby.Client {
             }
         }
 
+        /// <summary>
+        /// The finish toast: the medal and the time. The stage card already says "FINISHED" or "NEW BEST!", so a
+        /// finish without a medal shows only the time, and a new best is not repeated here.
+        /// </summary>
         static string FinishToast(in OB_ProgressBroadcast message) {
-            var text = new StringBuilder();
-            text.Append(message.medal != OB_Medal.None ? message.medal.ToString().ToUpperInvariant() : "FINISHED");
-            text.Append("  ").Append(OB_Scoring.Clock(message.scoredTime, true));
-            if (message.personalBest) text.Append("  <size=70%>NEW BEST!</size>");
-            return text.ToString();
+            string time = OB_Scoring.Clock(message.scoredTime, true);
+            return message.medal != OB_Medal.None ? $"{message.medal.ToString().ToUpperInvariant()}  {time}" : time;
         }
 
         /// <summary>
@@ -371,7 +381,7 @@ namespace Universes.UniverseData.obby.Client {
                 float scored = OB_Scoring.ScoredTime(message.raceTime, OB_Scoring.CountCoins(message.coins), wantedCoinBonus,
                     OB_Scoring.CountCoins(message.stars), wantedStarBonus);
                 float delta = OB_Scoring.GoldPaceDelta(scored, wantedGoldFactor * course.Layout.ParBefore(message.checkpoint));
-                Color color = delta <= 0f ? OB_Palette.Go : OB_Palette.Lava;
+                Color color = delta <= 0f ? OB_Palette.Go : OB_Palette.Behind;
                 // A gold dot says what the delta is measured against, without the words.
                 splitText = $"{clock}  {Dot(OB_Palette.Gold, 170)}<color=#{ColorUtility.ToHtmlStringRGB(color)}>{(delta <= 0f ? "-" : "+")}{Mathf.Abs(delta):0.0}</color>";
             } else {
@@ -389,7 +399,7 @@ namespace Universes.UniverseData.obby.Client {
             float delta = message.tierTime - message.tierBest;
             string best = message.tierBest <= 0f ? ""
                 : delta < 0f ? $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Go)}>-{-delta:0.0} BEST!</color>"
-                : $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Lava)}>+{delta:0.0}</color>";
+                : $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Behind)}>+{delta:0.0}</color>";
             splitText = $"{time}  {best}";
             splitUntil = Time.unscaledTime + splitSeconds * 1.5f;
             shownStatusKey = null;
@@ -471,6 +481,7 @@ namespace Universes.UniverseData.obby.Client {
             resultsPanel.SetActive(true);
             // The board repeats your finish line, so the finish toast makes way for it.
             toastUntil = Mathf.Min(toastUntil, Time.unscaledTime);
+            ReleaseHeadline();
             resultsUntil = Time.unscaledTime + resultsSeconds;
             if (raceStrip != null) raceStrip.Refresh(me, StageCount, true);
         }
@@ -495,7 +506,8 @@ namespace Universes.UniverseData.obby.Client {
                 rows.Append($"<alpha=#99>{Mathf.Min(entry.stage + 1, StageCount)}/{StageCount}<alpha=#FF>");
             }
             // The medal, one small word in its colour at the row's end (colour alone is lost on a silver time).
-            if (entry.medal != OB_Medal.None) rows.Append("<pos=84%><size=70%>").Append(MedalWord(entry.medal)).Append("</size>");
+            // Your own medal is already on the stage card, so your row keeps only its time.
+            if (entry.medal != OB_Medal.None && !mine) rows.Append("<pos=84%><size=70%>").Append(MedalWord(entry.medal)).Append("</size>");
             rows.Append('\n');
         }
 
@@ -594,9 +606,10 @@ namespace Universes.UniverseData.obby.Client {
             }
             OB_Tier tier = finished ? OB_Tier.Extreme : TierAt(checkpoint);
             Color accent = OB_Themes.Get(tier).accent;
-            // After the finish the tier no longer matters: the chip goes.
-            tierChip.enabled = !finished;
-            tierLabel.enabled = !finished;
+            // After the finish the tier no longer matters: the chip goes. While the toast names a new tier, it waits.
+            bool chip = !finished && headline != Headline.Tier;
+            tierChip.enabled = chip;
+            tierLabel.enabled = chip;
             tierChip.color = accent;
             tierLabel.text = OB_Tiers.Name(tier).ToUpperInvariant();
             tierLabel.color = accent.grayscale > 0.55f ? OB_Palette.Ink : OB_Palette.Paper;
@@ -606,7 +619,7 @@ namespace Universes.UniverseData.obby.Client {
                 stageLabel.text = progress.personalBest ? $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Go)}>NEW BEST!</color>" : "FINISHED";
                 // The medal's dot and the time it was judged on (the same time the clock now shows).
                 // The clock and the board show the time; the card only names the medal, in its colour.
-                stageNameLabel.text = progress.medal != OB_Medal.None ? MedalWord(progress.medal) : "";
+                stageNameLabel.text = progress.medal != OB_Medal.None && headline != Headline.Medal ? MedalWord(progress.medal) : "";
                 hintLabel.text = "";
                 progressTarget = 1f;
             } else {
@@ -761,7 +774,12 @@ namespace Universes.UniverseData.obby.Client {
         }
 
         /// <summary>Shows a short message in the toast pill (other obby HUD parts, such as power-ups, announce through it too).</summary>
-        public void Toast(string message, Color accent, float seconds = -1f) {
+        public void Toast(string message, Color accent, float seconds = -1f) => Toast(message, accent, seconds, Headline.None);
+
+        void Toast(string message, Color accent, float seconds, Headline says) {
+            // A new toast replaces the one that held a HUD word back, so that word comes back first.
+            if (headline != Headline.None && says != headline) ReleaseHeadline();
+            headline = says;
             toastLabel.text = message;
             // Short words get a short pill: the pill hugs its text instead of spanning the screen.
             float width = toastLabel.GetPreferredValues(message, toastMaxWidth, 0f).x + toastPadding;
@@ -771,6 +789,18 @@ namespace Universes.UniverseData.obby.Client {
             toastShownAt = Time.unscaledTime;
             toastUntil = Time.unscaledTime + (seconds > 0f ? seconds : toastSeconds);
             Punch.Pop(toast, toastPopFrom, toastPopSeconds);
+            // The HUD word this toast now says hides at once (the card and chip were drawn before the toast went up).
+            if (says != Headline.None) RefreshStage();
+        }
+
+        /// <summary>The toast stopped naming the tier or the medal: the word it held back comes back, with a pop.</summary>
+        void ReleaseHeadline() {
+            Headline was = headline;
+            if (was == Headline.None) return;
+            headline = Headline.None;
+            RefreshStage();
+            if (was == Headline.Tier && tierChip.enabled) Punch.Pop(tierChip.rectTransform, stagePopFrom, stagePopSeconds);
+            else if (was == Headline.Medal) Punch.Pop(stageCard, stagePopFrom, stagePopSeconds);
         }
     }
 }

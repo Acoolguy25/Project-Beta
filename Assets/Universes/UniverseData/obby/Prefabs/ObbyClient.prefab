@@ -18295,11 +18295,11 @@ MonoBehaviour:
   coinPopupSize: 0.8
   checkpointSound:
     cue: 3
-    volume: 0.9
+    volume: 0.65
     pitch: 1.15
   tierSound:
     cue: 15
-    volume: 0.85
+    volume: 0.55
     pitch: 1
   tierFlashAlpha: 0.25
   tierFlashSeconds: 0.5
@@ -18307,15 +18307,15 @@ MonoBehaviour:
   tierConfettiBursts: 1
   countdownSound:
     cue: 11
-    volume: 0.8
+    volume: 0.65
     pitch: 1
   goSound:
     cue: 12
-    volume: 1
+    volume: 0.75
     pitch: 1
   finishSound:
     cue: 13
-    volume: 0.9
+    volume: 1
     pitch: 1
   personalBestSound:
     cue: 15
@@ -18336,7 +18336,7 @@ MonoBehaviour:
     pitch: 0.85
   cannonSound:
     cue: 8
-    volume: 0.8
+    volume: 0.65
     pitch: 0.7
   cannonShake: 0.3
   mushroomSound:
@@ -18354,7 +18354,7 @@ MonoBehaviour:
     pitch: 0.5
   starSound:
     cue: 15
-    volume: 0.9
+    volume: 0.45
     pitch: 1.5
   starBurstScale: 1.4
   starFlashAlpha: 0.2
@@ -18390,17 +18390,17 @@ MonoBehaviour:
     pitch: 0.6
   iceSound:
     cue: 20
-    volume: 0.8
+    volume: 0.6
     pitch: 1.6
   iceBurstScale: 0.8
   lavaSound:
     cue: 17
-    volume: 0.8
+    volume: 0.5
     pitch: 0.8
   lavaFlashAlpha: 0.25
   gainedPlaceSound:
     cue: 3
-    volume: 0.7
+    volume: 0.55
     pitch: 1.5
   lostPlaceSound:
     cue: 10
@@ -18408,7 +18408,7 @@ MonoBehaviour:
     pitch: 1.2
   dashSound:
     cue: 10
-    volume: 0.75
+    volume: 1
     pitch: 1.2
   wallKickSound:
     cue: 19
@@ -18421,7 +18421,7 @@ MonoBehaviour:
   stanceScanSeconds: 1
   hazardSound:
     cue: 6
-    volume: 1
+    volume: 0.65
     pitch: 0.9
   hazardShake: 0.45
   hazardShakeSeconds: 0.3

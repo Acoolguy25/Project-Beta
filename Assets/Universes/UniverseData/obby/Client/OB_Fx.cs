@@ -11,6 +11,8 @@ namespace Universes.UniverseData.obby.Client {
     /// pads, falls and respawns) and its mechanics (switches, gravity flips, crushers, hammers, lasers,
     /// cannons, mushrooms, rising lava) as sound, particles, popups, flashes and shakes from the shared
     /// game-feel kit. Each mechanic has its own cue, so a course can be followed by ear.
+    /// Volumes are set against each clip's measured loudness, in three steps: the finish (and a new best)
+    /// loudest, then the start, tiers, hazards, stars and checkpoints, then movement and ambient cues.
     /// Called by <see cref="OB_ClientController"/> when the server reports progress; checkpoint pads
     /// carry their own confetti (<c>CheckpointMarker.reachedEffect</c>), and jumps and landings come
     /// from the kit's character feel.
@@ -30,9 +32,9 @@ namespace Universes.UniverseData.obby.Client {
         [Min(0f)] public float coinPopupSize = 0.8f;
 
         [Header("Checkpoints")]
-        public OB_Cue checkpointSound = new(SfxCue.Pickup, 0.9f, 1.15f);
+        public OB_Cue checkpointSound = new(SfxCue.Pickup, 0.65f, 1.15f);
         [Tooltip("Played instead of the checkpoint sound when the checkpoint starts a new tier.")]
-        public OB_Cue tierSound = new(SfxCue.LevelUp, 0.85f);
+        public OB_Cue tierSound = new(SfxCue.LevelUp, 0.55f);
         [Tooltip("Screen flash on a new tier, in the tier's accent colour at this peak opacity.")]
         [Range(0f, 1f)] public float tierFlashAlpha = 0.25f;
         [Min(0.01f)] public float tierFlashSeconds = 0.5f;
@@ -43,11 +45,11 @@ namespace Universes.UniverseData.obby.Client {
         [Min(1)] public int tierConfettiBursts = 1;
 
         [Header("Countdown")]
-        public OB_Cue countdownSound = new(SfxCue.CountdownBeep, 0.8f);
-        public OB_Cue goSound = new(SfxCue.Go, 1f);
+        public OB_Cue countdownSound = new(SfxCue.CountdownBeep, 0.65f);
+        public OB_Cue goSound = new(SfxCue.Go, 0.75f);
 
         [Header("Finish")]
-        public OB_Cue finishSound = new(SfxCue.Win, 0.9f);
+        public OB_Cue finishSound = new(SfxCue.Win, 1f);
         [Tooltip("Extra sting for a new personal best.")]
         public OB_Cue personalBestSound = new(SfxCue.LevelUp, 0.8f, 1.25f);
         [Tooltip("Size of each finish confetti burst (see tierConfettiScale).")]
@@ -65,7 +67,7 @@ namespace Universes.UniverseData.obby.Client {
         public OB_Cue boostSound = new(SfxCue.Whoosh, 1f, 0.85f);
 
         [Tooltip("A cannon shot.")]
-        public OB_Cue cannonSound = new(SfxCue.Explosion, 0.8f, 0.7f);
+        public OB_Cue cannonSound = new(SfxCue.Explosion, 0.65f, 0.7f);
         [Range(0f, 1f)] public float cannonShake = 0.3f;
         [Tooltip("A bounce on a mushroom cap.")]
         public OB_Cue mushroomSound = new(SfxCue.Jump, 0.85f, 1.45f);
@@ -78,7 +80,7 @@ namespace Universes.UniverseData.obby.Client {
         public OB_Cue honeySound = new(SfxCue.Jump, 0.7f, 0.5f);
 
         [Header("Stars")]
-        public OB_Cue starSound = new(SfxCue.LevelUp, 0.9f, 1.5f);
+        public OB_Cue starSound = new(SfxCue.LevelUp, 0.45f, 1.5f);
         [Min(0f)] public float starBurstScale = 1.4f;
         [Range(0f, 1f)] public float starFlashAlpha = 0.2f;
         [Tooltip("Size of the time bonus popup over a collected star.")]
@@ -104,20 +106,20 @@ namespace Universes.UniverseData.obby.Client {
         [Tooltip("The local player entering a wind field.")]
         public OB_Cue windSound = new(SfxCue.Whoosh, 0.7f, 0.6f);
         [Tooltip("The local player landing on ice.")]
-        public OB_Cue iceSound = new(SfxCue.Land, 0.8f, 1.6f);
+        public OB_Cue iceSound = new(SfxCue.Land, 0.6f, 1.6f);
         [Tooltip("Size of the frost burst where the local player lands on ice.")]
         [Min(0f)] public float iceBurstScale = 0.8f;
         [Tooltip("The local player's rising-lava chase starting.")]
-        public OB_Cue lavaSound = new(SfxCue.Alarm, 0.8f, 0.8f);
+        public OB_Cue lavaSound = new(SfxCue.Alarm, 0.5f, 0.8f);
         [Range(0f, 1f)] public float lavaFlashAlpha = 0.25f;
 
         [Header("Overtakes")]
-        public OB_Cue gainedPlaceSound = new(SfxCue.Pickup, 0.7f, 1.5f);
+        public OB_Cue gainedPlaceSound = new(SfxCue.Pickup, 0.55f, 1.5f);
         public OB_Cue lostPlaceSound = new(SfxCue.Whoosh, 0.7f, 1.2f);
 
         [Header("Moves (every racer's, heard where they are)")]
         [Tooltip("A racer starts a dash.")]
-        public OB_Cue dashSound = new(SfxCue.Whoosh, 0.75f, 1.2f);
+        public OB_Cue dashSound = new(SfxCue.Whoosh, 1f, 1.2f);
         [Tooltip("A racer kicks off a wall.")]
         public OB_Cue wallKickSound = new(SfxCue.Jump, 0.85f, 1.3f);
         [Tooltip("A racer catches a wall and starts sliding down it.")]
@@ -126,7 +128,7 @@ namespace Universes.UniverseData.obby.Client {
         [Min(0.1f)] public float stanceScanSeconds = 1f;
 
         [Header("Hazards, falls and respawns")]
-        public OB_Cue hazardSound = new(SfxCue.Hit, 1f, 0.9f);
+        public OB_Cue hazardSound = new(SfxCue.Hit, 0.65f, 0.9f);
         [Range(0f, 1f)] public float hazardShake = 0.45f;
         [Min(0f)] public float hazardShakeSeconds = 0.3f;
         [Range(0f, 1f)] public float hazardFlashAlpha = 0.3f;
