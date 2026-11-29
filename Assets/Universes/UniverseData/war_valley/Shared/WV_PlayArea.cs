@@ -64,19 +64,32 @@ namespace Universes.UniverseData.war_valley.Shared {
         public static Vector3 ClampDestination(Vector3 destination, TeamColor side) =>
             Current == null || side == WV_Alliances.GetWaveSide() ? destination : Current.ClampToAlliedArea(destination);
 
+        /// <summary>
+        /// Makes <paramref name="area"/> the map everything is held to (null for none). A map with a
+        /// <see cref="WV_Battlefield"/> is made current by it when it is the active one; a lone play area
+        /// without one makes itself current.
+        /// </summary>
+        internal static void SetCurrent(WV_PlayArea area) {
+            if (Current == area)
+                return;
+            if (Current != null && StructurePlacement.BuildAreaRule == Current.GetBuildAreaProblem)
+                StructurePlacement.BuildAreaRule = null;
+            Current = area;
+            if (area != null)
+                StructurePlacement.BuildAreaRule = area.GetBuildAreaProblem;
+        }
+
         void OnEnable() {
+            if (GetComponent<WV_Battlefield>() != null)
+                return;
             if (Current != null && Current != this)
                 Debug.LogWarning($"Two War Valley play areas are loaded; {name} replaces {Current.name}.", this);
-            Current = this;
-            StructurePlacement.BuildAreaRule = GetBuildAreaProblem;
+            SetCurrent(this);
         }
 
         void OnDisable() {
-            if (Current != this)
-                return;
-            Current = null;
-            if (StructurePlacement.BuildAreaRule == GetBuildAreaProblem)
-                StructurePlacement.BuildAreaRule = null;
+            if (Current == this)
+                SetCurrent(null);
         }
 
         string GetBuildAreaProblem(Vector3 groundPoint) =>

@@ -4,13 +4,15 @@ using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 using Universes.UniverseData.war_valley.Shared;
 
 namespace Universes.UniverseData.war_valley.Editor {
     /// <summary>
-    /// Every number that shapes the War Valley map. The defaults are the shipped map; change a field
-    /// and run Ryan/War Valley/Rebuild Map to regenerate it. All distances are metres in terrain space.
+    /// Every number that shapes a War Valley map. The defaults are the valley; other maps set their
+    /// own in <see cref="WV_MapSite"/>. Change a field and run the map's Rebuild menu to regenerate it.
+    /// All distances are metres in terrain space.
     /// </summary>
     [Serializable]
     public sealed class WV_MapRecipe {
@@ -57,6 +59,10 @@ namespace Universes.UniverseData.war_valley.Editor {
         public float RockSlopeStart = 30f;
         [Tooltip("Slope in degrees above which the ground is bare rock.")]
         public float RockSlopeFull = 42f;
+        [Tooltip("Noise value where patches of dry meadow begin; lower dries out more of the map.")]
+        public float DryPatchStart = 0.42f;
+        [Tooltip("Noise value where a dry patch is fully dry.")]
+        public float DryPatchEnd = 0.62f;
 
         [Header("Scenery")]
         [Tooltip("Spacing of the grid trees are scattered on; smaller means denser forests.")]
@@ -72,14 +78,15 @@ namespace Universes.UniverseData.war_valley.Editor {
     }
 
     /// <summary>
-    /// Generates the War Valley map: a flat basin around the flag, four winding approach valleys out to
+    /// Generates a War Valley map (<see cref="WV_MapSite"/>): a flat basin around the flag, four winding approach valleys out to
     /// the enemy spawns, rolling wooded hills between them and a mountain rim around the edge. Beyond
     /// the edge, eight backdrop terrains carry the mountains and valleys on into the haze so the world
     /// looks endless, while invisible walls stop anyone walking out onto them.
     /// <para>
     /// It also lays out the map's <see cref="WV_PlayArea"/>: the walls at the map edge, and the
-    /// frontier volumes that keep the commanders' forces out of the outer band. Run it from
-    /// Ryan/War Valley/Rebuild Map, then re-bake the navmesh.
+    /// frontier volumes that keep the commanders' forces out of the outer band, and writes its
+    /// <see cref="WV_Battlefield"/>. Run Ryan/War Valley/Rebuild Map (the valley, then re-bake its
+    /// navmesh by hand) or Rebuild Redrock Pass (which bakes its own navmesh).
     /// </para>
     /// <para>
     /// The valley floor stays at the height the flag and the server's spawn points were authored at, so
@@ -87,12 +94,12 @@ namespace Universes.UniverseData.war_valley.Editor {
     /// </para>
     /// </summary>
     public static class WV_MapAuthoring {
-        const string MapFolder = "Assets/Universes/UniverseData/war_valley/start_map";
-        const string TextureFolder = MapFolder + "/Textures";
-        const string BackdropFolder = MapFolder + "/Backdrop";
-        const string TerrainDataPath = MapFolder + "/WarValleyTerrain.asset";
-        const string ScenePath = "Assets/Universes/UniverseData/war_valley/war_valley_start.unity";
-        const string MapRootName = "War Valley Map";
+        /// <summary>The ground textures every map shares; each map tints them in its own layers.</summary>
+        const string TextureFolder = WV_Authoring.Root + "/start_map/Textures";
+        const string ScenePath = WV_Authoring.Root + "/war_valley_start.unity";
+        /// <summary>The valley's flag base, a scene root; other maps get a copy under their own root.</summary>
+        const string FlagBaseName = "Flag Base (1)";
+        static readonly string[] LayerNames = { "Grass", "GrassVariation", "Dirt", "Rock" };
         const string BackdropName = "Backdrop";
         const string EdgeWallsName = "Terrain Edge Boundary";
         const string FrontierName = "Frontier";
@@ -123,18 +130,6 @@ namespace Universes.UniverseData.war_valley.Editor {
         static readonly Vector2 Centre = new(750f, 750f);
 
         /// <summary>
-        /// Where each approach valley ends: the enemy spawn points of the server scene's runner
-        /// (<c>NPCSpawnLocs</c>), in <see cref="WV_Approach"/> order West, North, South, East.
-        /// Past them the valleys carry straight on out through the backdrop.
-        /// </summary>
-        static readonly Vector2[] ApproachEnds = {
-            new(34.47f, 752.17f), new(754.44f, 1458.77f), new(749.95f, 30.75f), new(1470.08f, 737.49f)
-        };
-
-        /// <summary>Which way each road first swings, so the four do not bend in lockstep.</summary>
-        static readonly float[] BendSigns = { 1f, -1f, -1f, 1f };
-
-        /// <summary>
         /// The trees scattered over the hills. The source models are modelled at up to 47 m tall, so they
         /// are scaled down to read well beside soldiers. The densest models (Tall_B, Crinkly) are left out
         /// to keep the tree count affordable.
@@ -157,26 +152,55 @@ namespace Universes.UniverseData.war_valley.Editor {
         enum Layer { Meadow, DryMeadow, Dirt, Rock }
 
         [MenuItem("Ryan/War Valley/Rebuild Map")]
-        public static void RebuildMap() => Rebuild(new WV_MapRecipe());
+        public static void RebuildMap() => Rebuild(WV_MapSite.Valley());
 
-        public static void Rebuild(WV_MapRecipe recipe) {
-            TerrainData data = AssetDatabase.LoadAssetAtPath<TerrainData>(TerrainDataPath);
-            if (data == null)
-                throw new InvalidOperationException($"No terrain data at {TerrainDataPath}.");
+        /// <summary>Builds the second map from nothing (or again), including its navmesh.</summary>
+        [MenuItem("Ryan/War Valley/Rebuild Redrock Pass")]
+        public static void RebuildRedrock() {
+            WV_MapSite site = WV_MapSite.Redrock();
+            Rebuild(site);
+            BakeNavMesh(site);
+        }
 
-            Scene scene = SceneManager.GetActiveScene();
-            if (scene.path != ScenePath)
-                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            GameObject map = FindRoot(scene, MapRootName);
+        /// <summary>Re-bakes the second map's navmesh only (the valley's is baked by hand, see the war_valley memory notes).</summary>
+        [MenuItem("Ryan/War Valley/Bake Redrock Pass NavMesh")]
+        public static void BakeRedrockNavMesh() => BakeNavMesh(WV_MapSite.Redrock());
+
+        /// <summary>
+        /// Writes every map's <see cref="WV_Battlefield"/> (name, flag, spawns, entrances, weather)
+        /// without touching any terrain.
+        /// </summary>
+        [MenuItem("Ryan/War Valley/Wire Battlefields")]
+        public static void WireBattlefields() {
+            Scene scene = OpenStartScene();
+            foreach (WV_MapSite site in WV_MapSite.All()) {
+                GameObject map = FindRootOrNull(scene, site.RootName);
+                if (map == null) {
+                    Debug.LogWarning($"War Valley: {site.RootName} is not in the scene yet; run its Rebuild menu.");
+                    continue;
+                }
+                Terrain terrain = map.GetComponentInChildren<Terrain>(true);
+                WireBattlefield(map, terrain, site);
+            }
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+
+        public static void Rebuild(WV_MapSite site) {
+            Scene scene = OpenStartScene();
+            GameObject map = EnsureRoot(scene, site);
             Terrain terrain = map.GetComponentInChildren<Terrain>(true);
+            TerrainData data = EnsureTerrainData(site, terrain);
+            WV_MapRecipe recipe = site.Recipe;
 
             terrain.heightmapPixelError = 3f;
-            var shape = new MapShape(recipe, data.size);
+            var shape = new MapShape(site, data.size);
             // The floor stays exactly where the flag and spawn points sit.
             float floorHeight = data.GetInterpolatedHeight(0.5f, 0.5f);
 
             ConfigureGroundTextures();
-            ConfigureGroundLayers(data);
+            EnsureGroundLayers(site, data);
+            ConfigureGroundLayers(data, site);
             Sculpt(data, Vector2.zero, (x, z) => floorHeight + (1f - shape.Floor(x, z, out _, out _)) * shape.Relief(x, z));
             Paint(data, Vector2.zero, floorHeight, shape, recipe);
             int trees = Plant(data, Vector2.zero, floorHeight, shape, recipe, recipe.TreeSpacing);
@@ -188,23 +212,27 @@ namespace Universes.UniverseData.war_valley.Editor {
             WV_PlayArea playArea = EnsurePlayArea(map, data);
             BuildEdgeWalls(map, playArea);
             BuildFrontier(map, playArea);
+            EnsureFlagBase(scene, map, site);
+            WireBattlefield(map, terrain, site);
             TidyScene(scene, map, terrain);
             EditorSceneManager.SaveScene(scene);
-            Debug.Log($"War Valley map rebuilt with {trees} trees. Re-bake the navmesh next.");
+            Debug.Log($"War Valley: {site.DisplayName} rebuilt with {trees} trees. Re-bake its navmesh next.");
         }
 
         // ---------------------------------------------------------------- shape
 
         /// <summary>The map's layout as distance fields, shared by sculpting, painting and planting.</summary>
         sealed class MapShape {
+            public readonly WV_MapSite Site;
             public readonly WV_MapRecipe Recipe;
             public readonly Vector3 Size;
             readonly Vector2 noiseOffset;
 
-            public MapShape(WV_MapRecipe recipe, Vector3 size) {
-                Recipe = recipe;
+            public MapShape(WV_MapSite site, Vector3 size) {
+                Site = site;
+                Recipe = site.Recipe;
                 Size = size;
-                var random = new System.Random(recipe.Seed);
+                var random = new System.Random(Recipe.Seed);
                 noiseOffset = new Vector2(random.Next(1000, 9000), random.Next(1000, 9000));
             }
 
@@ -230,8 +258,8 @@ namespace Universes.UniverseData.war_valley.Editor {
             public float RoadDistance(float x, float z) {
                 float best = float.MaxValue;
                 var point = new Vector2(x, z);
-                for (int i = 0; i < ApproachEnds.Length; i++) {
-                    Vector2 axis = ApproachEnds[i] - Centre;
+                for (int i = 0; i < Site.ApproachEnds.Length; i++) {
+                    Vector2 axis = Site.ApproachEnds[i] - Centre;
                     float length = axis.magnitude;
                     Vector2 along = axis / length;
                     Vector2 across = new(-along.y, along.x);
@@ -243,7 +271,7 @@ namespace Universes.UniverseData.war_valley.Editor {
                     // so the road leaves the basin and runs on past its spawn straight, with no kink
                     // (a kink there left a step in the hills beside it).
                     float t = Mathf.Min(u / length, 1f);
-                    float bend = BendSigns[i] * Recipe.RoadBend;
+                    float bend = Site.BendSigns[i] * Recipe.RoadBend;
                     float a = 2f * Mathf.PI * t;
                     float b = Mathf.PI * t;
                     float lateral = bend * Mathf.Sin(a) * Mathf.Sin(b);
@@ -310,14 +338,6 @@ namespace Universes.UniverseData.war_valley.Editor {
             }
         }
 
-        static GameObject FindRoot(Scene scene, string name) {
-            foreach (GameObject root in scene.GetRootGameObjects()) {
-                if (root.name == name)
-                    return root;
-            }
-            throw new InvalidOperationException($"{scene.path} has no root object named {name}.");
-        }
-
         static float Smooth(float from, float to, float value) {
             float t = Mathf.Clamp01((value - from) / (to - from));
             return t * t * (3f - 2f * t);
@@ -363,7 +383,7 @@ namespace Universes.UniverseData.war_valley.Editor {
                     float worn = Smooth(0.62f, 0.72f, shape.Noise(x - 400f, z + 220f, 0.011f, 3)) * floor * 0.8f;
                     float dirt = Mathf.Max(Mathf.Max(track, yard), worn) * (1f - rock);
 
-                    float dry = Smooth(0.42f, 0.62f, shape.Noise(x + 1200f, z - 800f, 0.0045f)) * (1f - rock) * (1f - dirt);
+                    float dry = Smooth(recipe.DryPatchStart, recipe.DryPatchEnd, shape.Noise(x + 1200f, z - 800f, 0.0045f)) * (1f - rock) * (1f - dirt);
                     float meadow = Mathf.Max(0f, 1f - rock - dirt - dry);
 
                     alphas[row, column, (int)Layer.Meadow] = meadow;
@@ -418,7 +438,8 @@ namespace Universes.UniverseData.war_valley.Editor {
                 if (data.GetSteepness(u, v) > recipe.TreeMaxSlope || altitude > recipe.TreeLine)
                     continue;
                 float forest = Smooth(0.34f, 0.5f, shape.Noise(x - 2000f, z + 900f, 0.006f));
-                float chance = Mathf.Max(forest, 0.05f) * (1f - Smooth(recipe.TreeLine * 0.7f, recipe.TreeLine, altitude));
+                float chance = Mathf.Max(forest, 0.05f) * (1f - Smooth(recipe.TreeLine * 0.7f, recipe.TreeLine, altitude))
+                    * shape.Site.TreeDensity;
                 if (random.NextDouble() >= chance)
                     continue;
 
@@ -464,8 +485,8 @@ namespace Universes.UniverseData.war_valley.Editor {
         /// </summary>
         static int BuildBackdrop(GameObject map, Terrain mainTerrain, TerrainData mainData, float floorHeight,
             MapShape shape, WV_MapRecipe recipe) {
-            if (!AssetDatabase.IsValidFolder(BackdropFolder))
-                AssetDatabase.CreateFolder(MapFolder, BackdropName);
+            if (!AssetDatabase.IsValidFolder(shape.Site.BackdropFolder))
+                AssetDatabase.CreateFolder(shape.Site.Folder, BackdropName);
 
             Transform parent = map.transform.Find(BackdropName);
             if (parent == null) {
@@ -479,7 +500,7 @@ namespace Universes.UniverseData.war_valley.Editor {
             int trees = 0;
             foreach (var tile in BackdropTiles) {
                 bool corner = tile.x != 0 && tile.z != 0;
-                TerrainData data = LoadOrCreateBackdropData(tile.name, mainData,
+                TerrainData data = LoadOrCreateBackdropData(shape.Site.BackdropDataPath(tile.name), mainData,
                     corner ? CornerHeightmapResolution : mainData.heightmapResolution);
                 var origin = new Vector2(tile.x * size.x, tile.z * size.z);
                 Sculpt(data, origin, (x, z) => BackdropHeight(x, z, mainData, floorHeight, shape, recipe));
@@ -536,8 +557,7 @@ namespace Universes.UniverseData.war_valley.Editor {
             return Mathf.Clamp(Mathf.Lerp(edgeHeight, far, blend), 0f, BackdropMaxHeight);
         }
 
-        static TerrainData LoadOrCreateBackdropData(string tileName, TerrainData mainData, int heightmapResolution) {
-            string path = $"{BackdropFolder}/WarValleyBackdrop_{tileName}.asset";
+        static TerrainData LoadOrCreateBackdropData(string path, TerrainData mainData, int heightmapResolution) {
             TerrainData data = AssetDatabase.LoadAssetAtPath<TerrainData>(path);
             if (data == null) {
                 data = new TerrainData();
@@ -570,7 +590,7 @@ namespace Universes.UniverseData.war_valley.Editor {
         /// </summary>
         static void BuildEdgeWalls(GameObject map, WV_PlayArea playArea) {
             Transform walls = FindDeep(map.transform, EdgeWallsName)
-                ?? throw new InvalidOperationException($"{MapRootName} has no {EdgeWallsName}.");
+                ?? throw new InvalidOperationException($"{map.name} has no {EdgeWallsName}.");
             Rect area = playArea.MapArea;
             float half = EdgeWallThickness * 0.5f;
             float height = EdgeWallTop - EdgeWallBottom;
@@ -599,7 +619,7 @@ namespace Universes.UniverseData.war_valley.Editor {
         static void BuildFrontier(GameObject map, WV_PlayArea playArea) {
             EnsureFrontierAreaName();
             NavMeshSurface surface = map.GetComponentInChildren<NavMeshSurface>(true)
-                ?? throw new InvalidOperationException($"{MapRootName} has no NavMeshSurface.");
+                ?? throw new InvalidOperationException($"{map.name} has no NavMeshSurface.");
             Transform frontier = surface.transform.Find(FrontierName);
             if (frontier != null)
                 UnityEngine.Object.DestroyImmediate(frontier.gameObject);
@@ -680,60 +700,51 @@ namespace Universes.UniverseData.war_valley.Editor {
             }
         }
 
-        /// <summary>Tint of the main meadow layer: pulls the olive albedo toward a fresh green.</summary>
-        static readonly Color MeadowTint = new(0.78f, 1.12f, 0.6f);
-        /// <summary>Tint of the dry meadow layer: a lighter, sun-dried green rather than straw.</summary>
-        static readonly Color DryMeadowTint = new(1f, 1.05f, 0.66f);
-        /// <summary>Tint of the dirt tracks: a step lighter and warmer than the raw albedo.</summary>
-        static readonly Color DirtTint = new(1.08f, 1.02f, 0.92f);
-
         [MenuItem("Ryan/War Valley/Rebuild Backdrop")]
-        public static void RebuildBackdrop() => RebuildBackdrop(new WV_MapRecipe());
+        public static void RebuildBackdrop() => RebuildBackdrop(WV_MapSite.Valley());
 
         /// <summary>
-        /// Rebuilds only the eight backdrop terrains around the map, from the same recipe as
+        /// Rebuilds only the eight backdrop terrains around a map, from the same recipe as
         /// <see cref="Rebuild"/>, leaving the playable terrain and its navmesh alone.
         /// </summary>
-        public static void RebuildBackdrop(WV_MapRecipe recipe) {
-            TerrainData data = AssetDatabase.LoadAssetAtPath<TerrainData>(TerrainDataPath);
-            if (data == null)
-                throw new InvalidOperationException($"No terrain data at {TerrainDataPath}.");
-            Scene scene = SceneManager.GetActiveScene();
-            if (scene.path != ScenePath)
-                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            GameObject map = FindRoot(scene, MapRootName);
+        public static void RebuildBackdrop(WV_MapSite site) {
+            Scene scene = OpenStartScene();
+            GameObject map = FindRootOrNull(scene, site.RootName)
+                ?? throw new InvalidOperationException($"{scene.path} has no {site.RootName}; run its Rebuild menu first.");
             Terrain terrain = map.GetComponentInChildren<Terrain>(true);
-            var shape = new MapShape(recipe, data.size);
+            TerrainData data = terrain.terrainData;
+            var shape = new MapShape(site, data.size);
             float floorHeight = data.GetInterpolatedHeight(0.5f, 0.5f);
-            int trees = BuildBackdrop(map, terrain, data, floorHeight, shape, recipe);
+            int trees = BuildBackdrop(map, terrain, data, floorHeight, shape, site.Recipe);
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            Debug.Log($"War Valley backdrop rebuilt with {trees} trees.");
+            Debug.Log($"War Valley: {site.DisplayName} backdrop rebuilt with {trees} trees.");
         }
 
         /// <summary>
-        /// Sets the four ground layers' textures, tiling and tints. Also run by the atmosphere pass,
-        /// since a colour grade cannot make a brown albedo green.
+        /// Sets the valley's four ground layers' textures, tiling and tints. Also run by the atmosphere
+        /// pass, since a colour grade cannot make a brown albedo green.
         /// </summary>
         internal static void ConfigureGroundLayers() {
-            TerrainData data = AssetDatabase.LoadAssetAtPath<TerrainData>(TerrainDataPath);
+            WV_MapSite site = WV_MapSite.Valley();
+            TerrainData data = AssetDatabase.LoadAssetAtPath<TerrainData>(site.TerrainDataPath);
             if (data == null)
-                throw new InvalidOperationException($"No terrain data at {TerrainDataPath}.");
-            ConfigureGroundLayers(data);
+                throw new InvalidOperationException($"No terrain data at {site.TerrainDataPath}.");
+            ConfigureGroundLayers(data, site);
             AssetDatabase.SaveAssets();
         }
 
-        static void ConfigureGroundLayers(TerrainData data) {
+        static void ConfigureGroundLayers(TerrainData data, WV_MapSite site) {
             TerrainLayer[] layers = data.terrainLayers;
             if (layers.Length != 4)
-                throw new InvalidOperationException("WarValleyTerrain should have four layers: meadow, dry meadow, dirt, rock.");
+                throw new InvalidOperationException($"{data.name} should have four layers: meadow, dry meadow, dirt, rock.");
             // Two meadow layers share textures; the dry one is tinted lighter and tiled differently
-            // so large patches of it break up the green without a visible repeat.
-            SetLayer(layers[(int)Layer.Meadow], "WV_Meadow", 24f, Vector2.zero, MeadowTint, 0.05f);
-            SetLayer(layers[(int)Layer.DryMeadow], "WV_Meadow", 31f, new Vector2(7f, 3f), DryMeadowTint, 0.05f);
-            SetLayer(layers[(int)Layer.Dirt], "WV_Dirt", 13f, Vector2.zero, DirtTint, 0.1f);
-            SetLayer(layers[(int)Layer.Rock], "WV_Rock", 22f, Vector2.zero, new Color(1.08f, 1.02f, 0.94f), 0.15f);
+            // so large patches of it break up the meadow without a visible repeat.
+            SetLayer(layers[(int)Layer.Meadow], "WV_Meadow", 24f, Vector2.zero, site.MeadowTint, 0.05f);
+            SetLayer(layers[(int)Layer.DryMeadow], "WV_Meadow", 31f, new Vector2(7f, 3f), site.DryMeadowTint, 0.05f);
+            SetLayer(layers[(int)Layer.Dirt], "WV_Dirt", 13f, Vector2.zero, site.DirtTint, 0.1f);
+            SetLayer(layers[(int)Layer.Rock], "WV_Rock", 22f, Vector2.zero, site.RockTint, 0.15f);
         }
 
         static void SetLayer(TerrainLayer layer, string textureName, float tile, Vector2 offset, Color tint, float smoothness) {
@@ -747,6 +758,175 @@ namespace Universes.UniverseData.war_valley.Editor {
             layer.smoothness = smoothness;
             layer.metallic = 0f;
             EditorUtility.SetDirty(layer);
+        }
+
+        // ---------------------------------------------------------------- maps
+
+        static Scene OpenStartScene() {
+            if (Application.isPlaying)
+                throw new InvalidOperationException("Leave Play Mode before rebuilding a War Valley map.");
+            Scene scene = SceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            return scene;
+        }
+
+        static GameObject FindRootOrNull(Scene scene, string name) {
+            foreach (GameObject root in scene.GetRootGameObjects()) {
+                if (root.name == name)
+                    return root;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The map's root. A map other than the valley that is not in the scene yet starts as a copy of
+        /// the valley's root (terrain, backdrop, edge walls, navmesh surface), minus the scene's one sun
+        /// and global post-processing volume, moved to the map's own spot far from the others.
+        /// </summary>
+        static GameObject EnsureRoot(Scene scene, WV_MapSite site) {
+            GameObject map = FindRootOrNull(scene, site.RootName);
+            if (map != null)
+                return map;
+            WV_MapSite valley = WV_MapSite.Valley();
+            if (site.Id == valley.Id)
+                throw new InvalidOperationException($"{scene.path} has no root object named {site.RootName}.");
+            GameObject source = FindRootOrNull(scene, valley.RootName)
+                ?? throw new InvalidOperationException($"{scene.path} has no {valley.RootName} to start {site.DisplayName} from.");
+
+            map = UnityEngine.Object.Instantiate(source);
+            map.name = site.RootName;
+            SceneManager.MoveGameObjectToScene(map, scene);
+            map.transform.SetPositionAndRotation(site.WorldOrigin, Quaternion.identity);
+            foreach (Light light in map.GetComponentsInChildren<Light>(true))
+                UnityEngine.Object.DestroyImmediate(light.gameObject);
+            foreach (UnityEngine.Rendering.Volume volume in map.GetComponentsInChildren<UnityEngine.Rendering.Volume>(true))
+                UnityEngine.Object.DestroyImmediate(volume.gameObject);
+            if (map.TryGetComponent(out WV_Battlefield copied))
+                UnityEngine.Object.DestroyImmediate(copied);
+            // The copy still points at the valley's navmesh; it gets its own when baked.
+            foreach (NavMeshSurface surface in map.GetComponentsInChildren<NavMeshSurface>(true)) {
+                var serialized = new SerializedObject(surface);
+                serialized.FindProperty("m_NavMeshData").objectReferenceValue = null;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+            Debug.Log($"War Valley: created {site.RootName} at {site.WorldOrigin} from {valley.RootName}.");
+            return map;
+        }
+
+        /// <summary>
+        /// The map's own terrain data, wired into its terrain and collider. A new map's starts as a copy
+        /// of the valley's, so it has the same size, resolution and floor height; sculpting replaces the rest.
+        /// </summary>
+        static TerrainData EnsureTerrainData(WV_MapSite site, Terrain terrain) {
+            if (!AssetDatabase.IsValidFolder(site.Folder)) {
+                int slash = site.Folder.LastIndexOf('/');
+                AssetDatabase.CreateFolder(site.Folder.Substring(0, slash), site.Folder.Substring(slash + 1));
+            }
+            TerrainData data = AssetDatabase.LoadAssetAtPath<TerrainData>(site.TerrainDataPath);
+            if (data == null) {
+                string valleyPath = WV_MapSite.Valley().TerrainDataPath;
+                if (!AssetDatabase.CopyAsset(valleyPath, site.TerrainDataPath))
+                    throw new InvalidOperationException($"Could not copy {valleyPath} to {site.TerrainDataPath}.");
+                data = AssetDatabase.LoadAssetAtPath<TerrainData>(site.TerrainDataPath);
+            }
+            terrain.terrainData = data;
+            if (terrain.TryGetComponent(out TerrainCollider collider))
+                collider.terrainData = data;
+            EditorUtility.SetDirty(terrain);
+            return data;
+        }
+
+        /// <summary>
+        /// Gives a map its own four ground layer assets (copies of the valley's), so its tints do not
+        /// repaint the valley. The valley keeps its existing layers.
+        /// </summary>
+        static void EnsureGroundLayers(WV_MapSite site, TerrainData data) {
+            WV_MapSite valley = WV_MapSite.Valley();
+            var layers = new TerrainLayer[LayerNames.Length];
+            for (int i = 0; i < LayerNames.Length; i++) {
+                string path = site.LayerPath(LayerNames[i]);
+                TerrainLayer layer = AssetDatabase.LoadAssetAtPath<TerrainLayer>(path);
+                if (layer == null) {
+                    string source = valley.LayerPath(LayerNames[i]);
+                    if (!AssetDatabase.CopyAsset(source, path))
+                        throw new InvalidOperationException($"Could not copy the ground layer {source} to {path}.");
+                    layer = AssetDatabase.LoadAssetAtPath<TerrainLayer>(path);
+                }
+                layers[i] = layer;
+            }
+            data.terrainLayers = layers;
+        }
+
+        /// <summary>A map other than the valley gets its own copy of the valley's flag base stone, at its middle.</summary>
+        static void EnsureFlagBase(Scene scene, GameObject map, WV_MapSite site) {
+            GameObject source = FindRootOrNull(scene, FlagBaseName);
+            if (source == null || site.Id == WV_BattlefieldId.Valley)
+                return;
+            Transform existing = map.transform.Find("Flag Base");
+            if (existing != null)
+                UnityEngine.Object.DestroyImmediate(existing.gameObject);
+            GameObject copy = UnityEngine.Object.Instantiate(source, map.transform);
+            copy.name = "Flag Base";
+            Vector3 local = source.transform.position - FindRootOrNull(scene, WV_MapSite.Valley().RootName).transform.position;
+            copy.transform.SetPositionAndRotation(map.transform.position + local, source.transform.rotation);
+        }
+
+        /// <summary>
+        /// Writes the map's <see cref="WV_Battlefield"/>: its name and weather, the flag and commander
+        /// spawn at the middle (the valley's authored heights), and each road's end on the ground.
+        /// </summary>
+        static void WireBattlefield(GameObject map, Terrain terrain, WV_MapSite site) {
+            if (!map.TryGetComponent(out WV_Battlefield battlefield))
+                battlefield = map.AddComponent<WV_Battlefield>();
+            var serialized = new SerializedObject(battlefield);
+            serialized.FindProperty("id").enumValueIndex = (int)site.Id;
+            serialized.FindProperty("displayName").stringValue = site.DisplayName;
+            serialized.FindProperty("tagline").stringValue = site.Tagline;
+            serialized.FindProperty("flagPoint").vector3Value = new Vector3(Centre.x, FlagHeight, Centre.y);
+            serialized.FindProperty("commanderSpawn").vector3Value = new Vector3(Centre.x, CommanderSpawnHeight, Centre.y);
+            SerializedProperty entrances = serialized.FindProperty("entrances");
+            entrances.arraySize = site.ApproachEnds.Length;
+            Vector3 terrainCorner = terrain.transform.position - map.transform.position;
+            for (int i = 0; i < site.ApproachEnds.Length; i++) {
+                Vector2 end = site.ApproachEnds[i];
+                float ground = terrain.terrainData.GetInterpolatedHeight(end.x / terrain.terrainData.size.x, end.y / terrain.terrainData.size.z);
+                entrances.GetArrayElementAtIndex(i).vector3Value = new Vector3(end.x, terrainCorner.y + ground, end.y);
+            }
+            serialized.FindProperty("mood").boxedValue = site.Mood;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>The flag's height above the root, as the valley's flag has always been planted.</summary>
+        const float FlagHeight = 51.60288f;
+        /// <summary>Commanders drop in from above the floor so a body never starts inside the ground.</summary>
+        const float CommanderSpawnHeight = 75f;
+
+        /// <summary>Bakes a map's navmesh into its own asset in the map's folder and saves the scene.</summary>
+        public static void BakeNavMesh(WV_MapSite site) {
+            Scene scene = OpenStartScene();
+            GameObject map = FindRootOrNull(scene, site.RootName)
+                ?? throw new InvalidOperationException($"{scene.path} has no {site.RootName}.");
+            NavMeshSurface surface = map.GetComponentInChildren<NavMeshSurface>(true)
+                ?? throw new InvalidOperationException($"{map.name} has no NavMeshSurface.");
+            surface.RemoveData();
+            surface.navMeshData = null;
+            surface.BuildNavMesh();
+            if (surface.navMeshData == null)
+                throw new InvalidOperationException($"Baking {site.DisplayName}'s navmesh produced nothing.");
+            NavMeshData baked = surface.navMeshData;
+            baked.name = $"NavMesh-{site.AssetPrefix}";
+            if (AssetDatabase.LoadAssetAtPath<NavMeshData>(site.NavMeshPath) != null)
+                AssetDatabase.DeleteAsset(site.NavMeshPath);
+            AssetDatabase.CreateAsset(baked, site.NavMeshPath);
+            var serialized = new SerializedObject(surface);
+            serialized.FindProperty("m_NavMeshData").objectReferenceValue = baked;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            surface.AddData();
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"War Valley: baked {site.DisplayName}'s navmesh into {site.NavMeshPath}.");
         }
 
         // ---------------------------------------------------------------- scene

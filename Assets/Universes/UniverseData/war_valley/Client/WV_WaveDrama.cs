@@ -200,6 +200,17 @@ namespace Universes.UniverseData.war_valley.Client {
             GameSfx.Play(SfxCue.Go, 0.8f);
         }
 
+        /// <summary>Accent of the map banner: a warm gold, apart from every tier and front colour.</summary>
+        static readonly Color BattlefieldAccent = new(0.96f, 0.76f, 0.32f);
+
+        /// <summary>A new map for the coming round: its name as the banner title, its one line under it.</summary>
+        public void ShowBattlefield(WV_Battlefield battlefield) {
+            if (banner == null || battlefield == null)
+                return;
+            SetKicker(string.Empty, BattlefieldAccent);
+            banner.Show(waveIcon, BattlefieldAccent, battlefield.DisplayName.ToUpperInvariant(), battlefield.Tagline, briefingSeconds);
+        }
+
         static string Capitalise(string text) =>
             string.IsNullOrEmpty(text) ? string.Empty : char.ToUpperInvariant(text[0]) + text.Substring(1);
 
