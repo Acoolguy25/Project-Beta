@@ -39,8 +39,11 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
         const string HiderIcon = "directions_run", SeekerIcon = "search", CaughtIcon = "pan_tool", SpectatorIcon = "visibility",
             WaitingIcon = "groups", HidingIcon = "visibility_off", SeekingIcon = "search", ResultsIcon = "emoji_events",
             PingIcon = "my_location", TagIcon = "pan_tool", DoorIcon = "door_front", InfoIcon = "timer", LocationIcon = "home", TimerIcon = "timer",
-            TauntIcon = "campaign", PointsIcon = "star", LockIcon = "lock", BlackoutIcon = "candle", FrenzyIcon = "siren", ShuffleIcon = "run", PumpkinIcon = "local_fire_department",
-            FreezeIcon = "ac_unit", GoldenIcon = "monetization_on";
+            PointsIcon = "star",
+            // The map events and the pumpkins share the abilities' game-icons silhouettes, so everything that
+            // happens in the round reads as one family next to the Material chrome icons.
+            TauntIcon = "megaphone", BlackoutIcon = "moon", FrenzyIcon = "siren", ShuffleIcon = "cycle", PumpkinIcon = "pumpkin",
+            FreezeIcon = "snowflake", GoldenIcon = "pumpkin";
 
         const string AudioFolder = HS_Authoring.Root + "/Audio";
         /// <summary>The kit's edge-only vignette (clear centre), reused for the blended hider's tint.</summary>
@@ -326,11 +329,16 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             RectTransform chipLayer = Layer(canvas, "Location");
             RectTransform chip = Pinned(chipLayer, "LocationChip", Vector2.zero, new Vector2(16f, 126f), new Vector2(LocationChipWidth, 38f));
             Shadow(chip, 16f, 4f, 0.3f);
-            Rounded(chip, UIColorRole.Overlay, 19f, raycast: false);
-            Row(chip.gameObject, 8f, Pad(12, 0), TextAnchor.MiddleLeft, controlWidth: false);
+            // Surface, not Overlay: a small chip at Overlay's see-through alpha vanishes over a dark room.
+            Rounded(chip, UIColorRole.Surface, 19f, raycast: false);
+            Row(chip.gameObject, 8f, Pad((int)ChipPadding, 0), TextAnchor.MiddleLeft, controlWidth: false);
             Icon(chip, LocationIcon, 18f, UIColorRole.Accent);
             hud.locationLabel = Text(chip, "Room", "Living Room", UIText.Strong, UIColorRole.TextPrimary);
-            Size(hud.locationLabel, 190f, 38f, 0f);
+            float roomWidth = LocationChipWidth - 2f * ChipPadding - 18f - 8f;
+            Size(hud.locationLabel, roomWidth, 38f, 0f);
+            hud.locationLabel.rectTransform.sizeDelta = new Vector2(roomWidth, 38f);
+            hud.locationLabel.overflowMode = TextOverflowModes.Overflow;
+            ShrinkToFit(hud.locationLabel, 13f);
             hud.locationChip = Fader(chipLayer, false);
         }
 
@@ -442,10 +450,11 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
 
         static void BuildToast(RectTransform canvas, HS_ClientController hud) {
             RectTransform layer = Layer(canvas, "Toast");
-            // Just under the round card: clear of the character's head and of the world popups above it (taunt XP).
-            RectTransform toast = Pinned(layer, "Toast", new Vector2(0.5f, 0.78f), Vector2.zero, new Vector2(780f, 64f));
+            // Under the round card and the event chip: clear of the character's head and of the world popups above it (taunt XP).
+            // The same corner radius as the headline card, which takes this spot's turn when it is up.
+            RectTransform toast = Pinned(layer, "Toast", new Vector2(0.5f, 1f), new Vector2(0f, -MessageTop), new Vector2(780f, 64f));
             Shadow(toast, 24f, 6f, 0.4f);
-            Rounded(toast, UIColorRole.Overlay, 32f, raycast: false);
+            Rounded(toast, UIColorRole.Overlay, CardRadius, raycast: false);
             Row(toast.gameObject, 12f, Pad(22, 0), TextAnchor.MiddleCenter);
             hud.toastIcon = Icon(toast, InfoIcon, 28f, UIColorRole.Warning);
             hud.toastLabel = Text(toast, "Message", "HIDE!", UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
@@ -455,22 +464,59 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
         }
 
         /// <summary>
-        /// The last-hider headline: upper third (above the characters' heads, under the toast), at most
-        /// about 45% of the screen wide and 56 px tall, so the player's own character and the feed stay in view.
+        /// The headline card (GO, an event's name, the last hider): upper third, above the characters' heads and
+        /// under the toast. A tinted badge with the moment's icon, the word, and one line of what it means for you,
+        /// on the same dark plate as the round card. It hugs its text, so "GO" is a small card and an event a wider one.
         /// </summary>
         static void BuildAlert(RectTransform canvas, HS_ClientController hud) {
             RectTransform layer = Layer(canvas, "Alert");
-            RectTransform box = Pinned(layer, "Alert", new Vector2(0.5f, 0.70f), Vector2.zero, new Vector2(860f, 70f));
-            TextMeshProUGUI label = Text(box, "Text", "LAST HIDER!", UIText.Display, UIColorRole.Danger, TextAlignmentOptions.Center);
-            Stretch(label.rectTransform);
-            label.fontSize = 56f;
-            label.textWrappingMode = TextWrappingModes.NoWrap;
-            ShrinkToFit(label, 30f);
-            // The theme's drop-shadow variant of the bold font keeps red text readable over any room.
-            DropShadow(label);
-            hud.alertLabel = label;
+            RectTransform card = Pinned(layer, "Alert", new Vector2(0.5f, 1f), new Vector2(0f, -MessageTop), new Vector2(360f, AlertHeight));
+            Shadow(card, 24f, 6f, 0.4f);
+            Rounded(card, UIColorRole.Overlay, CardRadius, raycast: false);
+            Row(card.gameObject, 16f, new RectOffset(16, 28, 12, 12), TextAnchor.MiddleLeft);
+            // Hugs its text both ways: GO's word is bigger than an event's (HS_ClientController.goTitleScale).
+            FitContent(card.gameObject, true, true);
+
+            RectTransform badge = Node(card, "Badge");
+            Size(badge, AlertBadgeSize, AlertBadgeSize, 0f);
+            // A solid disc in the moment's colour with a white glyph: a glyph tinted like its own disc disappears into it.
+            hud.alertBadge = Free(Rounded(badge, UIColorRole.Danger, AlertBadgeSize / 2f, raycast: false));
+            hud.alertIcon = Free(PlaceIcon(badge, SeekingIcon, 30f, new Vector2(0.5f, 0.5f), Vector2.zero, UIColorRole.OnAccent));
+
+            RectTransform lines = Node(card, "Lines");
+            VerticalLayoutGroup column = Column(lines.gameObject, 0f, Pad(0), TextAnchor.MiddleLeft);
+            column.childControlWidth = column.childControlHeight = true;
+            column.childForceExpandWidth = column.childForceExpandHeight = false;
+            TextMeshProUGUI title = Text(lines, "Title", "LAST HIDER", UIText.Display, UIColorRole.Danger, TextAlignmentOptions.MidlineLeft);
+            title.fontSize = 34f;
+            title.characterSpacing = 2f;
+            title.overflowMode = TextOverflowModes.Overflow;
+            // Fixed line heights (Unity 6.6 layout groups clamp a TMP label to its last size): the controller
+            // re-pins the title's when it scales the word up for GO.
+            Size(title, -1f, title.fontSize * LineHeight);
+            TextMeshProUGUI subline = Text(lines, "Subline", "Find them before time runs out", UIText.Strong, UIColorRole.TextSecondary, TextAlignmentOptions.MidlineLeft);
+            subline.fontSize = 17f;
+            subline.overflowMode = TextOverflowModes.Overflow;
+            Size(subline, -1f, subline.fontSize * LineHeight);
+            hud.alertLabel = title;
+            hud.alertSubline = subline;
+            hud.alertCard = card;
             hud.alert = Fader(layer, false);
         }
+
+        const float AlertHeight = 84f, AlertBadgeSize = 52f;
+        /// <summary>A text row's height as a multiple of its font size.</summary>
+        const float LineHeight = 1.25f;
+        /// <summary>
+        /// Top edge of the message slot (canvas units from the top), shared by the toast and the headline card, which
+        /// take turns there: under the round card (ends at 162) and a two-row event chip (EventChipTop + EventChipMaxHeight),
+        /// plus a gap. In canvas units, not a fraction of the screen, so it keeps its distance on any aspect ratio.
+        /// </summary>
+        const float MessageTop = EventChipTop + EventChipMaxHeight + 16f;
+        /// <summary>The event chip's height with both rows (it hugs its text; this is the most it grows to).</summary>
+        const float EventChipMaxHeight = 66f;
+        /// <summary>Corner radius shared by the toast, the headline card and the event chip, so the stack reads as one family.</summary>
+        const float CardRadius = 18f;
 
         const string BoldFont = "Packages/com.ryan.ui/Runtime/UI/Theme/Fonts/Inter-Bold SDF.asset";
         const string BoldShadowMaterial = "Packages/com.ryan.ui/Runtime/UI/Theme/Fonts/Inter-Bold SDF Shadow.mat";
@@ -490,68 +536,57 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             label.fontSharedMaterial = shadowed;
         }
 
-        static void Stretch(RectTransform rect) {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-        }
-
+        /// <summary>
+        /// The results card, top centre under the round card: a badge in the winning side's colour, who won, what it
+        /// means for you (in your win or loss colour), the count, the MVP and where the survivors hid. Rows stack
+        /// with a layout group and empty ones are switched off, so the card is always as tall as what it says.
+        /// </summary>
         static void BuildBanner(RectTransform canvas, HS_ClientController hud) {
             RectTransform layer = Layer(canvas, "Results");
-            // Left side, its centre at 36% of the height: below the band where the survivors' names float
-            // over the world (about 30-36% from the top), above the role card, clear of your own character.
-            const float width = 560f, height = BannerHeight;
-            RectTransform banner = Card(layer, "ResultsBanner", new Vector2(0f, 0.36f), new Vector2(24f, 0f), new Vector2(width, height), UIColorRole.SurfaceRaised, 24f);
-            RectTransform accent = Pinned(banner, "Accent", new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(width - 60f, 6f));
-            hud.bannerAccent = Free(Rounded(accent, UIColorRole.Success, 3f, raycast: false));
-            hud.bannerIcon = Free(PlaceIcon(banner, ResultsIcon, 36f, new Vector2(0.5f, 1f), new Vector2(0f, -22f)));
-            // Rows from the top, in canvas units: icon 22-58, title 60-98, subtitle 100-124, then the list.
-            hud.bannerTitle = BannerRow(banner, "Title", "HIDERS WIN", UIText.Display, UIColorRole.TextPrimary, 60f, 98f);
-            hud.bannerTitle.fontSize = 34f;
-            hud.bannerSubtitle = BannerRow(banner, "Subtitle", "", UIText.Body, UIColorRole.TextSecondary, 100f, 124f);
-            hud.bannerSubtitle.fontSize = 18f;
+            RectTransform banner = Card(layer, "ResultsBanner", new Vector2(0.5f, 1f), new Vector2(0f, -BannerTop), new Vector2(BannerWidth, 260f), UIColorRole.SurfaceRaised, 24f);
+            banner.pivot = new Vector2(0.5f, 1f);
+            ((RectTransform)layer.Find(banner.name + "Shadow")).pivot = new Vector2(0.5f, 1f);
+            VerticalLayoutGroup column = Column(banner.gameObject, 2f, new RectOffset(28, 28, 22, 22), TextAnchor.UpperCenter);
+            column.childControlWidth = column.childControlHeight = true;
+            column.childForceExpandWidth = true;
+            column.childForceExpandHeight = false;
+            FitContent(banner.gameObject, false, true);
+
+            RectTransform badgeRow = Node(banner, "BadgeRow");
+            Size(badgeRow, -1f, BannerBadgeSize + 8f, 1f);
+            RectTransform badge = Pinned(badgeRow, "Badge", new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(BannerBadgeSize, BannerBadgeSize));
+            badge.pivot = new Vector2(0.5f, 1f);
+            hud.bannerBadge = Free(Rounded(badge, UIColorRole.Success, BannerBadgeSize / 2f, raycast: false));
+            hud.bannerIcon = Free(PlaceIcon(badge, HiderIcon, 34f, new Vector2(0.5f, 0.5f), Vector2.zero, UIColorRole.OnAccent));
+
+            hud.bannerTitle = BannerRow(banner, "Title", "HIDERS WIN", UIText.Display, UIColorRole.TextPrimary, 34f);
+            hud.bannerTitle.characterSpacing = 2f;
+            // Your side's result, in your win/loss colour: the line a player reads first after the headline.
+            hud.bannerOutcome = Free(BannerRow(banner, "Outcome", "You survived", UIText.Strong, UIColorRole.Success, 20f));
+            hud.bannerSubtitle = BannerRow(banner, "Subtitle", "1 of 2 stayed hidden", UIText.Body, UIColorRole.TextSecondary, 17f);
             // The round's MVP (HS_RoundRecapBroadcast); your own points are on the match summary card.
-            hud.bannerMvp = BannerRow(banner, "Mvp", "", UIText.Strong, UIColorRole.TextPrimary, 130f, 154f);
-            hud.bannerMvp.fontSize = 18f;
-            // A line taller than its row is dropped whole by Ellipsis/Truncate (the font has no ellipsis
-            // glyph), so the fixed-height rows overflow instead; the texts are short and fit the width.
-            foreach (TMP_Text row in new TMP_Text[] { hud.bannerTitle, hud.bannerSubtitle, hud.bannerMvp }) {
-                row.textWrappingMode = TextWrappingModes.NoWrap;
-                row.overflowMode = TextOverflowModes.Overflow;
-                row.verticalAlignment = VerticalAlignmentOptions.Middle;
-            }
-            // Where the survivors hid: up to HS_ClientController.bannerSpotLines lines, then "+N more", all
-            // inside the card (BannerHeight leaves room for BannerListLines lines at this size).
-            hud.bannerSpots = BannerRow(banner, "HidingSpots", "", UIText.Body, UIColorRole.TextPrimary, BannerListTop, height - 14f);
-            hud.bannerSpots.fontSize = BannerListFontSize;
+            hud.bannerMvp = BannerRow(banner, "Mvp", "", UIText.Body, UIColorRole.TextSecondary, 17f);
+            // Where the survivors hid: up to bannerSpotLines lines, then "+N more".
+            hud.bannerSpots = BannerRow(banner, "HidingSpots", "", UIText.Body, UIColorRole.TextSecondary, BannerListFontSize);
             hud.bannerSpots.lineSpacing = 0f;
-            hud.bannerSpots.alignment = TextAlignmentOptions.Top;
             hud.bannerSpots.textWrappingMode = TextWrappingModes.NoWrap;
-            hud.bannerSpots.overflowMode = TextOverflowModes.Overflow;
             hud.bannerSpotLines = BannerListLines - 1;
-            hud.bannerCard = banner;
-            hud.bannerShadow = (RectTransform)layer.Find(banner.name + "Shadow");
-            hud.bannerListTop = BannerListTop;
-            hud.bannerLineHeight = BannerListFontSize * 1.3f;
-            hud.bannerBottomMargin = 18f;
             hud.banner = Fader(layer, false);
         }
 
         /// <summary>The results card: its list holds this many lines (the survivors plus "+N more").</summary>
         const int BannerListLines = 5;
-        const float BannerListFontSize = 17f, BannerListTop = 164f;
-        /// <summary>Card height: header, then the list at about 1.3 line heights per line, then the bottom margin.</summary>
-        const float BannerHeight = BannerListTop + BannerListLines * BannerListFontSize * 1.3f + 18f;
+        const float BannerListFontSize = 17f, BannerWidth = 480f, BannerBadgeSize = 60f;
+        /// <summary>The card's top edge (canvas units from the top of the screen): 24 under the round card, which ends at 162.</summary>
+        const float BannerTop = 186f;
 
-        /// <summary>A full-width centred text row of the banner, between two distances from its top edge.</summary>
-        static TextMeshProUGUI BannerRow(RectTransform banner, string name, string text, UIText style, UIColorRole role, float top, float bottom) {
+        /// <summary>A full-width centred text row of the banner; the layout group stacks it.</summary>
+        static TextMeshProUGUI BannerRow(RectTransform banner, string name, string text, UIText style, UIColorRole role, float size) {
             TextMeshProUGUI label = Text(banner, name, text, style, role, TextAlignmentOptions.Center);
-            RectTransform rect = label.rectTransform;
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.pivot = new Vector2(0.5f, 1f);
-            rect.offsetMin = new Vector2(24f, -bottom);
-            rect.offsetMax = new Vector2(-24f, -top);
+            label.fontSize = size;
+            // Short lines that fit the width: never cut (the font's ellipsis would drop a too-tall line whole).
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.overflowMode = TextOverflowModes.Overflow;
             return label;
         }
 
@@ -561,26 +596,26 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             RectTransform layer = Layer(canvas, "Points");
             RectTransform chip = Pinned(layer, "PointsChip", Vector2.zero, new Vector2(16f + LocationChipWidth + 8f, 126f), new Vector2(PointsChipWidth, 38f));
             Shadow(chip, 16f, 4f, 0.3f);
-            Rounded(chip, UIColorRole.Overlay, 19f, raycast: false);
-            Row(chip.gameObject, 8f, Pad(12, 0), TextAnchor.MiddleLeft, controlWidth: false);
+            // Surface, not Overlay: a small chip at Overlay's see-through alpha vanishes over a dark room.
+            Rounded(chip, UIColorRole.Surface, 19f, raycast: false);
+            Row(chip.gameObject, 8f, Pad((int)ChipPadding, 0), TextAnchor.MiddleLeft, controlWidth: false);
             Icon(chip, PointsIcon, 18f, UIColorRole.Warning);
+            // "12 PTS" in one label (the controller writes the muted caption right after the number), so the
+            // caption sits a space after the number however many digits it has.
             hud.pointsLabel = Text(chip, "Points", "0", UIText.Strong, UIColorRole.TextPrimary);
-            TMP_Text caption = Text(chip, "Caption", "PTS", UIText.Caption, UIColorRole.TextMuted);
-            // The row does not control widths (the icon keeps its size), so the texts get explicit rects too:
-            // a text keeps TMP's default 200-unit width otherwise and pushes "PTS" out of the chip.
-            foreach ((TMP_Text text, float width) in new[] { (hud.pointsLabel, 52f), (caption, 34f) }) {
-                Size(text, width, 38f, 0f);
-                text.rectTransform.sizeDelta = new Vector2(width, 38f);
-                text.textWrappingMode = TextWrappingModes.NoWrap;
-                text.overflowMode = TextOverflowModes.Overflow;
-            }
+            float labelWidth = PointsChipWidth - 2f * ChipPadding - 18f - 8f;
+            Size(hud.pointsLabel, labelWidth, 38f, 0f);
+            hud.pointsLabel.rectTransform.sizeDelta = new Vector2(labelWidth, 38f);
+            hud.pointsLabel.overflowMode = TextOverflowModes.Overflow;
+            ShrinkToFit(hud.pointsLabel, 15f);
             hud.pointsPunch = chip;
-            // "+15 Close call": rises from just above the chip and fades (HS_ClientController.ShowPointsPopup).
-            TextMeshProUGUI popup = Text(layer, "PointsPopup", "+15 Close call", UIText.Strong, UIColorRole.Warning, TextAlignmentOptions.MidlineLeft);
-            popup.rectTransform.anchorMin = popup.rectTransform.anchorMax = popup.rectTransform.pivot = Vector2.zero;
-            popup.rectTransform.anchoredPosition = new Vector2(16f + LocationChipWidth + 8f + 6f, 126f + 38f + 8f);
-            popup.rectTransform.sizeDelta = new Vector2(360f, 30f);
-            popup.fontSize = 22f;
+            // "+15 Close call": rises from just under the crosshair and fades (HS_ClientController.ShowPointsPopup),
+            // where the player is looking when they earn it; the chip's total punches at the same time.
+            TextMeshProUGUI popup = Text(layer, "PointsPopup", "+15 Close call", UIText.Strong, UIColorRole.Warning, TextAlignmentOptions.Center);
+            popup.rectTransform.anchorMin = popup.rectTransform.anchorMax = popup.rectTransform.pivot = new Vector2(0.5f, PointsPopupAnchorY);
+            popup.rectTransform.anchoredPosition = Vector2.zero;
+            popup.rectTransform.sizeDelta = new Vector2(480f, 36f);
+            popup.fontSize = 26f;
             popup.textWrappingMode = TextWrappingModes.NoWrap;
             popup.overflowMode = TextOverflowModes.Overflow;
             popup.raycastTarget = false;
@@ -591,27 +626,44 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             hud.pointsChip = Fader(layer, false);
         }
 
-        const float LocationChipWidth = 240f, PointsChipWidth = 150f;
+        /// <summary>Where the points popup starts (0-1 of the screen height): a little under the crosshair.</summary>
+        const float PointsPopupAnchorY = 0.4f;
+        /// <summary>The room chip and the points chip sit side by side at the left edge, over the role card.</summary>
+        const float LocationChipWidth = 180f, PointsChipWidth = 132f, ChipPadding = 12f;
 
-        /// <summary>The running map event (Blackout, Frenzy, Shuffle, Freeze, Gold Rush) and its countdown, just under the round card.</summary>
+        /// <summary>
+        /// The running map event, just under the round card: its icon, name and countdown on the first row, and what
+        /// it means for you on the second (for Gold Rush, how warm you are), inside one plate that hugs both.
+        /// </summary>
         static void BuildEventChip(RectTransform canvas, HS_ClientController hud) {
             RectTransform layer = Layer(canvas, "Event");
-            RectTransform chip = Pinned(layer, "EventChip", new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(260f, 40f));
-            Shadow(chip, 16f, 4f, 0.35f);
-            Rounded(chip, UIColorRole.Overlay, 20f, raycast: false);
-            // The chip hugs its text: "FRENZY 0:15" is short, "GOLD RUSH  WARM  0:20" is not.
-            Row(chip.gameObject, 8f, Pad(14, 0), TextAnchor.MiddleCenter);
-            chip.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            hud.eventIcon = Free(Icon(chip, BlackoutIcon, 20f, UIColorRole.Warning));
-            hud.eventLabel = Text(chip, "Event", "BLACKOUT 0:18", UIText.Strong, UIColorRole.Warning, TextAlignmentOptions.MidlineLeft);
-            Size(hud.eventLabel, -1f, 40f, 0f);
-            hud.eventLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            RectTransform chip = Pinned(layer, "EventChip", new Vector2(0.5f, 1f), new Vector2(0f, -EventChipTop), new Vector2(260f, 60f));
+            chip.pivot = new Vector2(0.5f, 1f);
+            Shadow(chip, 16f, 4f, 0.35f).rectTransform.pivot = new Vector2(0.5f, 1f);
+            Rounded(chip, UIColorRole.Overlay, CardRadius, raycast: false);
+            VerticalLayoutGroup column = Column(chip.gameObject, 2f, new RectOffset(18, 18, 8, 10), TextAnchor.UpperCenter);
+            column.childControlWidth = column.childControlHeight = true;
+            column.childForceExpandWidth = column.childForceExpandHeight = false;
+            FitContent(chip.gameObject, true, true);
+
+            RectTransform head = Node(chip, "Head");
+            Row(head.gameObject, 8f, Pad(0), TextAnchor.MiddleCenter);
+            hud.eventIcon = Free(Icon(head, BlackoutIcon, 24f, UIColorRole.Warning));
+            hud.eventLabel = Text(head, "Event", "BLACKOUT 0:18", UIText.Strong, UIColorRole.Warning, TextAlignmentOptions.MidlineLeft);
+            hud.eventLabel.fontSize = 18f;
+            hud.eventLabel.characterSpacing = 1f;
             hud.eventLabel.overflowMode = TextOverflowModes.Overflow;
+            hud.eventHelp = Text(chip, "Help", "Move while it's dark", UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
+            hud.eventHelp.fontSize = 17f;
+            hud.eventHelp.overflowMode = TextOverflowModes.Overflow;
             hud.eventChip = Fader(layer, false);
         }
 
+        /// <summary>The event chip's top edge (canvas units from the top): under the round card.</summary>
+        const float EventChipTop = 174f;
+
         // ---------------------------------------------------------------- abilities
-        const float SlotSize = 76f, SlotGap = 14f, SlotLabelHeight = 20f;
+        const float SlotSize = 76f, SlotGap = 14f, SlotLabelHeight = 20f, SlotIconSize = 34f, UpgradeRing = 2f;
 
         /// <summary>Three ability keys at the bottom centre, under the tag and taunt prompts.</summary>
         static void BuildAbilityBar(RectTransform canvas, HS_ClientController hud) {
@@ -648,10 +700,15 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
         static HS_AbilitySlotView BuildSlot(RectTransform bar, int index, Vector2 offset) {
             RectTransform slot = Pinned(bar, $"Slot{index + 1}", Vector2.zero, offset, new Vector2(SlotSize, SlotSize + SlotLabelHeight + 4f));
             var view = slot.gameObject.AddComponent<HS_AbilitySlotView>();
+            // Upgraded: a gold ring around the face (behind it, showing UpgradeRing past its edge), not another badge.
+            RectTransform ring = Pinned(slot, "Upgraded", new Vector2(0.5f, 1f), new Vector2(0f, UpgradeRing), new Vector2(SlotSize + 2f * UpgradeRing, SlotSize + 2f * UpgradeRing));
+            Rounded(ring, UIColorRole.Warning, 18f + UpgradeRing, 0.45f, raycast: false);
+            ring.gameObject.SetActive(false);
             RectTransform face = Pinned(slot, "Face", new Vector2(0.5f, 1f), Vector2.zero, new Vector2(SlotSize, SlotSize));
             Shadow(face, 18f, 5f, 0.4f);
             Rounded(face, UIColorRole.SurfaceRaised, 18f, raycast: false);
-            Image icon = Free(PlaceIcon(face, "sprint", 40f, new Vector2(0.5f, 0.5f), new Vector2(0f, 2f)));
+            // Inset clear of the key badge in the corner.
+            Image icon = Free(PlaceIcon(face, "sprint", SlotIconSize, new Vector2(0.5f, 0.5f), new Vector2(0f, -2f)));
             Image cooldown = Radial(face, "Cooldown", UIColorRole.SurfaceInset, 0.8f, 1f);
             cooldown.fillAmount = 0f;
             Image active = Radial(face, "Active", UIColorRole.Success, 0.35f, 1f);
@@ -664,25 +721,22 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             keyLabel.fontSize = 13f;
             keyLabel.overflowMode = TextOverflowModes.Overflow;
 
-            // Locked: a light veil (the ability's icon stays readable under it at lockedIconAlpha), a clear
-            // lock badge in the top-right corner and the unlock level along the bottom.
+            // Locked: a light veil (the ability's icon stays readable under it at lockedIconAlpha) and the unlock
+            // level along the bottom: one signal, not a padlock as well.
             RectTransform locked = Fill(face, "Locked");
             Rounded(locked, UIColorRole.Surface, 18f, 0.35f, raycast: false);
-            RectTransform badge = Pinned(locked, "LockBadge", new Vector2(1f, 1f), new Vector2(-5f, -5f), new Vector2(24f, 24f));
-            Rounded(badge, UIColorRole.SurfaceInset, 12f, raycast: false);
-            PlaceIcon(badge, LockIcon, 16f, new Vector2(0.5f, 0.5f), Vector2.zero, UIColorRole.TextPrimary);
             RectTransform levelPill = Pinned(locked, "LevelPill", new Vector2(0.5f, 0f), new Vector2(0f, 5f), new Vector2(46f, 18f));
             Rounded(levelPill, UIColorRole.SurfaceInset, 9f, raycast: false);
-            TextMeshProUGUI lockLabel = Label(levelPill, "Level", "LV 2", UIText.Caption, UIColorRole.Warning, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+            TextMeshProUGUI lockLabel = Label(levelPill, "Level", "Lv 2", UIText.Strong, UIColorRole.Warning, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
             lockLabel.fontSize = 12f;
             lockLabel.overflowMode = TextOverflowModes.Overflow;
 
-            TextMeshProUGUI nameLabel = Label(slot, "Name", "Dash", UIText.Caption, UIColorRole.TextSecondary, TextAlignmentOptions.Center, Vector2.zero, new Vector2(1f, SlotLabelHeight / (SlotSize + SlotLabelHeight + 4f)));
-            nameLabel.fontSize = 12f;
+            TextMeshProUGUI nameLabel = Label(slot, "Name", "Dash", UIText.Strong, UIColorRole.TextSecondary, TextAlignmentOptions.Center, Vector2.zero, new Vector2(1f, SlotLabelHeight / (SlotSize + SlotLabelHeight + 4f)));
+            nameLabel.fontSize = 14f;
             nameLabel.textWrappingMode = TextWrappingModes.NoWrap;
             nameLabel.overflowMode = TextOverflowModes.Overflow;
             Wire(view, ("icon", icon), ("cooldownFill", cooldown), ("activeRing", active), ("keyLabel", keyLabel), ("nameLabel", nameLabel),
-                ("timerLabel", timer), ("lockOverlay", locked.gameObject), ("lockLabel", lockLabel), ("punchTarget", face));
+                ("timerLabel", timer), ("lockOverlay", locked.gameObject), ("lockLabel", lockLabel), ("upgradeRing", ring.gameObject), ("punchTarget", face));
             return view;
         }
 
@@ -732,21 +786,29 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
         }
 
         // ---------------------------------------------------------------- blindfold
+        /// <summary>
+        /// The seekers' blindfold: from the top, the closed-eye icon, your job ("Seeker · find 2 hiders"), the map,
+        /// the big count, and today's twist and goal well above the ability bar. The round card hides meanwhile, so
+        /// the count is on screen once.
+        /// </summary>
         static void BuildBlindfold(RectTransform canvas, HS_ClientController hud) {
             RectTransform blind = Fill(canvas, "Blindfold");
             var cover = blind.gameObject.AddComponent<Image>();
             cover.color = new Color(0.02f, 0.025f, 0.04f, 1f);
             cover.raycastTarget = false;
             hud.blindfold = blind.gameObject;
-            PlaceIcon(blind, HidingIcon, 72f, new Vector2(0.5f, 0.5f), new Vector2(0f, 190f), UIColorRole.TextMuted);
-            hud.blindHint = Label(blind, "Hint", "EYES CLOSED", UIText.Caption, UIColorRole.TextSecondary, TextAlignmentOptions.Center, new Vector2(0f, 0.6f), new Vector2(1f, 0.64f));
-            hud.blindHint.fontSize = 16f;
-            hud.blindCountdown = Label(blind, "Countdown", "30", UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center, new Vector2(0f, 0.38f), new Vector2(1f, 0.6f));
+            PlaceIcon(blind, HidingIcon, 56f, new Vector2(0.5f, 0.76f), Vector2.zero, UIColorRole.TextMuted);
+            hud.blindHint = Label(blind, "Role", "SEEKER", UIText.Caption, UIColorRole.TextSecondary, TextAlignmentOptions.Center, new Vector2(0f, 0.665f), new Vector2(1f, 0.705f));
+            hud.blindHint.fontSize = 18f;
+            hud.blindHint.overflowMode = TextOverflowModes.Overflow;
+            hud.blindMapName = Label(blind, "MapName", "", UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.Center, new Vector2(0f, 0.635f), new Vector2(1f, 0.665f));
+            hud.blindMapName.fontSize = 15f;
+            hud.blindCountdown = Label(blind, "Countdown", "30", UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center, new Vector2(0f, 0.40f), new Vector2(1f, 0.62f));
             hud.blindCountdown.fontSize = 150f;
-            hud.blindMapName = Label(blind, "MapName", "", UIText.Caption, UIColorRole.Accent, TextAlignmentOptions.Center, new Vector2(0f, 0.26f), new Vector2(1f, 0.3f));
-            // The 30 s a seeker waits is the best time to read what today is about: the twist, the next unlock, a challenge.
-            hud.blindToday = Label(blind, "Today", "", UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center, new Vector2(0.2f, 0.08f), new Vector2(0.8f, 0.24f));
+            // The 30 s a seeker waits is the best time to read what today is about: the twist and a challenge.
+            hud.blindToday = Label(blind, "Today", "", UIText.Body, UIColorRole.TextPrimary, TextAlignmentOptions.Center, new Vector2(0.2f, 0.2f), new Vector2(0.8f, 0.32f));
             hud.blindToday.fontSize = 18f;
+            hud.blindToday.lineSpacing = 12f;
             hud.blindToday.textWrappingMode = TextWrappingModes.Normal;
             hud.blindToday.overflowMode = TextOverflowModes.Overflow;
             blind.gameObject.SetActive(false);

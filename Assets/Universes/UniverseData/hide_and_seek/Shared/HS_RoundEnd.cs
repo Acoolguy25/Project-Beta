@@ -54,7 +54,7 @@ namespace Universes.UniverseData.hide_and_seek {
 
         /// <summary>The summary card's title.</summary>
         public static string Title(bool survived, bool won, bool mvp) =>
-            mvp ? "MVP!" : survived ? "Survived!" : won ? "Everyone found!" : "Round over";
+            mvp ? "Round MVP" : survived ? "Survived" : won ? "Everyone found" : "Round over";
 
         /// <summary>
         /// What the summary card adds at the end (points earned during the round are already on it): the
@@ -64,7 +64,7 @@ namespace Universes.UniverseData.hide_and_seek {
         public static List<RewardLine> Lines(bool survived, bool won, bool mvp, int winStreak, int points, bool newBest, int bestPoints, HS_ScoreTuning scoring) {
             var lines = new List<RewardLine> {
                 // A line that pays nothing: the round's points against the player's record, so the card shows the goal.
-                RewardLine.Info("Points", newBest ? $"{points} new best!" : $"{points} / best {bestPoints}"),
+                RewardLine.Info("Points", newBest ? $"{points}, a new best" : $"{points} / best {bestPoints}"),
             };
             // Everyone who played gets something, so a seeker who found nobody does not end on "+0 XP".
             if (scoring.playedXp > 0) lines.Add(new RewardLine("Played", scoring.playedXp));

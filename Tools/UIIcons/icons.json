@@ -80,7 +80,15 @@
       "lungs": "delapouite/lungs.svg",
       "candle_light": "lorc/candle-light.svg",
       "pocket_watch": "skoll/pocket-watch.svg",
-      "knapsack": "lorc/knapsack.svg"
+      "knapsack": "lorc/knapsack.svg",
+      "snowflake": "lorc/snowflake-2.svg",
+      "cycle": "lorc/cycle.svg",
+      "radar_sweep": "lorc/radar-sweep.svg",
+      "nose": "delapouite/nose-side.svg",
+      "pumpkin": "delapouite/pumpkin.svg",
+      "megaphone": "delapouite/megaphone.svg",
+      "moon": "lorc/moon.svg",
+      "target_dummy": "lorc/target-dummy.svg"
     }
   }
 }

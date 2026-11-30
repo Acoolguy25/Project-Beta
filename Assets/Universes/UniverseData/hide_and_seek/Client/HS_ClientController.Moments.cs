@@ -27,8 +27,11 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             bool tagged = message.hiderId == MyId, tagger = message.seekerId == MyId;
             // The two players involved get a toast; the feed line is for everyone else.
             if (!tagged && !tagger) AddFeed($"<color=#{UITheme.ToRichTextHex(Theme.danger)}>{message.seekerName}</color> found <color=#{UITheme.ToRichTextHex(Theme.success)}>{message.hiderName}</color>", tagIcon);
-            if (tagged) Toast("FOUND! Now seek.", caughtIcon, null, ToastLong);
-            else if (tagger) Toast($"Got {message.hiderName}!", tagIcon, null, ToastShort);
+            if (tagged) Toast("Found: now you seek", caughtIcon, null, ToastLong);
+            else if (tagger) {
+                myTags.Add(message.hiderName);
+                Toast($"Got {message.hiderName}", tagIcon, null, ToastShort);
+            }
             if (tagged) RefreshRoleCard(MyRole);
             PlayTagMoment(message.hiderId, tagged, tagger);
         }
@@ -64,7 +67,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             if (state.phase != HS_Phase.Seeking) return;
             GameSfx.Play(lastHiderSting);
             GameSfx.Play(lastHiderVoice);
-            ShowAlert(me == HS_Role.Hider ? "LAST ONE!" : "LAST HIDER!", Theme.danger, lastHiderTextSeconds);
+            if (me == HS_Role.Hider) ShowAlert("LAST ONE", Theme.danger, lastHiderTextSeconds, hiderIcon, "Every seeker is on you");
+            else ShowAlert("LAST HIDER", Theme.danger, lastHiderTextSeconds, seekerIcon, "One left to find");
             string name = roles.Where(r => r.Value == HS_Role.Hider).Select(r => CharacterLookup.ByClientId(r.Key)).FirstOrDefault(c => c != null)?.DisplayName;
             AddFeed(name != null ? $"Last: <color=#{UITheme.ToRichTextHex(Theme.success)}>{name}</color>" : "1 left", hiderIcon);
         }
@@ -74,7 +78,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             if (map == null || map.pingPrefab == null || message.positions == null) return;
             foreach (var p in message.positions)
                 pings.Add((Instantiate(map.pingPrefab, p, Quaternion.identity, map.transform), Time.unscaledTime + pingSeconds));
-            Toast("PING!", pingIcon, pingSound, ToastLong);
+            Toast("Hiders pinged", pingIcon, pingSound, ToastLong, iconColor: Theme.danger);
         }
 
         void OnResult(HS_ResultBroadcast message, Channel channel) {
@@ -84,7 +88,9 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                 if (message.accepted) GameSfx.Play(pingSound);
                 return;
             }
-            Toast(message.message, message.accepted ? pingIcon : infoIcon, message.accepted ? pingSound : null, ToastMedium);
+            // An accepted message to a hider is a ping on them: red, so it never reads as an event's advice.
+            Toast(message.message, message.accepted ? pingIcon : infoIcon, message.accepted ? pingSound : null, ToastMedium,
+                iconColor: message.accepted ? Theme.danger : (Color?)null);
         }
 
         void OnTaunt(HS_TauntBroadcast message, Channel channel) {
@@ -102,7 +108,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             lastTauntAt = Time.unscaledTime;
             // The XP shows on the HUD popup by the points chip (a label over your own head is out of view in first person).
             ShowPointsPopup(message.brave ? $"+{message.xp} Brave" : $"+{message.xp} Taunt");
-            if (message.brave) Toast("BRAVE!", tauntIcon, null, ToastShort); // the popup carries the XP
+            if (message.brave) Toast("Brave taunt", tauntIcon, null, ToastShort); // the popup carries the XP
         }
     }
 }

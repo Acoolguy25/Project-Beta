@@ -51,8 +51,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         [Range(0f, 1f)] public float goldenTakerShake = 0.22f;
         [Min(0.05f)] public float goldenTakerShakeSeconds = 0.3f;
         [Tooltip("The big word the taker sees: their grab as a hider, their snuff as a seeker.")]
-        public string goldenGrabWord = "GOLD!";
-        public string goldenSnuffWord = "SNUFFED!";
+        public string goldenGrabWord = "GOLD";
+        public string goldenSnuffWord = "SNUFFED";
         [Min(0.1f)] public float goldenGrabWordSeconds = 1.4f;
         [Tooltip("The seekers' ring and '!' where another player grabbed the gold, relative to an ordinary pumpkin's.")]
         [Min(0.1f)] public float goldenMarkScale = 1.5f;
@@ -114,7 +114,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                 return;
             }
             GameSfx.PlayAt(grabbed ? pumpkinCollectSound : pumpkinSnuffSound, message.position);
-            Toast(grabbed ? "Gold grabbed!" : "Gold snuffed!", goldenIcon, null, ToastMedium);
+            Toast(grabbed ? "Gold pumpkin taken" : "Gold pumpkin snuffed", goldenIcon, null, ToastMedium, iconColor: goldenColor);
             if (!grabbed || !Seeks(MyRole)) return;
             GameFx.Play(FxKind.ShockwaveRing, message.position, goldenColor, pumpkinRingScale * goldenMarkScale);
             FloatingText.Callout(message.position + Vector3.up * tauntMarkHeight, "!", goldenColor, goldenMarkScale, pumpkinMarkSeconds);
@@ -137,8 +137,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             HS_Role me = MyRole;
             if (me == HS_Role.None) return;
             Toast(me == HS_Role.Hider
-                    ? "Grab pumpkins!"
-                    : "Snuff pumpkins!",
+                    ? "Grab the lit pumpkins"
+                    : "Snuff the lit pumpkins",
                 pumpkinIcon, null, ToastLong);
         }
 

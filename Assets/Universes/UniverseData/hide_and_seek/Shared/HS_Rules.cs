@@ -6,6 +6,12 @@ namespace Universes.UniverseData.hide_and_seek {
         public const float TagRange = 3.6f;
         public const float PingScatter = 6f;
         public const int PlayersPerSeeker = 4;
+        /// <summary>What a pinged hider reads (the late-round ping, a Shuffle stayer).</summary>
+        public const string PingWarning = "Pinged: move";
+        /// <summary>What a hider who moved in a Freeze reads.</summary>
+        public const string MovedWarning = "You moved: pinged";
+        /// <summary>What a hider a seeker's radar picked up reads.</summary>
+        public const string RadarWarning = "Radar found you: move";
         /// <summary>Seconds between two taunts by the same hider (the HUD shows the cooldown).</summary>
         public const float TauntCooldown = 12f;
         /// <summary>Taunts a hider may make in one round, so taunting cannot be farmed for XP.</summary>

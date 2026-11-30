@@ -70,7 +70,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         void SetPoints(int total, bool punch) {
             if (total == roundPoints && punch) return;
             roundPoints = total;
-            if (pointsLabel != null) pointsLabel.text = total.ToString();
+            // The caption rides in the same label, a space after the number, however many digits it has.
+            if (pointsLabel != null) pointsLabel.text = $"{total} <size=70%><color=#{UITheme.ToRichTextHex(Theme.textMuted)}>PTS</color></size>";
             if (punch && pointsPunch != null) Punch.Scale(pointsPunch, pointsPunchSize);
         }
 
@@ -95,10 +96,11 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             RefreshEventChip();
             if (!starting || !announce) return;
             GameSfx.Play(eventSound);
-            ShowAlert(EventTitle(kind), EventColor(kind), lastHiderTextSeconds);
+            // The headline carries the event's help, so the player gets the instruction the moment it lands.
+            ShowAlert(EventTitle(kind), EventColor(kind), lastHiderTextSeconds, EventIcon(kind), EventHelp(kind, MyRole));
             // Freeze: a hider's screen goes cold for a beat, so the call lands even mid-sprint.
             if (kind == HS_RoundEvent.Freeze && MyRole == HS_Role.Hider) ScreenFx.Flash(freezeFlash, flashSeconds);
-            // The help toast waits for the title to go (see Update).
+            // The chip (with the same help under its name) waits for the headline to go (see Update).
             eventToastKind = kind;
             eventToastAt = Time.unscaledTime + lastHiderTextSeconds;
         }
@@ -112,10 +114,12 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             shownEventSeconds = left;
             shownWarmth = warmth;
             string clock = $"<color=#{UITheme.ToRichTextHex(Theme.textSecondary)}>{RoundFormat.Clock(left)}</color>";
-            string title = $"<color=#{UITheme.ToRichTextHex(EventColor(activeEvent))}>{EventTitle(activeEvent)}</color>";
-            eventLabel.text = warmth == HS_Warmth.None
-                ? $"{title}  {clock}"
-                : $"{title}  <color=#{UITheme.ToRichTextHex(WarmthColor(warmth))}>{WarmthWord(warmth)}</color>  {clock}";
+            eventLabel.text = $"<color=#{UITheme.ToRichTextHex(EventColor(activeEvent))}>{EventTitle(activeEvent)}</color>  {clock}";
+            if (eventHelp == null) return;
+            // Gold Rush: the second row is the hot-and-cold read instead of the advice the headline already gave.
+            eventHelp.text = warmth == HS_Warmth.None
+                ? EventHelp(activeEvent, MyRole)
+                : $"Gold pumpkin: <color=#{UITheme.ToRichTextHex(WarmthColor(warmth))}>{WarmthWord(warmth)}</color>";
         }
 
         Sprite EventIcon(HS_RoundEvent kind) => kind switch {
@@ -127,8 +131,11 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             _ => infoIcon,
         };
 
-        /// <summary>The event's own colour on its title, chip and icon: cold blue for Freeze, gold for Gold Rush, else warning.</summary>
+        /// <summary>The event's own colour on its headline, chip and icon, so two events never look alike.</summary>
         Color EventColor(HS_RoundEvent kind) => kind switch {
+            HS_RoundEvent.Blackout => blackoutColor,
+            HS_RoundEvent.Frenzy => frenzyColor,
+            HS_RoundEvent.Shuffle => shuffleColor,
             HS_RoundEvent.Freeze => coldColor,
             HS_RoundEvent.Golden => goldenColor,
             _ => Theme.warning,
@@ -141,9 +148,9 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         };
 
         static string WarmthWord(HS_Warmth warmth) => warmth switch {
-            HS_Warmth.Hot => "HOT",
-            HS_Warmth.Warm => "WARM",
-            HS_Warmth.Cold => "COLD",
+            HS_Warmth.Hot => "hot",
+            HS_Warmth.Warm => "warm",
+            HS_Warmth.Cold => "cold",
             _ => "",
         };
 
@@ -158,22 +165,24 @@ namespace Universes.UniverseData.hide_and_seek.Client {
 
         string EventHelp(HS_RoundEvent kind, HS_Role me) {
             string help = BaseEventHelp(kind, me);
-            // On its featured day the event pays double for its play: say so.
-            return kind == state.featuredEvent ? $"{help}  <color=#{UITheme.ToRichTextHex(Theme.warning)}>x2</color>" : help;
+            // On its featured day the event pays double for its play: say which, in the daily twist's own words
+            // (the blindfold and the challenges panel say the same "close calls x2").
+            return kind == state.featuredEvent ? $"{help}{Separator}<color=#{UITheme.ToRichTextHex(Theme.warning)}>{HS_Daily.Bonus(kind)}</color>" : help;
         }
 
+        /// <summary>What the event means for your side, in a few calm words (the headline already shouts its name).</summary>
         string BaseEventHelp(HS_RoundEvent kind, HS_Role me) => (kind, Seeks(me)) switch {
-            (HS_RoundEvent.Blackout, false) => "Sneak!",
+            (HS_RoundEvent.Blackout, false) => "Move while it's dark",
             (HS_RoundEvent.Blackout, true) when abilityBar != null && abilityBar.Owns(HS_Ability.Flashlight) => "Use your flashlight",
-            (HS_RoundEvent.Blackout, true) => "Listen...",
-            (HS_RoundEvent.Frenzy, false) => "Fast seekers! Stay put",
-            (HS_RoundEvent.Frenzy, true) => "Speed boost! Hunt",
-            (HS_RoundEvent.Shuffle, false) => "Change rooms!",
+            (HS_RoundEvent.Blackout, true) => "Listen for footsteps",
+            (HS_RoundEvent.Frenzy, false) => "Fast seekers: stay hidden",
+            (HS_RoundEvent.Frenzy, true) => "You're faster: hunt",
+            (HS_RoundEvent.Shuffle, false) => "Change rooms before it ends",
             (HS_RoundEvent.Shuffle, true) => "Watch the doors",
-            (HS_RoundEvent.Freeze, false) => "Don't move!",
+            (HS_RoundEvent.Freeze, false) => "Hold still or get pinged",
             (HS_RoundEvent.Freeze, true) => "Movers get pinged",
-            (HS_RoundEvent.Golden, false) => "Find the gold pumpkin!",
-            (HS_RoundEvent.Golden, true) => "Snuff the gold first",
+            (HS_RoundEvent.Golden, false) => "Find the gold pumpkin",
+            (HS_RoundEvent.Golden, true) => "Snuff the gold pumpkin",
             _ => "",
         };
     }

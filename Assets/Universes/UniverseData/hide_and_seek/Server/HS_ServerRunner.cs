@@ -38,6 +38,8 @@ namespace Universes.UniverseData.hide_and_seek.Server {
         [SerializeField, Min(20)] int seekSeconds = 150;
         [Tooltip("Results length: the survivors' names, the results card and the match summary stay up this long.")]
         [SerializeField, Min(3)] int resultsSeconds = 14;
+        [Tooltip("Milliseconds the round holds after the last hider is tagged, so the tag lands on screen before the results replace it.")]
+        [SerializeField, Min(0)] int finalTagHoldMs = 1200;
         [Tooltip("Seconds left in the seek phase when pings start, and how often they repeat.")]
         [SerializeField, Min(0)] int pingFrom = 60;
         [SerializeField, Min(5)] int pingEvery = 15;
@@ -119,6 +121,11 @@ namespace Universes.UniverseData.hide_and_seek.Server {
         HS_Role RoleOf(NetworkConnection c) => roles.TryGetValue(c, out var r) ? r : HS_Role.None;
         static bool Seeks(HS_Role r) => r is HS_Role.Seeker or HS_Role.Caught;
         int HidersLeft => roles.Count(r => r.Value == HS_Role.Hider && r.Key.IsActive);
+        /// <summary>
+        /// The round card's "of N": the hiders counted at the start, but never fewer than the hiders and found
+        /// hiders still here, so a role handed out after the count can never show "1/0".
+        /// </summary>
+        int HidersAtStartShown => Mathf.Max(hidersAtStart, roles.Count(r => r.Key.IsActive && r.Value is HS_Role.Hider or HS_Role.Caught));
 
         /// <summary>The live character of a connection, or false when it has none (not spawned, or dead).</summary>
         static bool TryGetLiveCharacter(NetworkConnection c, out LocalCharacter character) =>
@@ -296,7 +303,9 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 token.ThrowIfCancellationRequested();
                 secondsLeft = Mathf.Max(0, Mathf.CeilToInt(end - Time.time));
                 if (secondsLeft == 0 || HidersLeft == 0 || !roles.Any(r => Seeks(r.Value) && r.Key.IsActive)) break;
-                if (pingFrom > 0 && secondsLeft <= nextPing) { Ping(); nextPing = secondsLeft - pingEvery; }
+                // A ping that falls due in a Freeze (which pings movers) or a Shuffle (which pings stayers) waits for it
+                // to end, so a hider is never told "move" and "hold still" at once.
+                if (pingFrom > 0 && secondsLeft <= nextPing && !EventPingsHiders) { Ping(); nextPing = secondsLeft - pingEvery; }
                 TickScoring(Time.time - lastTick);
                 TickEvent(Time.time - start);
                 lastTick = Time.time;
@@ -304,6 +313,9 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 BroadcastState();
                 await AwaitTime(seekTickMs, token);
             }
+
+            // The last tag is the seekers' biggest moment: let it play out before the results card covers it.
+            if (HidersLeft == 0 && secondsLeft > 0 && finalTagHoldMs > 0) await AwaitTime(finalTagHoldMs, token);
 
             // ---- results
             StopEvent();
@@ -313,7 +325,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             phaseSeconds = resultsSeconds;
             int survivors = HidersLeft;
             bool hidersWin = survivors > 0;
-            headline = hidersWin ? "HIDERS WIN!" : "SEEKERS WIN!";
+            headline = hidersWin ? "Hiders win" : "Seekers win";
             ApplyAll();
             RevealHidingSpots();
             SetMusic(MusicSelection.VictoryMusic);
@@ -430,7 +442,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 if (pair.Value == HS_Role.Hider && !IsBlended(pair.Key) && LocalCharacter.Characters.TryGetValue(pair.Key, out var hider) && hider != null)
                     positions.Add(HS_Rules.Blur(hider.transform.position, random));
             AddDecoyPositions(positions, null, 0f, HS_Rules.PingScatter);
-            SendPing(positions, "PINGED! Move!", pair => pair.Value == HS_Role.Hider);
+            SendPing(positions, HS_Rules.PingWarning, pair => pair.Value == HS_Role.Hider);
         }
 
         /// <summary>Sends <paramref name="positions"/> to the seekers and a warning to the hiders <paramref name="warn"/> picks.</summary>
@@ -468,7 +480,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
         }
 
         HS_StateBroadcast MakeState() => new() {
-            phase = phase, round = round, secondsLeft = secondsLeft, phaseSeconds = phaseSeconds, hidersLeft = HidersLeft, hidersAtStart = hidersAtStart, headline = headline,
+            phase = phase, round = round, secondsLeft = secondsLeft, phaseSeconds = phaseSeconds, hidersLeft = HidersLeft, hidersAtStart = HidersAtStartShown, headline = headline,
             roles = roles.Where(r => r.Key.IsActive).Select(r => new HS_PlayerRole { clientId = r.Key.ClientId, role = r.Value, name = NameOf(r.Key) }).ToArray(),
             activeEvent = activeEvent, eventSecondsLeft = EventSecondsLeft, featuredEvent = FeaturedToday,
             closedDoors = ClosedDoors, pumpkins = LivePumpkins,

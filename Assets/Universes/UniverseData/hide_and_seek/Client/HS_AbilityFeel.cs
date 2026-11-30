@@ -270,7 +270,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             float until = Time.unscaledTime + Mathf.Max(0.5f, message.seconds);
             if (message.positions != null)
                 foreach (Vector3 p in message.positions) timed.Add((GameFx.Start(FxKind.BeaconBeam, p, radarColor, radarBeaconScale), until));
-            Say(found == 0 ? "Nothing near" : found == 1 ? "1 near!" : $"{found} near!");
+            Say(found == 0 ? "Nothing near" : found == 1 ? "1 hider near" : $"{found} hiders near");
         }
 
         // ---------------------------------------------------------------- flashlight
@@ -291,7 +291,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                     GameSfx.Play(dazzledSound);
                     ScreenFx.Flash(blindedFlash, blindedSeconds);
                     CameraShake.Kick(blindedShake, blindedSeconds);
-                    Say("BLINDED!", message.seconds);
+                    Say("Blinded", message.seconds);
                     myBlendUntil = -1f;
                     continue;
                 }
@@ -306,7 +306,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                 FloatingText.Callout(hider.transform.position + Vector3.up * revealMarkHeight, "!", flashColor, revealMarkSize, message.seconds);
                 timed.Add((GameFx.Attach(FxKind.Trail, hider.transform, Vector3.up * revealMarkHeight * 0.5f, flashColor, trailScale), Time.unscaledTime + message.seconds));
             }
-            if (mine) Say(targets.Length == 0 ? "Missed" : targets.Length == 1 ? "Dazzled!" : $"Dazzled x{targets.Length}!");
+            if (mine) Say(targets.Length == 0 ? "Missed" : targets.Length == 1 ? "Dazzled" : $"Dazzled x{targets.Length}");
         }
     }
 }

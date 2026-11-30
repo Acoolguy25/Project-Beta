@@ -34,6 +34,9 @@ namespace Universes.UniverseData.hide_and_seek.Server {
         float freezeArmsAt;
         bool freezeArmed;
 
+        /// <summary>The running event pings hiders itself (Freeze pings movers, Shuffle pings stayers).</summary>
+        bool EventPingsHiders => activeEvent is HS_RoundEvent.Freeze or HS_RoundEvent.Shuffle;
+
         int EventSecondsLeft => activeEvent == HS_RoundEvent.None ? 0 : Mathf.Max(0, Mathf.CeilToInt(eventEndsAt - Time.time));
 
         /// <summary>Picks this round's event (or none) and when, in seconds after the seekers are released.</summary>
@@ -114,7 +117,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 if (HS_RoundEnd.MovedDuringFreeze(pair.Value, now, events.freezeMoveTolerance)) {
                     frozeMoved.Add(pair.Key);
                     NetworkConnection mover = pair.Key;
-                    SendPing(new List<Vector3> { HS_Rules.Blur(now, random) }, "MOVED! Pinged!", other => other.Key == mover);
+                    SendPing(new List<Vector3> { HS_Rules.Blur(now, random) }, HS_Rules.MovedWarning, other => other.Key == mover);
                     continue;
                 }
                 if (HS_RoundEnd.AnyWithin(now, seekerSpots, events.freezeNearRange)) frozeNear.Add(pair.Key);
@@ -157,7 +160,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 positions.Add(HS_Rules.Blur(hider.transform.position, random));
                 stayers.Add(pair.Key);
             }
-            SendPing(positions, "PINGED! Move!", pair => stayers.Contains(pair.Key));
+            SendPing(positions, HS_Rules.PingWarning, pair => stayers.Contains(pair.Key));
         }
 
         /// <summary>The round is over: end whatever runs (without its penalty) and forget the plan.</summary>

@@ -102,7 +102,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             int key = left <= 0 ? 0 : charge < 1f ? -1 : left;
             if (key == shownTaunt) return;
             shownTaunt = key;
-            tauntLabel.text = key == 0 ? "No taunts" : key < 0 ? "Taunt" : $"Taunt <size=75%>x{left}</size>";
+            tauntLabel.text = key == 0 ? "No taunts" : key < 0 ? "Taunt" : $"Taunt <color=#{UITheme.ToRichTextHex(Theme.textMuted)}>· {left}</color>";
         }
 
         void RefreshLocation() {

@@ -90,23 +90,29 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         public TMP_Text blindToday;
 
         [Header("Alert")]
-        [Tooltip("A short headline in the upper third (the last hider), above the characters and clear of the feed.")]
+        [Tooltip("The headline card in the upper third (GO, an event's name, the last hider), above the characters and clear of the feed.")]
         public CanvasGroupController alert;
+        [Tooltip("The card itself: it pops in from Alert Pop Scale.")]
+        public RectTransform alertCard;
         public TMP_Text alertLabel;
+        [Tooltip("One line under the headline: what the moment means for you. Hidden when empty.")]
+        public TMP_Text alertSubline;
+        [Tooltip("The tinted disc behind the headline's icon, and the icon.")]
+        public Image alertBadge, alertIcon;
         [Tooltip("Seconds the alert takes to pop from its start scale to full size.")]
         [Min(0.01f)] public float alertPopSeconds = 0.25f;
         [Range(0.5f, 1.5f)] public float alertPopScale = 1.25f;
 
         [Header("Results banner")]
         public CanvasGroupController banner;
-        public Image bannerAccent, bannerIcon;
+        [Tooltip("The winning side's badge: a disc tinted in its team colour behind its icon.")]
+        public Image bannerBadge, bannerIcon;
         public TMP_Text bannerTitle, bannerSubtitle;
+        [Tooltip("What the round means for you (\"You survived\"), in your win or loss colour.")]
+        public TMP_Text bannerOutcome;
         [Tooltip("Lists where each survivor was hiding.")]
         public TMP_Text bannerSpots;
         [Min(1)] public int bannerSpotLines = 4;
-        [Tooltip("The results card and its shadow: their height follows the hiding-spot list, so a round nobody survived has no empty block.")]
-        public RectTransform bannerCard, bannerShadow;
-        [Min(0f)] public float bannerListTop = 190f, bannerLineHeight = 22f, bannerBottomMargin = 18f;
         [Tooltip("The round's MVP (your own points are on the match summary card).")]
         public TMP_Text bannerMvp;
 
@@ -130,7 +136,13 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         public CanvasGroupController eventChip;
         public Image eventIcon;
         public TMP_Text eventLabel;
+        [Tooltip("The chip's second row: what the event means for you (and, in a Gold Rush, how warm you are).")]
+        public TMP_Text eventHelp;
         public Sprite blackoutIcon, frenzyIcon, shuffleIcon, freezeIcon, goldenIcon;
+        [Tooltip("Each event's own colour on its headline and chip (Freeze and Gold Rush use the cold and gold colours of the pumpkin hunt).")]
+        public Color blackoutColor = new(0.62f, 0.55f, 1f, 1f);
+        public Color frenzyColor = new(1f, 0.42f, 0.25f, 1f);
+        public Color shuffleColor = new(0.3f, 0.85f, 0.75f, 1f);
         [Tooltip("Freeze: the cold flash a hider's screen gives when the call comes.")]
         public Color freezeFlash = new(0.55f, 0.85f, 1f, 0.35f);
 
@@ -205,7 +217,13 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         [Min(0f)] public float tagShakeRadius = 45f;
         [Min(0.1f)] public float lastHiderTextSeconds = 2.2f;
         [Tooltip("The seekers' release: how long the GO! headline stays, and the flash under it.")]
-        [Min(0.1f)] public float goAlertSeconds = 1.2f;
+        [Min(0.1f)] public float goAlertSeconds = 1.6f;
+        [Tooltip("The GO headline's word, as a multiple of the headline card's title size.")]
+        [Min(1f)] public float goTitleScale = 2f;
+        [Tooltip("World units in front of the camera where a win or a new record bursts into confetti.")]
+        [Min(0.5f)] public float celebrationDistance = 4f;
+        [Tooltip("Size of that burst (GameFx scale): small enough to stay a celebration, not a curtain over the HUD.")]
+        [Min(0.1f)] public float celebrationScale = 0.6f;
         public Color goFlash = new(1f, 0.35f, 0.3f, 0.25f);
         [Tooltip("Fade-out of a toast whose time is up (seconds): short, so it is never left half faded over the action.")]
         [Min(0f)] public float toastFadeOutSeconds = 0.15f;
@@ -243,11 +261,15 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         HS_StateBroadcast state;
         bool hasState;
         const int ToastQueueLimit = 3;
+        /// <summary>The hiders you tagged this round, for the results card ("You tagged Bramble").</summary>
+        readonly List<string> myTags = new();
         /// <summary>Toasts waiting their turn; <c>during</c> is the map event a toast belongs to (None: any time).</summary>
-        readonly Queue<(string message, Sprite icon, SfxSound sound, float seconds, HS_RoundEvent during)> toastQueue = new();
+        readonly Queue<(string message, Sprite icon, Color iconColor, SfxSound sound, float seconds, HS_RoundEvent during)> toastQueue = new();
         /// <summary>The map event the toast on screen belongs to: it goes when that event ends.</summary>
         HS_RoundEvent toastEvent;
         float toastShownAt;
+        float alertTitleSize, alertTitleHeight;
+        LayoutElement alertTitleLayout;
         float stateAt, toastUntil, alertAt = -1f, alertUntil, nextRequest, nextLocation;
         readonly Dictionary<int, HS_Role> roles = new();
         readonly List<(GameObject marker, float until)> pings = new();
@@ -420,10 +442,9 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             if (!hasState) return;
             if (lastHiderAt >= 0f && Time.unscaledTime >= lastHiderAt) { lastHiderAt = -1f; AnnounceLastHider(MyRole); }
             if (eventToastAt >= 0f && Time.unscaledTime >= eventToastAt) {
-                // The event's help follows its title, so the chip, the title and the toast never stack in one column.
+                // The chip follows the headline, so the two never stack in one column.
                 eventToastAt = -1f;
                 if (activeEvent == eventToastKind) Show(eventChip, true);
-                if (activeEvent == eventToastKind) Toast(EventHelp(eventToastKind, MyRole), EventIcon(eventToastKind), null, ToastLong, eventToastKind);
             }
             RefreshTimer();
             RefreshPrompt();
@@ -449,28 +470,22 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         }
 
         /// <summary>
-        /// The blindfold's "today" lines: the daily twist, the next unlock and the first unfinished challenge,
-        /// since the retention HUD (and the J panel) is hidden under the blindfold.
+        /// The blindfold's "today" lines: the daily twist and the first unfinished challenge, since the retention
+        /// HUD (and the J panel) is hidden under the blindfold. Each line is a small muted label and the value.
         /// </summary>
         void RefreshBlindToday() {
             if (blindToday == null) return;
             var text = new StringBuilder();
-            string accent = UITheme.ToRichTextHex(Theme.warning), muted = UITheme.ToRichTextHex(Theme.textMuted);
+            string muted = UITheme.ToRichTextHex(Theme.textMuted);
             if (state.featuredEvent != HS_RoundEvent.None)
-                text.Append("<color=#").Append(accent).Append(">TODAY</color>  ").Append(HS_Daily.Bonus(state.featuredEvent));
-            if (retentionHud != null && retentionHud.HasSnapshot) {
-                var snapshot = retentionHud.Snapshot;
-                if (snapshot.hasNextUnlock)
-                    AppendLine(text).Append("<color=#").Append(accent).Append(">NEXT</color>  Lv ").Append(snapshot.nextUnlock.level).Append(' ').Append(snapshot.nextUnlock.title)
-                        .Append(" <color=#").Append(muted).Append('>').Append(snapshot.levelXp).Append('/').Append(snapshot.levelXpNeeded).Append("</color>");
-                if (snapshot.challenges != null)
-                    foreach (var challenge in snapshot.challenges) {
-                        if (challenge.done) continue;
-                        AppendLine(text).Append("<color=#").Append(accent).Append(">GOAL</color>  ").Append(challenge.text)
-                            .Append(" <color=#").Append(muted).Append('>').Append(challenge.progress).Append('/').Append(challenge.target).Append("</color>");
-                        break;
-                    }
-            }
+                text.Append("<size=70%><color=#").Append(muted).Append(">TODAY</color></size>   ").Append(HS_Daily.Describe(state.featuredEvent));
+            if (retentionHud != null && retentionHud.HasSnapshot && retentionHud.Snapshot.challenges != null)
+                foreach (var challenge in retentionHud.Snapshot.challenges) {
+                    if (challenge.done) continue;
+                    AppendLine(text).Append("<size=70%><color=#").Append(muted).Append(">GOAL</color></size>   ").Append(challenge.text)
+                        .Append("  <color=#").Append(muted).Append('>').Append(challenge.progress).Append('/').Append(challenge.target).Append("</color>");
+                    break;
+                }
             string result = text.ToString();
             if (blindToday.text != result) blindToday.text = result;
         }
@@ -492,6 +507,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             SetBlind(blind);
             if (blind) {
                 blindCountdown.text = message.secondsLeft.ToString();
+                blindHint.text = $"<color=#{UITheme.ToRichTextHex(Theme.danger)}>Seeker</color>{Separator}{HidersToFind()}";
                 RefreshBlindToday();
             }
             // The state also carries the running event, so a late joiner (or a missed message) still sees it.
@@ -524,42 +540,52 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                     lastHiderAnnounced = false;
                     lastHiderAt = -1f;
                     tauntsUsed = 0;
+                    myTags.Clear();
                     lastTauntAt = float.NegativeInfinity;
                     tauntPendingUntil = 0f;
                     SetPoints(0, false);
-                    // A blindfolded seeker already reads EYES CLOSED full screen: they only hear the start.
-                    if (me == HS_Role.Hider) Toast("HIDE!", hiderIcon, startSound, ToastStart);
+                    // A blindfolded seeker already reads the blindfold full screen: they only hear the start.
+                    if (me == HS_Role.Hider) Toast("Find a hiding spot", hiderIcon, startSound, ToastStart, iconColor: Theme.success);
                     else GameSfx.Play(startSound);
                     break;
                 case HS_Phase.Seeking:
                     if (Seeks(me)) {
                         // The release is the seeker's big moment: the same pop-in headline as the last hider, and a flash.
                         GameSfx.Play(SfxCue.Go);
-                        ShowAlert("GO!", Theme.danger, goAlertSeconds);
+                        ShowAlert("GO", Theme.danger, goAlertSeconds, seekerIcon, HidersToFind(), goTitleScale);
                         ScreenFx.Flash(goFlash, flashSeconds);
-                    } else Toast("Stay hidden!", seekingIcon, startSound, ToastLong);
+                    } else Toast("Seekers are out", seekingIcon, startSound, ToastLong, iconColor: Theme.danger);
                     break;
             }
             bool results = phase == HS_Phase.Results;
             if (results) {
-                toastQueue.Clear(); // the results speak for themselves; a queued round toast would be stale
+                // The results speak for themselves: a round toast, on screen or queued, would be stale under the card.
+                toastQueue.Clear();
+                HideToast();
                 bool mySideWon = ShowResultsBanner(me);
                 if (me != HS_Role.None) GameSfx.Play(mySideWon ? SfxCue.Win : SfxCue.Lose);
+                // The round's biggest celebration is for winning it, not only for a new record.
+                if (mySideWon && me != HS_Role.None && TryCelebrationPoint(out Vector3 point))
+                    GameFx.Play(FxKind.Confetti, point, Seeks(me) ? Theme.danger : Theme.success, celebrationScale);
                 ClearFeed();
                 RefreshSpots();
                 RefreshRecap();
             } else StopBeacons();
             Show(banner, results);
-            Show(pointsChip, InRound(phase) && me != HS_Role.None);
+            // Not while blindfolded (SetBlind hides it): a lone points chip over the black screen.
+            Show(pointsChip, InRound(phase) && me != HS_Role.None && !blindfold.activeSelf);
         }
 
+        /// <summary>
+        /// The round card is for the round itself (hide, seek, the countdown to the next one). Between rounds the
+        /// top bar already says "Waiting 1/2" or "Round 2 in 5", and a blindfolded seeker reads the big count, so
+        /// the card steps aside rather than say the same thing twice.
+        /// </summary>
         void RefreshRoundCard() {
             (Sprite icon, string label, Color color) = state.phase switch {
                 HS_Phase.Hiding => (hidingIcon, "HIDE", Theme.warning),
                 HS_Phase.Seeking => (seekingIcon, "SEEK", Theme.danger),
-                HS_Phase.Results => (resultsIcon, "OVER", Theme.accent),
-                HS_Phase.Intermission => (waitingIcon, $"ROUND {state.round + 1}", Theme.accent),
-                _ => (waitingIcon, "WAITING", Theme.textSecondary),
+                _ => (infoIcon, "NEXT ROUND", Theme.textSecondary),
             };
             phaseIcon.sprite = icon;
             phaseIcon.color = color;
@@ -567,9 +593,36 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             phaseLabel.color = color;
             timerFill.color = color;
             int seekers = roles.Values.Count(Seeks);
-            hidersLabel.text = InRound(state.phase) || state.phase == HS_Phase.Results ? $"{state.hidersLeft}<size=70%><color=#{UITheme.ToRichTextHex(Theme.textMuted)}>/{state.hidersAtStart}</color></size>" : "-";
-            seekersLabel.text = InRound(state.phase) || state.phase == HS_Phase.Results ? seekers.ToString() : "-";
-            Show(roundCard, true);
+            // Never "1/0": the count at the start can only be lower than what is left if a hider joined late.
+            int atStart = Mathf.Max(state.hidersAtStart, state.hidersLeft);
+            hidersLabel.text = $"{state.hidersLeft}<size=70%><color=#{UITheme.ToRichTextHex(Theme.textMuted)}>/{atStart}</color></size>";
+            seekersLabel.text = seekers.ToString();
+            bool blind = state.phase == HS_Phase.Hiding && Seeks(MyRole);
+            Show(roundCard, (InRound(state.phase) || state.phase == HS_Phase.Results) && !blind);
+        }
+
+        /// <summary>
+        /// Where a celebration burst goes: <see cref="celebrationDistance"/> in front of the camera, so it is in view
+        /// in first person (a burst on your own body is behind the lens) as well as from behind your character.
+        /// </summary>
+        bool TryCelebrationPoint(out Vector3 point) {
+            var cam = Camera.main;
+            point = cam != null ? cam.transform.position + cam.transform.forward * celebrationDistance : Vector3.zero;
+            return cam != null;
+        }
+
+        /// <summary>
+        /// White, or near-black on a light fill (Gold Rush gold, Freeze ice): a glyph on a solid badge must stand out
+        /// from it whatever the moment's colour.
+        /// </summary>
+        static Color GlyphOn(Color fill) => fill.r * 0.2126f + fill.g * 0.7152f + fill.b * 0.0722f > GlyphDarkAbove ? DarkGlyph : Color.white;
+        const float GlyphDarkAbove = 0.55f;
+        static readonly Color DarkGlyph = new(0.06f, 0.07f, 0.09f, 1f);
+
+        /// <summary>The seeker's job in a few words: "Find 2 hiders".</summary>
+        string HidersToFind() {
+            int hiders = Mathf.Max(state.hidersLeft, 1);
+            return hiders == 1 ? "Find 1 hider" : $"Find {hiders} hiders";
         }
 
         void RefreshRoleCard(HS_Role me) {
@@ -580,7 +633,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                 HS_Role.Seeker when inRound => (seekerIcon, "SEEKER", Theme.danger),
                 HS_Role.Caught when inRound => (caughtIcon, "FOUND", Theme.warning),
                 _ when inRound => (spectatorIcon, "WATCHING", Theme.textSecondary),
-                _ => (infoIcon, "READY", Theme.accent),
+                _ when state.phase == HS_Phase.Intermission => (infoIcon, "NEXT ROUND", Theme.accent),
+                _ => (waitingIcon, "WAITING", Theme.accent),
             };
             roleIcon.sprite = icon;
             roleIcon.color = color;
@@ -612,16 +666,23 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             panel.resetMinutesFormat = today + "New in {0}m {1:00}s";
         }
 
-        /// <summary>A key in the role card's hint, in the accent colour: "[E] closet".</summary>
+        /// <summary>A muted dot between two parts of one line.</summary>
+        static string Separator => $"<color=#{UITheme.ToRichTextHex(Theme.textMuted)}>  ·  </color>";
+
+        /// <summary>A key in the role card's hint, in the accent colour: "E Hide in a closet".</summary>
         static string Key(string key) => $"<b><color=#{UITheme.ToRichTextHex(Theme.accent)}>{key}</color></b>";
 
         /// <summary>The role card's one-line hint: keys and a word each, no sentences.</summary>
         string Hint(HS_Role me) => (state.phase, me) switch {
             (HS_Phase.Waiting or HS_Phase.Intermission, _) when state.featuredEvent != HS_RoundEvent.None =>
-                $"{HS_Daily.Title(state.featuredEvent)}  {Key("J")} goals",
-            (HS_Phase.Waiting or HS_Phase.Intermission, _) => $"{Key("J")} goals",
+                $"{HS_Daily.Title(state.featuredEvent)}{Separator}{Key("J")} Goals",
+            (HS_Phase.Waiting or HS_Phase.Intermission, _) => $"{Key("J")} Goals",
             // Only what no other HUD piece says: the taunt pill, the ability bar and the blindfold speak for themselves.
-            (HS_Phase.Hiding, HS_Role.Hider) => $"{Key("E")} closet",
+            (HS_Phase.Hiding, HS_Role.Hider) => $"{Key("E")} Hide in a closet",
+            // While seeking, the side's goal in a few words, so the card never sits on one word and empty space.
+            (HS_Phase.Seeking, HS_Role.Hider) => "Stay out of sight",
+            (HS_Phase.Seeking, HS_Role.Caught) => "Help find the rest",
+            (HS_Phase.Seeking, HS_Role.Seeker) => HidersToFind(),
             // No "E tag" for seekers: the red "E Tag <name>" prompt shows exactly when a tag is possible.
             _ => "",
         };

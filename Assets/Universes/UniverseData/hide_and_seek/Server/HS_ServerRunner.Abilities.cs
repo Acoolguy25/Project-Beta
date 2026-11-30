@@ -192,7 +192,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                 if (pair.Value != HS_Role.Hider || IsBlended(pair.Key) || !TryGetLiveCharacter(pair.Key, out LocalCharacter hider)) continue;
                 if (Vector3.Distance(feet, hider.transform.position) > range) continue;
                 positions.Add(Blur(hider.transform.position, abilityTuning.radarScatter));
-                InstanceFinder.ServerManager.Broadcast(pair.Key, new HS_ResultBroadcast { accepted = true, message = "RADAR! Move!", ability = HS_Ability.Radar });
+                InstanceFinder.ServerManager.Broadcast(pair.Key, new HS_ResultBroadcast { accepted = true, message = HS_Rules.RadarWarning, ability = HS_Ability.Radar });
             }
             AddDecoyPositions(positions, feet, range, scatter);
             InstanceFinder.ServerManager.Broadcast(seeker, new HS_AbilityBroadcast {
