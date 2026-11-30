@@ -386,7 +386,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             Object.DestroyImmediate(ready.GetComponent<UIThemeColor>()); // coloured by state at runtime
             Row(ready.gameObject, 6f, Pad(12, 2), TextAnchor.MiddleCenter);
             Size(ready, -1f, 36f, 0f);
-            TdIcon(ready, "ready", 16f, Color.white);
+            hud.readyCheck = TdIcon(ready, "ready", 16f, Color.white).gameObject; // only once ready: the key cap asks, the tick confirms
             hud.readyKeyCap = KeyCap(ready, "R");
             hud.readyLabel = Label(ready, "Label", "Start", UIText.Strong, UIColorRole.TextPrimary);
         }
@@ -405,7 +405,6 @@ namespace Universes.UniverseData.tower_defense.Editor {
             Object.DestroyImmediate(back.GetComponent<UIThemeColor>()); // coloured by state at runtime
             Row(back.gameObject, 6f, Pad(12, 2), TextAnchor.MiddleCenter);
             Size(back, -1f, 36f, 0f);
-            TdIcon(back, "rate", 16f, Color.white);
             hud.speedKeyCap = KeyCap(back, "G");
             hud.speedLabel = Label(back, "Label", "Fast 2x", UIText.Strong, UIColorRole.TextPrimary);
         }
@@ -477,13 +476,15 @@ namespace Universes.UniverseData.tower_defense.Editor {
             card.outline.type = Image.Type.Sliced;
             card.outline.pixelsPerUnitMultiplier = UIThemeAssets.RoundedSpriteRadius / (CardRadius + 3f);
             card.outline.raycastTarget = false;
-            Rounded(Fill(body, "Background"), UIColorRole.Overlay, CardRadius, raycast: true); // the card's click target
+            Rounded(Fill(body, "Background"), UIColorRole.SurfaceRaised, CardRadius, StatusBarOpacity, raycast: true); // the card's click target; opaque so the map never shows through
 
             // Picture area tinted with the tower's colour.
             RectTransform art = Fill(body, "Art", 8f, 8f, 8f, 40f);
             Image artBack = Rounded(art, UIColorRole.SurfaceInset, CardRadius - 4f, raycast: false);
             Object.DestroyImmediate(artBack.GetComponent<UIThemeColor>());
-            artBack.color = new Color(accent.r, accent.g, accent.b, 0.22f);
+            Color artTint = Color.Lerp(Theme.surfaceRaised, accent, 0.24f); // the tower's colour, mixed into the card: opaque, not a see-through wash
+            artTint.a = 1f;
+            artBack.color = artTint;
             RectTransform picture = Fill(art, "Portrait", 6f, 4f, 6f, 2f);
             card.portrait = picture.gameObject.AddComponent<Image>();
             card.portrait.sprite = portrait;
@@ -703,7 +704,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             FitContent(holder.gameObject, false, true);
 
             RectTransform head = Group(holder, "Head", false, 8f, TextAnchor.MiddleLeft);
-            TdIcon(head, "skull", 20f, Theme.warning);
+            TdIcon(head, "enemy_boss", 20f, Theme.warning);
             intro.heading = Label(head, "Heading", "NEW ENEMY", UIText.Caption, UIColorRole.Warning);
             intro.heading.characterSpacing = 2f;
             intro.heading.fontSize = 14f;
@@ -902,8 +903,11 @@ namespace Universes.UniverseData.tower_defense.Editor {
             // How the game went in one line: the base left and what the next star needs, or what broke through.
             hud.resultStats = Label(card, "Stats", "", UIText.Body, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             hud.resultStats.fontSize = 15f;
-            hud.resultRecord = Label(card, "Record", "", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
-            hud.resultCountdown = Label(card, "Countdown", "", UIText.Small, UIColorRole.TextMuted, TextAlignmentOptions.Center); // Small: Caption would shout "12S"
+            hud.resultRecord = Label(card, "Record", "", UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
+            hud.resultRecord.fontSize = 15f;
+            hud.resultCountdown = Label(card, "Countdown", "", UIText.Body, UIColorRole.TextMuted, TextAlignmentOptions.Center); // Body: Caption would shout "12S"
+            hud.resultCountdown.fontSize = 14f;
+            FitContent(card.gameObject, false, true); // as tall as its lines: a loss has fewer than a win
         }
 #endif
     }

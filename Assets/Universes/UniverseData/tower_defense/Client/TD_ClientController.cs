@@ -238,6 +238,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             MoveEnemies(Time.deltaTime);
             TurnTowers(Time.deltaTime);
             UpdateBadges();
+            UpdateEnemyBars();
             ScreenConfetti();
             RuinSmoke();
             fx.Update();
@@ -753,17 +754,15 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (placing && Time.unscaledTime - handUsedAt > tuning.staleHandSeconds) Drop();
             bool boss = TD_Rules.HasBoss(message.wave);
             string title = message.waveCount > 0 && message.wave >= message.waveCount ? "FINAL WAVE" : message.waveCount <= 0 ? $"ENDLESS WAVE {message.wave}" : $"WAVE {message.wave}";
-            string fresh = NewKinds(message.wave);
-            // The next-wave chips already listed the mix: the banner only calls out a boss or a new enemy.
-            hud.Banner(title, boss ? BossName(message.wave) : fresh.Length > 0 ? $"NEW: {fresh}" : "", boss);
+            // One line under the title, never a pill stack: the boss's name, or the early-start bonus. New enemies
+            // have their own card at the side, so the banner doesn't repeat them.
+            string early = message.earlyBonus > 0 ? $"Started early  <color=#{ColorUtility.ToHtmlStringRGB(tuning.earlyBonusColor)}>+${message.earlyBonus}</color>" : "";
+            hud.Banner(title, boss ? BossName(message.wave) : early, boss);
             GameSfx.Play(SfxCue.Horn);
+            if (message.earlyBonus > 0) GameSfx.Play(SfxCue.Coin);
             // The new-enemy card (up since the build phase, or from now for someone who just joined) stays a few seconds more.
             hud.ShowIntro(message.wave);
             introUntil = Time.unscaledTime + tuning.introWaveSeconds;
-            if (message.earlyBonus > 0) {
-                hud.Toast($"Early  +${message.earlyBonus}", TD_Hud.ToastKind.Money, tuning.toastSeconds);
-                GameSfx.Play(SfxCue.Coin);
-            }
         }
 
         /// <summary>
@@ -849,14 +848,6 @@ namespace Universes.UniverseData.tower_defense.Client {
             GameFx.Play(FxKind.Confetti, cam.ViewportToWorldPoint(new Vector3(p.x, p.y, tuning.victoryScreenBurstDepth)), tuning.victoryScreenBurstScale);
             confettiLeft--;
             nextConfetti = Time.unscaledTime + tuning.victoryScreenBurstInterval;
-        }
-
-        /// <summary>The enemies <paramref name="wave"/> brings for the first time, by name ("" for none).</summary>
-        static string NewKinds(int wave) {
-            var names = new List<string>();
-            for (int i = 0; i < TD_Rules.Enemies.Length; i++)
-                if (TD_Rules.IsNew((TD_EnemyKind)i, wave)) names.Add(TD_Rules.Enemies[i].name);
-            return string.Join(", ", names);
         }
 
         void ApplyTowers(TD_TowerSnap[] towers) {
@@ -1118,7 +1109,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         static void ShowHealthBar(TD_EnemyView view) {
             if (view.healthFill == null) return;
             var bar = view.healthFill.parent.gameObject;
-            bool show = view.health < 0.999f || view.shield > 0f;
+            bool show = view.barInView && (view.health < 0.999f || view.shield > 0f);
             if (bar.activeSelf != show) bar.SetActive(show);
         }
 
@@ -1207,6 +1198,24 @@ namespace Universes.UniverseData.tower_defense.Client {
                 bool show = v.z > 0f && (at - eye).sqrMagnitude > near && v.y < tuning.badgeMaxViewportY
                     && v.x > tuning.badgeEdgeMargin && v.x < 1f - tuning.badgeEdgeMargin;
                 if (tower.badge.gameObject.activeSelf != show) tower.badge.gameObject.SetActive(show);
+            }
+        }
+
+        /// <summary>
+        /// Enemy bars follow the tower badges' rule: none in the HUD band at the top (status bar, pills, banner)
+        /// or against the screen edges, so world bars never poke through the interface.
+        /// </summary>
+        void UpdateEnemyBars() {
+            var cam = Camera.main;
+            if (cam == null) return;
+            float maxY = tuning.badgeMaxViewportY - (hud != null && hud.BannerShowing ? tuning.barBannerMargin : 0f);
+            foreach (var view in enemyViews.Values) {
+                if (view.healthFill == null) continue;
+                Vector3 v = cam.WorldToViewportPoint(view.healthFill.parent.position);
+                bool inView = v.z > 0f && v.y < maxY && v.x > tuning.badgeEdgeMargin && v.x < 1f - tuning.badgeEdgeMargin;
+                if (inView == view.barInView) continue;
+                view.barInView = inView;
+                ShowHealthBar(view);
             }
         }
 

@@ -38,6 +38,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         public TD_EnemyChip[] enemyChips;
         public TMP_Text readyLabel;
         public TD_KeyCap readyKeyCap;
+        public GameObject readyCheck;
         public Image readyBack;
 
         [Header("Fast forward")]
@@ -281,17 +282,17 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (modeLabel != null) {
                 bool showMode = state.phase is not (TD_Phase.Waiting or TD_Phase.Vote); // the vote cards show the modes
                 string day = TD_Daily.Get(state.modifier).name;
-                modeLabel.text = !showMode ? "" : TD_Modes.Get(state.mode).name.ToUpperInvariant() + (day.Length > 0 ? $"  ·  {day.ToUpperInvariant()}" : "");
+                modeLabel.text = showMode ? ModeTag(state.mode, state.modifier) : "";
                 modeLabel.color = TD_Palette.Mode(state.mode);
             }
             if (info != null) info.modifier = state.modifier;
             int total = Mathf.Max(1, TD_Rules.EnemyCount(state.wave));
             switch (state.phase) {
                 // Icon + number only: the timer and skull icons say what the number is.
-                case TD_Phase.Waiting: // the map vote (or the lobby) carries its own countdown
+                case TD_Phase.Waiting: // the votes (and the lobby) carry their own countdown
+                case TD_Phase.Vote:
                     Status("", null, 0f);
                     break;
-                case TD_Phase.Vote:
                 case TD_Phase.Build:
                     Status($"{state.secondsLeft}s", timerIcon, 1f);
                     break;
@@ -315,6 +316,8 @@ namespace Universes.UniverseData.tower_defense.Client {
             waveStatus.text = text;
             waveStatusIcon.enabled = icon != null;
             if (icon != null) waveStatusIcon.sprite = icon;
+            // No status (votes, results): drop the empty track too, so the title sits alone and centred.
+            waveProgress.transform.parent.gameObject.SetActive(icon != null);
             Bar(waveProgress, progress);
         }
 
@@ -352,6 +355,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             string reward = bonus > 0 ? $"  <color=#{ColorUtility.ToHtmlStringRGB(theme.currency)}>+${bonus}</color>" : "";
             string count = players > 1 ? $"  <color=#B4BCC8>{state.readyPlayers}/{players}</color>" : "";
             readyKeyCap.Set(readyKey, !ready);
+            if (readyCheck != null) readyCheck.SetActive(ready);
             readyLabel.text = ready ? $"Ready{reward}{count}" : $"Start{reward}{count}";
             readyBack.color = ready ? theme.success : theme.surfaceHover;
         }
@@ -363,11 +367,11 @@ namespace Universes.UniverseData.tower_defense.Client {
             bool fast = state.speed > 1f;
             int players = Mathf.Max(1, (int)state.activePlayers);
             string count = players > 1 ? $"  <color=#B4BCC8>{state.fastPlayers}/{players}</color>" : "";
-            // Always offers the fast speed: dim while off, lit (accent back) while on, so it reads as a toggle.
+            // Always offers the fast speed: a plain label while off, lit (accent back) while on, so it reads as a toggle.
             speedKeyCap.Set(fastForwardKey);
             if (speedBesideBoss) PlaceSpeedPill(true); // its width follows the label
-            speedLabel.text = fast ? $"Fast {TD_Rules.FastSpeed:0.#}x{count}" : $"<color=#B4BCC8>Fast {TD_Rules.FastSpeed:0.#}x</color>{count}";
-            speedBack.color = fast ? theme.accent : fastVote ? theme.success : theme.surfaceHover;
+            speedLabel.text = $"Fast {TD_Rules.FastSpeed:0.#}x{count}";
+            speedBack.color = fast ? theme.accent : fastVote ? theme.success : Color.clear;
         }
 
         /// <summary>
@@ -438,19 +442,27 @@ namespace Universes.UniverseData.tower_defense.Client {
             resultIcon.color = won ? theme.currency : theme.danger;
             resultTitle.text = won ? "VICTORY" : "BASE DESTROYED";
             if (resultMode != null) {
-                string day = TD_Daily.Get(state.modifier).name;
-                resultMode.text = mode.name.ToUpperInvariant()
-                    + (day.Length > 0 ? $"<color=#{ColorUtility.ToHtmlStringRGB(theme.warning)}>  ·  {day.ToUpperInvariant()}</color>" : "");
+                resultMode.text = ModeTag(state.mode, state.modifier);
                 resultMode.color = won ? TD_Palette.Mode(state.mode) : theme.textMuted; // no cheerful green over a loss
             }
             resultSubtitle.text = won ? $"{state.waveCount} waves held"
                 : mode.Endless ? $"{Mathf.Max(0, state.wave - 1)} waves held"
                 : $"Fell on wave {state.wave}";
             resultCountdown.text = state.secondsLeft > 0 ? $"Next game in {state.secondsLeft}s" : "";
-            if (resultStats != null) resultStats.text = won ? WinLine(state.baseHealth) : LossLine();
+            if (resultStats != null) {
+                resultStats.text = won ? WinLine(state.baseHealth) : LossLine();
+                resultStats.gameObject.SetActive(resultStats.text.Length > 0); // no blank gap when nothing leaked
+            }
             // The subtitle already says how far it went: the record line shows only when it is news, or on a loss that fell short of it.
             bool newBest = hasProfile && (profile.newBestWave || profile.newBestEndless);
             resultRecord.gameObject.SetActive(newBest || (!won && hasProfile && profile.bestWave > state.wave));
+        }
+
+        /// <summary>"NORMAL · BLITZ": the mode (in the label's own colour) and today's modifier in warning orange, the same everywhere.</summary>
+        string ModeTag(TD_Difficulty mode, TD_Modifier modifier) {
+            string day = TD_Daily.Get(modifier).name;
+            return TD_Modes.Get(mode).name.ToUpperInvariant()
+                + (day.Length > 0 ? $"<color=#{ColorUtility.ToHtmlStringRGB(theme.warning)}>  ·  {day.ToUpperInvariant()}</color>" : "");
         }
 
         string WinLine(int baseHealth) {
@@ -700,6 +712,9 @@ namespace Universes.UniverseData.tower_defense.Client {
         }
 
         /// <param name="seconds">How long it holds (0 = <see cref="bannerSeconds"/>).</param>
+        /// <summary>Whether the wave or boss banner is on screen (world bars keep further clear of the top while it is).</summary>
+        public bool BannerShowing => banner != null && banner.Visible;
+
         public void Banner(string title, string subtitle, bool boss = false, float seconds = 0f) {
             bannerIcon.color = boss ? theme.danger : theme.warning;
             bannerTitle.text = title;

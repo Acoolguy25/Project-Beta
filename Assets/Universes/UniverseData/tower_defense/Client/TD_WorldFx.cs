@@ -175,10 +175,12 @@ namespace Universes.UniverseData.tower_defense.Client {
         /// <summary>An enemy destroyed by the towers: blast, debris, shake, coin and a "+$" popup.</summary>
         public void Destroyed(TD_EnemyKind kind, Vector3 position, int reward) {
             var fx = tuning.Enemy(kind);
-            GameFx.Play(fx.largeExplosion ? FxKind.ExplosionLarge : FxKind.ExplosionSmall, position, fx.explosionScale);
+            // Up in the air the blast is closer to the camera: smaller, and its smoke drifts on the ground, not at eye level.
+            bool airborne = position.y > tuning.airborneKillHeight;
+            GameFx.Play(fx.largeExplosion ? FxKind.ExplosionLarge : FxKind.ExplosionSmall, position, fx.explosionScale * (airborne ? tuning.airborneBlastScale : 1f));
             if (fx.debrisScale > 0f) {
                 GameFx.Play(FxKind.Sparks, position, tuning.debrisTint, fx.debrisScale);
-                GameFx.Play(FxKind.Smoke, position, tuning.smokeTint, fx.debrisScale);
+                GameFx.Play(FxKind.Smoke, airborne ? new Vector3(position.x, tuning.bossDownSmokeLift, position.z) : position, tuning.smokeTint, fx.debrisScale);
             }
             GameSfx.PlayAt(fx.largeExplosion ? SfxCue.ExplosionLarge : SfxCue.Explosion, position);
             if (fx.shake > 0f) CameraShake.Explosion(position, tuning.shakeRadius, fx.shake);
@@ -193,7 +195,8 @@ namespace Universes.UniverseData.tower_defense.Client {
         /// </summary>
         public void BossDown(Vector3 position, bool finale) {
             if (tuning.bossDownBlastScale > 0f) {
-                GameFx.Play(FxKind.ExplosionLarge, position, tuning.bossDownBlastScale);
+                // The fortress dies high up, right under the HUD: a big blast there would fill the top of the screen.
+                GameFx.Play(FxKind.ExplosionLarge, position, tuning.bossDownBlastScale * (position.y > tuning.airborneKillHeight ? tuning.airborneBlastScale : 1f));
                 GameFx.Play(FxKind.ShockwaveRing, new Vector3(position.x, tuning.ringLift, position.z), tuning.debrisTint, tuning.bossDownBlastScale * 1.6f);
                 if (tuning.bossDownSmokeScale > 0f)
                     GameFx.Play(FxKind.Smoke, new Vector3(position.x, tuning.bossDownSmokeLift, position.z), tuning.bossDownSmokeTint, tuning.bossDownBlastScale * tuning.bossDownSmokeScale);
@@ -209,7 +212,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             GameFx.Play(FxKind.ShockwaveRing, position + Vector3.up * tuning.ringLift, color, tuning.carrierBurstScale);
             GameFx.Play(FxKind.Sparks, position, color, tuning.carrierBurstScale * 0.6f);
             if (!string.IsNullOrEmpty(tuning.carrierBurstText))
-                Shout(position + Vector3.up * tuning.rewardPopupHeight, tuning.carrierBurstText, color, tuning.carrierBurstTextSize);
+                Shout(position + Vector3.up * (tuning.rewardPopupHeight + tuning.calloutLift), tuning.carrierBurstText, color, tuning.carrierBurstTextSize);
         }
 
         /// <summary>A Sky Fortress launching a drone flight: a burst in the drone colour where they leave its belly.</summary>
@@ -267,7 +270,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             GameSfx.PlayAt(tuning.shieldBreakSound, position);
             if (string.IsNullOrEmpty(tuning.shieldBreakText) || Time.time - lastShieldText < tuning.shieldBreakTextGap) return;
             lastShieldText = Time.time;
-            Shout(position + Vector3.up * tuning.rewardPopupHeight, tuning.shieldBreakText, color, tuning.shieldBreakTextSize);
+            Shout(position + Vector3.up * (tuning.rewardPopupHeight + tuning.calloutLift), tuning.shieldBreakText, color, tuning.shieldBreakTextSize);
         }
 
         /// <summary>A hit the shield soaked (its bar drops): sparks in the shield colour.</summary>

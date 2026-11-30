@@ -105,14 +105,36 @@ namespace Universes.UniverseData.tower_defense.Editor {
 
         /// <summary>
         /// Hostile paint over the pack's own textures for the ground army, so vehicles read against the tan road:
-        /// light units rust red, armour dark oxide, the medic field white. Every material slot keeps its own texture.
+        /// light units rust red, armour dark oxide, the medic field white. Each slot is painted over a greyscale copy of its texture.
         /// </summary>
         static readonly Dictionary<TD_EnemyKind, Color> GroundPaint = new() {
             [TD_EnemyKind.Scout] = new Color(0.72f, 0.4f, 0.32f), [TD_EnemyKind.Apc] = new Color(0.72f, 0.4f, 0.32f),
             [TD_EnemyKind.Raider] = new Color(0.72f, 0.4f, 0.32f), [TD_EnemyKind.Tank] = new Color(0.5f, 0.37f, 0.34f),
             [TD_EnemyKind.Shield] = new Color(0.5f, 0.37f, 0.34f), [TD_EnemyKind.Juggernaut] = new Color(0.5f, 0.37f, 0.34f),
-            [TD_EnemyKind.Medic] = new Color(1f, 1f, 0.96f),
+            [TD_EnemyKind.Medic] = new Color(1f, 1f, 0.96f), [TD_EnemyKind.Boss] = new Color(0.62f, 0.3f, 0.27f),
         };
+
+        /// <summary>
+        /// A greyscale copy of a pack texture (Textures/Grey_*.png): the pack's olive greens can't be turned red by a
+        /// multiply tint, so ground paint goes over the copy and the tint alone sets the hue. Lifted so a tint of 1 stays light.
+        /// </summary>
+        static string Greyscale(string sourcePath) {
+            string path = $"{Root}/Textures/Grey_{System.IO.Path.GetFileNameWithoutExtension(sourcePath)}.png";
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>(path) != null) return path;
+            var source = new Texture2D(2, 2);
+            source.LoadImage(System.IO.File.ReadAllBytes(sourcePath)); // the import may not be readable: decode the file itself
+            var pixels = source.GetPixels32();
+            for (int i = 0; i < pixels.Length; i++) {
+                var c = pixels[i];
+                byte v = (byte)Mathf.Min(255f, (0.3f * c.r + 0.59f * c.g + 0.11f * c.b) * 1.3f);
+                pixels[i] = new Color32(v, v, v, c.a);
+            }
+            source.SetPixels32(pixels);
+            System.IO.File.WriteAllBytes(path, source.EncodeToPNG());
+            Object.DestroyImmediate(source);
+            AssetDatabase.ImportAsset(path);
+            return path;
+        }
 
         /// <summary>Largest boss ring radius (m): about the road's width, so a big model's ring stays a marker, not a crater.</summary>
         const float BossRingMaxRadius = 5.5f;
@@ -634,7 +656,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             else if (GroundPaint.TryGetValue(kind, out var tint)) {
                 foreach (var r in body.GetComponentsInChildren<Renderer>())
                     r.sharedMaterials = r.sharedMaterials.Select(source => source == null || source.mainTexture == null ? source
-                        : Tinted($"{stats.name.Replace(" ", "")}_{source.name}", AssetDatabase.GetAssetPath(source.mainTexture), tint)).ToArray();
+                        : Tinted($"{stats.name.Replace(" ", "")}_{source.name}", Greyscale(AssetDatabase.GetAssetPath(source.mainTexture)), tint)).ToArray();
             }
             // Ground vehicles cast real shadows (they ground them on the road); flyers keep only their blob below.
             if (TD_Rules.Altitude(kind) > 0f) NoShadows(body);

@@ -46,7 +46,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                 if (r.frame != null) r.frame.color = new Color(accent.r, accent.g, accent.b, frameTint);
                 string color = ColorUtility.ToHtmlStringRGB(accent);
                 r.title.text = stats.name;
-                r.counter.text = $"<color=#{color}>{stats.trait}</color>\n<color=#7D8796>Beat it with</color>  {stats.counter}";
+                r.counter.text = $"<color=#{color}>{stats.trait}</color>\n<color=#7D8796>Use</color>  {stats.counter}";
                 if (TD_Rules.IsBoss(kind)) bosses++;
             }
             for (int i = row; i < rows.Length; i++) rows[i].root.SetActive(false);

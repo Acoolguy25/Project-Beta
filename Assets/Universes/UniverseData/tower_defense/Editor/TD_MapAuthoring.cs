@@ -59,6 +59,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             var roots = new GameObject[TD_Rules.MapCount];
             var bases = new Transform[TD_Rules.MapCount];
             var spawns = new Vector3[TD_Rules.MapCount];
+            var tunnels = new Vector3[TD_Rules.MapCount];
             for (int i = 0; i < roots.Length; i++) {
                 TD_Rules.UseMap((TD_MapId)i);
                 var root = Empty($"Map_{(TD_MapId)i}", world.transform);
@@ -67,8 +68,9 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 Scenery(root.transform, i == 0 ? random : new System.Random(Seed + 101 * i));
                 roots[i] = root;
                 spawns[i] = SpawnSpot * TD_Rules.WorldScale;
-                if (i == 0) Backdrop(world.transform, random); // after map 0's copses: keeps that map's seeded layout as it was
+                tunnels[i] = Flat(DesignLane[1]);
             }
+            Backdrop(world.transform, random, tunnels); // after the maps' copses: keeps map 0's seeded layout as it was
             Boundary(world.transform);
             TD_Rules.UseMap(TD_MapId.Meadow);
             // Scaled last: the pack models are fitted to their design sizes in unscaled space, then the whole world shrinks.
@@ -378,7 +380,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
             Part("WallLeft", new Vector3(-half - wall * 0.5f, height * 0.5f, -length * 0.5f), new Vector3(wall, height, length), stone);
             Part("WallRight", new Vector3(half + wall * 0.5f, height * 0.5f, -length * 0.5f), new Vector3(wall, height, length), stone);
             // The roof is turf (the hills sit on it), so no bare paving shows between them.
-            Part("Roof", new Vector3(0f, height + wall * 0.5f, -length * 0.5f), new Vector3(width + wall * 2f, wall, length), HillGrass);
+            // Flat turf: the hex-tile atlas would stretch into stripes over a plain box.
+            Part("Roof", new Vector3(0f, height + wall * 0.5f, -length * 0.5f), new Vector3(width + wall * 2f, wall, length), TD_Authoring.Kit.Mat("TunnelTurf", new Color(0.42f, 0.56f, 0.3f), smoothness: 0.05f));
             Part("Back", new Vector3(0f, height * 0.5f, -length - wall * 0.5f), new Vector3(width + wall * 2f, height + wall, wall), stone);
             const float Lining = 0.12f;
             Part("LiningLeft", new Vector3(-half + Lining * 0.5f, height * 0.5f, -length * 0.5f), new Vector3(Lining, height, length), dark);
@@ -408,8 +411,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 Kay(Nature + hills[random.Next(hills.Length)], root.transform, mounds[i] + Vector3.down * 1.5f, 14f + i % 3 * 3f, 60f * random.Next(6) - gridYaw);
             // A wooded hill sunk onto the roof, so only the portal shows and trees break the outline.
             float roofHill = Mathf.Max(width + wall * 2f + 8f, length * 0.55f);
-            Kay(Nature + "hills_A_trees", root.transform, new Vector3(0f, height + wall - 3.5f, -length * 0.3f), roofHill, -gridYaw);
-            Kay(Nature + "hills_B_trees", root.transform, new Vector3(0f, height + wall - 3.5f, -length * 0.78f), roofHill, 60f - gridYaw);
+            Kay(Nature + "hills_A_trees", root.transform, new Vector3(0f, height + wall - 5f, -length * 0.3f), roofHill, -gridYaw);
+            Kay(Nature + "hills_B_trees", root.transform, new Vector3(0f, height + wall - 5f, -length * 0.78f), roofHill, 60f - gridYaw);
             // A darker plinth course where the walls meet the grass.
             var plinth = TD_Authoring.Kit.Mat("TunnelPlinth", new Color(0.43f, 0.41f, 0.38f), smoothness: 0.05f);
             Part("PlinthLeft", new Vector3(-half - wall * 0.5f, 0.2f, -length * 0.5f), new Vector3(wall + 0.3f, 0.4f, length + 0.3f), plinth);
@@ -453,7 +456,10 @@ namespace Universes.UniverseData.tower_defense.Editor {
         }
 
         /// <summary>The terraced hills, forest and mountains around the field and the clouds over it (shared by every map).</summary>
-        static void Backdrop(Transform world, System.Random random) {
+        /// <summary>No mountains or big trees this close to a tunnel mouth: the fight's first stretch stays open and light.</summary>
+        const float SpawnClearRadius = 70f;
+
+        static void Backdrop(Transform world, System.Random random, Vector3[] tunnels) {
             var parent = Empty("Backdrop", world).transform;
             float Range(float a, float b) => a + (float)random.NextDouble() * (b - a);
             T Pick<T>(T[] items) => items[random.Next(items.Length)];
@@ -472,6 +478,11 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 float o = Outside(new Vector2(p.x, p.z));
                 if (o < 6f) continue;
                 p.y = LiftAt(p);
+                bool nearSpawn = tunnels.Any(t => (Flat(p) - t).sqrMagnitude < SpawnClearRadius * SpawnClearRadius);
+                if (nearSpawn) {
+                    if (o > 20f) Kay(Nature + Pick(hills), parent, p, Range(10f, 14f), Range(0f, 360f)); // low wooded hills instead
+                    continue;
+                }
                 if (o > 42f) Kay(Nature + Pick(mountains), parent, p, Range(26f, 40f), Range(0f, 360f));
                 else if (o > 20f) Kay(Nature + Pick(i % 2 == 0 ? hills : trees), parent, p, i % 2 == 0 ? Range(14f, 22f) : Range(8f, 12f), Range(0f, 360f));
                 else Kay(Nature + Pick(i % 4 == 0 ? rocks : trees), parent, p, i % 4 == 0 ? Range(2f, 4f) : Range(7f, 11f), Range(0f, 360f));

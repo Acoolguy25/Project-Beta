@@ -440,6 +440,7 @@ MonoBehaviour:
   seen: 0
   slowed: 0
   tinted: 0
+  barInView: 1
   boss: 0
 --- !u!114 &1276636751345221522
 MonoBehaviour:

@@ -71,9 +71,13 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Tooltip("Debris colour multiplied into the spark burst of a wreck.")]
         public Color debrisTint = new(0.45f, 0.42f, 0.38f);
         [Tooltip("Colour of the smoke a wreck leaves (dark, so it reads as burning metal, not cotton).")]
-        public Color smokeTint = new(0.32f, 0.3f, 0.29f);
+        public Color smokeTint = new(0.46f, 0.43f, 0.4f);
         [Tooltip("Height above a wreck at which the \"+$\" popup appears.")]
         [Min(0f)] public float rewardPopupHeight = 3f;
+        [Tooltip("Callouts (SHIELD DOWN, carrier burst) sit this far above the money popups, so the two never print on top of each other.")]
+        [Min(0f)] public float calloutLift = 1.8f;
+        [Tooltip("The early-start bonus on the wave banner.")]
+        public Color earlyBonusColor = new(1f, 0.8f, 0.3f);
         [Tooltip("Popup size for the smallest reward (rewardPopupSmallReward); rewards in between scale up to rewardPopupLargeSize.")]
         [Min(0.1f)] public float rewardPopupSmallSize = 0.5f;
         [Min(1)] public int rewardPopupSmallReward = 6;
@@ -182,6 +186,9 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Header("Boss down")]
         [Tooltip("A boss destroyed: a second, wider blast with a shockwave and a smoke column on top of its normal explosion.")]
         [Min(0f)] public float bossDownBlastScale = 2.2f;
+        [Tooltip("Kills above this height (flyers, the Sky Fortress) count as airborne: smaller blast, smoke on the ground.")]
+        [Min(0f)] public float airborneKillHeight = 6f;
+        [Range(0.1f, 1f)] public float airborneBlastScale = 0.6f;
         [Range(0f, 1f)] public float bossDownShake = 0.7f;
         [Tooltip("A short white flash over the screen as the boss goes.")]
         public Color bossDownFlash = new(1f, 0.95f, 0.85f, 0.55f);
@@ -268,10 +275,10 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Tooltip("Shake radius of the base's final explosion.")]
         [Min(1f)] public float defeatShakeRadius = 90f;
         [Tooltip("After a defeat: the base darkened to this and smoking (a puff every interval, lifted above the roof) until the next game.")]
-        public Color ruinedBaseTint = new(0.35f, 0.35f, 0.38f);
+        public Color ruinedBaseTint = new(0.5f, 0.48f, 0.5f);
         [Min(0f)] public float ruinSmokeScale = 1.6f;
         [Min(0.1f)] public float ruinSmokeInterval = 0.9f;
-        [Min(0f)] public float ruinSmokeLift = 12f;
+        [Min(0f)] public float ruinSmokeLift = 7f;
         public Color ruinSmokeTint = new(0.5f, 0.48f, 0.46f);
 
         [Header("Toasts (seconds)")]
@@ -283,6 +290,8 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Min(0f)] public float badgeHideDistance = 7f;
         [Tooltip("Badges hide above this viewport height, so none ever sits over the status bar.")]
         [Range(0.5f, 1f)] public float badgeMaxViewportY = 0.8f;
+        [Tooltip("Extra top band (viewport) kept free of enemy bars while a wave or boss banner shows.")]
+        [Range(0f, 0.4f)] public float barBannerMargin = 0.15f;
         [Tooltip("Badges hide this close to the left or right screen edge (viewport fraction).")]
         [Range(0f, 0.3f)] public float badgeEdgeMargin = 0.04f;
 
