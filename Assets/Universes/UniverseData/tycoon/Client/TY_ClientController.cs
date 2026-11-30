@@ -80,6 +80,9 @@ namespace Universes.UniverseData.tycoon.Client {
 #endif
             public readonly List<Ore> ores = new();
             public GameObject golden;
+            public Renderer[] goldenParts;
+            public Light[] goldenLights;
+            public bool goldenTucked;
             public FxHandle beacon;
             /// <summary>The daily chest: shown on the local player's own plot only.</summary>
             public TY_ChestView chest;
@@ -170,6 +173,8 @@ namespace Universes.UniverseData.tycoon.Client {
                 var view = map.plots[i];
                 plates.TrackLabel(view.ownerLabel);
                 plates.TrackLabel(view.ownerLabelInside);
+                if (view.ownerLabel != null && view.ownerLabel.transform.parent.Find("BoardFrame") is Transform frame && frame.TryGetComponent(out Renderer board))
+                    feedback.TrackBoard(board);
                 for (int lane = 0; lane < PadLanes.Length; lane++) {
                     var go = Instantiate(map.padPrefabs[(int)PadLanes[lane]], view.itemRoot);
                     go.transform.localPosition = TY_Catalog.LanePosition(PadLanes[lane]);
@@ -182,6 +187,8 @@ namespace Universes.UniverseData.tycoon.Client {
                 if (map.goldCoinPrefab != null) {
                     v.golden = Instantiate(map.goldCoinPrefab, view.itemRoot);
                     v.golden.SetActive(false);
+                    v.goldenParts = v.golden.GetComponentsInChildren<Renderer>(true);
+                    v.goldenLights = v.golden.GetComponentsInChildren<Light>(true);
                 }
                 if (map.chestPrefab != null) {
                     var chest = Instantiate(map.chestPrefab, view.itemRoot);
@@ -304,10 +311,24 @@ namespace Universes.UniverseData.tycoon.Client {
             int local = LocalClientId;
             foreach (PlotVisual v in visuals) {
                 if (v.golden == null) continue;
+                TuckCoin(v, view);
                 bool wanted = v.golden.activeInHierarchy && v.state.ownerId == local && !feedback.CoinInSight(view, v.golden.transform.position);
                 if (wanted && !v.beacon.IsPlaying) v.beacon = feedback.StartBeacon(v.golden.transform);
                 else if (!wanted && v.beacon.IsPlaying) v.beacon.Stop();
             }
+        }
+
+        [Tooltip("Metres from the camera inside which a gold coin is hidden: right by the lens it filled the foreground as a cut-off, blooming disc.")]
+        [SerializeField, Min(0f)] float coinNearHide = 5f;
+
+        /// <summary>Hides a gold coin (body and light) while it sits right in front of the camera.</summary>
+        void TuckCoin(PlotVisual v, Camera view) {
+            bool tuck = view != null && v.golden.activeInHierarchy
+                && (v.golden.transform.position + Vector3.up * 1.4f - view.transform.position).sqrMagnitude < coinNearHide * coinNearHide;
+            if (tuck == v.goldenTucked) return;
+            v.goldenTucked = tuck;
+            foreach (Renderer part in v.goldenParts) if (part != null) part.enabled = !tuck;
+            foreach (Light glow in v.goldenLights) if (glow != null) glow.enabled = !tuck;
         }
 
         // ---------------------------------------------------------------- state
@@ -674,21 +695,31 @@ namespace Universes.UniverseData.tycoon.Client {
             return tint;
         }
 
-        /// <summary>The look of a lucky brick: its tier's colour on the top stage's material, a full glow and a bigger body. Returns its tint.</summary>
+        [Tooltip("Stage material a lucky brick is drawn with (tinted to its tier): the fired stage, a solid non-metallic plastic. The metallic gold stage tinted purple or blue read as see-through jelly.")]
+        [SerializeField, Min(0)] int luckyMaterialStage = 1;
+        [Tooltip("How strongly a lucky brick glows in its tier's colour.")]
+        [SerializeField, Range(0f, 2f)] float luckyEmission = 0.6f;
+
+        /// <summary>The look of a lucky brick: its tier's colour on a solid stage material, its own glow and a bigger body, with no light pool under it. Returns its tint.</summary>
         Color StyleLucky(Ore ore) {
             Color tint = feedback.LuckyColor(ore.lucky);
-            if (map.oreMaterials != null && map.oreMaterials.Length > 0) ore.view.body.sharedMaterial = map.oreMaterials[^1];
-            SetBodyColor(ore, tint);
+            if (map.oreMaterials != null && map.oreMaterials.Length > 0)
+                ore.view.body.sharedMaterial = map.oreMaterials[Mathf.Min(luckyMaterialStage, map.oreMaterials.Length - 1)];
+            SetBodyColor(ore, tint, tint * luckyEmission);
             ore.t.localScale = Vector3.one * (ore.scale * luckyScale);
-            ore.view.glow.enabled = true;
-            ore.view.glow.color = tint;
+            // The brick glows by itself: a tinted pool under it read as a puddle on the belt.
+            ore.view.glow.enabled = false;
             return tint;
         }
 
-        void SetBodyColor(Ore ore, Color color) {
+        static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
+
+        void SetBodyColor(Ore ore, Color color, Color? emission = null) {
             skinBlock ??= new MaterialPropertyBlock();
-            ore.view.body.GetPropertyBlock(skinBlock);
+            // Rebuilt from scratch: a pooled brick that was lucky must not keep its glow as a plain one.
+            skinBlock.Clear();
             skinBlock.SetColor(BaseColor, color);
+            if (emission.HasValue) skinBlock.SetColor(EmissionColor, emission.Value);
             ore.view.body.SetPropertyBlock(skinBlock);
         }
 

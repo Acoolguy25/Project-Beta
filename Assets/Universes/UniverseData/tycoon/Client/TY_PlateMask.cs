@@ -101,6 +101,9 @@ namespace Universes.UniverseData.tycoon.Client {
                     && InReserved(TY_HudMask.Grow(rect, labelClearance));
                 if (dim == labelDimmed[i]) continue;
                 labelDimmed[i] = dim;
+                // Colour tags (the gold rebirth tag) ignore the label's alpha: while dimmed the whole name takes the
+                // label's own colour, so no bright fragment stays lit behind the big text.
+                label.overrideColorTags = dim;
                 label.alpha = dim ? labelDimAlpha : 1f;
             }
         }
@@ -108,7 +111,7 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Screen pixels round a tracked label (TrackLabel) that also count as touching a reserved rect.")]
         [SerializeField, Min(0f)] float labelClearance = 24f;
         [Tooltip("Opacity of a tracked label while a banner or callout shows over it.")]
-        [SerializeField, Range(0f, 1f)] float labelDimAlpha = 0.2f;
+        [SerializeField, Range(0f, 1f)] float labelDimAlpha = 0.08f;
 
         /// <summary>The screen rect (pixels) of world bounds; false when any corner is behind the camera.</summary>
         static bool BoundsRect(Camera view, Bounds bounds, out Rect rect) {
