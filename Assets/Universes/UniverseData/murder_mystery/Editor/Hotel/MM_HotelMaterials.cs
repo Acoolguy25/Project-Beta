@@ -61,11 +61,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// <summary>The meadow's own faint glow (moonlit dew): just enough to lift it off black under the night grade.</summary>
         static readonly Color FieldGlow = new(0.08f, 0.1f, 0.065f);
         /// <summary>
-        /// The mansion's ceilings: warm plaster, about #5E5247 (from #706259 over the stucco). At #473E38 the tall halls'
-        /// ceilings (out of every lamp's reach) still read as a black lid (#030000 on screen); this is still darker than the
-        /// walls, so the rooms keep a top.
+        /// The mansion's ceilings: warm plaster, about #8A7058 over the stucco. At #473E38 the tall halls' ceilings (out of
+        /// every lamp's reach) read as a black lid (#030000 on screen), and at #5E5247 still #1B0901; this is lighter
+        /// again, and still a little darker and browner than the walls (<see cref="MansionPlasterTint"/>), so the rooms keep a top.
         /// </summary>
-        static readonly Color DarkPlasterTint = new(0.45f, 0.39f, 0.34f);
+        static readonly Color DarkPlasterTint = new(0.642f, 0.531f, 0.425f);
         /// <summary>The mansion's floors: worn stone flags, about #4A4540 (from the patio tiles' terracotta), calm enough that the lamp pools read on them.</summary>
         static readonly Color MansionFloorTint = new(0.417f, 0.533f, 0.743f);
         /// <summary>
@@ -103,18 +103,69 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         static readonly Color NightGlassColor = new(0.05f, 0.065f, 0.09f);
         const float NightGlassSmoothness = 0.92f;
         /// <summary>
-        /// The pool's surface: a deep, muted night teal (#1F5C74), more opaque than it was so the pale tiles under it no
-        /// longer set its colour, with a faint glow from its underwater lights. At #2A6F8F it still read a saturated #1C76A3.
+        /// The pool's surface: a muted night teal (#1F5C74) at <see cref="WaterOpacity"/>, straight alpha-blended (not
+        /// URP's premultiplied "preserve specular" blend), with only a faint glow from its underwater lights, so on screen
+        /// it lands about #1F5C74, darker than the deck round it. At 0.9 opaque under a glow of (0.17, 0.33, 0.4) it read
+        /// milky, #76959C, lighter than the deck, like ice. The glow is the value written to the material
+        /// (<see cref="WaterGlow"/>); the base colour is sRGB like every tint here.
         /// </summary>
-        static readonly Color WaterColor = new(0.122f, 0.361f, 0.455f, 0.78f), WaterGlow = new(0.01f, 0.06f, 0.09f);
-        const float WaterSmoothness = 0.95f;
+        const float WaterOpacity = 0.65f;
+        static readonly Color WaterColor = new(0.122f, 0.361f, 0.455f, WaterOpacity), WaterGlow = new(0.012f, 0.05f, 0.08f);
+        /// <summary>A little under a mirror, so the dark night sky's reflection does not swamp the water's own teal.</summary>
+        const float WaterSmoothness = 0.9f;
         /// <summary>The pool's tiles: a muted blue-grey under the water, not a bright cyan that glowed through it.</summary>
         static readonly Color PoolTileTint = new(0.42f, 0.6f, 0.7f);
         /// <summary>
-        /// Hotel carpet: deep wine red (about #7F2830 over the stucco's grain), matte, so it reads as pile, not paint. At
-        /// #5C1C21 the ballroom's and the office's carpet read black (#321002) under the night grade; this is about 40% lighter.
+        /// Hotel carpet: a dusty rose-wine (#B07A6A, sRGB), matte, so it reads as pile, not paint. Tints are sRGB and the
+        /// shader works in linear: at #7A3A30 the green was 0.04 linear, which the warm, dim lights pushed into the ACES
+        /// grade's toe, and the carpets still rendered pure red (#120300 to #2D0805). Here green is about 0.19 linear, so a
+        /// lit carpet lands about #4A2620 mid-room.
         /// </summary>
-        static readonly Color CarpetTint = new(0.5f, 0.155f, 0.18f);
+        static readonly Color CarpetTint = new(0.69f, 0.478f, 0.416f);
+        /// <summary>The carpet's pile: next to no sheen, so the lamps' highlights do not streak it.</summary>
+        const float CarpetSmoothness = 0.1f;
+
+        /// <summary>
+        /// The office safe's painted steel: a bottle green, #2F4A3A once the stucco's grain (about 84% grey) has darkened it,
+        /// the grain at a small repeat reading as cast-iron texture. At full gloss it mirrored the dark night and rendered
+        /// #030202; satin (<see cref="SafeSteelSmoothness"/>) shows its own green.
+        /// </summary>
+        static readonly Color SafeSteelTint = new(0.219f, 0.345f, 0.271f);
+        const float SafeSteelSmoothness = 0.4f;
+        /// <summary>The safe's dial and handle: polished brass, about #C09A50, so the dial reads against the green steel.</summary>
+        static readonly Color BrassTint = new(0.896f, 0.719f, 0.374f);
+        /// <summary>The ledger's cover: a mid tan-brown leather, about #6A3A2A, light enough that its green and blue survive the grade.</summary>
+        static readonly Color LeatherTint = new(0.5f, 0.28f, 0.2f);
+        /// <summary>The mansion corridors' runner: a deep wine-brown pile, #5A2E22 once the stucco's grain has darkened it.</summary>
+        static readonly Color RunnerTint = new(0.42f, 0.214f, 0.159f);
+        const float RunnerMetres = 1f;
+        /// <summary>
+        /// The hotel's lamps' shades (<see cref="LampShade"/>): the pack's palette as an emission map in a warm parchment
+        /// (#FFE2B0) at this strength, so a shade reads as the light's source, not a flat grey cone (#796962) beside the
+        /// bright pool on the wall. The mansion's lamps glow the same way, a little stronger.
+        /// </summary>
+        static readonly Color ShadeGlowTint = new(1f, 0.886f, 0.69f);
+        const float ShadeGlowStrength = 0.35f;
+        /// <summary>
+        /// Finishes laid out as a grid (tiles, checks, parquet): rounded to whole repeats per box rather than half ones,
+        /// so neighbouring floor pieces meet on a pattern line. At half repeats, a piece ending mid-tile met the next
+        /// starting on a line, and the kitchen floor showed a stepped zig-zag seam across its tiles.
+        /// </summary>
+        static readonly HashSet<Finish> GridFinishes = new() { Finish.KitchenTiles, Finish.Marble, Finish.PoolTile, Finish.Paving, Finish.Parquet };
+        /// <summary>The fewest repeats a box gets: under one repeat, rounded to halves.</summary>
+        const float MinRepeats = 0.5f;
+        /// <summary>Metres per repeat of the stucco's grain on the office's small pieces: a fine texture, not blotches.</summary>
+        const float SmallPieceMetres = 0.5f;
+        const float LeatherSmoothness = 0.5f;
+
+        /// <summary>
+        /// The parked cars' lamps: pale warm headlamp glass and deep red tail lamps, each with a faint glow of its own (the
+        /// cars stand off, so not a beam: just enough that the lamps read under the night grade and the cars stop reading as
+        /// untextured boxes).
+        /// </summary>
+        static readonly Color HeadlampColor = new(0.92f, 0.9f, 0.82f), HeadlampGlow = new(0.35f, 0.32f, 0.24f);
+        static readonly Color TaillampColor = new(0.55f, 0.06f, 0.05f), TaillampGlow = new(0.3f, 0.02f, 0.015f);
+        const float CarLampSmoothness = 0.85f;
 
         static readonly Dictionary<Finish, Look> Looks = new() {
             [Finish.Lawn] = new("leafy_grass", 4f, new Color(0.78f, 0.86f, 0.72f)),
@@ -126,7 +177,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             [Finish.Planks] = new("brown_planks_05", 2.5f, new Color(0.9f, 0.76f, 0.6f)),
             [Finish.DarkPlanks] = new("dark_wooden_planks", 2.5f, new Color(1f, 0.9f, 0.8f)),
             [Finish.KitchenTiles] = new("interior_tiles", 1.6f, White),
-            [Finish.Carpet] = new("white_stucco", 1.5f, CarpetTint, 0.15f),
+            [Finish.Carpet] = new("white_stucco", 1.5f, CarpetTint, CarpetSmoothness),
             // Warm cream plaster, a shade under white so the lamp pools still show on it.
             [Finish.Stucco] = new("white_stucco", 3f, new Color(0.93f, 0.89f, 0.82f)),
             [Finish.Brick] = new("large_red_bricks", 2.5f, new Color(0.92f, 0.86f, 0.82f)),
@@ -147,6 +198,10 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             // The rugs' pile: the stucco's grain at a small repeat.
             [Finish.RugBorder] = new("white_stucco", 1f, RugBorderTint, RugSmoothness),
             [Finish.RugField] = new("white_stucco", 1.2f, RugFieldTint, RugSmoothness),
+            [Finish.SafeSteel] = new("white_stucco", SmallPieceMetres, SafeSteelTint, SafeSteelSmoothness),
+            [Finish.Runner] = new("white_stucco", RunnerMetres, RunnerTint, RugSmoothness),
+            [Finish.Brass] = new("white_stucco", SmallPieceMetres, BrassTint),
+            [Finish.Leather] = new("white_stucco", SmallPieceMetres, LeatherTint, LeatherSmoothness),
         };
 
         readonly string folder;
@@ -172,6 +227,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             Finish.NightGlass => NightGlass(),
             Finish.Water => Water(),
             Finish.Glow => Glow(),
+            Finish.CarHeadlamp => Lamp("CarHeadlamp", HeadlampColor, HeadlampGlow),
+            Finish.CarTaillamp => Lamp("CarTaillamp", TaillampColor, TaillampGlow),
             _ => For(finish, FaceSize(boxSize)),
         };
 
@@ -186,9 +243,9 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
 
         Material For(Finish finish, Vector2 faceMetres) {
             Look look = Looks[finish];
-            // Round to half repeats so boxes of similar sizes share a material.
-            Vector2 tiling = new(Mathf.Max(0.5f, Mathf.Round(faceMetres.x / look.metres * 2f) * 0.5f),
-                                 Mathf.Max(0.5f, Mathf.Round(faceMetres.y / look.metres * 2f) * 0.5f));
+            // Round to half repeats so boxes of similar sizes share a material (whole ones for grids: GridFinishes).
+            bool grid = GridFinishes.Contains(finish);
+            Vector2 tiling = new(Repeats(faceMetres.x / look.metres, grid), Repeats(faceMetres.y / look.metres, grid));
             string name = $"{finish}_{tiling.x:0.#}x{tiling.y:0.#}";
             if (cache.TryGetValue(name, out Material cached)) return cached;
             Material material = LoadOrCreate(name, "Universal Render Pipeline/Lit");
@@ -212,6 +269,35 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 Emit(material, look.glow);
             else
                 NoGlow(material);
+            EditorUtility.SetDirty(material);
+            return cache[name] = material;
+        }
+
+        /// <summary>
+        /// A box's repeats across one face: rounded to halves (at least <see cref="MinRepeats"/>), or for a grid finish to
+        /// whole repeats once it holds one, so every piece starts and ends on a pattern line.
+        /// </summary>
+        static float Repeats(float repeats, bool grid) =>
+            grid && repeats >= 1f ? Mathf.Round(repeats) : Mathf.Max(MinRepeats, Mathf.Round(repeats * 2f) * 0.5f);
+
+        /// <summary>
+        /// The hotel's standing and table lamps' material: a copy of the pack's (<paramref name="source"/>) with its palette
+        /// as the emission map in <see cref="ShadeGlowTint"/>, so the cream shade glows and the dark pole barely at all.
+        /// </summary>
+        public Material LampShade(Material source) {
+            const string name = "HotelLampShade";
+            if (cache.TryGetValue(name, out Material cached)) return cached;
+            string path = $"{folder}/{name}.mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null) {
+                material = new Material(source);
+                AssetDatabase.CreateAsset(material, path);
+            } else {
+                material.shader = source.shader;
+                material.CopyPropertiesFromMaterial(source);
+            }
+            material.SetTexture("_EmissionMap", source.mainTexture);
+            Emit(material, ShadeGlowTint * ShadeGlowStrength);
             EditorUtility.SetDirty(material);
             return cache[name] = material;
         }
@@ -246,7 +332,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         static Color WithAlpha(Color color, float alpha) => new(color.r, color.g, color.b, alpha);
 
         /// <summary>The pool's surface: see-through blue that glows a little, so the court has a centre at night.</summary>
-        Material Water() => Transparent("Water", WaterColor, WaterSmoothness, WaterGlow);
+        Material Water() => Transparent("Water", WaterColor, WaterSmoothness, WaterGlow, preserveSpecular: false);
 
         /// <summary>
         /// A ceiling fixture's glass: opaque, warm and glowing, its strength capped at
@@ -259,6 +345,17 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             material.SetColor("_BaseColor", MM_HotelLighting.FixtureColor);
             material.SetFloat("_Smoothness", FixtureSmoothness);
             Emit(material, MM_HotelLighting.FixtureColor * Mathf.Min(MM_HotelLighting.FixtureGlow, MM_HotelLighting.MaxFixtureGlow));
+            EditorUtility.SetDirty(material);
+            return cache[name] = material;
+        }
+
+        /// <summary>A parked car's lamp glass (<see cref="Finish.CarHeadlamp"/>, <see cref="Finish.CarTaillamp"/>): opaque, glossy and faintly glowing.</summary>
+        Material Lamp(string name, Color color, Color glow) {
+            if (cache.TryGetValue(name, out Material cached)) return cached;
+            Material material = LoadOrCreate(name, "Universal Render Pipeline/Lit");
+            material.SetColor("_BaseColor", color);
+            material.SetFloat("_Smoothness", CarLampSmoothness);
+            Emit(material, glow);
             EditorUtility.SetDirty(material);
             return cache[name] = material;
         }
@@ -278,13 +375,23 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
         }
 
-        Material Transparent(string name, Color color, float smoothness, Color emission) {
+        /// <summary>
+        /// A see-through Lit material. With <paramref name="preserveSpecular"/> (URP's default) the colour is premultiplied by
+        /// its alpha and blended with One, so reflections stay at full strength; without it the blend is straight SrcAlpha,
+        /// so a surface at partial alpha (the water) shows that much of what is under it and its sheen does not wash it out.
+        /// </summary>
+        Material Transparent(string name, Color color, float smoothness, Color emission, bool preserveSpecular = true) {
             if (cache.TryGetValue(name, out Material cached)) return cached;
             Material material = LoadOrCreate(name, "Universal Render Pipeline/Lit");
             material.SetColor("_BaseColor", color);
             material.SetFloat("_Smoothness", smoothness);
             material.SetFloat("_Surface", 1f);
             material.SetFloat("_Blend", 0f);
+            // Left to URP's material validation when on (it sets the One blend and the premultiply keyword itself).
+            if (!preserveSpecular) {
+                material.SetFloat("_BlendModePreserveSpecular", 0f);
+                material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            }
             material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
             material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
             material.SetFloat("_ZWrite", 0f);

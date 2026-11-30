@@ -84,13 +84,36 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         const float OfficeCabinetX = 42.2f;
         /// <summary>A visitor's chair on the desk's west side (plan x), turned to face the manager across it, a little askew.</summary>
         const float VisitorChairX = 44.35f, VisitorChairTurn = -8f;
-        /// <summary>The ledger: a single closed book lying on the desk near the chair (plan x, z), turned off square.</summary>
-        const float LedgerX = 46.1f, LedgerZ = 27.05f, LedgerTurn = 14f;
         /// <summary>
-        /// The safe: the dungeon pack's iron-bound chest, this tall (it has no fixed scale), its back to the north wall
-        /// west of the door (plan x; the door spans about x 43.1-44.9).
+        /// The ledger (<see cref="LedgerBlocks"/>): a big closed account book lying on the desk near the chair (plan x, z),
+        /// turned off square. KayKit's single book at table-ware size was a 70 px yellow block on screen; this one is built
+        /// at a ledger's size, in leather covers with the cream pages showing between them.
         /// </summary>
-        const float SafeX = 41.3f, SafeHeight = 0.7f;
+        const float LedgerX = 46.1f, LedgerZ = 27.05f, LedgerTurn = 14f;
+        /// <summary>The ledger's length (across the desk), width and full thickness (plan metres).</summary>
+        const float LedgerLength = 0.34f, LedgerWidth = 0.26f, LedgerThickness = 0.055f;
+        /// <summary>Each cover's thickness, how far the covers stand proud of the pages, and the spine's thickness (plan metres).</summary>
+        const float LedgerCover = 0.008f, LedgerOverhang = 0.006f, LedgerSpine = 0.012f;
+        /// <summary>
+        /// The safe (<see cref="OfficeSafeBlocks"/>): a squat painted-steel box safe in the north-west corner, its back to
+        /// the west wall north of the window (plan z of its middle; the window spans about z 27.2-28.8), its door, brass dial
+        /// and handle facing east into the room and towards the door. Backed onto the north wall it faced south, and from
+        /// the door and the desk only its side showed, its dial a sliver. (The dungeon pack's chest read as a treasure chest.)
+        /// </summary>
+        const float SafeZ = 29.4f, SafeYaw = FacesEast;
+        /// <summary>
+        /// The safe's body (width, height, depth) and its gap to the wall behind it (plan metres). Constants, not a Vector3:
+        /// <see cref="Blocks"/> is built from them in the other half of this class, whose fields may be set up first.
+        /// </summary>
+        const float SafeWidth = 0.62f, SafeHeight = 0.8f, SafeDepth = 0.56f, SafeWallGap = 0.02f;
+        /// <summary>The door: inset this far from the body's edges all round, and this proud of its face.</summary>
+        const float SafeDoorInset = 0.05f, SafeDoorProud = 0.02f;
+        /// <summary>The combination dial: its diameter and depth, and its centre's height as a share of the body's.</summary>
+        const float SafeDialDiameter = 0.15f, SafeDialDepth = 0.035f, SafeDialHeight = 0.62f;
+        /// <summary>The handle bar beside the dial (width, height, depth).</summary>
+        const float SafeHandleWidth = 0.035f, SafeHandleTall = 0.17f, SafeHandleDepth = 0.045f;
+        /// <summary>The handle's centre: this far to the safe's left (seen from the front), and at this share of the body's height.</summary>
+        const float SafeHandleAcross = 0.17f, SafeHandleHeight = 0.42f;
         /// <summary>A bookcase in the north-east corner (plan x), in place of the decorated cabinet, whose potted cactus read wrong.</summary>
         const float OfficeBookcaseX = 47f;
         /// <summary>The painting on the east wall, over the desk: its canvas and its centre's height.</summary>
@@ -389,6 +412,45 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             p.Add(Lamp("halloween/lantern_standing", 33.6f, 24.1f));
         }
 
+        /// <summary>
+        /// The office safe (<see cref="SafeWidth"/>), its back to the office's west wall and turned <see cref="SafeYaw"/>: a
+        /// painted-steel body, a door panel proud of its face, a brass combination dial and a brass handle bar. Each piece
+        /// is placed in the safe's own frame (its front along +z) and turned with it.
+        /// </summary>
+        static void OfficeSafeBlocks(List<BlockSpec> blocks) {
+            Quaternion turn = Quaternion.Euler(0f, SafeYaw, 0f);
+            Vector3 body = P(40f + InteriorFace + SafeWallGap + SafeDepth * 0.5f, 0f, SafeZ);
+            Vector3 At(float across, float up, float forward) => body + turn * new Vector3(across, up, forward);
+            float front = SafeDepth * 0.5f, doorFront = front + SafeDoorProud;
+            blocks.Add(new("Safe", At(0f, SafeHeight * 0.5f, 0f), new Vector3(SafeWidth, SafeHeight, SafeDepth), Finish.SafeSteel, yaw: SafeYaw));
+            blocks.Add(new("Safe Door", At(0f, SafeHeight * 0.5f, front + SafeDoorProud * 0.5f),
+                new Vector3(SafeWidth - 2f * SafeDoorInset, SafeHeight - 2f * SafeDoorInset, SafeDoorProud), Finish.SafeSteel, solid: false, yaw: SafeYaw));
+            blocks.Add(new("Safe Dial", At(0f, SafeHeight * SafeDialHeight, doorFront + SafeDialDepth * 0.5f),
+                new Vector3(SafeDialDiameter, SafeDialDiameter, SafeDialDepth), Finish.Brass, yaw: SafeYaw, round: true));
+            blocks.Add(new("Safe Handle", At(-SafeHandleAcross, SafeHeight * SafeHandleHeight, doorFront + SafeHandleDepth * 0.5f),
+                new Vector3(SafeHandleWidth, SafeHandleTall, SafeHandleDepth), Finish.Brass, solid: false, yaw: SafeYaw));
+        }
+
+        /// <summary>
+        /// The ledger on the office desk (<see cref="LedgerLength"/>): two leather covers with the cream pages between them,
+        /// set back from the covers' edges, and a leather spine between the covers down one long side, all turned <see cref="LedgerTurn"/>.
+        /// </summary>
+        static void LedgerBlocks(List<BlockSpec> blocks) {
+            Quaternion turn = Quaternion.Euler(0f, LedgerTurn, 0f);
+            Vector3 middle = P(LedgerX, TableTop, LedgerZ);
+            Vector3 At(float across, float up) => middle + turn * new Vector3(0f, up, across);
+            Vector3 cover = new(LedgerLength, LedgerCover, LedgerWidth);
+            float pagesHeight = LedgerThickness - 2f * LedgerCover;
+            blocks.Add(new("Ledger Cover", At(0f, LedgerCover * 0.5f), cover, Finish.Leather, solid: false, yaw: LedgerTurn));
+            blocks.Add(new("Ledger Cover", At(0f, LedgerThickness - LedgerCover * 0.5f), cover, Finish.Leather, solid: false, yaw: LedgerTurn));
+            // The pages stop short of the covers' three open edges; the spine closes the fourth (-z, before the turn).
+            float pagesWidth = LedgerWidth - LedgerSpine - LedgerOverhang;
+            blocks.Add(new("Ledger Pages", At((LedgerSpine - LedgerOverhang) * 0.5f, LedgerCover + pagesHeight * 0.5f),
+                new Vector3(LedgerLength - 2f * LedgerOverhang, pagesHeight, pagesWidth), Finish.Stucco, solid: false, yaw: LedgerTurn));
+            blocks.Add(new("Ledger Spine", At(-(LedgerWidth - LedgerSpine) * 0.5f, LedgerCover + pagesHeight * 0.5f),
+                new Vector3(LedgerLength, pagesHeight, LedgerSpine), Finish.Leather, solid: false, yaw: LedgerTurn));
+        }
+
         static void Kitchen(List<PropSpec> p) {
             // Counters along the north wall (left of the linen-room door), mixed modules with cupboards over some and
             // things left on the worktops; the cooking line on the east wall.
@@ -423,18 +485,17 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         }
 
         static void BackOfHouse(List<PropSpec> p) {
-            // The manager's office: a desk with a small lamp, a ledger and the chair behind it, a visitor's chair across it,
-            // a cabinet on the south wall, a bookcase in the north-east corner and a safe west of the door (a painting over
-            // the desk: BuildPaintings). The desk stands east of the door (x 44 on the corridor wall), the office's only way
-            // in, so the doorway and the way round the desk stay clear. KayKit's chairs face +z: -90 turns one west, to the desk.
+            // The manager's office: a desk with a small lamp and the chair behind it, a visitor's chair across it, a cabinet
+            // on the south wall and a bookcase in the north-east corner (the ledger on the desk and the safe west of the door
+            // are blocks: LedgerBlocks and OfficeSafeBlocks; the painting over the desk: BuildPaintings). The desk stands east
+            // of the door (x 44 on the corridor wall), the office's only way in, so the doorway and the way round the desk
+            // stay clear. KayKit's chairs face +z: -90 turns one west, to the desk.
             p.Add(Solid("furniture/table_medium", DeskX, DeskZ));
             p.Add(Solid("furniture/chair_A_wood", DeskChairX, DeskChairZ, FacesWest + DeskChairTurn));
             p.Add(Solid("furniture/chair_A_wood", VisitorChairX, DeskZ, FacesEast + VisitorChairTurn));
             p.Add(Lamp("furniture/lamp_table", DeskLampX, DeskLampZ, 0f, TableTop, DeskLampScale));
-            p.Add(OnTable("furniture/book_single", LedgerX, LedgerZ, LedgerTurn));
             p.Add(AgainstWall("furniture/cabinet_medium", OfficeCabinetX, 26f + InteriorFace, FacesNorth));
             p.Add(AgainstWall("furniture/shelf_A_big", OfficeBookcaseX, 30f - InteriorFace, FacesSouth));
-            p.Add(new PropSpec("dungeon/chest", P(SafeX, 30f - InteriorFace), FacesSouth, height: SafeHeight, backed: true));
             // The corridor: a console table with a lamp at the west end, and a low cabinet between each pair of guest room
             // doors, one under the corridor's painting (BuildPaintings); KayKit's only plants are cacti.
             // Plain, not KayKit's decorated one: that carries a potted cactus, under the lamp.

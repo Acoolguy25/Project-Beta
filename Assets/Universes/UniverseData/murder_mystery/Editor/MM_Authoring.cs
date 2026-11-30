@@ -29,6 +29,10 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const float RoleChipDividerWidth = 2f, RoleChipDividerHeight = 32f;
         /// <summary>The smoke bomb's icon (a cloud: "visibility_off" already marks the Ninja perk).</summary>
         internal const string SmokeIcon = "cloud";
+        /// <summary>The murderer's glyph everywhere it stands for the role; "dagger" is kept for the knife itself.</summary>
+        internal const string MurdererIcon = "assassin";
+        /// <summary>Results emblem; a plain trophy stays legible at small sizes.</summary>
+        const string ResultsIcon = "trophy";
         /// <summary>The caption before the odds chips (the theme's caption style sets its case).</summary>
         const string OddsCaption = "Next round";
         const string NameTagMaterialPath = Root + "/Materials/MM_NameTag.mat";
@@ -101,6 +105,9 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// </summary>
         const float CornerMargin = 24f;
         const float RoleChipHeight = 64f;
+        // The role reveal and the announcements share one slot under the top bar, so they share one size too.
+        const float TopBannerWidth = 370f;
+        const float TopBannerEmblem = 64f;
         /// <summary>Gap between the role chip and the dropped-gun compass stacked above it.</summary>
         const float CornerStackGap = 16f;
         /// <summary>The E prompt's bottom edge above the screen's bottom (the hotbar takes the ~100 below it).</summary>
@@ -114,10 +121,17 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// <summary>How high over the winner's feet it bursts (world units).</summary>
         const float WinConfettiHeight = 5f;
         /// <summary>
-        /// Multiplies the shared confetti's rainbow (GameFeelParticles in the game framework, which every game shares, so
-        /// its colours are not changed here): a warm gold pulls it towards the house's gold, ivory and green.
+        /// The win confetti's colours: the house's gold (#D9B45A), ivory (#F2E8D0) and green (#3FBF7F). Tinting the shared
+        /// rainbow (GameFeelParticles in the game framework, which every game shares) kept its green and pink, so the HUD
+        /// gives its own copy of the effect these instead and the other games keep theirs.
         /// </summary>
-        static readonly Color WinConfettiTint = new(1f, 0.86f, 0.55f);
+        static readonly Color[] WinConfettiColors = {
+            new(0.851f, 0.706f, 0.353f), new(0.949f, 0.91f, 0.816f), new(0.247f, 0.749f, 0.498f),
+        };
+        /// <summary>The disc the confetti is thrown up from (world units): at the shared 0.6 it rose as one column.</summary>
+        const float WinConfettiSpreadRadius = 4f;
+        /// <summary>Gravity on the pieces (the shared effect's is 0.5): lighter, so they flutter down past the winner.</summary>
+        const float WinConfettiGravity = 0.3f;
         /// <summary>The results card is one name column wide: the row icon carries the role.</summary>
         const float ResultsCardWidth = 540f;
         const string StartScene = Root + "/murder_mystery_start.unity";
@@ -225,8 +239,10 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const float LampColliderRadius = 0.55f;
         // The shade glows: emission is the model's own palette texture tinted tungsten, so the light shade
         // glows and the dark pole barely at all. At 3.5 the shades clipped to pure white under the grade (and with the
-        // bulb inside them); at this they hold a warm parchment, about #F5E6C8, and still read as the room's brightest thing.
-        const float LampGlowStrength = 1.2f;
+        // bulb inside them, and the nearby fills lighting the shade's cream albedo too, they still read #FBF3E3 at 1.2);
+        // at this they stay under the grade's bloom threshold and hold a warm parchment, about #F0DEB8, still the
+        // brightest thing in the room.
+        const float LampGlowStrength = 0.6f;
         // Lamps stand this far from the wall they are put against, and look for one within this distance.
         const float LampWallGap = 2.5f;
         const float LampWallSearch = 60f;
@@ -530,6 +546,10 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             piece.name = model;
             piece.transform.SetLocalPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
             piece.transform.localScale = Vector3.one * FurnitureScale;
+            // The pack's royal-blue cushions read teal in the warm house: warmed to cream, as the hotel's and Light Mansion's are.
+            if (Hotel.MM_HotelUpholstery.NeedsWarming(model))
+                foreach (MeshRenderer renderer in piece.GetComponentsInChildren<MeshRenderer>())
+                    renderer.sharedMaterial = Hotel.MM_HotelUpholstery.Warmed(Hotel.MM_HotelAssets.MaterialFolder, renderer.sharedMaterial);
             if (!solid)
                 return piece.transform;
             // A box round the model (its own axes), so nobody walks through the furniture.
@@ -1166,12 +1186,14 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             hud.innocentIcon = HudKit.Icon("innocent");
             hud.sheriffIcon = HudKit.Icon("sheriff");
             hud.heroIcon = HudKit.Icon("star_medal");
-            hud.murdererIcon = HudKit.Icon("assassin");
+            hud.murdererIcon = HudKit.Icon(MurdererIcon);
             hud.spectatorIcon = HudKit.Icon("visibility");
             hud.diedIcon = HudKit.Icon("skull");
             hud.winConfettiScale = WinConfettiScale;
             hud.winConfettiHeight = WinConfettiHeight;
-            hud.winConfettiTint = WinConfettiTint;
+            hud.winConfettiColors = (Color[])WinConfettiColors.Clone();
+            hud.winConfettiSpreadRadius = WinConfettiSpreadRadius;
+            hud.winConfettiGravity = WinConfettiGravity;
             hud.tagFont = UIThemeAssets.Theme.boldFont;
             hud.tagMaterial = BuildNameTagMaterial(hud.tagFont, hud.tagNameOutline, hud.tagOutlineColor);
             hud.gunIcon = HudKit.Icon("pistol");
@@ -1179,15 +1201,15 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             hud.mistakeIcon = HudKit.Icon("warning");
             hud.endgameIcon = HudKit.Icon("hourglass_bottom");
             hud.smokeIcon = HudKit.Icon(SmokeIcon);
-            hud.innocentsWinIcon = HudKit.Icon("laurels_trophy");
+            hud.innocentsWinIcon = HudKit.Icon(ResultsIcon);
             hud.murdererWinsIcon = HudKit.Icon("crowned_skull");
             hud.victoryIcon = HudKit.Icon("trophy");
             hud.defeatIcon = HudKit.Icon("tombstone");
 
             // Role reveal, top centre under the top bar (where announcements go during the hunt), so the
             // player's own character stays in view below it: who you are and what to do.
-            hud.roleReveal = HudKit.Banner(root, "RoleReveal", new Vector2(0.5f, 1f), new Vector2(0f, -76f), 360f,
-                "innocent", RoleColor(MM_Role.Innocent), 80f);
+            hud.roleReveal = HudKit.Banner(root, "RoleReveal", new Vector2(0.5f, 1f), new Vector2(0f, -76f), TopBannerWidth,
+                "innocent", RoleColor(MM_Role.Innocent), TopBannerEmblem);
 
             BuildSenseMarkers(root);
             BuildRoleChip(root, hud);
@@ -1217,8 +1239,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
             // Announcements, top centre under the top bar: the moments everyone hears about. Kept compact so
             // it does not hide the room while the murderer may be close.
-            hud.announcement = HudKit.Banner(root, "Announcement", new Vector2(0.5f, 1f), new Vector2(0f, -76f), 380f,
-                "pistol", RoleColor(MM_Role.Sheriff), 52f);
+            hud.announcement = HudKit.Banner(root, "Announcement", new Vector2(0.5f, 1f), new Vector2(0f, -76f), TopBannerWidth,
+                "pistol", RoleColor(MM_Role.Sheriff), TopBannerEmblem);
             RectTransform card = (RectTransform)hud.announcement.transform;
             card.pivot = new Vector2(0.5f, 1f);
             // Headlines stay on one line in the narrow card: the longest ones shrink a little instead of wrapping.
@@ -1361,7 +1383,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             UIKit.Column(card.gameObject, 8f, new RectOffset(36, 36, 24, 22), TextAnchor.UpperCenter);
             UIKit.FitContent(card.gameObject, false, true);
 
-            HudKit.Emblem(card, "Emblem", "laurels_trophy", 76f, RoleColor(MM_Role.Innocent), out hud.resultsDisc, out hud.resultsIcon);
+            HudKit.Emblem(card, "Emblem", ResultsIcon, 76f, RoleColor(MM_Role.Innocent), out hud.resultsDisc, out hud.resultsIcon);
             hud.resultsTitle = UIKit.Text(card, "Winner", "Innocents win", UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             Object.DestroyImmediate(hud.resultsTitle.GetComponent<UIThemeColor>());
             hud.resultsSummary = UIKit.Text(card, "Summary", string.Empty, UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
@@ -1401,7 +1423,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             // A quiet caption first, so the two percentages never read as unlabelled numbers.
             TextMeshProUGUI caption = UIKit.Text(parent, "Caption", OddsCaption, UIText.Caption, UIColorRole.TextMuted);
             caption.textWrappingMode = TextWrappingModes.NoWrap;
-            murderer = OddsChip(parent, "Murderer", "dagger", RoleColor(MM_Role.Murderer), height);
+            murderer = OddsChip(parent, "Murderer", MurdererIcon, RoleColor(MM_Role.Murderer), height);
             sheriff = OddsChip(parent, "Sheriff", "sheriff", RoleColor(MM_Role.Sheriff), height);
         }
 

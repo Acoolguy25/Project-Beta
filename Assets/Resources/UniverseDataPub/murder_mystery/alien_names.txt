@@ -91,7 +91,6 @@ Drazenx
 Cyrnarn
 Ulras
 Vorveks
-Nyshith
 Xazulth
 Thrinn
 Kelvosl
@@ -100,7 +99,6 @@ Dravosl
 Vorrar
 Ulvosv
 Cyrshin
-Shitorl
 Graliath
 Ulmerx
 Kelvosm
@@ -300,7 +298,6 @@ Vormiq
 Nylok
 Nylos
 Vrrinm
-Zoshith
 Lumlol
 Nynarq
 Qizenk
@@ -788,7 +785,6 @@ Ryquax
 Rychi
 Vordakn
 Vrliaz
-Shitorz
 Kelvosth
 Ulmerl
 Zokix
@@ -898,7 +894,6 @@ Vornarn
 Qira
 Zenthork
 Qidak
-Vorshith
 Xavosn
 Lumthor
 Shivosk

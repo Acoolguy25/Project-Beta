@@ -5,6 +5,7 @@ using FishNet.Broadcast;
 using FishNet.Connection;
 using FishNet.Transporting;
 using RyanAssets.Client.ClientCore;
+using RyanAssets.Client.ClientUI.Topbar;
 using RyanAssets.DataService;
 using RyanAssets.Input;
 using RyanAssets.Shared.Declarations;
@@ -117,10 +118,16 @@ namespace RyanAssets.Client.ClientUI.Chat {
             }
         }
 
+        bool? wasActive;
+
         void Update() => ApplyFade(instant: false);
 
         void ApplyFade(bool instant) {
             bool active = IsActive;
+            if (active != wasActive) {
+                wasActive = active;
+                TopbarPanelButton.SetDormant(HudPanelId.Chat, !active);
+            }
             float step = instant ? 1f : fadeSpeed * Time.unscaledDeltaTime;
             if (frame != null)
                 frame.alpha = Mathf.MoveTowards(frame.alpha, active ? 1f : idleFrameAlpha, step);

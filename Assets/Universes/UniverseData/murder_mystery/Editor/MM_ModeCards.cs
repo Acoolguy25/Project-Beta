@@ -40,7 +40,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// <summary>The cards, in VoteDeclarations' option order: file name, light colour and the figures.</summary>
         static readonly (string name, Color light, Figure[] figures)[] Cards = {
             ("NpcsVsPlayers", Sheriff, new[] { new Figure("assassin", Murderer), new Figure("sheriff", Sheriff) }),
-            ("Classic", Murderer, new[] { new Figure("dagger", Murderer), new Figure("sheriff", Sheriff) }),
+            ("Classic", Murderer, new[] { new Figure(MM_Authoring.MurdererIcon, Murderer), new Figure("sheriff", Sheriff) }),
             ("Infection", Infected, new[] { new Figure("dead_head", Infected) }),
         };
 

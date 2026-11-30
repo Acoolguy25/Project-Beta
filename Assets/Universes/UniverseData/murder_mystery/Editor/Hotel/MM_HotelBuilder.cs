@@ -34,6 +34,12 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         static readonly Vector2[] Skylights = { new(22f, 6f), new(34f, 6f), new(8f, 21f), new(48f, 19f) };
         const float SkylightSize = 1.8f, SkylightCurb = 0.35f, SkylightCurbWidth = 0.15f, SkylightPane = 0.04f;
         /// <summary>
+        /// Glazing bars over each skylight's pane, splitting it into this many lights each way: without them a skylight
+        /// read from above as a flat beige square. The bars' width and how far they stand proud of the pane.
+        /// </summary>
+        const int SkylightLights = 3;
+        const float SkylightBarWidth = 0.06f, SkylightBarProud = 0.04f;
+        /// <summary>
         /// Plant on the roof over the back of house and the guest wing (plan x, z of their middles, and their footprint
         /// along x and z): boxy housings, each under a darker grille, so the roof is a working roof, not a slab.
         /// </summary>
@@ -41,6 +47,12 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             (new(6f, 37.5f), new(2.2f, 1.4f)), (new(30f, 38f), new(1.6f, 1.6f)), (new(51f, 37f), new(2.4f, 1.5f)), (new(52f, 28f), new(1.4f, 1.4f)),
         };
         const float RoofUnitHeight = 1.1f, RoofUnitGrilleInset = 0.15f, RoofUnitGrilleHeight = 0.04f;
+        /// <summary>
+        /// A parked car's lamps (<see cref="AddCarLamps"/>): each lamp's size (across, up, and along the car), how far in from
+        /// the car's side its middle is, its height as a share of the car's, and how much of its depth is set into the body.
+        /// </summary>
+        static readonly Vector3 CarLampSize = new(0.26f, 0.12f, 0.05f);
+        const float CarLampInset = 0.32f, CarLampHeight = 0.42f, CarLampSink = 0.5f;
         /// <summary>Brick piers along the garden wall, about this far apart, with a stucco cap.</summary>
         const float PierSpacing = 8f, PierWidth = 0.8f, PierHeight = 3.6f, PierCapWidth = 0.9f, PierCapHeight = 0.1f;
         /// <summary>
@@ -93,8 +105,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         readonly MM_HotelMaterials materials;
         /// <summary>The pines' dark green (<see cref="MM_HotelFoliage"/>), made once per build when the first pine is placed.</summary>
         Material pineMaterial;
-        /// <summary>The re-covered seating's material per cover (<see cref="MM_HotelUpholstery"/>), made once per build when the first such piece is placed.</summary>
-        readonly Dictionary<Upholstery, Material> covers = new();
+        /// <summary>
+        /// The re-covered pieces' material per cover and source material (<see cref="MM_HotelUpholstery"/>; a warmed copy
+        /// depends on its pack's palette), made once per build when the first such piece is placed.
+        /// </summary>
+        readonly Dictionary<(Upholstery, Material), Material> covers = new();
         readonly float scale;
         readonly Transform root;
         Transform structure, glazing, furniture, lighting, grounds;
@@ -137,8 +152,12 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             BuildPool();
             foreach (WallSpec wall in MM_HotelPlan.Walls)
                 BuildWall(wall);
-            foreach (BlockSpec block in MM_HotelPlan.Blocks)
-                Box(block.name, furniture, block.center, block.size, block.finish, collider: block.solid);
+            foreach (BlockSpec block in MM_HotelPlan.Blocks) {
+                GameObject piece = block.round
+                    ? Dial(block.name, furniture, block.center, block.size.x, block.size.z, block.finish)
+                    : Box(block.name, furniture, block.center, block.size, block.finish, collider: block.solid);
+                piece.transform.localRotation = Quaternion.Euler(0f, block.yaw, 0f) * piece.transform.localRotation;
+            }
             foreach (PropSpec prop in MM_HotelPlan.Props)
                 PlaceProp(prop);
             foreach (PaintingSpec painting in MM_HotelPlan.Paintings)
@@ -171,6 +190,15 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             Shape(PrimitiveType.Cylinder, name, parent, center, scale, new Vector3(diameter, depth, diameter), finish, collider: false, shadows: false);
         }
 
+        /// <summary>A round boss facing along z (a safe's dial), <paramref name="depth"/> deep, with no collider and no shadow.</summary>
+        GameObject Dial(string name, Transform parent, Vector3 center, float diameter, float depth, Finish finish) {
+            // Unity's cylinder is 1 across and 2 tall, standing along y: tipped onto its side, its face looks along z.
+            Vector3 scale = new(diameter, depth * 0.5f, diameter);
+            GameObject dial = Shape(PrimitiveType.Cylinder, name, parent, center, scale, new Vector3(diameter, diameter, depth), finish, collider: false, shadows: false);
+            dial.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            return dial;
+        }
+
         /// <summary>A textured primitive scaled by <paramref name="scale"/>, its material tiled for an object <paramref name="size"/> big.</summary>
         GameObject Shape(PrimitiveType type, string name, Transform parent, Vector3 center, Vector3 scale, Vector3 size, Finish finish, bool collider, bool shadows) {
             GameObject shape = GameObject.CreatePrimitive(type);
@@ -182,7 +210,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             renderer.sharedMaterial = materials.For(finish, size);
             if (!shadows)
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
-            if (finish is Finish.Glass or Finish.FrostedGlass or Finish.LitGlass or Finish.NightGlass or Finish.Water or Finish.Glow)
+            if (finish is Finish.Glass or Finish.FrostedGlass or Finish.LitGlass or Finish.NightGlass or Finish.Water or Finish.Glow
+                or Finish.CarHeadlamp or Finish.CarTaillamp)
                 skipLightCheck.Add(renderer);
             if (!collider)
                 Object.DestroyImmediate(shape.GetComponent<Collider>());
@@ -292,9 +321,10 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             int nz = Mathf.Max(1, Mathf.RoundToInt(a.height / MM_HotelLighting.FillSpacing));
             float y = MM_HotelPlan.StoreyHeight - MM_HotelLighting.FillDrop;
             float reach = room.chandeliers ? MM_Chandelier.Radius : MM_HotelLighting.FixtureRimDiameter * 0.5f;
+            float clearance = room.chandeliers ? MM_HotelLighting.ChandelierColumnClearance : MM_HotelLighting.FixtureColumnClearance;
             for (int ix = 0; ix < nx; ix++)
             for (int iz = 0; iz < nz; iz++) {
-                Vector2 spot = ClearOfColumns(new Vector2(a.xMin + a.width * (ix + 0.5f) / nx, a.yMin + a.height * (iz + 0.5f) / nz), reach);
+                Vector2 spot = ClearOfColumns(new Vector2(a.xMin + a.width * (ix + 0.5f) / nx, a.yMin + a.height * (iz + 0.5f) / nz), reach + clearance);
                 Vector3 at = new(spot.x, y, spot.y);
                 PointLight($"{room.name} Fill", at, MM_HotelLighting.FillColor, MM_HotelLighting.FillRange, MM_HotelLighting.FillIntensity * room.fill);
                 // A chandelier's bowl hangs just over the fill (MM_Chandelier.DefaultDrop), so its light has a source too.
@@ -307,11 +337,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
 
         /// <summary>
         /// <paramref name="at"/> (plan x, z), moved straight away from any column (<see cref="MM_HotelPlan.Columns"/>) until
-        /// a fixture <paramref name="reach"/> across its middle keeps <see cref="MM_HotelLighting.FixtureColumnClearance"/>
-        /// clear of the column's capital. Its fill light moves with it, so the light keeps its source.
+        /// it is <paramref name="need"/> (the fixture's reach plus its clearance) from the column's square footprint, capital
+        /// included (its bounds, not its middle). Its fill light moves with it, so the light keeps its source.
         /// </summary>
-        static Vector2 ClearOfColumns(Vector2 at, float reach) {
-            float need = reach + MM_HotelLighting.FixtureColumnClearance, half = MM_HotelPlan.ColumnHalfReach;
+        static Vector2 ClearOfColumns(Vector2 at, float need) {
+            float half = MM_HotelPlan.ColumnHalfReach;
             for (int pass = 0; pass < ColumnPushPasses; pass++) {
                 bool moved = false;
                 foreach (Vector2 column in MM_HotelPlan.Columns) {
@@ -360,6 +390,21 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             RoofFeatures(roof, top);
         }
 
+        /// <summary>
+        /// The glazing bars over a skylight's pane (<see cref="SkylightLights"/>): bars both ways across the
+        /// <paramref name="pane"/>-wide pane centred on <paramref name="at"/>, standing on its top at <paramref name="paneTop"/>.
+        /// </summary>
+        void SkylightBars(Transform roof, Vector2 at, float pane, float paneTop) {
+            float y = paneTop + SkylightBarProud * 0.5f, height = SkylightBarProud + SkylightPane;
+            for (int i = 1; i < SkylightLights; i++) {
+                float offset = pane * (i / (float)SkylightLights - 0.5f);
+                skipLightCheck.Add(Box("Skylight Bar", roof, new Vector3(at.x + offset, y - SkylightPane * 0.5f, at.y), new Vector3(SkylightBarWidth, height, pane),
+                    Finish.RoofUnit, collider: false, shadows: false).GetComponent<Renderer>());
+                skipLightCheck.Add(Box("Skylight Bar", roof, new Vector3(at.x, y - SkylightPane * 0.5f, at.y + offset), new Vector3(pane, height, SkylightBarWidth),
+                    Finish.RoofUnit, collider: false, shadows: false).GetComponent<Renderer>());
+            }
+        }
+
         /// <summary>The roof's skylights and plant housings (<see cref="Skylights"/>, <see cref="RoofUnits"/>) standing on <paramref name="top"/>. No colliders: nobody gets up there.</summary>
         void RoofFeatures(Transform roof, float top) {
             foreach (Vector2 at in Skylights) {
@@ -370,6 +415,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                         new Vector3(side.width, SkylightCurb, side.height), Finish.RoofUnit, collider: false).GetComponent<Renderer>());
                 float pane = SkylightSize - 2f * SkylightCurbWidth;
                 Box("Skylight", roof, new Vector3(at.x, top + SkylightCurb - SkylightPane * 0.5f, at.y), new Vector3(pane, SkylightPane, pane), Finish.LitGlass, collider: false, shadows: false);
+                SkylightBars(roof, at, pane, top + SkylightCurb);
             }
             foreach (var (at, size) in RoofUnits) {
                 skipLightCheck.Add(Box("Roof Unit", roof, new Vector3(at.x, top + RoofUnitHeight * 0.5f, at.y), new Vector3(size.x, RoofUnitHeight, size.y), Finish.RoofUnit, collider: false)
@@ -406,7 +452,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             Box("Water", PoolBasin, new Vector3(pool.center.x, -0.08f, pool.center.y), new Vector3(pool.width - side * 2f, 0.02f, pool.height - side * 2f), Finish.Water, collider: false, shadows: false);
             float third = pool.width / 3f;
             for (int i = 0; i < 2; i++)
-                PointLight("Pool Glow", new Vector3(pool.xMin + third * (i + 1), -depth + 0.15f, pool.center.y),
+                PointLight("Pool Glow", new Vector3(pool.xMin + third * (i + 1), -depth + MM_HotelLighting.PoolGlowAboveFloor, pool.center.y),
                     MM_HotelLighting.PoolGlow, MM_HotelLighting.PoolGlowRange, MM_HotelLighting.PoolGlowIntensity);
         }
 
@@ -660,12 +706,18 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             }
             foreach (Collider existing in model.GetComponentsInChildren<Collider>())
                 Object.DestroyImmediate(existing);
-            if (spec.cover != Upholstery.Pack)
+            // A piece left in the pack's colours that reads cold in the warm rooms (blue cushions, a mint fridge) is warmed.
+            Upholstery coverFor = spec.cover == Upholstery.Pack && MM_HotelUpholstery.NeedsWarming(spec.model) ? Upholstery.Warmed : spec.cover;
+            if (coverFor != Upholstery.Pack)
                 foreach (MeshRenderer renderer in model.GetComponentsInChildren<MeshRenderer>()) {
-                    if (!covers.TryGetValue(spec.cover, out Material cover))
-                        covers[spec.cover] = cover = MM_HotelUpholstery.For(spec.cover, MM_HotelAssets.MaterialFolder, renderer.sharedMaterial);
+                    if (!covers.TryGetValue((coverFor, renderer.sharedMaterial), out Material cover))
+                        covers[(coverFor, renderer.sharedMaterial)] = cover = MM_HotelUpholstery.For(coverFor, MM_HotelAssets.MaterialFolder, renderer.sharedMaterial);
                     renderer.sharedMaterial = cover;
                 }
+            // A lamp's shade glows, so it reads as the light's source rather than a grey cone beside the pool it throws.
+            if (MM_HotelProps.IsShadedLamp(spec.model))
+                foreach (MeshRenderer renderer in model.GetComponentsInChildren<MeshRenderer>())
+                    renderer.sharedMaterial = materials.LampShade(renderer.sharedMaterial);
             if (MM_HotelFoliage.IsPine(spec.model))
                 foreach (MeshRenderer renderer in model.GetComponentsInChildren<MeshRenderer>()) {
                     pineMaterial ??= MM_HotelFoliage.PineMaterial(MM_HotelAssets.MaterialFolder, renderer.sharedMaterial);
@@ -685,6 +737,36 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             }
             if (spec.lit)
                 AddPropLight(spec, model.transform, local);
+            if (MM_HotelProps.IsCar(spec.model))
+                AddCarLamps(spec.model, model.transform, local);
+        }
+
+        /// <summary>
+        /// A pair of headlamps on a car's front and tail lamps on its back (<see cref="CarLampSize"/>), set into its
+        /// bounds' ends at <see cref="CarLampHeight"/> of its height, so a parked car reads as a car, not a box. The City
+        /// pack's cars face +z (their length runs along z): a model that does not is left without lamps, and logged.
+        /// </summary>
+        void AddCarLamps(string modelName, Transform model, Bounds local) {
+            if (local.size.z < local.size.x) {
+                Debug.LogWarning($"[MM] Hotel: '{modelName}' does not run along +z; it gets no lamps.", model);
+                return;
+            }
+            // The bounds are in the model's own units; the lamps are sized in plan metres in the furniture group.
+            float unitsPerMetre = 1f / model.localScale.x;
+            float across = local.extents.x - CarLampInset * unitsPerMetre;
+            float height = local.min.y + local.size.y * CarLampHeight;
+            float sink = CarLampSize.z * CarLampSink * unitsPerMetre;
+            foreach (float side in new[] { -1f, 1f }) {
+                CarLamp("Headlamp", model, new Vector3(local.center.x + side * across, height, local.max.z - sink), Finish.CarHeadlamp);
+                CarLamp("Tail Lamp", model, new Vector3(local.center.x + side * across, height, local.min.z + sink), Finish.CarTaillamp);
+            }
+        }
+
+        /// <summary>One car lamp at <paramref name="inModel"/> (the car's own units), turned with the car, in the furniture group.</summary>
+        void CarLamp(string name, Transform model, Vector3 inModel, Finish finish) {
+            Vector3 at = furniture.InverseTransformPoint(model.TransformPoint(inModel));
+            GameObject lamp = Box(name, furniture, at, CarLampSize, finish, collider: false, shadows: false);
+            lamp.transform.localRotation = model.localRotation;
         }
 
         /// <summary>A wooden frame flat on the wall with the painting's canvas just in front of it (plan metres; the root scales it).</summary>

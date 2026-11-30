@@ -47,6 +47,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
     public static class MM_MansionLighting {
         public const string RootName = "MM_MansionDressing";
         const string TilesName = "Surface Tiles", FillsName = "Fills", LampsName = "Lamp Groups", TrimName = "Wall Trim", HallsName = "Hall Centrepieces";
+        const string CorridorsName = "Corridors";
         const string TileMeshPath = MM_Authoring.Root + "/map1/MM_MansionTiles.asset";
         /// <summary>The mansion's own lamps glow with this (MM_Authoring's lamp shade); ours match them.</summary>
         const string LampGlowMaterialPath = MM_Authoring.Root + "/Materials/MM_LampGlow.mat";
@@ -93,6 +94,12 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// into a column's top is left out, light and all, so no pool of light is left without a source.
         /// </summary>
         const float FixtureClearance = MM_HotelLighting.FixtureColumnClearance;
+        /// <summary>
+        /// How deep a band under the ceiling is checked for that clearance (metres), and how far under the ceiling the band
+        /// starts so the ceiling itself does not count. A ball under the fixture (the old test) narrowed to nothing at the
+        /// ceiling, just where a pillar's capital or a beam flares out, so a rim could still cut into one.
+        /// </summary>
+        const float FixtureCheckDepth = 1.2f, FixtureCeilingGap = 0.05f;
 
         // ---- lamp groups (metres)
         /// <summary>No two standing lamps (ours or Apply Atmosphere's) on one storey closer than this.</summary>
@@ -136,10 +143,16 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// lit walls #2E1607; a quarter-strength fill over each group lights the plaster up to the ceiling without a pool of its own.
         /// </summary>
         const float UpFillShare = 0.28f;
+        /// <summary>In a corridor (<see cref="CorridorAt"/>) the up fill is this much stronger: there its ceiling still read dark (#3E1D08).</summary>
+        const float CorridorUpFillBoost = 1.3f;
         /// <summary>Its reach as a multiple of its lamp's, so it spreads over the wall and the ceiling rather than pooling.</summary>
         const float UpFillRangeScale = 1.8f;
-        /// <summary>It hangs this far under the ceiling (metres), and never higher than this over the floor (a fill at the top of a shaft lights nothing).</summary>
-        const float UpFillDrop = 1f, UpFillMaxHeight = 6f;
+        /// <summary>
+        /// It hangs this far under the ceiling (metres), and never higher than this over the floor (a fill at the top of a
+        /// shaft lights nothing). At most 6 m up it hung too far under the tall halls' ceilings to reach them (they still
+        /// read #1B0901), so it may hang higher, closer under the ceiling it is there to light.
+        /// </summary>
+        const float UpFillDrop = 0.8f, UpFillMaxHeight = 8.5f;
         /// <summary>...and this far out from the wall (metres), so it washes the wall above the group instead of sitting in it.</summary>
         const float UpFillOut = 1.2f;
 
@@ -317,6 +330,42 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         static readonly Color ChandelierColor = new(1f, 0.78f, 0.5f);
         const float ChandelierRange = 8f, ChandelierIntensity = 3f;
 
+        // ---- corridors (metres; see PlaceCorridors)
+        /// <summary>A floor spot is in a corridor when the walls either side of it are at most this far apart and the run along it is at least this long.</summary>
+        const float CorridorMaxWidth = 5f, CorridorMinLength = 12f;
+        /// <summary>How far round a spot the corridor's walls are looked for.</summary>
+        const float CorridorProbeReach = 40f;
+        /// <summary>No two dressed stretches of corridor on one storey closer than this (nor this close to a hall centrepiece), and at most this many.</summary>
+        const float CorridorSpacing = 14f;
+        const int MaxCorridors = 12;
+        /// <summary>Paintings tried on each side wall of a stretch, this far apart along it (centred on the stretch), their canvases' centres this high.</summary>
+        const int CorridorPaintingsPerWall = 2;
+        const float CorridorPaintingGap = 4f, CorridorPaintingHeight = 1.6f;
+        /// <summary>The side walls' canvas.</summary>
+        static readonly Vector2 CorridorCanvas = new(0.9f, 0.6f);
+        /// <summary>A corridor painting keeps this far from any painting or lamp group already on the wall.</summary>
+        const float CorridorPaintingKeepClear = 2.5f;
+        /// <summary>The wall a corridor painting hangs on must face back along the probe at least this squarely.</summary>
+        const float CorridorWallSquare = 0.9f;
+        /// <summary>
+        /// The runner down a stretch (a wine-brown field, <see cref="Finish.Runner"/>, in a gold border): its width, its
+        /// longest length, how far it stops short of the corridor's ends and its walls, and its border's width.
+        /// </summary>
+        const float RunnerWidth = 1.1f, RunnerMaxLength = 10f, RunnerEndGap = 1.2f, RunnerSideGap = 0.5f, RunnerBorder = 0.1f;
+        /// <summary>
+        /// A corridor's end walls are probed from this far back for a gap above a door's height (a dark square in the
+        /// map: a hole into an unbuilt room): on a grid this fine, from this high, a ray that runs this far past the wall
+        /// is a gap. A gap open below that height is a doorway, and is left alone.
+        /// </summary>
+        const float EndProbeBack = 2f, EndProbeStep = 0.25f, EndHoleMinHeight = 2.2f, EndHoleDepth = 0.3f;
+        /// <summary>
+        /// The picture hung over an end wall's gap overlaps it by this much all round and is at most this big (a bigger gap
+        /// is left); an end wall with no gap gets a picture of the second size at <see cref="CorridorPaintingHeight"/>.
+        /// </summary>
+        const float EndCoverMargin = 0.15f;
+        static readonly Vector2 EndCoverMaxCanvas = new(1.6f, 1.2f), EndPictureCanvas = new(1.05f, 0.7f);
+        const int SaltCorridorScene = 9, SaltCorridorMirror = 10;
+
         // ---- wall trim (metres; see PlaceTrim)
         /// <summary>The skirting board: its height and how far it stands off the wall.</summary>
         const float SkirtingHeight = 0.2f, SkirtingDepth = 0.025f;
@@ -406,7 +455,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             Transform root = new GameObject(RootName).transform;
             root.SetParent(mansion, false);
             Transform tiles = Group(TilesName, root), fills = Group(FillsName, root), lampGroups = Group(LampsName, root);
-            Transform trim = Group(TrimName, root), halls = Group(HallsName, root);
+            Transform trim = Group(TrimName, root), halls = Group(HallsName, root), corridors = Group(CorridorsName, root);
             var materials = new MM_HotelMaterials(MM_HotelAssets.MaterialFolder);
 
             int tiled = TileSurfaces(mansion, root, tiles, tiledBefore, materials, out int tileCount);
@@ -416,8 +465,10 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
             var reach = new LightReach(mansion);
             var placedGroups = new List<(Transform group, bool painted)>();
-            GroupCounts groups = PlaceLampGroups(mansion, physics, spots, lampGroups, reach, materials, placedGroups);
+            var paintings = new List<(Vector3 at, MM_HotelPaintings.Scene scene)>();
+            GroupCounts groups = PlaceLampGroups(mansion, physics, spots, lampGroups, reach, materials, placedGroups, paintings);
             List<Centrepiece> centrepieces = PlaceCentrepieces(physics, spots, halls, reach, materials, placedGroups);
+            CorridorCounts dressed = PlaceCorridors(mansion, physics, spots, corridors, reach, materials, placedGroups, paintings, centrepieces);
             int fillsAdded = PlaceFills(physics, spots, fills, reach, materials, out int fillsBlocked);
             int trimPieces = PlaceTrim(mansion, physics, spots, trim, reach, materials);
             string framed = FramePreview(mansion, physics, centrepieces, placedGroups);
@@ -427,7 +478,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             string halledAt = string.Join(", ", centrepieces.Select(c => $"({c.floor.x:0}, {c.floor.y:0}, {c.floor.z:0})"));
             Debug.Log($"[MM] Mansion lighting: {tiled} surfaces cut into {tileCount} tiles, {spots.Count} floor spots, {groups.placed} lamp groups "
                 + $"({groups.painted} with a painting, {groups.upFills} with an up fill, {groups.skipped} slots left empty), {centrepieces.Count} hall centrepieces "
-                + $"at {halledAt}, {fillsAdded} ceiling fills "
+                + $"at {halledAt}, {dressed.corridors} corridors dressed ({dressed.paintings} paintings, {dressed.runners} runners, {dressed.endCovers} end-wall gaps covered), {fillsAdded} ceiling fills "
                 + $"({groups.blocked + fillsBlocked} left out at the light limit or by a pillar), {trimPieces} pieces of skirting and picture rail, vote picture {framed}, {summary}.");
             if (most > MM_HotelLighting.MaxLightsPerObject)
                 Debug.LogWarning($"[MM] Mansion: {summary}, over URP's {MM_HotelLighting.MaxLightsPerObject} per object; lamp pools there will pop.");
@@ -895,7 +946,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// class summary for how the groups vary.
         /// </summary>
         static GroupCounts PlaceLampGroups(Transform mansion, PhysicsScene physics, List<FloorSpot> spots, Transform parent, LightReach reach, MM_HotelMaterials materials,
-            List<(Transform group, bool painted)> placedGroups) {
+            List<(Transform group, bool painted)> placedGroups, List<(Vector3 at, MM_HotelPaintings.Scene scene)> paintings) {
             // Every slot taken so far: Apply Atmosphere's lamps, our groups, and the slots left empty on purpose.
             var taken = new List<Vector3>();
             // Every family near each group: ours, and the furniture of Apply Atmosphere's corners.
@@ -909,7 +960,6 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                             if (TryFamilyOf(piece.name, out SetFamily family))
                                 sets.Add(new PlacedSet(lamp.position, family, NoSet));
                     }
-            var paintings = new List<(Vector3 at, MM_HotelPaintings.Scene scene)>();
             Material glow = AssetDatabase.LoadAssetAtPath<Material>(LampGlowMaterialPath);
             int placed = 0, painted = 0, upFills = 0, skipped = 0, blocked = 0;
             foreach (FloorSpot spot in spots) {
@@ -1092,7 +1142,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             float range = bulb.range * UpFillRangeScale * Scale;
             if (!reach.Fits(at, range))
                 return false;
-            reach.Add(MM_HotelLighting.NewPointLight("Up Fill", group, group.InverseTransformPoint(at), bulb.color, range, bulb.intensity * UpFillShare * Scale * Scale));
+            float share = UpFillShare * (CorridorAt(physics, foot, out _, out _, out _, out _, out _) ? CorridorUpFillBoost : 1f);
+            reach.Add(MM_HotelLighting.NewPointLight("Up Fill", group, group.InverseTransformPoint(at), bulb.color, range, bulb.intensity * share * Scale * Scale));
             return true;
         }
 
@@ -1256,8 +1307,13 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             model.transform.localScale = Vector3.one * (MM_HotelProps.PackScale(modelName) * Scale);
             foreach (Collider collider in model.GetComponentsInChildren<Collider>())
                 Object.DestroyImmediate(collider);
-            foreach (MeshRenderer renderer in model.GetComponentsInChildren<MeshRenderer>())
+            bool warm = MM_HotelUpholstery.NeedsWarming(modelName);
+            foreach (MeshRenderer renderer in model.GetComponentsInChildren<MeshRenderer>()) {
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
+                // The pack's royal-blue cushions read teal in the warm halls: warmed to cream.
+                if (warm)
+                    renderer.sharedMaterial = MM_HotelUpholstery.Warmed(MM_HotelAssets.MaterialFolder, renderer.sharedMaterial);
+            }
             GameObjectUtility.SetStaticEditorFlags(model, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic);
             return model.transform;
         }
@@ -1424,6 +1480,205 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         static Vector3 Level(Vector3 v) {
             Vector3 level = new(v.x, 0f, v.z);
             return level.sqrMagnitude > 1e-6f ? level.normalized : Vector3.zero;
+        }
+
+        // ---------------------------------------------------------------- corridors
+
+        /// <summary>What <see cref="PlaceCorridors"/> did: stretches dressed, paintings hung, runners laid and end-wall gaps covered.</summary>
+        readonly struct CorridorCounts {
+            public readonly int corridors, paintings, runners, endCovers;
+            public CorridorCounts(int corridors, int paintings, int runners, int endCovers) {
+                this.corridors = corridors; this.paintings = paintings; this.runners = runners; this.endCovers = endCovers;
+            }
+        }
+
+        /// <summary>
+        /// Dresses the long corridors (at most <see cref="MaxCorridors"/> stretches, <see cref="CorridorSpacing"/> apart), which
+        /// read as bare tubes: a runner down the middle, <see cref="CorridorPaintingsPerWall"/> paintings on each side wall
+        /// where the wall is flat and free, and a picture on each end wall, hung over the gap high in it when it has one.
+        /// </summary>
+        static CorridorCounts PlaceCorridors(Transform mansion, PhysicsScene physics, List<FloorSpot> spots, Transform parent, LightReach reach,
+            MM_HotelMaterials materials, List<(Transform group, bool painted)> groups, List<(Vector3 at, MM_HotelPaintings.Scene scene)> paintings,
+            List<Centrepiece> centrepieces) {
+            List<Vector3> played = ReachSamples(groups);
+            var seeds = new List<Vector3>();
+            int hung = 0, runners = 0, covers = 0;
+            foreach (FloorSpot spot in spots) {
+                if (seeds.Count >= MaxCorridors)
+                    break;
+                if (seeds.Any(seed => Near(seed, spot.floor, CorridorSpacing * Scale)) || centrepieces.Any(c => Near(c.floor, spot.floor, CorridorSpacing * Scale))
+                    || !IsPlayed(spot.floor, played))
+                    continue;
+                if (!CorridorAt(physics, spot.floor, out Vector3 axis, out float width, out float back, out float ahead, out float lateral))
+                    continue;
+                seeds.Add(spot.floor);
+                Vector3 across = Vector3.Cross(Vector3.up, axis);
+                Transform corridor = Group($"Corridor {seeds.Count:00}", parent);
+                // Local x runs along the corridor, local z across it.
+                corridor.SetPositionAndRotation(spot.floor + across * lateral, Quaternion.LookRotation(Vector3.Cross(axis, Vector3.up)));
+                float headroom = (spot.ceiling - spot.floor.y) / Scale;
+                float middle = LayRunner(physics, corridor, width, back, ahead, materials, ref runners);
+                for (int i = 0; i < CorridorPaintingsPerWall; i++) {
+                    float along = Mathf.Clamp(middle + (i - (CorridorPaintingsPerWall - 1) * 0.5f) * CorridorPaintingGap * Scale, -back, ahead);
+                    foreach (float side in new[] { -1f, 1f }) {
+                        Vector3 from = corridor.TransformPoint(new Vector3(along, CorridorPaintingHeight * Scale, 0f));
+                        Vector3 toward = corridor.forward * side;
+                        if (!physics.Raycast(from, toward, out RaycastHit wall, width, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                            || Vector3.Dot(wall.normal, -toward) < CorridorWallSquare)
+                            continue;
+                        Vector3 foot = new(wall.point.x, spot.floor.y, wall.point.z);
+                        if (TryHangOnWall(physics, mansion, corridor, foot, -toward, CorridorCanvas, CorridorPaintingHeight, headroom, true, groups, paintings, materials))
+                            hung++;
+                    }
+                }
+                foreach (float end in new[] { -1f, 1f }) {
+                    float distance = end > 0f ? ahead : back;
+                    if (DressEndWall(physics, mansion, corridor, axis * end, distance, width, headroom, groups, paintings, materials, out bool covered)) {
+                        hung++;
+                        if (covered)
+                            covers++;
+                    }
+                }
+                foreach (MeshRenderer renderer in corridor.GetComponentsInChildren<MeshRenderer>())
+                    reach.Track(renderer);
+            }
+            return new CorridorCounts(seeds.Count, hung, runners, covers);
+        }
+
+        /// <summary>
+        /// Whether <paramref name="floor"/> is in a corridor (<see cref="CorridorMaxWidth"/>, <see cref="CorridorMinLength"/>),
+        /// probed along the world's axes at painting height: <paramref name="axis"/> runs along it, <paramref name="width"/>
+        /// is wall to wall, <paramref name="back"/> and <paramref name="ahead"/> how far it runs each way (world units, the
+        /// probe's reach where it stays open), and <paramref name="lateral"/> how far its middle is to the axis's right.
+        /// </summary>
+        static bool CorridorAt(PhysicsScene physics, Vector3 floor, out Vector3 axis, out float width, out float back, out float ahead, out float lateral) {
+            Vector3 from = floor + Vector3.up * (CorridorPaintingHeight * Scale);
+            float reach = CorridorProbeReach * Scale;
+            float Distance(Vector3 direction) =>
+                physics.Raycast(from, direction, out RaycastHit hit, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? hit.distance : reach;
+            float east = Distance(Vector3.right), west = Distance(Vector3.left), north = Distance(Vector3.forward), south = Distance(Vector3.back);
+            float maxWidth = CorridorMaxWidth * Scale, minLength = CorridorMinLength * Scale;
+            if (east + west <= maxWidth && north + south >= minLength) {
+                // Along +z the axis's right (up x z) is +x.
+                axis = Vector3.forward; width = east + west; ahead = north; back = south; lateral = (east - west) * 0.5f;
+                return true;
+            }
+            if (north + south <= maxWidth && east + west >= minLength) {
+                // Along +x the axis's right (up x x) is -z.
+                axis = Vector3.right; width = north + south; ahead = east; back = west; lateral = (south - north) * 0.5f;
+                return true;
+            }
+            axis = default; width = back = ahead = lateral = 0f;
+            return false;
+        }
+
+        /// <summary>
+        /// The runner (<see cref="RunnerWidth"/>) down <paramref name="corridor"/>, as long as the run allows up to
+        /// <see cref="RunnerMaxLength"/> and centred on the stretch where it can be, on flat floor only. Returns the middle
+        /// of the stretch it covers (along the corridor, world units), where the side paintings centre.
+        /// </summary>
+        static float LayRunner(PhysicsScene physics, Transform corridor, float width, float back, float ahead, MM_HotelMaterials materials, ref int runners) {
+            float endGap = RunnerEndGap * Scale;
+            float length = Mathf.Min(RunnerMaxLength * Scale, back + ahead - 2f * endGap);
+            float runnerWidth = Mathf.Min(RunnerWidth * Scale, width - 2f * RunnerSideGap * Scale);
+            if (length <= 0f || runnerWidth <= 0f)
+                return 0f;
+            float middle = Mathf.Clamp(0f, -back + endGap + length * 0.5f, ahead - endGap - length * 0.5f);
+            Transform runner = Group("Runner", corridor);
+            runner.localPosition = new Vector3(middle, 0f, 0f);
+            Vector2 metres = new Vector2(length, runnerWidth) / Scale;
+            if (!FlatUnder(physics, runner.position, corridor.rotation, metres * 0.5f)) {
+                Object.DestroyImmediate(runner.gameObject);
+                return middle;
+            }
+            FlatBox("Runner Border", runner, metres, HallRugBorderThickness, Finish.RugField, materials);
+            FlatBox("Runner", runner, metres - Vector2.one * (2f * RunnerBorder), HallRugFieldThickness, Finish.Runner, materials);
+            runners++;
+            return middle;
+        }
+
+        /// <summary>
+        /// A picture on the corridor's end wall <paramref name="distance"/> away along <paramref name="toward"/>: over the gap
+        /// high in it when it has one (<see cref="EndHoleMinHeight"/>; a doorway is left alone), otherwise a picture
+        /// (<see cref="EndPictureCanvas"/>) at <see cref="CorridorPaintingHeight"/>. <paramref name="covered"/> says it hid a gap.
+        /// </summary>
+        static bool DressEndWall(PhysicsScene physics, Transform mansion, Transform corridor, Vector3 toward, float distance, float width, float headroom,
+            List<(Transform group, bool painted)> groups, List<(Vector3 at, MM_HotelPaintings.Scene scene)> paintings, MM_HotelMaterials materials, out bool covered) {
+            covered = false;
+            float probeBack = EndProbeBack * Scale, probeLength = probeBack + EndHoleDepth * Scale * 2f;
+            if (distance <= probeBack || distance >= CorridorProbeReach * Scale)
+                return false;
+            Vector3 across = Vector3.Cross(Vector3.up, toward);
+            Vector3 probeFoot = corridor.position + toward * (distance - probeBack);
+            bool Hit(float sideways, float up, out float hitDistance) {
+                bool hit = physics.Raycast(probeFoot + across * sideways + Vector3.up * up, toward, out RaycastHit wall, probeLength,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                hitDistance = hit ? wall.distance : probeLength;
+                return hit && Vector3.Dot(wall.normal, -toward) >= CorridorWallSquare;
+            }
+            if (!Hit(0f, CorridorPaintingHeight * Scale, out float wallDistance))
+                return false;
+            float step = EndProbeStep * Scale, holeDepth = EndHoleDepth * Scale;
+            float minSide = float.PositiveInfinity, maxSide = float.NegativeInfinity, minHeight = float.PositiveInfinity, maxHeight = float.NegativeInfinity;
+            for (float height = EndHoleMinHeight * Scale; height < (headroom - EndProbeStep) * Scale; height += step)
+            for (float side = -width * 0.5f + step; side < width * 0.5f - step * 0.5f; side += step) {
+                Hit(side, height, out float d);
+                if (d <= wallDistance + holeDepth)
+                    continue;
+                minSide = Mathf.Min(minSide, side); maxSide = Mathf.Max(maxSide, side);
+                minHeight = Mathf.Min(minHeight, height); maxHeight = Mathf.Max(maxHeight, height);
+            }
+            Vector3 wallFoot = probeFoot + toward * wallDistance;
+            if (minSide > maxSide)
+                return TryHangOnWall(physics, mansion, corridor, wallFoot, -toward, EndPictureCanvas, CorridorPaintingHeight, headroom, true, groups, paintings, materials);
+            // Open under the gap too: a doorway, not a hole.
+            float middleSide = (minSide + maxSide) * 0.5f;
+            Hit(middleSide, minHeight - step, out float below);
+            if (below > wallDistance + holeDepth)
+                return false;
+            float pad = (EndCoverMargin + EndProbeStep * 0.5f) * 2f;
+            Vector2 canvas = new((maxSide - minSide) / Scale + pad, (maxHeight - minHeight) / Scale + pad);
+            if (canvas.x > EndCoverMaxCanvas.x || canvas.y > EndCoverMaxCanvas.y)
+                return false;
+            float centreHeight = (minHeight + maxHeight) * 0.5f / Scale;
+            covered = TryHangOnWall(physics, mansion, corridor, wallFoot + across * middleSide, -toward, canvas, centreHeight, headroom, false, groups, paintings, materials);
+            return covered;
+        }
+
+        /// <summary>
+        /// Hangs a painting with its back to the wall whose foot is <paramref name="foot"/> (world space), facing
+        /// <paramref name="outward"/>, its canvas centred <paramref name="centreHeight"/> metres up: if it clears the ceiling,
+        /// keeps <see cref="CorridorPaintingKeepClear"/> from the paintings and lamp groups there, has nothing of the map's in
+        /// the way and (when <paramref name="flush"/>) the wall under it is flat (<see cref="FlushWall"/>). Over a gap the
+        /// wall is not flat by definition, so a cover is hung at the wall's plane instead.
+        /// </summary>
+        static bool TryHangOnWall(PhysicsScene physics, Transform mansion, Transform parent, Vector3 foot, Vector3 outward, Vector2 canvas, float centreHeight,
+            float headroom, bool flush, List<(Transform group, bool painted)> groups, List<(Vector3 at, MM_HotelPaintings.Scene scene)> paintings, MM_HotelMaterials materials) {
+            float halfWidth = canvas.x * 0.5f + MM_HotelPaintings.FrameBorder, halfHeight = canvas.y * 0.5f + MM_HotelPaintings.FrameBorder;
+            if (centreHeight + halfHeight + PaintingClearance > headroom)
+                return false;
+            float keepClear = CorridorPaintingKeepClear * Scale;
+            if (paintings.Any(p => Near(p.at, foot, keepClear)) || groups.Any(g => g.group != null && Near(g.group.position, foot, keepClear)))
+                return false;
+            Transform frame = new GameObject("Corridor Painting").transform;
+            frame.SetParent(parent, false);
+            frame.SetPositionAndRotation(foot, Quaternion.LookRotation(Level(outward)));
+            float centreY = centreHeight * Scale, wallZ = 0f;
+            if (flush && !FlushWall(physics, mansion, frame, 0f, centreY, halfWidth * Scale, halfHeight * Scale, out wallZ)) {
+                Object.DestroyImmediate(frame.gameObject);
+                return false;
+            }
+            Vector3 frameCentre = frame.TransformPoint(new Vector3(0f, centreY, wallZ + (PaintingOverlapInset + MM_HotelPaintings.FrameDepth) * 0.5f * Scale));
+            Vector3 frameHalf = new Vector3(halfWidth, halfHeight, (MM_HotelPaintings.FrameDepth - PaintingOverlapInset) * 0.5f) * Scale;
+            if (physics.OverlapBox(frameCentre, frameHalf, FootprintHits, frame.rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) > 0) {
+                Object.DestroyImmediate(frame.gameObject);
+                return false;
+            }
+            MM_HotelPaintings.Scene scene = MM_HotelPaintings.All[Pick(foot, SaltCorridorScene, MM_HotelPaintings.All.Length,
+                i => paintings.Any(h => h.scene == MM_HotelPaintings.All[i] && Near(h.at, foot, PaintingRepeatDistance * Scale)))];
+            MM_HotelPaintings.Hang(materials, scene, canvas, Hash01(foot, SaltCorridorMirror) < 0.5f, frame, new Vector3(0f, centreY, wallZ), 0f, Scale);
+            paintings.Add((foot, scene));
+            return true;
         }
 
         // ---------------------------------------------------------------- skirting and picture rail
@@ -1665,13 +1920,16 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
         /// <summary>
         /// Whether a fixture on the ceiling (at <paramref name="ceiling"/>) straight over <paramref name="at"/> keeps
-        /// <see cref="FixtureClearance"/> past its rim clear of everything (a pillar or a wall meeting the ceiling): a
-        /// sphere that wide, its top just under the ceiling, must touch nothing.
+        /// <see cref="FixtureClearance"/> past its rim clear of everything (a pillar, its capital, a beam or a wall meeting
+        /// the ceiling): a box that far past the rim on every side, filling the band <see cref="FixtureCheckDepth"/> deep
+        /// just under the ceiling, must touch nothing. Against the obstacle's own bounds, so a wide capital counts in full.
         /// </summary>
         static bool FixtureClear(PhysicsScene physics, Vector3 at, float ceiling) {
-            float radius = (MM_HotelLighting.FixtureRimDiameter * 0.5f + FixtureClearance) * Scale;
-            Vector3 centre = new(at.x, ceiling - radius - MM_HotelLighting.FixtureRimDepth * Scale, at.z);
-            return physics.OverlapSphere(centre, radius, FootprintHits, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) == 0;
+            float reach = (MM_HotelLighting.FixtureRimDiameter * 0.5f + FixtureClearance) * Scale;
+            float top = ceiling - FixtureCeilingGap * Scale, bottom = ceiling - FixtureCheckDepth * Scale;
+            Vector3 centre = new(at.x, (top + bottom) * 0.5f, at.z);
+            Vector3 half = new(reach, (top - bottom) * 0.5f, reach);
+            return physics.OverlapBox(centre, half, FootprintHits, Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) == 0;
         }
 
         /// <summary>The hotel's flush ceiling fixture (glowing glass in an oak rim) over a fill, at the ceiling.</summary>

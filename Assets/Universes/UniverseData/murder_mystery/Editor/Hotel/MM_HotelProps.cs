@@ -39,6 +39,12 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
 
         public static float PackScale(string model) => model.StartsWith("city/") ? CityToPlan : KayKitToPlan;
 
+        /// <summary>Whether <paramref name="model"/> is one of the City pack's cars (they get lamps: <see cref="MM_HotelBuilder"/>).</summary>
+        public static bool IsCar(string model) => model.StartsWith("city/car_");
+
+        /// <summary>Whether <paramref name="model"/> is one of the Furniture pack's shaded lamps (their shades glow: <see cref="MM_HotelMaterials.LampShade"/>).</summary>
+        public static bool IsShadedLamp(string model) => model.StartsWith("furniture/lamp_");
+
         /// <summary>
         /// Packs drawn at no scale the plan can rely on (the dungeon's bottles, the hexagon map's trees): a prop
         /// from one must say how tall it stands (<see cref="PropSpec.height"/>).
