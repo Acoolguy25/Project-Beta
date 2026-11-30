@@ -134,9 +134,6 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] Color superPausedColor = new(0.55f, 0.58f, 0.64f);
         [Tooltip("Base units between the troop count and the role/meter labels above and below it; clears the role marks.")]
         [SerializeField, Min(0f)] float labelSpacing = 4.4f;
-        [Tooltip("Dark outline round role labels, so a road or glow behind one never cuts through the text.")]
-        [SerializeField] Color labelOutlineColor = new(0.02f, 0.03f, 0.05f, 1f);
-        [SerializeField, Range(0f, 0.5f)] float labelOutlineWidth = 0.3f;
         [Tooltip("Base units between the base's marks (or body) and a role label, on whichever side it is placed.")]
         [SerializeField, Min(0f)] float sideLabelGap = 0.9f;
         [Tooltip("Extra base units for a label below the count: the tilted camera draws the counts and labels above the board, which closes the gap below.")]
@@ -278,10 +275,6 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (roleLabel != null) {
                 roleLabel.fontSize = roleLabelFontSize;
                 roleLabel.rectTransform.sizeDelta = labelBoxSize;
-                if (labelOutlineWidth > 0f) {
-                    roleLabel.outlineColor = labelOutlineColor;
-                    roleLabel.outlineWidth = labelOutlineWidth;
-                }
             }
             factoryMarkRenderers = factoryMark != null ? factoryMark.GetComponentsInChildren<Renderer>(true) : null;
             fortressMarkRenderers = fortressMark != null ? fortressMark.GetComponentsInChildren<Renderer>(true) : null;

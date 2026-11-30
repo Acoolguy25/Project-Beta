@@ -34,6 +34,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const string TrailMaterialPath = Prefabs + "/DI_Trail.mat";
         const string TrailShader = "Sprites/Default";
         const string LabelMaterialPath = Prefabs + "/DI_Label.mat";
+        const string RoleLabelMaterialPath = Prefabs + "/DI_RoleLabel.mat";
         const string BaseMaterialPath = Prefabs + "/DI_Base.mat";
         const string RoadMaterialPath = Prefabs + "/DI_Road.mat";
         const string BackdropMaterialPath = Prefabs + "/DI_Backdrop.mat";
@@ -111,6 +112,10 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         static readonly Color LabelUnderlayColor = new(0f, 0f, 0f, 0.8f);
         const float LabelUnderlayDilate = 0.8f;
         const float LabelUnderlaySoftness = 0.25f;
+        // Role labels sit where roads cross: a wider, near-opaque underlay reads as a soft dark plate behind the words.
+        static readonly Color RoleLabelUnderlayColor = new(0.02f, 0.03f, 0.05f, 0.95f);
+        const float RoleLabelUnderlayDilate = 1f;
+        const float RoleLabelUnderlaySoftness = 0.6f;
         const float CapacityLabelFontSize = 11f;
         static readonly Color CapacityLabelColor = new(0.85f, 0.88f, 0.93f);
 
@@ -315,10 +320,11 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             EditPrefab(BasePath, root => {
                 TextMeshPro troops = root.transform.Find("TroopLabel")?.GetComponent<TextMeshPro>()
                     ?? throw new MissingReferenceException("DI_Base has no TroopLabel.");
-                Material label = BuildLabelMaterial(troops.fontSharedMaterial);
+                Material label = BuildLabelMaterial(LabelMaterialPath, troops.fontSharedMaterial, LabelUnderlayColor, LabelUnderlayDilate, LabelUnderlaySoftness);
                 troops.fontSharedMaterial = label;
                 if (root.transform.Find("SpeedLabel")?.GetComponent<TextMeshPro>() is { } role) {
-                    role.fontSharedMaterial = label;
+                    role.fontSharedMaterial = BuildLabelMaterial(RoleLabelMaterialPath, troops.fontSharedMaterial,
+                        RoleLabelUnderlayColor, RoleLabelUnderlayDilate, RoleLabelUnderlaySoftness);
                     // "MAX" under the count of a full base (the two-bar icon it replaces read as "paused").
                     if (root.transform.Find("CapacityLabel") is { } oldCapacity)
                         Object.DestroyImmediate(oldCapacity.gameObject);
@@ -411,11 +417,11 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             });
         }
 
-        static Material BuildLabelMaterial(Material font) {
-            var material = AssetDatabase.LoadAssetAtPath<Material>(LabelMaterialPath);
+        static Material BuildLabelMaterial(string path, Material font, Color underlay, float underlayDilate, float underlaySoftness) {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null) {
                 material = new Material(font);
-                AssetDatabase.CreateAsset(material, LabelMaterialPath);
+                AssetDatabase.CreateAsset(material, path);
             }
             // Same font atlas, plus a dark outline and a soft dark underlay behind every glyph.
             material.shader = font.shader;
@@ -424,9 +430,9 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
             material.SetFloat(ShaderUtilities.ID_OutlineWidth, LabelOutlineWidth);
             material.SetColor(ShaderUtilities.ID_OutlineColor, LabelOutlineColor);
-            material.SetColor(ShaderUtilities.ID_UnderlayColor, LabelUnderlayColor);
-            material.SetFloat(ShaderUtilities.ID_UnderlayDilate, LabelUnderlayDilate);
-            material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, LabelUnderlaySoftness);
+            material.SetColor(ShaderUtilities.ID_UnderlayColor, underlay);
+            material.SetFloat(ShaderUtilities.ID_UnderlayDilate, underlayDilate);
+            material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, underlaySoftness);
             EditorUtility.SetDirty(material);
             return material;
         }

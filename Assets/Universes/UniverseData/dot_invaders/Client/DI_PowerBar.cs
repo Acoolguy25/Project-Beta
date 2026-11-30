@@ -42,7 +42,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [Tooltip("Caption under the bar at the start of a match: how the bar decides the match.")]
         [SerializeField] HudPopup ruleHint;
         [Tooltip("Seconds into a match the rule caption stays up.")]
-        [SerializeField, Min(0f)] float ruleSeconds = 8f;
+        [SerializeField, Min(0f)] float ruleSeconds = 25f;
+        [Tooltip("The caption comes back for the match's last this-many seconds, when the rule decides it.")]
+        [SerializeField, Min(0f)] float ruleFinalSeconds = 60f;
 
         [Header("Details card")]
         [SerializeField] RectTransform tooltip;
@@ -77,15 +79,18 @@ namespace Universes.UniverseData.dot_invaders.Client {
             }
             bar.gameObject.SetActive(total > 0);
             if (ruleHint != null)
-                ruleHint.SetVisible(total > 0 && !state.matchEnded && state.matchElapsed > 0f && state.matchElapsed < ruleSeconds);
+                ruleHint.SetVisible(total > 0 && !state.matchEnded && state.matchElapsed > 0f
+                    && (state.matchElapsed < ruleSeconds || state.secondsRemaining <= ruleFinalSeconds));
             string label = ColorUtility.ToHtmlStringRGB(labelColor), note = ColorUtility.ToHtmlStringRGB(noteColor);
-            // The top two shares get a decimal when they round alike, so the bar never shows a tie the banner breaks.
+            // One precision for the whole bar: a decimal everywhere when the top two round alike, so the bar never
+            // shows a tie the banner breaks.
             float top = 0f, second = 0f;
             if (total > 0)
                 foreach (var entry in powers) {
                     float s = (float)((double)entry.Value.Power / total);
                     if (s > top) { second = top; top = s; } else if (s > second) second = s;
                 }
+            bool decimals = DI_Rules.FormatShare(top * 100f, second * 100f).Contains('.');
             float start = 0f;
             foreach (var entry in powers) {
                 int team = entry.Key;
@@ -112,7 +117,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 bool yours = team == state.yourTeamId;
                 // Only label shares wide enough to read; the hover card covers the rest.
                 segment.label.text = share >= labelMinShare
-                    ? DI_Rules.FormatShare(share * 100f, (share >= top ? second : top) * 100f) + "%" : string.Empty;
+                    ? (share * 100f).ToString(decimals ? "0.0" : "0", System.Globalization.CultureInfo.InvariantCulture) + "%" : string.Empty;
                 segment.fill.color = yours ? segment.color : Color.Lerp(segment.color, dimColor, othersDim);
                 if (segment.youMarker != null && segment.youMarker.activeSelf != yours)
                     segment.youMarker.SetActive(yours);
