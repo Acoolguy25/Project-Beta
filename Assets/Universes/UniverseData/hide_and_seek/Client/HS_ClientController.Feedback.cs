@@ -100,6 +100,13 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             Show(alert, true, 0.08f);
         }
 
+        /// <summary>Takes the headline card down at once.</summary>
+        void HideAlert() {
+            if (alertAt < 0f) return;
+            Show(alert, false, 0f);
+            alertAt = -1f;
+        }
+
         /// <summary>Pops the alert in (overshoot to full size) and fades it when its time is up.</summary>
         void RefreshAlert() {
             if (alertAt < 0f) return;

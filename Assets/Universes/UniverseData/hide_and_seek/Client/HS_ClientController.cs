@@ -121,9 +121,12 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         public TMP_Text pointsLabel;
         public RectTransform pointsPunch;
         [Range(0f, 0.5f)] public float pointsPunchSize = 0.2f;
-        [Tooltip("The '+15 Close call' popup: a HUD line that rises from the points chip and fades. A world label over your " +
-                 "own head is out of view in first person and lands on the top HUD in third person.")]
+        [Tooltip("The '+15 Close call' popup: a small plate that rises from just under the crosshair and fades. A world label over " +
+                 "your own head is out of view in first person and lands on the top HUD in third person.")]
         public TMP_Text pointsPopup;
+        [Tooltip("The popup's plate: it moves and fades as one (its label is pointsPopup).")]
+        public RectTransform pointsPopupPlate;
+        public CanvasGroup pointsPopupGroup;
         [Min(0f)] public float pointsPopupRise = 46f;
         [Min(0.2f)] public float pointsPopupSeconds = 1.8f;
         [Tooltip("Back-to-back awards (the third pumpkin, then 'Full bag') queue: the next popup starts once the last has " +
@@ -220,6 +223,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         [Min(0.1f)] public float goAlertSeconds = 1.6f;
         [Tooltip("The GO headline's word, as a multiple of the headline card's title size.")]
         [Min(1f)] public float goTitleScale = 2f;
+        [Tooltip("How long the seeker's TAGGED headline stays after the round's last tag (the server holds the round for it).")]
+        [Min(0.1f)] public float finalTagAlertSeconds = 1.6f;
         [Tooltip("World units in front of the camera where a win or a new record bursts into confetti.")]
         [Min(0.5f)] public float celebrationDistance = 4f;
         [Tooltip("Size of that burst (GameFx scale): small enough to stay a celebration, not a curtain over the HUD.")]
@@ -559,9 +564,11 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             }
             bool results = phase == HS_Phase.Results;
             if (results) {
-                // The results speak for themselves: a round toast, on screen or queued, would be stale under the card.
+                // The results speak for themselves: a round toast or headline, on screen or queued, would be stale
+                // under the card (the server held the round for the last tag's headline already).
                 toastQueue.Clear();
                 HideToast();
+                HideAlert();
                 bool mySideWon = ShowResultsBanner(me);
                 if (me != HS_Role.None) GameSfx.Play(mySideWon ? SfxCue.Win : SfxCue.Lose);
                 // The round's biggest celebration is for winning it, not only for a new record.
@@ -669,16 +676,14 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         /// <summary>A muted dot between two parts of one line.</summary>
         static string Separator => $"<color=#{UITheme.ToRichTextHex(Theme.textMuted)}>  ·  </color>";
 
-        /// <summary>A key in the role card's hint, in the accent colour: "E Hide in a closet".</summary>
-        static string Key(string key) => $"<b><color=#{UITheme.ToRichTextHex(Theme.accent)}>{key}</color></b>";
-
-        /// <summary>The role card's one-line hint: keys and a word each, no sentences.</summary>
+        /// <summary>
+        /// The role card's one-line hint: the goal in a few words, no keys. Keys are shown on real key caps where they
+        /// apply (the door, tag and taunt prompts; the goals button), so the card never carries a second key style.
+        /// </summary>
         string Hint(HS_Role me) => (state.phase, me) switch {
-            (HS_Phase.Waiting or HS_Phase.Intermission, _) when state.featuredEvent != HS_RoundEvent.None =>
-                $"{HS_Daily.Title(state.featuredEvent)}{Separator}{Key("J")} Goals",
-            (HS_Phase.Waiting or HS_Phase.Intermission, _) => $"{Key("J")} Goals",
+            (HS_Phase.Waiting or HS_Phase.Intermission, _) when state.featuredEvent != HS_RoundEvent.None => HS_Daily.Title(state.featuredEvent),
             // Only what no other HUD piece says: the taunt pill, the ability bar and the blindfold speak for themselves.
-            (HS_Phase.Hiding, HS_Role.Hider) => $"{Key("E")} Hide in a closet",
+            (HS_Phase.Hiding, HS_Role.Hider) => "Hide in a closet",
             // While seeking, the side's goal in a few words, so the card never sits on one word and empty space.
             (HS_Phase.Seeking, HS_Role.Hider) => "Stay out of sight",
             (HS_Phase.Seeking, HS_Role.Caught) => "Help find the rest",

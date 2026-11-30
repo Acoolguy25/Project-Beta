@@ -130,9 +130,12 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             return HS_Warmth.None;
         }
 
-        /// <summary>The first pumpkins of a round: one toast saying what they are for your side.</summary>
+        /// <summary>
+        /// The first pumpkins of a round: one toast saying what they are for your side. It waits out a running map
+        /// event, whose chip is already telling you what to do: one instruction at a time.
+        /// </summary>
         void AnnouncePumpkins() {
-            if (pumpkinsAnnounced || !hasState || state.phase != HS_Phase.Seeking) return;
+            if (pumpkinsAnnounced || !hasState || state.phase != HS_Phase.Seeking || activeEvent != HS_RoundEvent.None) return;
             pumpkinsAnnounced = true;
             HS_Role me = MyRole;
             if (me == HS_Role.None) return;

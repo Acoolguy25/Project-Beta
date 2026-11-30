@@ -30,7 +30,9 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             if (tagged) Toast("Found: now you seek", caughtIcon, null, ToastLong);
             else if (tagger) {
                 myTags.Add(message.hiderName);
-                Toast($"Got {message.hiderName}", tagIcon, null, ToastShort);
+                // The round's last tag is the seeker's win: the same headline card as GO, not a passing toast.
+                if (message.hidersLeft == 0) ShowAlert("TAGGED", Theme.danger, finalTagAlertSeconds, tagIcon, $"{message.hiderName} · last hider");
+                else Toast($"Got {message.hiderName}", tagIcon, null, ToastShort);
             }
             if (tagged) RefreshRoleCard(MyRole);
             PlayTagMoment(message.hiderId, tagged, tagger);

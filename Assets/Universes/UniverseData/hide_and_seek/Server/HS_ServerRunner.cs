@@ -39,7 +39,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
         [Tooltip("Results length: the survivors' names, the results card and the match summary stay up this long.")]
         [SerializeField, Min(3)] int resultsSeconds = 14;
         [Tooltip("Milliseconds the round holds after the last hider is tagged, so the tag lands on screen before the results replace it.")]
-        [SerializeField, Min(0)] int finalTagHoldMs = 1200;
+        [SerializeField, Min(0)] int finalTagHoldMs = 1600;
         [Tooltip("Seconds left in the seek phase when pings start, and how often they repeat.")]
         [SerializeField, Min(0)] int pingFrom = 60;
         [SerializeField, Min(5)] int pingEvery = 15;

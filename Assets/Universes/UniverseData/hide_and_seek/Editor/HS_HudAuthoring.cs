@@ -326,38 +326,64 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             hud.roleHint.textWrappingMode = TextWrappingModes.NoWrap;
             hud.roleHint.overflowMode = TextOverflowModes.Overflow;
 
+            // The room chip and the points chip share one row over the role card, each hugging its text; the points
+            // chip is hidden between rounds and the row closes up around it (a hidden fader deactivates its chip).
             RectTransform chipLayer = Layer(canvas, "Location");
-            RectTransform chip = Pinned(chipLayer, "LocationChip", Vector2.zero, new Vector2(16f, 126f), new Vector2(LocationChipWidth, 38f));
-            Shadow(chip, 16f, 4f, 0.3f);
-            // Surface, not Overlay: a small chip at Overlay's see-through alpha vanishes over a dark room.
-            Rounded(chip, UIColorRole.Surface, 19f, raycast: false);
-            Row(chip.gameObject, 8f, Pad((int)ChipPadding, 0), TextAnchor.MiddleLeft, controlWidth: false);
-            Icon(chip, LocationIcon, 18f, UIColorRole.Accent);
+            RectTransform row = Pinned(chipLayer, "Chips", Vector2.zero, new Vector2(16f, 126f), new Vector2(300f, ChipHeight));
+            Row(row.gameObject, ChipGap, Pad(0), TextAnchor.MiddleLeft);
+            FitContent(row.gameObject, true, false);
+            chipsRow = row;
+            RectTransform chip = Chip(row, "LocationChip", LocationIcon, UIColorRole.Accent);
             hud.locationLabel = Text(chip, "Room", "Living Room", UIText.Strong, UIColorRole.TextPrimary);
-            float roomWidth = LocationChipWidth - 2f * ChipPadding - 18f - 8f;
-            Size(hud.locationLabel, roomWidth, 38f, 0f);
-            hud.locationLabel.rectTransform.sizeDelta = new Vector2(roomWidth, 38f);
+            hud.locationLabel.textWrappingMode = TextWrappingModes.NoWrap;
             hud.locationLabel.overflowMode = TextOverflowModes.Overflow;
-            ShrinkToFit(hud.locationLabel, 13f);
             hud.locationChip = Fader(chipLayer, false);
+        }
+
+        /// <summary>The row the room and points chips sit in (BuildRoleCard makes it, BuildPointsChip adds to it).</summary>
+        static RectTransform chipsRow;
+        const float ChipHeight = 38f, ChipGap = 8f;
+
+        /// <summary>
+        /// A pill that hugs its icon and label, on the Surface plate (Overlay's see-through alpha vanishes over a dark
+        /// room), with its shadow inside it so the row's layout ignores the shadow.
+        /// </summary>
+        static RectTransform Chip(RectTransform row, string name, string icon, UIColorRole iconRole) {
+            RectTransform chip = Node(row, name);
+            Size(chip, -1f, ChipHeight);
+            Image shade = Shadow(chip, 16f, 4f, 0.3f);
+            shade.rectTransform.SetParent(chip, false);
+            shade.rectTransform.SetAsFirstSibling();
+            shade.rectTransform.anchorMin = Vector2.zero;
+            shade.rectTransform.anchorMax = Vector2.one;
+            shade.rectTransform.offsetMin = new Vector2(-16f, -20f);
+            shade.rectTransform.offsetMax = new Vector2(16f, 12f);
+            if (shade.TryGetComponent(out UIShadowFollower follower)) Object.DestroyImmediate(follower);
+            shade.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            Rounded(chip, UIColorRole.Surface, ChipHeight / 2f, raycast: false);
+            Row(chip.gameObject, 8f, Pad((int)ChipPadding, 0), TextAnchor.MiddleLeft);
+            Icon(chip, icon, 18f, iconRole);
+            return chip;
         }
 
         // ---------------------------------------------------------------- prompt, feed, toast, banner
         /// <summary>A key cap big enough to read at a glance: the prompts say little else.</summary>
         /// <remarks>
         /// On a coloured pill (the red tag prompt) the kit's faint white cap washes out to pink, so
-        /// <paramref name="darkCap"/> sinks it into a dark inset that the white key letter reads against.
+        /// <paramref name="solidCap"/> makes it a near-black cap that the white letter reads against.
         /// </remarks>
-        static void Key(Transform parent, string key, UIColorRole foreground, bool darkCap = false) {
+        const float SolidCapOpacity = 1f;
+
+        static void Key(Transform parent, string key, UIColorRole foreground, bool solidCap = false) {
             RectTransform cap = KeyHint(parent, key, foreground);
             Size(cap, -1f, KeyCapHeight, 0f);
             var label = cap.GetComponentInChildren<TMP_Text>();
             label.fontSize = KeyCapFontSize;
             label.fontStyle = FontStyles.Bold;
-            if (darkCap) Paint(cap.GetComponent<Image>(), UIColorRole.Overlay, DarkCapOpacity);
+            // A single letter sits on a square cap, the same on every prompt.
+            if (key.Length == 1) Size(cap, KeyCapHeight, KeyCapHeight, 0f);
+            if (solidCap) Paint(cap.GetComponent<Image>(), UIColorRole.Overlay, SolidCapOpacity);
         }
-
-        const float DarkCapOpacity = 0.7f;
 
         const float KeyCapHeight = 28f, KeyCapFontSize = 16f;
 
@@ -367,7 +393,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             Shadow(prompt, 20f, 6f, 0.4f);
             Rounded(prompt, UIColorRole.Danger, 26f, raycast: false);
             Row(prompt.gameObject, 10f, Pad(16, 0), TextAnchor.MiddleCenter);
-            Key(prompt, "E", UIColorRole.OnAccent, darkCap: true);
+            Key(prompt, "E", UIColorRole.TextPrimary, solidCap: true);
             Icon(prompt, TagIcon, 22f, UIColorRole.OnAccent);
             hud.tagLabel = Text(prompt, "Label", "Tag", UIText.Strong, UIColorRole.OnAccent, TextAlignmentOptions.MidlineLeft);
             hud.tagLabel.fontSize = 18f;
@@ -454,7 +480,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             // The same corner radius as the headline card, which takes this spot's turn when it is up.
             RectTransform toast = Pinned(layer, "Toast", new Vector2(0.5f, 1f), new Vector2(0f, -MessageTop), new Vector2(780f, 64f));
             Shadow(toast, 24f, 6f, 0.4f);
-            Rounded(toast, UIColorRole.Overlay, CardRadius, raycast: false);
+            Rounded(toast, UIColorRole.Surface, CardRadius, raycast: false);
             Row(toast.gameObject, 12f, Pad(22, 0), TextAnchor.MiddleCenter);
             hud.toastIcon = Icon(toast, InfoIcon, 28f, UIColorRole.Warning);
             hud.toastLabel = Text(toast, "Message", "HIDE!", UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
@@ -472,8 +498,8 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             RectTransform layer = Layer(canvas, "Alert");
             RectTransform card = Pinned(layer, "Alert", new Vector2(0.5f, 1f), new Vector2(0f, -MessageTop), new Vector2(360f, AlertHeight));
             Shadow(card, 24f, 6f, 0.4f);
-            Rounded(card, UIColorRole.Overlay, CardRadius, raycast: false);
-            Row(card.gameObject, 16f, new RectOffset(16, 28, 12, 12), TextAnchor.MiddleLeft);
+            Rounded(card, UIColorRole.Surface, CardRadius, raycast: false);
+            Row(card.gameObject, 16f, new RectOffset(16, 32, 12, 12), TextAnchor.MiddleLeft);
             // Hugs its text both ways: GO's word is bigger than an event's (HS_ClientController.goTitleScale).
             FitContent(card.gameObject, true, true);
 
@@ -546,7 +572,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             RectTransform banner = Card(layer, "ResultsBanner", new Vector2(0.5f, 1f), new Vector2(0f, -BannerTop), new Vector2(BannerWidth, 260f), UIColorRole.SurfaceRaised, 24f);
             banner.pivot = new Vector2(0.5f, 1f);
             ((RectTransform)layer.Find(banner.name + "Shadow")).pivot = new Vector2(0.5f, 1f);
-            VerticalLayoutGroup column = Column(banner.gameObject, 2f, new RectOffset(28, 28, 22, 22), TextAnchor.UpperCenter);
+            VerticalLayoutGroup column = Column(banner.gameObject, 4f, new RectOffset(28, 28, 22, 22), TextAnchor.UpperCenter);
             column.childControlWidth = column.childControlHeight = true;
             column.childForceExpandWidth = true;
             column.childForceExpandHeight = false;
@@ -563,9 +589,9 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             hud.bannerTitle.characterSpacing = 2f;
             // Your side's result, in your win/loss colour: the line a player reads first after the headline.
             hud.bannerOutcome = Free(BannerRow(banner, "Outcome", "You survived", UIText.Strong, UIColorRole.Success, 20f));
-            hud.bannerSubtitle = BannerRow(banner, "Subtitle", "1 of 2 stayed hidden", UIText.Body, UIColorRole.TextSecondary, 17f);
+            hud.bannerSubtitle = BannerRow(banner, "Subtitle", "1 of 2 stayed hidden", UIText.Body, UIColorRole.TextSecondary, BannerListFontSize);
             // The round's MVP (HS_RoundRecapBroadcast); your own points are on the match summary card.
-            hud.bannerMvp = BannerRow(banner, "Mvp", "", UIText.Body, UIColorRole.TextSecondary, 17f);
+            hud.bannerMvp = BannerRow(banner, "Mvp", "", UIText.Body, UIColorRole.TextSecondary, BannerListFontSize);
             // Where the survivors hid: up to bannerSpotLines lines, then "+N more".
             hud.bannerSpots = BannerRow(banner, "HidingSpots", "", UIText.Body, UIColorRole.TextSecondary, BannerListFontSize);
             hud.bannerSpots.lineSpacing = 0f;
@@ -576,7 +602,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
 
         /// <summary>The results card: its list holds this many lines (the survivors plus "+N more").</summary>
         const int BannerListLines = 5;
-        const float BannerListFontSize = 17f, BannerWidth = 480f, BannerBadgeSize = 60f;
+        const float BannerListFontSize = 18f, BannerWidth = 480f, BannerBadgeSize = 60f;
         /// <summary>The card's top edge (canvas units from the top of the screen): 24 under the round card, which ends at 162.</summary>
         const float BannerTop = 186f;
 
@@ -593,43 +619,38 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
         // ---------------------------------------------------------------- round points, map event
         /// <summary>Round points, beside the room chip: a star and the total, punched when it grows.</summary>
         static void BuildPointsChip(RectTransform canvas, HS_ClientController hud) {
-            RectTransform layer = Layer(canvas, "Points");
-            RectTransform chip = Pinned(layer, "PointsChip", Vector2.zero, new Vector2(16f + LocationChipWidth + 8f, 126f), new Vector2(PointsChipWidth, 38f));
-            Shadow(chip, 16f, 4f, 0.3f);
-            // Surface, not Overlay: a small chip at Overlay's see-through alpha vanishes over a dark room.
-            Rounded(chip, UIColorRole.Surface, 19f, raycast: false);
-            Row(chip.gameObject, 8f, Pad((int)ChipPadding, 0), TextAnchor.MiddleLeft, controlWidth: false);
-            Icon(chip, PointsIcon, 18f, UIColorRole.Warning);
+            RectTransform chip = Chip(chipsRow, "PointsChip", PointsIcon, UIColorRole.Warning);
             // "12 PTS" in one label (the controller writes the muted caption right after the number), so the
             // caption sits a space after the number however many digits it has.
             hud.pointsLabel = Text(chip, "Points", "0", UIText.Strong, UIColorRole.TextPrimary);
-            float labelWidth = PointsChipWidth - 2f * ChipPadding - 18f - 8f;
-            Size(hud.pointsLabel, labelWidth, 38f, 0f);
-            hud.pointsLabel.rectTransform.sizeDelta = new Vector2(labelWidth, 38f);
+            hud.pointsLabel.textWrappingMode = TextWrappingModes.NoWrap;
             hud.pointsLabel.overflowMode = TextOverflowModes.Overflow;
-            ShrinkToFit(hud.pointsLabel, 15f);
             hud.pointsPunch = chip;
-            // "+15 Close call": rises from just under the crosshair and fades (HS_ClientController.ShowPointsPopup),
-            // where the player is looking when they earn it; the chip's total punches at the same time.
-            TextMeshProUGUI popup = Text(layer, "PointsPopup", "+15 Close call", UIText.Strong, UIColorRole.Warning, TextAlignmentOptions.Center);
-            popup.rectTransform.anchorMin = popup.rectTransform.anchorMax = popup.rectTransform.pivot = new Vector2(0.5f, PointsPopupAnchorY);
-            popup.rectTransform.anchoredPosition = Vector2.zero;
-            popup.rectTransform.sizeDelta = new Vector2(480f, 36f);
-            popup.fontSize = 26f;
+            hud.pointsChip = Fader(chip, false);
+
+            // "+15 Close call": a small plate that rises from just under the crosshair and fades
+            // (HS_ClientController.ShowPointsPopup), where the player is looking when they earn it.
+            RectTransform layer = Layer(canvas, "PointsPopup");
+            RectTransform plate = Pinned(layer, "PointsPopup", new Vector2(0.5f, PointsPopupAnchorY), Vector2.zero, new Vector2(200f, 44f));
+            Shadow(plate, 16f, 4f, 0.35f);
+            Rounded(plate, UIColorRole.Surface, 22f, raycast: false);
+            Row(plate.gameObject, 8f, Pad(16, 0), TextAnchor.MiddleCenter);
+            FitContent(plate.gameObject, true, false);
+            Icon(plate, PointsIcon, 20f, UIColorRole.Warning);
+            TextMeshProUGUI popup = Text(plate, "Award", "+15 Close call", UIText.Strong, UIColorRole.Warning, TextAlignmentOptions.MidlineLeft);
+            popup.fontSize = 22f;
             popup.textWrappingMode = TextWrappingModes.NoWrap;
             popup.overflowMode = TextOverflowModes.Overflow;
             popup.raycastTarget = false;
-            // Bare text over the lawn and dark floors: the drop shadow keeps it readable as it fades.
-            DropShadow(popup);
-            popup.gameObject.SetActive(false);
             hud.pointsPopup = popup;
-            hud.pointsChip = Fader(layer, false);
+            hud.pointsPopupPlate = plate;
+            hud.pointsPopupGroup = plate.gameObject.AddComponent<CanvasGroup>();
+            plate.gameObject.SetActive(false);
         }
 
         /// <summary>Where the points popup starts (0-1 of the screen height): a little under the crosshair.</summary>
         const float PointsPopupAnchorY = 0.4f;
-        /// <summary>The room chip and the points chip sit side by side at the left edge, over the role card.</summary>
-        const float LocationChipWidth = 180f, PointsChipWidth = 132f, ChipPadding = 12f;
+        const float ChipPadding = 12f;
 
         /// <summary>
         /// The running map event, just under the round card: its icon, name and countdown on the first row, and what
@@ -640,7 +661,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             RectTransform chip = Pinned(layer, "EventChip", new Vector2(0.5f, 1f), new Vector2(0f, -EventChipTop), new Vector2(260f, 60f));
             chip.pivot = new Vector2(0.5f, 1f);
             Shadow(chip, 16f, 4f, 0.35f).rectTransform.pivot = new Vector2(0.5f, 1f);
-            Rounded(chip, UIColorRole.Overlay, CardRadius, raycast: false);
+            Rounded(chip, UIColorRole.Surface, CardRadius, raycast: false);
             VerticalLayoutGroup column = Column(chip.gameObject, 2f, new RectOffset(18, 18, 8, 10), TextAnchor.UpperCenter);
             column.childControlWidth = column.childControlHeight = true;
             column.childForceExpandWidth = column.childForceExpandHeight = false;
@@ -732,7 +753,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             lockLabel.overflowMode = TextOverflowModes.Overflow;
 
             TextMeshProUGUI nameLabel = Label(slot, "Name", "Dash", UIText.Strong, UIColorRole.TextSecondary, TextAlignmentOptions.Center, Vector2.zero, new Vector2(1f, SlotLabelHeight / (SlotSize + SlotLabelHeight + 4f)));
-            nameLabel.fontSize = 14f;
+            nameLabel.fontSize = 15f;
             nameLabel.textWrappingMode = TextWrappingModes.NoWrap;
             nameLabel.overflowMode = TextOverflowModes.Overflow;
             Wire(view, ("icon", icon), ("cooldownFill", cooldown), ("activeRing", active), ("keyLabel", keyLabel), ("nameLabel", nameLabel),

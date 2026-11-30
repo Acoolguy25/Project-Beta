@@ -40,11 +40,11 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         }
 
         void StartPointsPopup(string text) {
-            if (pointsPopupBase == null) pointsPopupBase = pointsPopup.rectTransform.anchoredPosition;
+            if (pointsPopupBase == null) pointsPopupBase = pointsPopupPlate.anchoredPosition;
             pointsPopup.text = text;
-            pointsPopup.alpha = 1f;
-            pointsPopup.rectTransform.anchoredPosition = pointsPopupBase.Value;
-            pointsPopup.gameObject.SetActive(true);
+            pointsPopupGroup.alpha = 1f;
+            pointsPopupPlate.anchoredPosition = pointsPopupBase.Value;
+            pointsPopupPlate.gameObject.SetActive(true);
             pointsPopupAt = Time.unscaledTime;
         }
 
@@ -59,12 +59,12 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             }
             if (t >= 1f) {
                 pointsPopupAt = -1f;
-                pointsPopup.gameObject.SetActive(false);
+                pointsPopupPlate.gameObject.SetActive(false);
                 return;
             }
             float u = 1f - Mathf.Clamp01(t * 2f);
-            pointsPopup.rectTransform.anchoredPosition = pointsPopupBase.Value + Vector2.up * (pointsPopupRise * (1f - u * u));
-            pointsPopup.alpha = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;
+            pointsPopupPlate.anchoredPosition = pointsPopupBase.Value + Vector2.up * (pointsPopupRise * (1f - u * u));
+            pointsPopupGroup.alpha = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;
         }
 
         void SetPoints(int total, bool punch) {
@@ -87,6 +87,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             shownEventSeconds = -1;
             if (kind == HS_RoundEvent.None) {
                 Show(eventChip, false);
+                // A pumpkin tip held back while the event spoke can be said now.
+                if (pumpkinViews.Count > 0) AnnouncePumpkins();
                 return;
             }
             eventIcon.sprite = EventIcon(kind);

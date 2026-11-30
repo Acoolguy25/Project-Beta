@@ -39,8 +39,9 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             bannerBadge.color = new Color(team.r, team.g, team.b, bannerBadge.color.a);
             string outcome = Outcome(me, hidersWin, winDenied);
             bannerOutcome.text = outcome;
-            // A win in the winning side's colour (the card's own); anything else stays quiet: one accent per card.
-            bannerOutcome.color = mySideWon ? team : Theme.textSecondary;
+            // The badge carries the team colour; the line stays neutral (red reads as a loss everywhere else):
+            // bright for a win, muted otherwise. One accent per card.
+            bannerOutcome.color = mySideWon ? Theme.textPrimary : Theme.textSecondary;
             bannerOutcome.gameObject.SetActive(outcome.Length > 0);
             bannerSubtitle.text = ResultsCount(me, hidersWin);
             return mySideWon;
@@ -149,9 +150,9 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                 SetBannerRow(bannerMvp, "");
                 return;
             }
-            string gold = UITheme.ToRichTextHex(Theme.warning), muted = UITheme.ToRichTextHex(Theme.textMuted);
+            string muted = UITheme.ToRichTextHex(Theme.textMuted);
             string who = recap.mvpClientId == MyId ? "You" : recap.mvpName;
-            SetBannerRow(bannerMvp, $"<color=#{gold}>MVP</color> {who} <color=#{muted}>· {recap.mvpPoints} pts</color>");
+            SetBannerRow(bannerMvp, $"<b>MVP</b>{Separator}{who}  <color=#{muted}>{recap.mvpPoints} pts</color>");
         }
     }
 }
