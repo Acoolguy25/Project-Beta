@@ -507,7 +507,7 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             Assert.That(lines.Exists(l => l.Label == "Victory" && l.Xp == rewards.victoryXp && l.Gold == rewards.victoryGold), Is.True);
             Assert.That(lines.Exists(l => l.Label == "Outlasted" && l.Xp == 4 * rewards.teamBeatenXp), Is.True);
             Assert.That(lines.Exists(l => l.Label == "Eliminations" && l.Xp == 2 * rewards.eliminationXp), Is.True);
-            Assert.That(DI_MatchRewards.Title(result, false), Is.EqualTo("Victory!"));
+            Assert.That(DI_MatchRewards.Title(result, false), Is.EqualTo("1st of 5"));
         }
 
         [Test]

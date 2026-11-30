@@ -213,6 +213,9 @@ namespace Universes.UniverseData.war_valley.Client {
         void LateUpdate() {
             if (hintClearsAt > 0f && Time.unscaledTime >= hintClearsAt)
                 SetHintNow(string.Empty, 0f);
+            // A wave card behind the open shop peeked out above its window; the shop owns the screen.
+            if (shopPanel != null && shopPanel.IsOpen && waveDrama != null)
+                waveDrama.DismissWaveBanner();
             // The round's tier vote fills the middle of the screen: the retention HUD (its summary card
             // and toasts wait) and the campaign card step out of its way until it closes.
             bool voting = RyanAssets.Shared.Global.SharedGlobalEvents.isVoting;

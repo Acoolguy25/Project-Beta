@@ -49,6 +49,7 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         const float ArrowClearance = 24f;
 
         static Color Glass => new(UIKit.Theme.surface.r, UIKit.Theme.surface.g, UIKit.Theme.surface.b, 0.9f);
+        static Color HandFill => new(UIKit.Theme.surfaceRaised.r, UIKit.Theme.surfaceRaised.g, UIKit.Theme.surfaceRaised.b, 0.97f);
         static readonly Color CardFillColor = new(0.11f, 0.12f, 0.15f, 0.96f);
         static readonly Color CardAccent = new(0.95f, 0.72f, 0.32f, 1f);
         static readonly Color RerollFill = new(1f, 1f, 1f, 0.08f);
@@ -85,10 +86,8 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             WV_TierChoicePanel tierChoice = BuildTierChoice(root, icons);
             tierChoice.transform.SetAsLastSibling();
 
-            // The wave arrows keep clear of the doctrine hand, which can be open while they show.
             if (hud.WaveDrama != null) {
                 var drama = new SerializedObject(hud.WaveDrama);
-                drama.FindProperty("bottomMargin").floatValue = doctrineBottom + DoctrinePanelHeight + ArrowClearance;
                 drama.ApplyModifiedPropertiesWithoutUndo();
                 Wire(hud.WaveDrama, ("icons", icons));
             }
@@ -141,7 +140,8 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             Anchor(dock, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                 new Vector2(0f, bottom), new Vector2(DoctrinePanelWidth, DoctrinePanelHeight));
 
-            RectTransform hand = ShadowedPanel(dock, "Hand", Glass, PanelRadius);
+            // Near-opaque: the world, its health bars and the fight under the hand must not show through the cards.
+            RectTransform hand = ShadowedPanel(dock, "Hand", HandFill, PanelRadius);
             Anchor(hand, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                 Vector2.zero, new Vector2(DoctrinePanelWidth, DoctrinePanelHeight));
             var handGroup = hand.gameObject.AddComponent<CanvasGroup>();
@@ -168,10 +168,17 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             Button reroll = Button(hand, "Reroll", "Redraw", RerollFill, 15f, out TextMeshProUGUI rerollLabel);
             Anchor(reroll, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                 new Vector2(0f, PanelPad), new Vector2(RerollWidth, RerollHeight));
-            Stretch(rerollLabel, 30f, 8f, 0f, 0f);
-            Image rerollIcon = HudKit.Icon(reroll.transform, "refresh", 16f, Ink);
-            Anchor(rerollIcon, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(10f, 0f), new Vector2(16f, 16f));
+            // Icon and label centred together as one group, the way every other icon button reads.
+            Object.DestroyImmediate(rerollLabel.gameObject);
+            var rerollRow = new GameObject("Content", typeof(RectTransform)).GetComponent<RectTransform>();
+            rerollRow.SetParent(reroll.transform, false);
+            Anchor(rerollRow, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(0f, RerollHeight));
+            UIKit.Row(rerollRow.gameObject, 8f, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleCenter);
+            UIKit.FitContent(rerollRow.gameObject, true, false);
+            Image rerollIcon = HudKit.Icon(rerollRow, "refresh", 16f, Ink);
+            UIKit.Size(rerollIcon, 16f, 16f, 0f);
+            rerollLabel = Label(rerollRow, "Label", "Redraw", 15f, Ink, bold: true);
+            UIKit.Size(rerollLabel, -1f, -1f, 0f);
             Hover(reroll, "Redraw  ·  once a round");
 
             // The folded hand: one pill where the hand's bottom edge was.
@@ -188,8 +195,15 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             Image pillIcon = HudKit.Icon(pill, "military_tech", 24f, CardAccent);
             Anchor(pillIcon, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(PillHeight * 0.5f + 8f, 0f),
                 new Vector2(24f, 24f));
-            TextMeshProUGUI pillLabel = Label(pill, "Label", "Doctrine  (N)", 17f, Ink, bold: true);
+            TextMeshProUGUI pillLabel = Label(pill, "Label", "Doctrine ready", 17f, Ink, bold: true);
             Stretch(pillLabel, PillHeight * 0.5f + 40f, 18f, 0f, 0f);
+            // The fold key on the same cap as every other shortcut, just before the arrow.
+            TextMeshProUGUI pillKey = KeyCap(pill, "N");
+            RectTransform pillKeyRect = (RectTransform)pillKey.transform.parent;
+            pillKeyRect.anchorMin = pillKeyRect.anchorMax = pillKeyRect.pivot = new Vector2(1f, 0.5f);
+            pillKeyRect.anchoredPosition = new Vector2(-44f, 0f);
+            pillKeyRect.sizeDelta = new Vector2(22f, 20f);
+            pillKey.fontSize = 13f;
             Image pillArrow = HudKit.Icon(pill, "keyboard_arrow_up", 20f, Muted);
             Anchor(pillArrow, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-16f, 0f), new Vector2(20f, 20f));
             Hover(pillButton, "Open  ·  N");
@@ -198,7 +212,7 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             WireArray(offer, "cards", cards);
             Wire(offer, ("hand", hand), ("handGroup", handGroup), ("titleLabel", title), ("rerollButton", reroll),
                 ("rerollLabel", rerollLabel), ("foldButton", fold), ("pill", pill), ("pillButton", pillButton),
-                ("pillLabel", pillLabel), ("icons", icons));
+                ("pillLabel", pillLabel), ("pillKey", pillKey), ("icons", icons));
             hand.gameObject.SetActive(false);
             pill.gameObject.SetActive(false);
             return offer;
@@ -210,9 +224,12 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             var background = button.GetComponent<Image>();
             PlaceTopLeft(button, x, y, CardWidth, CardHeight);
 
+            // The card's rounded body clips its children, so the family band runs edge to edge
+            // and follows the corner curve instead of stopping short of it.
+            button.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             Image accent = Panel(button.transform, "Accent", CardAccent, rounded: false);
             accent.raycastTarget = false;
-            TopBand(accent, 0f, 4f, 12f, 12f);
+            TopBand(accent, 0f, 4f, 0f, 0f);
 
             // Icon, name and the effect in numbers; the accent colour says the family, so the card
             // needs no category word. A rank badge appears only on an upgrade.
@@ -233,7 +250,7 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             Image ribbon = Panel(button.transform, "Featured", Warning);
             ribbon.raycastTarget = false;
             Anchor(ribbon, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(6f, 8f), new Vector2(RibbonWidth, 20f));
-            TextMeshProUGUI ribbonLabel = Label(ribbon.transform, "Label", "FRONT", 11f, new Color(0.1f, 0.08f, 0.04f, 1f),
+            TextMeshProUGUI ribbonLabel = Label(ribbon.transform, "Label", "DAILY", 11f, new Color(0.1f, 0.08f, 0.04f, 1f),
                 TextAlignmentOptions.Center, bold: true);
             Stretch(ribbonLabel, 2f, 2f, 0f, 0f);
             ribbon.gameObject.SetActive(false);

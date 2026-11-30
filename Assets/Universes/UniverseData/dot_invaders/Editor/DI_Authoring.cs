@@ -34,6 +34,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const string TrailMaterialPath = Prefabs + "/DI_Trail.mat";
         const string TrailShader = "Sprites/Default";
         const string LabelMaterialPath = Prefabs + "/DI_Label.mat";
+        const string RoleLabelMaterialPath = Prefabs + "/DI_RoleLabel.mat";
         const string BaseMaterialPath = Prefabs + "/DI_Base.mat";
         const string RoadMaterialPath = Prefabs + "/DI_Road.mat";
         const string BackdropMaterialPath = Prefabs + "/DI_Backdrop.mat";
@@ -60,6 +61,9 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         static readonly Color PerkAccent = new(0.5f, 0.85f, 1f);
         static readonly Color OverdriveColor = new(1f, 0.82f, 0.25f);
         const float PowerShareFontSize = 17f;
+        const float BaseInfoWidth = 300f;
+        const float PowerBarWidth = 760f;
+        const float EndScrimOpacity = 1f;
 
         // Role marks, in DI_Base local units (the body's radius is 2.25, its ring's 2.7).
         const int GearTeeth = 8;
@@ -70,6 +74,16 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const float FortressWallHeight = 0.35f;
         const float FortressTowerSize = 1f;
         const float MarkHeight = 0.25f;
+        // Speed base: three chevrons round the rim, all pointing clockwise (the mark turns that way).
+        const int SpeedChevrons = 3;
+        const float SpeedChevronRadius = 3.4f;
+        static readonly Vector3 SpeedChevronBar = new(1.3f, 0.35f, 0.4f);
+        const float SpeedChevronSpread = 0.44f;
+        // Super base: a charge meter of segments on an arc over the top of the base.
+        const int SuperSegments = 8;
+        const float SuperArcRadius = 3.3f;
+        const float SuperArcDegrees = 240f;
+        static readonly Vector3 SuperSegmentSize = new(1.25f, 0.35f, 0.34f);
         // Bounty: gold diamonds circling outside the fortress walls' reach.
         // Warp gate portals, one shape per pair (DI_WarpStyle.MarkShape): dashes, long and short in turn so
         // the spin reads, or a ring of diamonds.
@@ -82,9 +96,13 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const int BountyDiamonds = 10;
         const float BountyRadius = 4.4f;
         static readonly Vector3 BountyDiamondSize = new(0.6f, 0.3f, 0.6f);
-        // Match timeline card: right edge, above the commander cluster and below the kit's toasts.
-        static readonly Vector2 TimelineAnchor = new(1f, 0f);
-        static readonly Vector2 TimelineOffset = new(-16f, 172f);
+        // End-of-match side columns: results card on the left, timeline on the right, tops level, both in
+        // the space beside the board (about 470 canvas units at 16:9) and clear of the chat and player list.
+        const float SideGutter = 16f;
+        const float SideColumnTop = 150f;
+        const float SummaryCardWidth = 440f;
+        static readonly Vector2 TimelineAnchor = new(1f, 0.5f);
+        static readonly Vector2 TimelineOffset = new(-SideGutter, SideColumnTop);
         static readonly Vector2 TimelineGraphSize = new(340f, 120f);
         static readonly Color TimelineAccent = new(0.5f, 0.85f, 1f);
         const int RangeEdgeSegments = 72;
@@ -92,8 +110,14 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const float LabelOutlineWidth = 0.22f;
         static readonly Color LabelOutlineColor = new(0.02f, 0.03f, 0.06f, 1f);
         static readonly Color LabelUnderlayColor = new(0f, 0f, 0f, 0.8f);
-        const float LabelUnderlayDilate = 0.65f;
-        const float LabelUnderlaySoftness = 0.55f;
+        const float LabelUnderlayDilate = 0.8f;
+        const float LabelUnderlaySoftness = 0.25f;
+        // Role labels sit where roads cross: a wider, near-opaque underlay reads as a soft dark plate behind the words.
+        static readonly Color RoleLabelUnderlayColor = new(0.02f, 0.03f, 0.05f, 0.95f);
+        const float RoleLabelUnderlayDilate = 1f;
+        const float RoleLabelUnderlaySoftness = 0.6f;
+        const float CapacityLabelFontSize = 11f;
+        static readonly Color CapacityLabelColor = new(0.85f, 0.88f, 0.93f);
 
         [MenuItem("Ryan/Dot Invaders/Rebuild HUD and Board")]
         public static void BuildAll() {
@@ -288,7 +312,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         // --- Base ---------------------------------------------------------------------------
 
         /// <summary>
-        /// Role marks (factory gear teeth, fortress walls and towers, warp gate portal), the turret range outline and the
+        /// Role marks (factory gear teeth, fortress walls and towers, speed chevrons, super charge arc, warp gate portal), the turret range outline and the
         /// outlined label material on DI_Base.prefab, wired into DI_BaseView. Rebuilt from scratch each run.
         /// </summary>
         static void ConfigureBase(Material road) {
@@ -296,10 +320,24 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             EditPrefab(BasePath, root => {
                 TextMeshPro troops = root.transform.Find("TroopLabel")?.GetComponent<TextMeshPro>()
                     ?? throw new MissingReferenceException("DI_Base has no TroopLabel.");
-                Material label = BuildLabelMaterial(troops.fontSharedMaterial);
+                Material label = BuildLabelMaterial(LabelMaterialPath, troops.fontSharedMaterial, LabelUnderlayColor, LabelUnderlayDilate, LabelUnderlaySoftness);
                 troops.fontSharedMaterial = label;
-                if (root.transform.Find("SpeedLabel")?.GetComponent<TextMeshPro>() is { } role)
-                    role.fontSharedMaterial = label;
+                if (root.transform.Find("SpeedLabel")?.GetComponent<TextMeshPro>() is { } role) {
+                    role.fontSharedMaterial = BuildLabelMaterial(RoleLabelMaterialPath, troops.fontSharedMaterial,
+                        RoleLabelUnderlayColor, RoleLabelUnderlayDilate, RoleLabelUnderlaySoftness);
+                    // "MAX" under the count of a full base (the two-bar icon it replaces read as "paused").
+                    if (root.transform.Find("CapacityLabel") is { } oldCapacity)
+                        Object.DestroyImmediate(oldCapacity.gameObject);
+                    TextMeshPro capacity = Object.Instantiate(role, root.transform);
+                    capacity.name = "CapacityLabel";
+                    capacity.text = "MAX";
+                    capacity.fontSize = CapacityLabelFontSize;
+                    capacity.fontStyle = FontStyles.Bold;
+                    capacity.characterSpacing = 4f;
+                    capacity.color = CapacityLabelColor;
+                    capacity.rectTransform.sizeDelta = new Vector2(8f, 2f);
+                    capacity.gameObject.SetActive(false);
+                }
 
                 GameObject gear = Rebuild(root.transform, "FactoryMark");
                 for (int i = 0; i < GearTeeth; i++) {
@@ -316,6 +354,25 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                         new Vector3(wallLength, FortressWallHeight, FortressWallThickness));
                     MarkPart(fortress.transform, body, turn * new Vector3(FortressHalfSize, MarkHeight, FortressHalfSize), turn,
                         Vector3.one * FortressTowerSize);
+                }
+
+                GameObject speed = Rebuild(root.transform, "SpeedMark");
+                for (int i = 0; i < SpeedChevrons; i++) {
+                    Quaternion turn = Quaternion.Euler(0f, 360f * i / SpeedChevrons, 0f);
+                    // A ">" along the rim: two bars meeting at their clockwise ends.
+                    Vector3 centre = new(0f, MarkHeight, SpeedChevronRadius);
+                    MarkPart(speed.transform, body, turn * (centre + Vector3.forward * SpeedChevronSpread),
+                        turn * Quaternion.Euler(0f, 45f, 0f), SpeedChevronBar);
+                    MarkPart(speed.transform, body, turn * (centre - Vector3.forward * SpeedChevronSpread),
+                        turn * Quaternion.Euler(0f, -45f, 0f), SpeedChevronBar);
+                }
+
+                // Segments ordered left to right as seen from the camera (board -x to +x), lit in that order.
+                GameObject super = Rebuild(root.transform, "SuperMark");
+                for (int i = 0; i < SuperSegments; i++) {
+                    float angle = -SuperArcDegrees * 0.5f + SuperArcDegrees * i / (SuperSegments - 1);
+                    Quaternion turn = Quaternion.Euler(0f, angle, 0f);
+                    MarkPart(super.transform, body, turn * new Vector3(0f, MarkHeight, SuperArcRadius), turn, SuperSegmentSize);
                 }
 
                 // The single-shape portal of the first warp build.
@@ -348,6 +405,8 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                 var view = new SerializedObject(root.GetComponent<DI_BaseView>());
                 view.FindProperty("factoryMark").objectReferenceValue = gear;
                 view.FindProperty("fortressMark").objectReferenceValue = fortress;
+                view.FindProperty("speedMark").objectReferenceValue = speed;
+                view.FindProperty("superMark").objectReferenceValue = super;
                 view.FindProperty("bountyMark").objectReferenceValue = bounty;
                 SerializedProperty warpMarks = view.FindProperty("warpMarks");
                 warpMarks.arraySize = DI_WarpStyle.MarkShapes;
@@ -358,11 +417,11 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             });
         }
 
-        static Material BuildLabelMaterial(Material font) {
-            var material = AssetDatabase.LoadAssetAtPath<Material>(LabelMaterialPath);
+        static Material BuildLabelMaterial(string path, Material font, Color underlay, float underlayDilate, float underlaySoftness) {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null) {
                 material = new Material(font);
-                AssetDatabase.CreateAsset(material, LabelMaterialPath);
+                AssetDatabase.CreateAsset(material, path);
             }
             // Same font atlas, plus a dark outline and a soft dark underlay behind every glyph.
             material.shader = font.shader;
@@ -371,9 +430,9 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
             material.SetFloat(ShaderUtilities.ID_OutlineWidth, LabelOutlineWidth);
             material.SetColor(ShaderUtilities.ID_OutlineColor, LabelOutlineColor);
-            material.SetColor(ShaderUtilities.ID_UnderlayColor, LabelUnderlayColor);
-            material.SetFloat(ShaderUtilities.ID_UnderlayDilate, LabelUnderlayDilate);
-            material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, LabelUnderlaySoftness);
+            material.SetColor(ShaderUtilities.ID_UnderlayColor, underlay);
+            material.SetFloat(ShaderUtilities.ID_UnderlayDilate, underlayDilate);
+            material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, underlaySoftness);
             EditorUtility.SetDirty(material);
             return material;
         }
@@ -555,6 +614,12 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             RectTransform root = HudKit.Canvas("DI_HUD", 15);
             DI_HUD hud = root.gameObject.AddComponent<DI_HUD>();
 
+            // Between matches the board dims behind the banner, results, vote and timeline (first child, so
+            // every HUD piece draws over it).
+            RectTransform scrim = UIKit.Fill(root, "EndScrim");
+            UIKit.Paint(scrim.gameObject.AddComponent<Image>(), UIColorRole.Scrim, EndScrimOpacity).raycastTarget = false;
+            Set(hud, "endScrim", HudKit.Popup(scrim, false));
+
             // Status strip under the top bar: team, clock, bases, troops.
             RectTransform strip = UIKit.Pinned(root, "Status", new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(560f, 44f));
             HudKit.Glass(strip, 22f);
@@ -571,15 +636,17 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             // The board's name is in the shared top bar, so the strip does not repeat it.
 
             DI_PowerBar power = BuildPowerBar(root);
+            Set(hud, "baseInfo", BuildBaseInfo(root));
 
             // Controls reminder, bottom centre, quiet.
             RectTransform controls = UIKit.Pinned(root, "Controls", new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(200f, 36f));
             HudKit.Glass(controls, 18f, 0.8f);
             UIKit.Row(controls.gameObject, 14f, new RectOffset(12, 16, 0, 0), TextAnchor.MiddleLeft);
             UIKit.FitContent(controls.gameObject, true, false);
-            // Two hints only: the board's marks explain the bases, the perk chip shows its own key, and Esc/box select are found by playing.
-            Hint(controls, "Drag", "Send");
-            Hint(controls, "RMB", "Stop");
+            // Two hints only: the base hover card explains the bases, the perk chip shows its own key, and Esc/box select are found by playing.
+            // Key caps hold keys and buttons only; the verb goes in the action text.
+            Hint(controls, "LMB", "Drag to send troops");
+            Hint(controls, "RMB", "Stop a base sending");
             HudPopup controlsPopup = HudKit.Popup(controls, true);
 
             HudBanner banner = HudKit.Banner(root, "MatchEnd", new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), 560f, "laurels_trophy", Color.cyan, 88f);  // no kicker line: the icon and VICTORY/DEFEAT say it all
@@ -592,7 +659,19 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             // The kit's level chip, challenges, toasts and summary card, at the kit's default placements.
             RetentionHud retention = RetentionHudAuthoring.AddTo(root);
             Set(hud, "retention", retention);
-            Set(hud, "summaryCard", retention.GetComponentInChildren<RetentionSummaryCard>(true));
+            RetentionSummaryCard summaryCard = retention.GetComponentInChildren<RetentionSummaryCard>(true);
+            // The banner is gone before the card opens, so the card carries the placement ("3rd of 5") and the
+            // rating change; both are left out by default in the kit.
+            summaryCard.showTitle = true;
+            summaryCard.showInfoLines = true;
+            summaryCard.nextUnlockFormat = "Next: {1} at level {0}";
+            // The left column, beside the board (not over its edge bases), its top level with the timeline's.
+            var summaryRect = (RectTransform)summaryCard.transform;
+            summaryRect.anchorMin = summaryRect.anchorMax = new Vector2(0f, 0.5f);
+            summaryRect.pivot = new Vector2(0f, 1f);
+            summaryRect.anchoredPosition = new Vector2(SideGutter, SideColumnTop);
+            summaryRect.sizeDelta = new Vector2(SummaryCardWidth, summaryRect.sizeDelta.y);
+            Set(hud, "summaryCard", summaryCard);
 
             Set(hud, "teamDisc", teamDisc);
             Set(hud, "teamName", teamName);
@@ -640,13 +719,13 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             shade.gameObject.SetActive(false);
         }
 
-        /// <summary>Bottom right: the Overdrive prompt (X) over the perks button (P) and the rank chip.</summary>
+        /// <summary>Bottom right: the ability prompt over the perks button and the rank chip.</summary>
         static void BuildCommander(RectTransform root, DI_HUD hud) {
             RectTransform commander = UIKit.Pinned(root, "Commander", CommanderAnchor, CommanderOffset, new Vector2(320f, 90f));
             UIKit.Column(commander.gameObject, 8f, null, TextAnchor.LowerRight).childForceExpandWidth = false;
             UIKit.FitContent(commander.gameObject, true, true);
 
-            RectTransform ability = HudKit.KeyPrompt(commander, "Overdrive", "X", "Overdrive ready", OverdriveColor,
+            RectTransform ability = HudKit.KeyPrompt(commander, "Overdrive", DI_HudKeys.Ability, "Overdrive ready", OverdriveColor,
                 out TMP_Text abilityLabel, out Image abilityKey, CommanderChipHeight);
             ability.GetComponent<Image>().raycastTarget = true;
             Button abilityButton = UIKit.Clickable(ability, CommanderChipHeight * 0.5f);
@@ -656,15 +735,15 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             // The send amount gets its own row: beside the perks and rank it ran into the controls hint.
             HudChip send = HudKit.Chip(commander, "SendAmount", "rally_troops", "Send all", PerkAccent, CommanderChipHeight);
             send.background.raycastTarget = true;
-            HudKit.KeyCap(send.transform, "1-4");
+            HudKit.KeyCap(send.transform, DI_HudKeys.SendAmounts);
             Button sendButton = UIKit.Clickable((RectTransform)send.transform, CommanderChipHeight * 0.5f);
 
             RectTransform profile = UIKit.Node(commander, "Profile");
             UIKit.Row(profile.gameObject, 8f, null, TextAnchor.MiddleRight);
             UIKit.FitContent(profile.gameObject, true, false);
-            HudChip perks = HudKit.Chip(profile, "Perks", "star_medal", "Perks 0/1", PerkAccent, CommanderChipHeight);
+            HudChip perks = HudKit.Chip(profile, "Perks", "star", "Perks 0/1", PerkAccent, CommanderChipHeight);
             perks.background.raycastTarget = true;
-            HudKit.KeyCap(perks.transform, "P");
+            HudKit.KeyCap(perks.transform, DI_HudKeys.Perks);
             Button perksButton = UIKit.Clickable((RectTransform)perks.transform, CommanderChipHeight * 0.5f);
             HudChip rank = HudKit.Chip(profile, "Rank", "military_tech", "Bronze III  1000", Color.white, CommanderChipHeight);
             rank.label.richText = true;
@@ -688,6 +767,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         static DI_MatchTimeline BuildTimeline(RectTransform root) {
             RectTransform card = HudKit.Card(root, "MatchTimeline", TimelineAnchor, TimelineOffset,
                 new Vector2(TimelineGraphSize.x + 36f, 220f));
+            card.pivot = new Vector2(1f, 1f);
             UIKit.Column(card.gameObject, 8f, new RectOffset(18, 18, 14, 16));
             UIKit.FitContent(card.gameObject, false, true);
             HudKit.AccentStripe(card, TimelineAccent);
@@ -695,7 +775,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             RectTransform header = UIKit.Node(card, "Header");
             UIKit.Row(header.gameObject, 10f, null, TextAnchor.MiddleLeft);
             HudKit.Icon(header, "trending_up", 22f, TimelineAccent);
-            TextMeshProUGUI title = UIKit.Text(header, "Title", "Match", UIText.Strong);
+            TextMeshProUGUI title = UIKit.Text(header, "Title", "Power over time", UIText.Strong);
             UIKit.Size(title, -1f, -1f, 1f);
 
             RectTransform plot = UIKit.Node(card, "Graph");
@@ -748,7 +828,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             UIKit.Row(tiles.gameObject, 12f, null, TextAnchor.UpperCenter);
             DI_BoardVoteTile template = BuildBoardVoteTile(tiles);
 
-            TextMeshProUGUI hint = UIKit.Text(card, "Hint", "Click to vote", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
+            TextMeshProUGUI hint = UIKit.Text(card, "Hint", "Click a board to vote", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
 
             DI_BoardVote vote = root.gameObject.AddComponent<DI_BoardVote>();
             Set(vote, "popup", card.GetComponent<HudPopup>());
@@ -758,17 +838,51 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             Set(vote, "resultBanner", banner);
         }
 
+        const string RingSpritePath = Root + "/Client/Sprites/DI_Ring.png";
+        // DI_Ring.png: 64 px, corner radius 24 px, 4 px stroke (2 px at the 12 px radius tiles use).
+        const float RingSpriteRadius = 24f;
+        const int RingSpriteBorder = 28;
+
+        /// <summary>The rounded outline sprite, imported as a sliced sprite on first use.</summary>
+        static Sprite RingSprite() {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(RingSpritePath);
+            if (importer == null)
+                throw new System.IO.FileNotFoundException("Missing ring sprite", RingSpritePath);
+            var border = Vector4.one * RingSpriteBorder;
+            if (importer.textureType != TextureImporterType.Sprite || importer.spriteBorder != border || importer.mipmapEnabled) {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.spriteBorder = border;
+                importer.mipmapEnabled = false;
+                importer.alphaIsTransparency = true;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(RingSpritePath);
+        }
+
         static DI_BoardVoteTile BuildBoardVoteTile(RectTransform parent) {
             RectTransform rect = UIKit.Node(parent, "BoardTemplate");
             UIKit.Size(rect, BoardVoteTileWidth);
             UIKit.Rounded(rect, UIColorRole.SurfaceInset, 12f);
             UIKit.Column(rect.gameObject, 4f, new RectOffset(8, 8, 8, 10), TextAnchor.UpperLeft);
 
+            // Your vote: an accent outline round the tile (a ring sprite, so the corners stay round) over a faint
+            // tint, both behind the picture and text. A tint strong enough to read on its own washed the text out.
             RectTransform frame = UIKit.Fill(rect, "Selected");
             frame.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            Image selected = UIKit.Rounded(frame, UIColorRole.Accent, 12f, 0.22f, raycast: false);
-            Object.DestroyImmediate(selected.GetComponent<UIThemeColor>());
-            selected.color = new Color(PerkAccent.r, PerkAccent.g, PerkAccent.b, 0.22f);
+            Image selected = frame.gameObject.AddComponent<Image>();
+            selected.sprite = RingSprite();
+            selected.type = Image.Type.Sliced;
+            selected.fillCenter = false;
+            selected.pixelsPerUnitMultiplier = RingSpriteRadius / 12f;
+            selected.raycastTarget = false;
+            selected.color = PerkAccent;
+            Image tint = UIKit.Rounded(UIKit.Fill(frame, "Tint"), UIColorRole.Accent, 12f, raycast: false);
+            Object.DestroyImmediate(tint.GetComponent<UIThemeColor>());
+            tint.color = new Color(PerkAccent.r, PerkAccent.g, PerkAccent.b, 0.08f);
+            frame.gameObject.SetActive(false);
             Image leader = HudKit.AccentStripe(rect, PerkAccent);
 
             RectTransform picture = UIKit.Node(rect, "Preview");
@@ -778,8 +892,9 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             preview.raycastTarget = false;
 
             TextMeshProUGUI name = UIKit.Text(rect, "Title", "Board", UIText.Strong);
-            // No tagline: the picture, the name and the numbers say enough.
-            TextMeshProUGUI stats = UIKit.Text(rect, "Stats", "32 bases  ·  8 min  ·  4 bots", UIText.Caption, UIColorRole.TextMuted);
+            // The tagline is the one line that says how the board plays.
+            TextMeshProUGUI tagline = UIKit.Text(rect, "Tagline", "Hold the bridges.", UIText.Small, UIColorRole.TextSecondary);
+            TextMeshProUGUI stats = UIKit.Text(rect, "Stats", "32 bases  ·  8 min  ·  4 bots", UIText.Small, UIColorRole.TextMuted);
             TextMeshProUGUI votes = UIKit.Text(rect, "Votes", "0 votes", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineRight);
             Object.DestroyImmediate(votes.GetComponent<UIThemeColor>());
             votes.color = PerkAccent;
@@ -789,6 +904,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             Set(tile, "button", button);
             Set(tile, "preview", preview);
             Set(tile, "title", name);
+            Set(tile, "tagline", tagline);
             Set(tile, "stats", stats);
             Set(tile, "votes", votes);
             Set(tile, "selectedFrame", selected);
@@ -804,10 +920,10 @@ namespace Universes.UniverseData.dot_invaders.Editor {
 
             RectTransform header = UIKit.Node(card, "Header");
             UIKit.Row(header.gameObject, 10f, null, TextAnchor.MiddleLeft);
-            HudKit.Icon(header, "star_medal", 24f, PerkAccent);
+            HudKit.Icon(header, "star", 24f, PerkAccent);
             TextMeshProUGUI title = UIKit.Text(header, "Title", "Perks", UIText.Title);
             UIKit.Size(title, -1f, -1f, 1f);
-            HudKit.KeyCap(header, "P");
+            HudKit.KeyCap(header, DI_HudKeys.Perks);
             TextMeshProUGUI slots = UIKit.Text(card, "Slots", "1 / 1 slots", UIText.Small, UIColorRole.TextSecondary);
             slots.textWrappingMode = TextWrappingModes.Normal;
 
@@ -879,11 +995,14 @@ namespace Universes.UniverseData.dot_invaders.Editor {
 
         /// <summary>Power shares under the status strip, with the hover card under the bar.</summary>
         static DI_PowerBar BuildPowerBar(RectTransform root) {
-            RectTransform frame = UIKit.Pinned(root, "Power", new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(760f, 30f));
+            RectTransform frame = UIKit.Pinned(root, "Power", new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(PowerBarWidth, 30f));
             DI_PowerBar power = frame.gameObject.AddComponent<DI_PowerBar>();
-            Image icon = UIKit.Icon(frame, "bolt", 20f, UIColorRole.Currency);
-            icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = icon.rectTransform.pivot = new Vector2(0f, 0.5f);
-            icon.rectTransform.anchoredPosition = new Vector2(-28f, 0f);
+            // A word, not a lone bolt: the bar is the score, and says so.
+            TextMeshProUGUI name = UIKit.Text(frame, "Label", "POWER", UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.MidlineRight);
+            name.rectTransform.anchorMin = name.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+            name.rectTransform.pivot = new Vector2(1f, 0.5f);
+            name.rectTransform.sizeDelta = new Vector2(80f, 20f);
+            name.rectTransform.anchoredPosition = new Vector2(-12f, 0f);
 
             RectTransform track = UIKit.Fill(frame, "Track");
             HudKit.Glass(track, 15f);
@@ -899,6 +1018,28 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             percent.fontStyle = FontStyles.Bold;
             percent.overflowMode = TextOverflowModes.Masking;
             UIKit.Stretch(percent.rectTransform);
+            // Your segment: a white bar just under it (inside, it struck through the percentage), shown by
+            // DI_PowerBar for your team only.
+            RectTransform you = UIKit.Node(template, "You");
+            you.anchorMin = new Vector2(0f, 0f);
+            you.anchorMax = new Vector2(1f, 0f);
+            you.pivot = new Vector2(0.5f, 1f);
+            you.sizeDelta = new Vector2(-8f, 3f);
+            you.anchoredPosition = new Vector2(0f, -3f);
+            Image youBar = UIKit.Rounded(you, UIColorRole.TextPrimary, 1.5f, raycast: false);
+            youBar.raycastTarget = false;
+            you.gameObject.SetActive(false);
+
+            // How the bar decides the match, at its right end for the first seconds of a match (under it, it hid
+            // the board's top row).
+            RectTransform rule = UIKit.Pinned(root, "PowerRule", new Vector2(0.5f, 1f), new Vector2(PowerBarWidth * 0.5f + 12f, -113f), new Vector2(360f, 28f));
+            rule.pivot = new Vector2(0f, 1f);
+            HudKit.Glass(rule, 14f, 0.85f);
+            UIKit.Row(rule.gameObject, 8f, new RectOffset(14, 14, 0, 0), TextAnchor.MiddleCenter);
+            UIKit.FitContent(rule.gameObject, true, false);
+            UIKit.Icon(rule, "timer", 16f, UIColorRole.TextSecondary);
+            UIKit.Text(rule, "Text", "Most power when time runs out wins", UIText.Small, UIColorRole.TextSecondary);
+            HudPopup rulePopup = HudKit.Popup(rule, false);
 
             RectTransform card = HudKit.Card(root, "PowerDetails", new Vector2(0.5f, 1f), new Vector2(0f, -152f), new Vector2(380f, 170f), popup: false);
             UIKit.Column(card.gameObject, 8f, new RectOffset(18, 18, 14, 16));
@@ -922,7 +1063,40 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             Set(power, "tooltipSwatch", swatchImage);
             Set(power, "tooltipTitle", title);
             Set(power, "tooltipBody", body);
+            Set(power, "ruleHint", rulePopup);
             return power;
+        }
+
+        /// <summary>The base card that follows the pointer: swatch and name, then what the base does and who holds it.</summary>
+        const float BaseInfoTitleHeight = 22f;
+
+        static DI_BaseInfoCard BuildBaseInfo(RectTransform root) {
+            RectTransform card = HudKit.Card(root, "BaseInfo", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BaseInfoWidth, 120f), popup: false);
+            UIKit.Column(card.gameObject, 6f, new RectOffset(16, 16, 12, 14));
+            UIKit.FitContent(card.gameObject, false, true);
+            RectTransform header = UIKit.Node(card, "Header");
+            UIKit.Row(header.gameObject, 10f, null, TextAnchor.MiddleLeft);
+            RectTransform swatch = UIKit.Node(header, "Swatch");
+            UIKit.Size(swatch, 12f, 12f);
+            Image swatchImage = UIKit.Rounded(swatch, UIColorRole.Accent, 6f, raycast: false);
+            Object.DestroyImmediate(swatchImage.GetComponent<UIThemeColor>());
+            TextMeshProUGUI title = UIKit.Text(header, "Name", "Fortress", UIText.Strong);
+            // A fixed height: the row's max height would otherwise be the 12 px swatch's, clipping the title away.
+            UIKit.Size(title, -1f, BaseInfoTitleHeight, 1f);
+            TextMeshProUGUI body = UIKit.Text(card, "Details", "Attackers need ×2 troops to take it.", UIText.Small, UIColorRole.TextSecondary);
+            body.richText = true;
+            body.textWrappingMode = TextWrappingModes.Normal;
+            body.lineSpacing = 4f;
+            foreach (Graphic graphic in card.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+
+            DI_BaseInfoCard info = card.gameObject.AddComponent<DI_BaseInfoCard>();
+            Set(info, "card", card);
+            Set(info, "swatch", swatchImage);
+            Set(info, "title", title);
+            Set(info, "body", body);
+            card.gameObject.SetActive(false);
+            return info;
         }
 
         static void Hint(Transform parent, string key, string action) {

@@ -15,6 +15,10 @@ namespace Universes.UniverseData.classic_horror.Client {
         public TMP_Text transcript;
         [Tooltip("The glyph in the card's emblem, swapped for each speaker.")]
         public Image emblem;
+        [Tooltip("The card, sized to each line between widthRange.x and .y (its padding and emblem take chromeWidth).")]
+        public RectTransform card;
+        public Vector2 widthRange = new(420f, 820f);
+        [Min(0f)] public float chromeWidth = 116f;
         [Tooltip("Caption when a line names no speaker.")]
         [SerializeField] string defaultSpeaker = "Radio";
         public AudioSource staticSource;
@@ -43,6 +47,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             caption.color = captionColor;
             if (emblem != null && icon != null) emblem.sprite = icon;
             transcript.text = body;
+            FitWidth(caption.text, body);
             // Story lines are plain text, so the string length is the visible character count.
             length = body.Length;
             transcript.maxVisibleCharacters = 0;
@@ -53,6 +58,14 @@ namespace Universes.UniverseData.classic_horror.Client {
             float read = Mathf.Clamp(length / readingSpeed, minimumSeconds, maximumSeconds);
             visibleUntil = shownAt + Mathf.Max(typing + read * 0.5f, spokenSeconds + 1.5f);
             if (radioStatic && staticSource != null && staticClip != null) staticSource.PlayOneShot(staticClip, staticVolume);
+        }
+
+        /// <summary>The card hugs the line: as wide as its words (or its speaker) need, within <see cref="widthRange"/>.</summary>
+        void FitWidth(string speaker, string body) {
+            if (card == null) return;
+            float textMax = widthRange.y - chromeWidth;
+            float words = Mathf.Max(transcript.GetPreferredValues(body, textMax, 0f).x, caption.GetPreferredValues(speaker, textMax, 0f).x);
+            card.sizeDelta = new Vector2(Mathf.Clamp(words + chromeWidth, widthRange.x, widthRange.y), card.sizeDelta.y);
         }
 
         /// <summary>Hidden while the ending card has the screen; the line keeps its time.</summary>

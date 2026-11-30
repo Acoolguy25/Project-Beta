@@ -27,7 +27,7 @@ namespace Universes.UniverseData.murder_mystery {
     public static class MM_Maps {
         public static readonly MM_MapInfo[] All = {
             new(MM_MapId.Mansion, "Mansion", "Dark halls and a secret room"),
-            new(MM_MapId.Hotel, "Hotel Aurora", "A pool court ringed by lobby, kitchen and ballroom"),
+            new(MM_MapId.Hotel, "Hotel Aurora", "Ballroom, pool court and guest rooms"),
         };
 
         /// <summary>The picture set the map vote names: each client registers the maps' previews under it.</summary>

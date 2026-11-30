@@ -16,6 +16,8 @@ namespace RyanAssets.Shop.Client {
         public Image glyph;
         public TMP_Text title;
         public TMP_Text rankLabel;
+        [Tooltip("Badge behind the rank, shown and hidden with it. Optional: without one the label alone is toggled.")]
+        public GameObject rankBadge;
         public Button buyButton;
         public Image buyBackground;
         public Image buyIcon;
@@ -33,11 +35,13 @@ namespace RyanAssets.Shop.Client {
         public Color brokeColor = new(0.28f, 0.3f, 0.36f);
         public Color equipColor = new(0.25f, 0.5f, 0.95f);
         public Color wornColor = new(0.2f, 0.65f, 0.4f);
-        public Color mutedText = new(0.72f, 0.74f, 0.8f);
+        public Color mutedText = new(0.49f, 0.53f, 0.59f);
+        [Tooltip("The word beside the tick on an equipped item's button (empty: the tick alone).")]
+        public string wornLabel = string.Empty;
+        [Tooltip("Label and icon colour on the gold buy button.")]
+        public Color onGoldText = new(0.14f, 0.1f, 0.02f);
         [Tooltip("Side of a picture icon (ShopItem.IconIsPicture), as a share of the swatch.")]
         [Range(0.3f, 1f)] public float pictureShare = 0.9f;
-        [Tooltip("The equip button's text on the item being worn.")]
-        public string equippedText = "Equipped";
 
         Vector2 glyphSize;
 
@@ -61,7 +65,7 @@ namespace RyanAssets.Shop.Client {
                 glyph.color = Color.white;
             } else {
                 glyph.rectTransform.sizeDelta = glyphSize;
-                glyph.color = Luminance(item.Tint) > 0.55f ? new Color(0.1f, 0.1f, 0.14f) : Color.white;
+                glyph.color = item.GlyphTint ?? (Luminance(item.Tint) > 0.55f ? new Color(0.1f, 0.1f, 0.14f) : Color.white);
             }
             int price = item.NextPrice(rank);
             // An owned item that can still rank up shows both its buy and equip buttons; the card has room for only one
@@ -76,18 +80,24 @@ namespace RyanAssets.Shop.Client {
             // A card that prints its description needs no tooltip repeating it.
             if (hover != null) hover.SetText(printDescription ? null : item.description);
 
-            // The rank line always takes its row (empty for a one-off item), so every card's buttons line up.
-            rankLabel.text = !item.Ranked ? "" : rank > 0 ? $"Rank {rank} of {item.MaxRank}" : $"{item.MaxRank} ranks";
+            (rankBadge != null ? rankBadge : rankLabel.gameObject).SetActive(item.Ranked && rank > 0);
+            if (item.Ranked) rankLabel.text = $"{rank}/{item.MaxRank}";
 
             bool locked = level < item.MinLevel;
+            bool affordable = gold >= (ulong)Mathf.Max(0, price);
             buyButton.gameObject.SetActive(price >= 0);
-            buyButton.interactable = !locked && gold >= (ulong)Mathf.Max(0, price);
+            // Three looks: buyable (gold), level-locked (lock + level) and short of gold (lock + what is missing),
+            // so a price the player cannot pay never looks like one they can.
+            buyButton.interactable = !locked && affordable;
             buyBackground.color = buyButton.interactable ? affordableColor : brokeColor;
-            buyIcon.sprite = locked ? lockIcon : goldIcon;
+            buyIcon.sprite = buyButton.interactable ? goldIcon : lockIcon;
+            buyIcon.color = buyButton.interactable ? onGoldText : mutedText;
             // An owned item's next purchase is a rank-up, not a second copy: the button says so.
-            buyLabel.text = locked ? $"Lv {item.MinLevel}" : rank > 0 ? $"Upgrade  {price}" : price.ToString();
-            buyLabel.color = buyButton.interactable || locked ? new Color(0.14f, 0.1f, 0.02f) : mutedText;
-            if (locked) buyLabel.color = mutedText;
+            buyLabel.text = locked ? $"Lv {item.MinLevel}"
+                : !affordable ? $"Need {(ulong)price - gold:N0}"
+                : rank > 0 ? $"Upgrade  {price:N0}"
+                : price.ToString("N0");
+            buyLabel.color = buyButton.interactable ? onGoldText : mutedText;
             buyButton.onClick.RemoveAllListeners();
             buyButton.onClick.AddListener(() => buy(item));
 
@@ -96,7 +106,7 @@ namespace RyanAssets.Shop.Client {
             equipBackground.color = equipped ? wornColor : equipColor;
             equipIcon.sprite = equipped ? checkIcon : null;
             equipIcon.enabled = equipped;
-            equipLabel.text = equipped ? equippedText : "Equip";
+            equipLabel.text = equipped ? wornLabel : "Equip";
             equipButton.onClick.RemoveAllListeners();
             equipButton.onClick.AddListener(() => equip(item));
         }

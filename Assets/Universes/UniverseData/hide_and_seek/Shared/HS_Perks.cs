@@ -79,11 +79,11 @@ namespace Universes.UniverseData.hide_and_seek {
         public static readonly HS_PerkInfo[] All = {
             new("lucky_charm", HS_PerkSide.Any, "Lucky Charm", "+10% points", "star", 250, new HS_PerkEffect(points: 1.1f)),
             new("quick_hands", HS_PerkSide.Any, "Quick Hands", "Tools recharge 12% faster", "hourglass", 300, new HS_PerkEffect(cooldown: 0.88f)),
-            new("pumpkin_pouch", HS_PerkSide.Hider, "Pumpkin Pouch", "+50% pumpkin points", "local_fire_department", 200, new HS_PerkEffect(pumpkinPoints: 1.5f, pumpkinReach: 1.25f)),
-            new("light_feet", HS_PerkSide.Hider, "Light Feet", "Faster while hiding", "sprint", 350, new HS_PerkEffect(hidingSpeed: 1.2f)),
-            new("sharp_nose", HS_PerkSide.Seeker, "Sharp Nose", "Radar is wider and sharper", "radio", 350, new HS_PerkEffect(radarRange: 1.25f, radarScatter: 0.5f)),
-            new("wide_beam", HS_PerkSide.Seeker, "Wide Beam", "Flashlight beam +30%", "bolt", 300, new HS_PerkEffect(flashlightCone: 1.3f)),
-            new("snuffer", HS_PerkSide.Seeker, "Snuffer", "Snuff pumpkins from afar, x2 points", "campaign", 250, new HS_PerkEffect(snuffPoints: 2f, pumpkinReach: 1.4f)),
+            new("pumpkin_pouch", HS_PerkSide.Hider, "Pumpkin Pouch", "+50% pumpkin points", "pumpkin", 200, new HS_PerkEffect(pumpkinPoints: 1.5f, pumpkinReach: 1.25f)),
+            new("light_feet", HS_PerkSide.Hider, "Light Feet", "Faster while hiding", "running_shoe", 350, new HS_PerkEffect(hidingSpeed: 1.2f)),
+            new("sharp_nose", HS_PerkSide.Seeker, "Sharp Nose", "Radar is wider and sharper", "nose", 350, new HS_PerkEffect(radarRange: 1.25f, radarScatter: 0.5f)),
+            new("wide_beam", HS_PerkSide.Seeker, "Wide Beam", "Flashlight beam +30%", "flashlight", 300, new HS_PerkEffect(flashlightCone: 1.3f)),
+            new("snuffer", HS_PerkSide.Seeker, "Snuffer", "Snuff pumpkins from afar, x2 points", "candle", 250, new HS_PerkEffect(snuffPoints: 2f, pumpkinReach: 1.4f)),
         };
 
         public static bool TryGet(string id, out HS_PerkInfo info) {

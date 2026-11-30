@@ -140,6 +140,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const float TeamLightIntensity = 3f, TeamLightRange = 55f;
         /// <summary>How far each base floor's tiles are tinted toward the team colour.</summary>
         const float BaseFloorTint = 0.4f;
+        /// <summary>Metres one repeat of the base floor texture covers.</summary>
+        const float BaseFloorTileMetres = 2.5f;
         /// <summary>How a pack's palette is washed out of team colours: tint, share of plain grey, share of original colour kept.</summary>
         readonly struct Wash {
             public readonly Color tint;
@@ -249,8 +251,9 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             for (int t = 0; t < 2; t++) {
                 var team = (CTF_Team)t;
                 Color color = CTF_Rules.Color(team);
-                // Neutral grey tiles, so each base floor reads as its team colour rather than terracotta.
-                m.floor[t] = Surface($"BaseFloor{team}", "floor_tiles_06", Color.Lerp(Color.white, color, BaseFloorTint), BaseDepth / 3f, BaseWidth / 3f, concrete);
+                // Outdoor pavers tinted toward the team colour. The old high-contrast square tiles read as a
+                // dev checkerboard (try-3 review).
+                m.floor[t] = Surface($"BaseFloor{team}", "patio_tiles", Color.Lerp(Color.white, color, BaseFloorTint), BaseDepth / BaseFloorTileMetres, BaseWidth / BaseFloorTileMetres, concrete);
                 m.parapet[t] = Surface($"Parapet{team}", "white_stucco", Color.Lerp(new Color(0.62f, 0.62f, 0.62f), color, 0.45f), 4f, 1f, concrete);
                 m.trim[t] = kit.Mat($"Team{team}", color, emission: 0.8f);
                 m.banner[t] = kit.Mat($"Flag{team}", color, emission: 0.35f);

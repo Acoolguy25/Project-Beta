@@ -93,6 +93,8 @@ namespace Universes.UniverseData.classic_horror.Server {
             }
             Send(open, step);
             if (step.evt == CH_PuzzleEvent.Solved) OnStationSolved(open);
+            // A padlock opened: the act card counts them, so everyone sees it at once rather than at the next periodic state.
+            else if (step.evt == CH_PuzzleEvent.Progress && open.station.Kind == CH_PuzzleKind.BellLock) BroadcastState();
         }
 
         void TryOpenStation(NetworkConnection connection, LocalCharacter character, CH_Night.Station station) {

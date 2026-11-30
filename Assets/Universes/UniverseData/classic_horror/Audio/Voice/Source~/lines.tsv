@@ -18,38 +18,38 @@ chase_tip	MARA	mara_radio	Lose him between the houses! He can't chase what he ca
 hide_tip	LILY	lily	Hide in the old wardrobes. He only looks inside if he saw you go in.	Hide. He only looks if he saw you.
 player_down	LILY	lily	He drowned you. The water gave you back... but it will not do that forever.	The water gave you back. Not forever.
 player_out	MARA	mara_radio	No. No, no, no. They're gone. Keep moving. Please, keep moving.	They're gone. Keep moving.
-taking_1	MARA	mara	The engine's running! Everybody get to the boat! We're getting out of here!	It's running! Get in!
+taking_1	MARA	mara	She's running! Everyone aboard, now!	She's running! Get in!
 taking_2	FATHER CRANE	crane_loud	No one leaves my parish.
 taking_3	MARA	mara_scream	No! Let go of me! Help me! Help me!	Let go of me! Help!
 taking_4	LILY	lily	He has taken her to the chapel, to sing with the others.	He took her to the chapel.
 taking_5	LILY	lily	Free his choir, and the chapel doors will open. Find their things. Lay them on their graves.	Lay their things on their graves.
-relic_agnes	LILY	lily	That was Agnes Pell's. She sang so sweetly. Her grave is by the chapel.	Agnes Pell's.
-relic_thomas	LILY	lily	That belonged to Thomas Hale. He tried to break the doors down.	Thomas Hale's.
+relic_agnes	LILY	lily	Agnes Pell's. She played the organ until the water reached the keys.	Agnes Pell's.
+relic_thomas	LILY	lily	Thomas Hale's. Father Crane told him to stay, and he stayed.	Thomas Hale's.
 relic_ruth	LILY	lily	Ruth Ellery's. She held my hand when the water came in.	Ruth Ellery's.
-relic_elias	LILY	lily	Elias Grey's. He played the organ until the very end.	Elias Grey's.
-relic_margaret	LILY	lily	Margaret Lowe's. She was my teacher.	Margaret Lowe's.
-freed_agnes	AGNES PELL	ghost_f	I can stop singing now. Thank you.	Thank you.
-freed_thomas	THOMAS HALE	ghost_m	The doors. I can finally leave.	I can leave.
+relic_elias	LILY	lily	Elias Grey's. He dug the graves that spring. He dug them too early.	Elias Grey's.
+relic_margaret	LILY	lily	Aunt Margaret's. She kept the chapel keys, and she gave them to him.	Aunt Margaret's.
+freed_agnes	AGNES PELL	ghost_f	I can take my hands off the keys now. Thank you.	Thank you.
+freed_thomas	THOMAS HALE	ghost_m	Is the boat still tied up? I should see to the boat.	I should see to the boat.
 freed_ruth	RUTH ELLERY	ghost_f2	So cold. For so long. Thank you, child.	Thank you, child.
-freed_elias	ELIAS GREY	ghost_m2	The music has stopped. At last.	At last.
+freed_elias	ELIAS GREY	ghost_m2	I can put the spade down now.
 freed_margaret	MARGARET LOWE	ghost_f3	Tell Lily... tell her I am sorry.	Tell Lily I'm sorry.
 mara_chapel_1	MARA	mara_far	It's so cold in here. He keeps making me sing. Please hurry.	He makes me sing. Hurry.
 mara_chapel_2	MARA	mara_far	There are others in here with me. Under the water. Their eyes are open.	Their eyes are open.
 crane_angry	FATHER CRANE	crane_loud	You steal my singers? Then you will sing in their place.	Then you will sing instead.
 chapel_open	LILY	lily	The chapel doors are open. Mara is inside. Take his bell, and he will let her go.	Take his bell. He'll let her go.
-bell_take	FATHER CRANE	crane_scream	That. Is. Mine.
+bell_take	FATHER CRANE	crane_scream	Thief. In my own church.
 mara_free	MARA	mara_radio	I can move! I'm out! I'm running to the boat. Bring that bell, and don't stop!	I'm out! Bring the bell!
 bell_tip	LILY	lily	He can hear his bell. Wherever it goes, he follows. Pass it on if he gets close.	He hears the bell. Pass it on.
 bell_aboard	MARA	mara	The bell's aboard! Everybody, get in the boat!	Bell's aboard! Get in!
 escape_1	MARA	mara	Hold on to something!	Hold on!
-escape_2	FATHER CRANE	crane	You will come back. They always come back to Hollowmere.	You will come back.
+escape_2	FATHER CRANE	crane	I will keep your seat. Second row, beside Agnes.	I'll keep your seat.
 escape_true	LILY	lily	You found my music box. Now I can go home too. Goodbye.	My music box. Goodbye.
 escape_plain	LILY	lily	Don't come back. Please. Don't ever come back.	Don't come back.
 fail_1	FATHER CRANE	crane	Sing, children. Sing for me, forever.	Sing, children. Forever.
 musicbox_pick	LILY	lily	My music box! Please, take it to the jetty steps. That is where I fell.	My music box! To the jetty.
 musicbox_place	LILY	lily	Thank you. I can hear my song again.	I hear my song again.
-taunt_1	FATHER CRANE	crane	I can hear your heart.
-taunt_2	FATHER CRANE	crane	Run, little lamb. Run.
+taunt_1	FATHER CRANE	crane	I hear you breathing between the verses.	I hear you breathing.
+taunt_2	FATHER CRANE	crane	The whole lake is my parish now.
 taunt_3	FATHER CRANE	crane	There is room in the choir for you.	There is room in the choir.
 taunt_4	FATHER CRANE	crane	Sing for me.
 taunt_5	FATHER CRANE	crane	The water remembers every name.	The water remembers.
@@ -61,18 +61,18 @@ catch_1	FATHER CRANE	crane_loud	Another voice for my choir.
 catch_2	FATHER CRANE	crane	Hush now. Sing.
 carry_1	FATHER CRANE	crane	That is not yours to take.
 rise_1	FATHER CRANE	crane	I am here.
-wardrobe_found	FATHER CRANE	crane_loud	There you are.
-whisper_behind	???	whisper	Behind you.
-whisper_dont	???	whisper	Don't turn around.
-whisper_sees	???	whisper	He sees you.
-whisper_join	???	whisper	Join us.
-engine_tip	MARA	mara_radio	Every part is in. Now prime the engine and pull the cord as the needle crosses the green. Every miss carries across the water.	Pull when the needle hits green.
+wardrobe_found	FATHER CRANE	crane_loud	You are late for the service.	You're late for the service.
+whisper_behind	WHISPER	whisper	He is counting the pews.	He's counting the pews.
+whisper_dont	WHISPER	whisper	Don't sing yet.
+whisper_sees	WHISPER	whisper	He saw the door move.
+whisper_join	WHISPER	whisper	There is a seat by Agnes.	There's a seat by Agnes.
+engine_tip	MARA	mara_radio	Every part is in. Now pull the cord as the needle swings into the mark. Every miss carries across the water.	Pull as the needle hits the mark.
 engine_miss	MARA	mara_radio	Too early! He heard that!	Too early! He heard!
 engine_starts	MARA	mara_radio	She is running!	She's running!
 hymn_listen	THE DROWNED	ghost_f	Listen. Then sing it back to me.	Listen. Sing it back.
 hymn_wrong	THE DROWNED	ghost_f2	No. Not like that. Again.	Again.
-lock_tip	MARA	mara_radio	The bell is chained with three locks. Turn each dial until it hums hot, then set it. Slowly.	Turn each dial till it's hot.
+lock_tip	MARA	mara_radio	The bell is chained with three padlocks. Turn each dial until you feel the tumbler catch, then set it. Slowly.	Turn till it catches, then set it.
 lock_open	MARA	mara_radio	That is all three. The bell is loose. Take it, and he will come.	It's loose. Take it.
 crane_hears	FATHER CRANE	crane	I hear you.
-hush_1	???	whisper	Hush.
-hush_2	???	whisper	Hush now. He is listening.	Hush. He's listening.
+hush_1	WHISPER	whisper	Hush.
+hush_2	WHISPER	whisper	Hush now. He is listening.	Hush. He's listening.

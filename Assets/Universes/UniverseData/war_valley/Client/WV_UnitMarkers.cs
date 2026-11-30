@@ -21,8 +21,8 @@ namespace Universes.UniverseData.war_valley.Client {
         [Min(0.1f)] public float maxDiameter = 9f;
         [Tooltip("Height of the ring above the unit's feet (m), so it is not lost in the ground.")]
         [Min(0f)] public float lift = 0.35f;
-        [Tooltip("Rings within this distance of the flag shrink, so a swarm on it, or the squad guarding it, " +
-                 "stays a crowd of rings around a visible flag instead of one disc over it (m).")]
+        [Tooltip("The wave's rings within this distance of the flag shrink, so a swarm on it stays a crowd " +
+                 "of rings around a visible flag instead of one disc over it (m). Own rings keep one size.")]
         [Min(0f)] public float flagCrowdRadius = 14f;
         [Tooltip("Size of a ring inside the flag crowd radius, as a share of its normal size.")]
         [Range(0.2f, 1f)] public float flagCrowdScale = 0.55f;
@@ -127,8 +127,13 @@ namespace Universes.UniverseData.war_valley.Client {
                 : isOwn != null && isOwn(entity) ? own
                 : allies;
             float diameter = Mathf.Clamp(distance * tuning.screenShare, tuning.minDiameter, tuning.maxDiameter);
-            if (FlatDistanceSquared(feet, flag) < tuning.flagCrowdRadius * tuning.flagCrowdRadius)
+            if (side == own) {
+                // One size for the whole squad, capped so neighbours in a formation never touch.
+                diameter = Mathf.Min(diameter, WV_Rules.OwnMarkerMaxDiameter);
+            } else if (side == enemies && FlatDistanceSquared(feet, flag) < tuning.flagCrowdRadius * tuning.flagCrowdRadius) {
+                // A swarm on the flag shrinks so the flag stays visible through it.
                 diameter *= tuning.flagCrowdScale;
+            }
             feet.y += tuning.lift;
             side.matrices.Add(Matrix4x4.TRS(feet, Quaternion.identity, new Vector3(diameter, 1f, diameter)));
         }

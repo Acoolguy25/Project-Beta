@@ -21,19 +21,25 @@ namespace Universes.UniverseData.classic_horror.Editor {
         const string ScenePath = CH_Authoring.Root + "/Scenes/classic_horror_start.unity";
         const string Pack = CH_Authoring.Root + "/Flooded_Grounds/Prefabs/";
         const string BoatPrefab = Pack + "Props/Prop_Boat_A.prefab";
+        // The pack boat's red and blue are fresh paint; the ferry has sat on the lake since 1962.
+        static readonly Color FerryWeathering = new(0.68f, 0.66f, 0.62f);
+        const float FerrySmoothness = 0.12f;
         const string JettyPrefab = Pack + "Buildings/Structures1/Struct_Docking_A.prefab";
         const string WardrobePrefab = Pack + "Props/Prop_Cabinet_A.prefab";
         const string CupboardPrefab = Pack + "Props/Prop_Cabinet_B.prefab";
         /// <summary>Outdoor cover: a wooden outhouse, the pack's own, rather than an indoor wardrobe standing in the grass.</summary>
         const string OuthousePrefab = Pack + "Buildings/Cabins/Outhouse_A.prefab";
         static readonly Vector3 OuthouseHalfExtents = new(0.95f, 0.95f, 1.05f), WardrobeHalfExtents = new(0.7f, 0.95f, 0.6f);
-        // A plain square table with a solid top (the A table is an open shelf): the bell and its chains stand on it.
-        const string AltarPrefab = Pack + "Props/Prop_SmallTable_B.prefab";
+        // The pack's dark refectory table, cut down to an altar's size (it is 5 x 1.2 x 2 m) and dressed (CH_Authoring.DressAltar).
+        const string AltarPrefab = Pack + "Props/Prop_LargeTable_A.prefab";
+        static readonly Vector3 AltarSize = new(1.5f, 1.0f, 0.75f);
         const string MarkerStonePrefab = Pack + "Props/Prop_Gravestone_E.prefab";
         const string SetName = "Story Set";
 
         // The chapel (Church1 in the pack) stands with its doors to the south; the graveyard lies west of it.
         static readonly Vector3 ChapelDoor = new(648.5f, 17.5f, 477f);
+        /// <summary>How far out along the jetty from the bank the survivors start (metres).</summary>
+        const float ArrivalOnJetty = 1.2f;
         static readonly Vector3 PulpitHint = new(648.5f, 17.5f, 512.5f);
         static readonly Rect Graveyard = new(588f, 425f, 58f, 100f);
         // Extra wardrobes in the vestry end of the chapel, so Act III has somewhere to hide.
@@ -55,10 +61,12 @@ namespace Universes.UniverseData.classic_horror.Editor {
             (new(507.39f, 21f, 363.16f), "bedroom, south row"),
             (new(475.58f, 26.51f, 517.58f), "nursery, garden house")
         };
-        static readonly string[] SingerDates = { "1903 - 1962", "1898 - 1962", "1931 - 1962", "1940 - 1962", "1912 - 1962" };
-        static readonly Color EngravingColour = new(0.15f, 0.14f, 0.12f);
+        static readonly string[] SingerDates = { "1903 \u2013 1962", "1898 \u2013 1962", "1931 \u2013 1962", "1940 \u2013 1962", "1912 \u2013 1962" };
+        static readonly Color EngravingColour = new(0.15f, 0.14f, 0.12f), DarkStoneEngraving = new(0.07f, 0.065f, 0.06f);
         /// <summary>The engraving fills this much of its stone's width and height, raised this far above the stone's middle.</summary>
         const float EngravingWidth = 0.78f, EngravingHeight = 0.34f, EngravingRaise = 0.12f;
+        /// <summary>The engraving floats this far (metres) off the face, just clear of it.</summary>
+        const float EngravingStandOff = 0.01f;
 
         static int mask;
         static float waterLevel;
@@ -198,6 +206,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Physics.SyncTransforms();
 
             GameObject boat = Instance(BoatPrefab, group, "Ferry");
+            CH_Authoring.Weather(boat, "FerryWeathered", FerryWeathering, FerrySmoothness);
             // Mirrored across its keel so the pack's own outboard (modelled on one side of the transom) is on the jetty's
             // side, where the engine minigame is worked from.
             boat.transform.localScale = new Vector3(1f, 1f, -1f);
@@ -242,9 +251,12 @@ namespace Universes.UniverseData.classic_horror.Editor {
             var (gripAt, gripAlong) = CH_Authoring.BuildTillerExtension(boat.transform, tillerEnd, bow, Vector3.Cross(Vector3.up, bow));
             Transform tillerGrip = Mark(group, "Tiller grip", gripAt, gripAlong);
             tillerGrip.SetParent(boat.transform, true);
-            // The survivors of the wreck start at the foot of the jetty, facing the village.
-            Vector3 arrivalSpot = shore - outward * 2.5f;
-            Transform arrival = Mark(group, "Arrival", new Vector3(arrivalSpot.x, GroundHeight(arrivalSpot), arrivalSpot.z), -outward);
+            // The survivors of the wreck start on the jetty's planks (the bank at its foot is shoulder-high reeds), turned to
+            // the chapel, so the first thing they see is where the night ends.
+            Vector3 arrivalSpot = shore + outward * ArrivalOnJetty;
+            Vector3 toChapel = ChapelDoor - arrivalSpot;
+            toChapel.y = 0f;
+            Transform arrival = Mark(group, "Arrival", new Vector3(arrivalSpot.x, deck, arrivalSpot.z), toChapel.sqrMagnitude > 1f ? toChapel.normalized : -outward);
             if (!NavMesh.SamplePosition(arrival.position, out _, 1.5f, NavMesh.AllAreas))
                 Debug.LogWarning($"Classic Horror: the arrival at {arrival.position} is off the NavMesh; rebake it after building the set.");
             Debug.Log($"Classic Horror: ferry moored at {boatCentre} ({boatLength:0.0} x {boatWidth:0.0} m), jetty {jettySize.x:0.0} m from {shore} "
@@ -350,7 +362,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             GameObject stone = Instance(MarkerStonePrefab, group, "Lily's stone");
             stone.transform.SetPositionAndRotation(spot, Quaternion.LookRotation(-facing.normalized));
             Physics.SyncTransforms();
-            Engrave(group, "LILY CRANE\n1954 - 1962\n<size=60%>she waited for the ferry</size>", stone.transform, facing.normalized);
+            Engrave(group, "LILY CRANE\n1954 \u2013 1962\n<size=75%>she waited\nfor the ferry</size>", stone.transform, facing.normalized, DarkStoneEngraving);
             return Mark(group, "Lily's marker (slot)", spot + facing.normalized * 0.7f, facing);
         }
 
@@ -365,8 +377,12 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// <summary>How far out in front of a singer's stone must be clear for its name to be read, and half how wide.</summary>
         const float ReadingDistance = 2.4f, ReadingHalfWidth = 0.45f;
 
-        /// <summary>How far beside a singer's stone its lantern post stands (far enough that the lantern hangs beside the stone, not on it), and how bright it is against a search lamp.</summary>
-        const float GraveLanternSide = 1.6f, GraveLanternForward = -0.05f, GraveLanternBrightness = 1f;
+        /// <summary>
+        /// Where a singer's storm lantern is set down: at the foot of the stone, off to one side (alternating, so the five
+        /// graves are not one marker copied), close enough to light the engraving from below; and how bright each burns.
+        /// </summary>
+        const float GraveLanternSide = 0.55f, GraveLanternForward = 0.4f;
+        static readonly float[] GraveLanternBrightness = { 1f, 0.75f, 0.9f, 0.65f, 1.1f };
 
         /// <summary>Five gravestones spread across the chapel graveyard, one per singer, each engraved with their name.</summary>
         static Transform[] BuildGraves(Transform set) {
@@ -392,9 +408,11 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 Engrave(group, $"{name.ToUpperInvariant()}\n{SingerDates[singer]}", stone, front);
                 graves[singer] = Mark(group, $"{name}'s grave", foot, -front);
                 Vector3 side = Vector3.Cross(Vector3.up, front).normalized;
-                Vector3 post = stone.position + side * GraveLanternSide + front * GraveLanternForward;
-                post.y = GroundHeight(post);
-                CH_Authoring.PlaceLanternPost(group, $"{name}'s lantern", post, -side, GraveLanternBrightness);
+                float sideSign = singer % 2 == 0 ? 1f : -1f;
+                Vector3 lantern = stone.position + side * (GraveLanternSide * sideSign) + front * GraveLanternForward;
+                lantern.y = GroundHeight(lantern);
+                CH_Authoring.PlaceGroundLantern(group, $"{name}'s lantern", lantern, Quaternion.Euler(0f, 25f * sideSign, 0f) * -front,
+                    GraveLanternBrightness[singer % GraveLanternBrightness.Length]);
             }
             return graves;
         }
@@ -436,26 +454,75 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// Carved lettering on the face of a stone, sized to that stone (the graveyard's stones differ in width): dark, so it
         /// reads as cut into a stone lit by a flashlight and fades into it in the dark.
         /// </summary>
-        static void Engrave(Transform parent, string text, Transform stone, Vector3 front) {
+        static void Engrave(Transform parent, string text, Transform stone, Vector3 front) => Engrave(parent, text, stone, front, EngravingColour);
+
+        /// <summary>
+        /// The engraving is unlit text, so on a dark stone it is drawn darker still (the night grade lifts it):
+        /// unlit letters at the usual colour read pale and floating on a black stone.
+        /// </summary>
+        static void Engrave(Transform parent, string text, Transform stone, Vector3 front, Color colour) {
             // Measured in the stone's own axes, which the face direction is one of: a turned stone's world box is wider.
             Bounds local = LocalBounds(stone);
             Vector3 size = Vector3.Scale(local.size, stone.lossyScale), centre = stone.TransformPoint(local.center);
             Vector3 across = Vector3.Cross(Vector3.up, front).normalized;
-            float width = AlongAxes(stone, size, across), depth = AlongAxes(stone, size, front) * 0.5f;
+            // Measured where the words sit, not over the whole stone: a plinth is wider and deeper than the shaft above it,
+            // and an obelisk or a rounded top narrows, so the text is centred on and laid against the face it is cut into.
+            float height = centre.y + size.y * EngravingRaise;
+            Face face = FaceAt(stone, height, size.y * EngravingHeight, across, front);
+            float width = face.width;
+            Vector3 at = new Vector3(centre.x, height, centre.z);
+            at += across * (face.middle - Vector3.Dot(at, across)) + front * (face.front - Vector3.Dot(at, front) + EngravingStandOff);
             var label = new GameObject("Engraving");
             label.transform.SetParent(parent, false);
-            Vector3 face = centre + Vector3.up * (size.y * EngravingRaise) + front * (depth + 0.01f);
-            label.transform.SetPositionAndRotation(face, Quaternion.LookRotation(-front));
+            label.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-front));
             var tmp = label.AddComponent<TextMeshPro>();
             tmp.text = text;
             tmp.alignment = TextAlignmentOptions.Center;
-            tmp.color = EngravingColour;
+            tmp.color = colour;
             tmp.textWrappingMode = TextWrappingModes.NoWrap;
             tmp.characterSpacing = 6f;
             tmp.rectTransform.sizeDelta = new Vector2(width * EngravingWidth, size.y * EngravingHeight);
             tmp.enableAutoSizing = true;
             tmp.fontSizeMin = 0.2f;
             tmp.fontSizeMax = 1.1f;
+        }
+
+        /// <summary>A stone's face at one height: how wide it is, where its middle is (along the face) and how far forward it stands.</summary>
+        struct Face { public float width, middle, front; }
+
+        /// <summary>
+        /// <paramref name="stone"/>'s face over the band <paramref name="height"/> tall centred at world height
+        /// <paramref name="y"/>, measured on its vertices: the narrowest slice's width and middle along
+        /// <paramref name="across"/>, and the frontmost point along <paramref name="front"/>.
+        /// </summary>
+        static Face FaceAt(Transform stone, float y, float height, Vector3 across, Vector3 front) {
+            const int Slices = 4;
+            var points = new List<Vector3>();
+            foreach (MeshFilter part in stone.GetComponentsInChildren<MeshFilter>()) {
+                if (part.sharedMesh == null) continue;
+                foreach (Vector3 vertex in part.sharedMesh.vertices) points.Add(part.transform.TransformPoint(vertex));
+            }
+            var face = new Face { width = float.MaxValue, front = float.MinValue };
+            for (int slice = 0; slice < Slices; slice++) {
+                float at = y - height * 0.5f + height * (slice + 0.5f) / Slices, low = float.MaxValue, high = float.MinValue;
+                foreach (Vector3 point in points) {
+                    if (Mathf.Abs(point.y - at) > height / Slices) continue;
+                    float along = Vector3.Dot(point, across);
+                    low = Mathf.Min(low, along);
+                    high = Mathf.Max(high, along);
+                    face.front = Mathf.Max(face.front, Vector3.Dot(point, front));
+                }
+                if (high > low && high - low < face.width) { face.width = high - low; face.middle = (high + low) * 0.5f; }
+            }
+            if (face.width == float.MaxValue) {
+                // Too few vertices near the words (a plain box): the stone's own box will do.
+                Bounds local = LocalBounds(stone);
+                Vector3 size = Vector3.Scale(local.size, stone.lossyScale), centre = stone.TransformPoint(local.center);
+                face.width = AlongAxes(stone, size, across);
+                face.middle = Vector3.Dot(centre, across);
+                face.front = Vector3.Dot(centre, front) + AlongAxes(stone, size, front) * 0.5f;
+            }
+            return face;
         }
 
         /// <summary>The box round every mesh under <paramref name="root"/>, in its own (unscaled) space.</summary>
@@ -480,7 +547,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
 
         // ---- The chapel ----------------------------------------------------------------------------------------------------
 
-        /// <summary>A small table before the pulpit, where the bell waits. Its forward points down the nave, to the doors.</summary>
+        /// <summary>The altar before the pulpit, where the bell waits, dressed in its frontal. Its forward points down the nave, to the doors.</summary>
         static Transform BuildAltar(Transform set) {
             Transform group = Group(set, "Altar");
             Transform pulpit = Nearest("Prop_Pulpit_A", PulpitHint, 6f);
@@ -491,10 +558,39 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Vector3 spot = origin + nave * 1.7f;
             spot.y = GroundHeight(spot);
             GameObject table = Instance(AltarPrefab, group, "Altar table");
-            table.transform.SetPositionAndRotation(spot, Quaternion.LookRotation(nave));
+            FitTo(table, spot, AltarSize, nave);
             AddObstacle(table);
             // The top of the table itself: a ray from above could stop on a beam or the chapel's ceiling instead.
-            return Mark(group, "Altar (the bell)", new Vector3(spot.x, TopOf(table, spot.y), spot.z), nave);
+            float top = TopOf(table, spot.y);
+            CH_Authoring.DressAltar(group, spot, nave, top - spot.y, AltarSize.x, AltarSize.z);
+            return Mark(group, "Altar (the bell)", new Vector3(spot.x, top + CH_Authoring.AltarClothThickness, spot.z), nave);
+        }
+
+        /// <summary>
+        /// Stands <paramref name="instance"/> on <paramref name="foot"/> facing <paramref name="facing"/>, scaled to
+        /// <paramref name="size"/> (width across the facing, height, depth along it), its long side across the facing
+        /// whichever local axis the model has it on.
+        /// </summary>
+        static void FitTo(GameObject instance, Vector3 foot, Vector3 size, Vector3 facing) {
+            instance.transform.SetPositionAndRotation(foot, Quaternion.identity);
+            Bounds model = RendererBounds(instance);
+            bool longSideX = model.size.x >= model.size.z;
+            Vector3 scale = instance.transform.localScale;
+            instance.transform.localScale = Vector3.Scale(scale, longSideX
+                ? new Vector3(size.x / model.size.x, size.y / model.size.y, size.z / model.size.z)
+                : new Vector3(size.z / model.size.x, size.y / model.size.y, size.x / model.size.z));
+            instance.transform.rotation = Quaternion.LookRotation(facing) * (longSideX ? Quaternion.identity : Quaternion.Euler(0f, 90f, 0f));
+            // Centred over the foot and standing on the floor, wherever the model's pivot is.
+            Bounds placed = RendererBounds(instance);
+            instance.transform.position += new Vector3(foot.x - placed.center.x, foot.y - placed.min.y, foot.z - placed.center.z);
+        }
+
+        static Bounds RendererBounds(GameObject instance) {
+            Renderer[] parts = instance.GetComponentsInChildren<Renderer>();
+            if (parts.Length == 0) throw new System.InvalidOperationException(instance.name + " has nothing to measure.");
+            Bounds bounds = parts[0].bounds;
+            foreach (Renderer part in parts) bounds.Encapsulate(part.bounds);
+            return bounds;
         }
 
         static float TopOf(GameObject instance, float fallback) {

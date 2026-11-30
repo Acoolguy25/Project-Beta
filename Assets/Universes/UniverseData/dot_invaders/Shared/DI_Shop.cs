@@ -22,16 +22,16 @@ namespace Universes.UniverseData.dot_invaders {
         static ShopCatalog Build() {
             var slots = new[] {
                 new ShopSlot(AbilitySlot, "Abilities", "bolt"),
-                new ShopSlot(PerkSlot, "Perks", "star_medal"),
+                new ShopSlot(PerkSlot, "Perks", "star"),
                 new ShopSlot(TrailSlot, "Trails", "sprint"),
-                new ShopSlot(ShapeSlot, "Shapes", "barracks"),
+                new ShopSlot(ShapeSlot, "Shapes", "hub"),
             };
             var items = new List<ShopItem>();
             foreach (DI_PerkDefinition perk in DI_Perks.All) {
                 if (!perk.IsShopPerk)
                     continue;
                 string slot = perk.Effects.ability != DI_AbilityKind.None ? AbilitySlot : PerkSlot;
-                items.Add(new ShopItem(perk.Id, slot, perk.Title, perk.Description, perk.Icon, perk.Price) { Tint = new Color(0.5f, 0.85f, 1f) });
+                items.Add(new ShopItem(perk.Id, slot, perk.Title, perk.Description, perk.Icon, perk.Price) { Tint = TintOf(perk.Effects) });
             }
             foreach (DI_SkinDefinition skin in DI_Skins.All) {
                 string description = skin.Slot == DI_SkinSlot.Trail ? "Leaves a streak behind your troops." : "Changes the shape of your troops.";
@@ -40,6 +40,23 @@ namespace Universes.UniverseData.dot_invaders {
                 });
             }
             return new ShopCatalog(slots, items);
+        }
+
+        // One tile colour per kind of effect, so a tab of perks reads as different items at a glance.
+        static readonly Color AbilityTint = new(1f, 0.79f, 0.29f);
+        static readonly Color TroopsTint = new(0.44f, 0.82f, 0.55f);
+        static readonly Color SpeedTint = new(0.31f, 0.82f, 0.91f);
+        static readonly Color DefenceTint = new(0.56f, 0.66f, 1f);
+        static readonly Color AttackTint = new(1f, 0.48f, 0.42f);
+        static readonly Color ProductionTint = new(0.76f, 0.6f, 1f);
+
+        static Color TintOf(DI_PerkEffects effects) {
+            if (effects.ability != DI_AbilityKind.None) return AbilityTint;
+            if (effects.startTroops > 0) return TroopsTint;
+            if (effects.moveSpeed > 1f) return SpeedTint;
+            if (effects.defence > 1f) return DefenceTint;
+            if (effects.clash > 1f || effects.siege > 1f) return AttackTint;
+            return ProductionTint;
         }
     }
 }

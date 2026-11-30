@@ -125,25 +125,25 @@ namespace Universes.UniverseData.capture_the_flag {
             new(CTF_Weapon.Sidearm, "sidearm", "Sidearm", "Two hits drop anyone", "pistol", null,
                 new CTF_GunStats { damage = 100, clipShots = 1, reloadSeconds = 1.5f, fireInterval = 0.35f, roundsPerShot = 1, roundInterval = 0.1f,
                     worstAccuracy = 240, bestAccuracy = 300, range = 60f }),
-            new(CTF_Weapon.BurstRifle, "burst_rifle", "Burst Rifle", "Long-range bursts", "my_location", CTF_Retention.UnlockBurstRifle,
+            new(CTF_Weapon.BurstRifle, "burst_rifle", "Burst Rifle", "Long-range bursts", "burst_rifle", CTF_Retention.UnlockBurstRifle,
                 new CTF_GunStats { damage = 35, clipShots = 2, reloadSeconds = 1.6f, fireInterval = 0.45f, roundsPerShot = 3, roundInterval = 0.08f,
                     worstAccuracy = 300, bestAccuracy = 330, range = 85f }),
-            new(CTF_Weapon.Scattergun, "scattergun", "Scattergun", "Deadly up close", "local_fire_department", CTF_Retention.UnlockScattergun,
+            new(CTF_Weapon.Scattergun, "scattergun", "Scattergun", "Deadly up close", "scattergun", CTF_Retention.UnlockScattergun,
                 new CTF_GunStats { damage = 36, clipShots = 2, reloadSeconds = 1.4f, fireInterval = 0.6f, roundsPerShot = 6, roundInterval = 0f,
                     worstAccuracy = 160, bestAccuracy = 230, range = 26f }),
             // Two rounds a clip (try 1 had one and a 2.3 s reload, so its two-shot kill was slower than the
             // sidearm's everywhere the sidearm reaches; see the time-to-kill table in the tests).
-            new(CTF_Weapon.Marksman, "marksman", "Marksman Rifle", "Two shots, any range", "crosshair", CTF_Retention.UnlockMarksman,
+            new(CTF_Weapon.Marksman, "marksman", "Marksman Rifle", "Two shots, any range", "marksman_rifle", CTF_Retention.UnlockMarksman,
                 new CTF_GunStats { damage = 150, clipShots = 2, reloadSeconds = 2.3f, fireInterval = 0.85f, roundsPerShot = 1, roundInterval = 0.1f,
                     worstAccuracy = 350, bestAccuracy = 360, range = 140f }),
             // Shop guns (CTF_ShopCatalog): no level unlock, bought with gold. Ids double as shop item ids.
             // Assault rifle: a steady stream, 10 hits to drop anyone, so only close to the sidearm's
             // time-to-kill when most rounds land; its long clip makes it the choice for open ground.
-            new(CTF_Weapon.AssaultRifle, "assault_rifle", "Assault Rifle", "Steady stream of fire", "bolt", CTF_ShopCatalog.AssaultRifle,
+            new(CTF_Weapon.AssaultRifle, "assault_rifle", "Assault Rifle", "Steady stream of fire", "assault_rifle", CTF_ShopCatalog.AssaultRifle,
                 new CTF_GunStats { damage = 22, clipShots = 10, reloadSeconds = 1.9f, fireInterval = 0.16f, roundsPerShot = 1, roundInterval = 0.1f,
                     worstAccuracy = 255, bestAccuracy = 315, range = 75f }),
             // Machine pistol: very fast and loose, deadly at a corner, useless across the arena.
-            new(CTF_Weapon.MachinePistol, "machine_pistol", "Machine Pistol", "Fast and close", "sprint", CTF_ShopCatalog.MachinePistol,
+            new(CTF_Weapon.MachinePistol, "machine_pistol", "Machine Pistol", "Fast and close", "machine_pistol", CTF_ShopCatalog.MachinePistol,
                 new CTF_GunStats { damage = 14, clipShots = 14, reloadSeconds = 1.3f, fireInterval = 0.09f, roundsPerShot = 1, roundInterval = 0.1f,
                     worstAccuracy = 215, bestAccuracy = 285, range = 38f }),
         };

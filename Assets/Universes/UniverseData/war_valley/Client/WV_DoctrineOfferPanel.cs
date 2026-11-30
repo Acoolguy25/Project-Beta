@@ -54,17 +54,27 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField, Range(1f, 1.4f)] float liftScale = 1.12f;
         [Tooltip("Seconds the cards not picked take to fade.")]
         [SerializeField, Min(0.05f)] float fadeSeconds = 0.2f;
+        [Tooltip("An open hand nobody points at folds to its pill after this many seconds, so it never " +
+                 "sits over the base through a wave. 0 keeps it open until picked or folded.")]
+        [SerializeField, Min(0f)] float autoFoldSeconds = 12f;
         [Tooltip("Seconds between the folded pill's pulses.")]
         [SerializeField, Min(0.5f)] float pillPulseSeconds = 2.5f;
+        [Tooltip("A pill left folded this long stops pulsing and shrinks to its icon and key, so a hand the " +
+                 "commander is saving never nags over the whole round. 0 keeps it full size.")]
+        [SerializeField, Min(0f)] float pillQuietSeconds = 20f;
+        [Tooltip("Width of the quiet pill: its icon, key cap and arrow, without the caption.")]
+        [SerializeField, Min(40f)] float quietPillWidth = 120f;
 
         [Header("Text")]
         [SerializeField] string titleFormat = "Pick a doctrine";
-        [SerializeField] string openingTitle = "Opening orders";
+        [SerializeField] string openingTitle = "Opening doctrine";
         [Tooltip("Appended to the title when the hand carries a note (a catch-up hand, the day's featured card).")]
         [SerializeField] string noteFormat = "  <color=#F2B851>({0})</color>";
         [SerializeField] string rerollFormat = "Redraw ({0})";
-        [Tooltip("The folded pill: {0} is the key.")]
-        [SerializeField] string pillFormat = "Doctrine  ({0})";
+        [Tooltip("The folded pill's caption; {0}, if used, is the fold key, which also shows on the pill's own key cap.")]
+        [SerializeField] string pillFormat = "Doctrine ready";
+        [Tooltip("Key cap on the folded pill, showing the fold key.")]
+        [SerializeField] TextMeshProUGUI pillKey;
         [Tooltip("Space between the cards and the redraw button; the row folds away with the button.")]
         [SerializeField, Min(0f)] float rerollGap = 10f;
 
@@ -76,6 +86,9 @@ namespace Universes.UniverseData.war_valley.Client {
         float padding, cardWidth, cardStep, rerollRow;
         bool folded;
         float nextPulse;
+        float foldedAt;
+        bool quiet;
+        float pillWidth = -1f;
 
         // The flight of a picked card.
         WV_DoctrineCard flying;
@@ -118,6 +131,8 @@ namespace Universes.UniverseData.war_valley.Client {
             ReadLayout();
             if (pillLabel != null)
                 pillLabel.text = string.Format(pillFormat, KeyName());
+            if (pillKey != null)
+                pillKey.text = KeyName();
         }
 
         void OnEnable() => foldInput?.Enable();
@@ -242,15 +257,30 @@ namespace Universes.UniverseData.war_valley.Client {
         }
 
         void ApplyFold() {
+            idleSince = Time.unscaledTime;
             if (hand != null)
                 hand.gameObject.SetActive(!folded);
             if (pill != null) {
                 pill.gameObject.SetActive(folded);
+                SetQuiet(false);
                 if (folded) {
                     Punch.Pop(pill);
-                    nextPulse = Time.unscaledTime + pillPulseSeconds;
+                    foldedAt = Time.unscaledTime;
+                    nextPulse = foldedAt + pillPulseSeconds;
                 }
             }
+        }
+
+        /// <summary>Shrinks the folded pill to its icon and key (or restores its caption).</summary>
+        void SetQuiet(bool value) {
+            if (pill == null || quiet == value)
+                return;
+            if (pillWidth < 0f)
+                pillWidth = pill.sizeDelta.x;
+            quiet = value;
+            pill.sizeDelta = new Vector2(value ? quietPillWidth : pillWidth, pill.sizeDelta.y);
+            if (pillLabel != null)
+                pillLabel.gameObject.SetActive(!value);
         }
 
         /// <summary>
@@ -287,6 +317,23 @@ namespace Universes.UniverseData.war_valley.Client {
             GameSfx.Play(SfxCue.Whoosh);
         }
 
+        /// <summary>Folds an open hand the commander has left alone for <see cref="autoFoldSeconds"/>.</summary>
+        void AutoFold(float now) {
+            bool open = hand != null && hand.gameObject.activeSelf;
+            if (!open || folded || flying != null || autoFoldSeconds <= 0f)
+                return;
+            // Reading the cards counts as attention: the timer waits while the pointer is on the hand.
+            if (Mouse.current != null && RectTransformUtility.RectangleContainsScreenPoint(
+                    (RectTransform)hand.transform, Mouse.current.position.ReadValue(), null)) {
+                idleSince = now;
+                return;
+            }
+            if (now - idleSince < autoFoldSeconds)
+                return;
+            folded = true;
+            ApplyFold();
+        }
+
         static Vector3 Center(RectTransform rect) => rect.TransformPoint(rect.rect.center);
 
         void Land(bool invoke) {
@@ -312,11 +359,14 @@ namespace Universes.UniverseData.war_valley.Client {
                 callback?.Invoke();
         }
 
+        float idleSince;
+
         void Update() {
             float now = Time.unscaledTime;
             if (foldInput != null && foldInput.WasPressedThisFrame() && Visible
                 && (InputService.Instance == null || InputService.GetActionMapActive(RyanAssetsActionMap.Character)))
                 SetFolded(!folded);
+            AutoFold(now);
 
             // Staggered pop: each card waits its turn, then springs from popFrom to full size.
             for (int i = 0; i < cards.Length && i < popAt.Length; i++) {
@@ -327,9 +377,13 @@ namespace Universes.UniverseData.war_valley.Client {
                 Punch.Pop(cards[i].transform, popFrom, popSeconds);
             }
 
-            if (Folded && now >= nextPulse) {
-                nextPulse = now + pillPulseSeconds;
-                Punch.Pop(pill, 0.9f, 0.3f);
+            if (Folded && !quiet) {
+                if (pillQuietSeconds > 0f && now - foldedAt >= pillQuietSeconds)
+                    SetQuiet(true);
+                else if (now >= nextPulse) {
+                    nextPulse = now + pillPulseSeconds;
+                    Punch.Pop(pill, 0.9f, 0.3f);
+                }
             }
 
             if (flying != null)

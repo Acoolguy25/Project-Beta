@@ -168,13 +168,28 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Shape("Spanner", PrimitiveType.Cube, parent, new Vector3(0.08f, 0.232f, -0.05f), new Vector3(0.22f, 0.012f, 0.03f), steel, new Vector3(0f, 25f, 0f));
         }
 
+        // The ferry's lantern is weathered brown tin, unlit: the lit black lanterns left at the search spots and graves are
+        // the village's, not the one to carry.
+        static readonly Color FerryLanternTint = new(0.3f, 0.25f, 0.21f);
+
+        static Material FerryLanternMaterial(Material atlas) {
+            string path = Root + "/Materials/FerryLantern.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null) { material = new Material(atlas) { name = "FerryLantern" }; AssetDatabase.CreateAsset(material, path); }
+            else material.CopyPropertiesFromMaterial(atlas);
+            material.SetColor("_BaseColor", FerryLanternTint);
+            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.05f);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
         /// <summary>The ferry's storm lantern, unlit: the ember inside is the only sign it still works.</summary>
         static void BuildFerryLantern(Transform parent) {
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(KayKitHalloween + "lantern_standing.fbx");
             if (model == null) throw new System.InvalidOperationException("KayKit lantern_standing.fbx is missing.");
             var lantern = (GameObject)PrefabUtility.InstantiatePrefab(model, parent);
             var atlas = lantern.GetComponentInChildren<Renderer>().sharedMaterial;
-            foreach (var renderer in lantern.GetComponentsInChildren<Renderer>()) renderer.sharedMaterial = LanternPostMaterial(atlas);
+            foreach (var renderer in lantern.GetComponentsInChildren<Renderer>()) renderer.sharedMaterial = FerryLanternMaterial(atlas);
             FitHeight(lantern, 0.55f);
             Bounds body = BoundsOf(lantern);
             Shape("Ember", PrimitiveType.Sphere, parent, new Vector3(0f, body.center.y - parent.position.y - body.size.y * 0.08f, 0f),

@@ -19,9 +19,30 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         static readonly string[] MansionLeftovers = { "Capsule", "Camera" };
 
         const string NightSkyPath = MM_Authoring.Root + "/Materials/MM_NightSky.mat";
-        // The night sky's look (Skybox/Procedural): a thin, dim atmosphere with no sun.
-        static readonly Color NightSkyTint = new(0.2f, 0.26f, 0.45f), NightGround = new(0.03f, 0.03f, 0.04f);
-        const float NightAtmosphere = 0.35f, NightExposure = 0.22f;
+        /// <summary>The night sky's gradient, a half-float texture (so its dark blues have no 8-bit steps) the sky material maps round the world.</summary>
+        const string NightSkyGradientPath = MM_Authoring.Root + "/Materials/MM_NightSkyGradient.asset";
+
+        // ---- the night sky (sRGB colours): deep navy overhead, a lighter blue haze along the horizon, dark ground under it
+        /// <summary>Straight up: deep navy, about #0B1226, not black.</summary>
+        static readonly Color NightZenith = new(0.043f, 0.071f, 0.15f);
+        /// <summary>At the horizon, over the roofs and garden walls: a hazy mid blue.</summary>
+        static readonly Color NightHorizon = new(0.16f, 0.22f, 0.35f);
+        /// <summary>Below the horizon (seen only past the edge of the ground).</summary>
+        static readonly Color NightGround = new(0.03f, 0.03f, 0.04f);
+        /// <summary>
+        /// How the sky darkens with height: the blend from horizon to zenith follows the sine of the elevation to
+        /// this power, so below 1 the haze stays low and most of the sky is the zenith's navy.
+        /// </summary>
+        const float NightSkyFalloff = 0.55f;
+        /// <summary>The horizon fades into the ground over this many degrees below it, so there is no hard line.</summary>
+        const float NightHorizonBlur = 4f;
+        /// <summary>
+        /// Rows from straight down to straight up (a fifth of a degree each), and columns round (the gradient is the
+        /// same all round, so a few columns are enough to filter between).
+        /// </summary>
+        const int NightSkyRows = 1024, NightSkyColumns = 4;
+        /// <summary>The panoramic sky shader doubles its tint (unity_ColorSpaceDouble): mid grey leaves the gradient's colours as drawn.</summary>
+        static readonly Color PanoramicNeutralTint = new(0.5f, 0.5f, 0.5f, 0.5f);
         /// <summary>The mansion's vote picture is taken from here (world space; the mansion's root sits at the origin): the lamp-lit tiled hall by the distributor.</summary>
         static readonly Vector3 MansionViewFrom = new(990f, 28f, 1005f), MansionViewAt = new(1012f, 19f, 1050f);
 
@@ -59,23 +80,71 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         }
 
         /// <summary>
-        /// The night sky every map shares (made on first use): a procedural sky with no sun, dimmed to a deep
-        /// blue at the horizon fading to black, so an open court or a window shows night instead of a day sky.
+        /// The night sky every map shares (made on first use, updated on every call): a smooth gradient from a hazy
+        /// blue horizon to deep navy overhead, so an open court or a window shows night instead of a day sky or a void.
+        /// <para>
+        /// It used to be Unity's procedural sky, which works its colour out per vertex of a coarse sphere and draws it
+        /// in 8 bits: across such dark blues that showed as about six hard, wavy steps (they read as posterised
+        /// clouds). Now the gradient is worked out per row of a half-float lat-long texture, and the panoramic sky
+        /// shader samples it per pixel, so it is smooth (the camera's dithering hides the last 8-bit step).
+        /// </para>
         /// </summary>
         public static Material NightSky() {
             Material sky = AssetDatabase.LoadAssetAtPath<Material>(NightSkyPath);
+            Shader panoramic = Shader.Find("Skybox/Panoramic");
             if (sky == null) {
-                sky = new Material(Shader.Find("Skybox/Procedural"));
+                sky = new Material(panoramic);
                 AssetDatabase.CreateAsset(sky, NightSkyPath);
             }
-            sky.SetFloat("_SunDisk", 0f);
-            sky.SetFloat("_SunSize", 0f);
-            sky.SetFloat("_AtmosphereThickness", NightAtmosphere);
-            sky.SetColor("_SkyTint", NightSkyTint);
-            sky.SetColor("_GroundColor", NightGround);
-            sky.SetFloat("_Exposure", NightExposure);
+            // The same asset (every map's site refers to it) changes shader in place.
+            sky.shader = panoramic;
+            sky.SetTexture("_MainTex", NightSkyGradient());
+            // Latitude-longitude mapping over the whole sphere, as drawn.
+            sky.SetFloat("_Mapping", 1f);
+            sky.DisableKeyword("_MAPPING_6_FRAMES_LAYOUT");
+            sky.SetFloat("_ImageType", 0f);
+            sky.SetFloat("_MirrorOnBack", 0f);
+            sky.SetFloat("_Layout", 0f);
+            sky.SetFloat("_Rotation", 0f);
+            sky.SetFloat("_Exposure", 1f);
+            sky.SetColor("_Tint", PanoramicNeutralTint);
             EditorUtility.SetDirty(sky);
             return sky;
+        }
+
+        /// <summary>The night sky's gradient texture (see <see cref="NightSky"/>), drawn again on every call; v 0 is straight down, 1 straight up.</summary>
+        static Texture2D NightSkyGradient() {
+            Texture2D gradient = AssetDatabase.LoadAssetAtPath<Texture2D>(NightSkyGradientPath);
+            bool created = gradient == null;
+            if (created)
+                gradient = new Texture2D(NightSkyColumns, NightSkyRows, TextureFormat.RGBAHalf, false, true);
+            else
+                gradient.Reinitialize(NightSkyColumns, NightSkyRows, TextureFormat.RGBAHalf, false);
+            gradient.name = "MM_NightSkyGradient";
+            gradient.wrapModeU = TextureWrapMode.Repeat;
+            gradient.wrapModeV = TextureWrapMode.Clamp;
+            gradient.filterMode = FilterMode.Bilinear;
+            var pixels = new Color[NightSkyColumns * NightSkyRows];
+            for (int row = 0; row < NightSkyRows; row++) {
+                float elevation = ((row + 0.5f) / NightSkyRows - 0.5f) * 180f;
+                Color c;
+                if (elevation >= 0f) {
+                    float up = Mathf.Pow(Mathf.Sin(elevation * Mathf.Deg2Rad), NightSkyFalloff);
+                    c = Color.Lerp(NightHorizon.linear, NightZenith.linear, up);
+                } else {
+                    c = Color.Lerp(NightHorizon.linear, NightGround.linear, Mathf.SmoothStep(0f, 1f, -elevation / NightHorizonBlur));
+                }
+                c.a = 1f;
+                for (int column = 0; column < NightSkyColumns; column++)
+                    pixels[row * NightSkyColumns + column] = c;
+            }
+            gradient.SetPixels(pixels);
+            gradient.Apply(false);
+            if (created)
+                AssetDatabase.CreateAsset(gradient, NightSkyGradientPath);
+            else
+                EditorUtility.SetDirty(gradient);
+            return gradient;
         }
 
         /// <summary>Keeps the mansion's look as it is: its site takes the scene's fog, ambient light and moon.</summary>

@@ -79,7 +79,7 @@ namespace Universes.UniverseData.hide_and_seek.Server {
                     inside.Add(pair.Key);
             if (bySeeker)
                 foreach (NetworkConnection hider in inside)
-                    InstanceFinder.ServerManager.Broadcast(hider, new HS_ResultBroadcast { accepted = true, message = $"{NameOf(opener)} opened your door! Run!" });
+                    InstanceFinder.ServerManager.Broadcast(hider, new HS_ResultBroadcast { accepted = true, message = $"{NameOf(opener)} opened your door: run" });
             int paid = closer != null && bluffsPaid.TryGetValue(closer, out int n) ? n : 0;
             if (closer != null && HS_Doors.PaysBluff(bySeeker, inside.Count > 0, RoleOf(closer) == HS_Role.Hider && closer.IsActive, paid, doorTuning.bluffsPerRound)) {
                 bluffsPaid[closer] = paid + 1;

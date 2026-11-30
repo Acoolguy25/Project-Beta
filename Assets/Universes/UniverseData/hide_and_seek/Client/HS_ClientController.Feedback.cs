@@ -69,13 +69,42 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             else if (blindfold.activeSelf) GameSfx.Play(blindTick);
         }
 
-        void ShowAlert(string message, Color color, float seconds) {
+        /// <summary>
+        /// The headline card: <paramref name="icon"/> in white on a disc of <paramref name="color"/>, the word in that
+        /// colour (at <paramref name="titleScale"/> times its authored size: GO is the round's loudest word), and an
+        /// optional line under it.
+        /// </summary>
+        void ShowAlert(string message, Color color, float seconds, Sprite icon, string subline = "", float titleScale = 1f) {
             if (alert == null) return;
+            if (alertTitleSize <= 0f) {
+                alertTitleSize = alertLabel.fontSize;
+                alertTitleLayout = alertLabel.GetComponent<LayoutElement>();
+                alertTitleHeight = alertTitleLayout != null ? alertTitleLayout.preferredHeight : 0f;
+            }
+            alertLabel.fontSize = alertTitleSize * titleScale;
+            if (alertTitleLayout != null) {
+                // The row's height is pinned (layout groups would clamp the label to its old size): scale it with the word.
+                float height = alertTitleHeight * titleScale;
+                alertTitleLayout.preferredHeight = alertTitleLayout.minHeight = alertTitleLayout.maxHeight = height;
+            }
             alertLabel.text = message;
             alertLabel.color = color;
+            alertSubline.text = subline;
+            alertSubline.gameObject.SetActive(!string.IsNullOrEmpty(subline));
+            alertIcon.sprite = icon != null ? icon : infoIcon;
+            alertIcon.color = GlyphOn(color);
+            alertBadge.color = new Color(color.r, color.g, color.b, alertBadge.color.a);
+            PauseToast();
             alertAt = Time.unscaledTime;
             alertUntil = alertAt + seconds;
             Show(alert, true, 0.08f);
+        }
+
+        /// <summary>Takes the headline card down at once.</summary>
+        void HideAlert() {
+            if (alertAt < 0f) return;
+            Show(alert, false, 0f);
+            alertAt = -1f;
         }
 
         /// <summary>Pops the alert in (overshoot to full size) and fades it when its time is up.</summary>
@@ -83,7 +112,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             if (alertAt < 0f) return;
             float age = Time.unscaledTime - alertAt;
             float t = Mathf.Clamp01(age / alertPopSeconds);
-            alertLabel.transform.localScale = Vector3.one * Mathf.LerpUnclamped(alertPopScale, 1f, 1f - (1f - t) * (1f - t));
+            alertCard.localScale = Vector3.one * Mathf.LerpUnclamped(alertPopScale, 1f, 1f - (1f - t) * (1f - t));
             if (Time.unscaledTime > alertUntil) {
                 Show(alert, false);
                 alertAt = -1f;
@@ -111,23 +140,28 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         /// is still fresh, so two lines never stack or swap before they can be read. A toast tied to a map event
         /// (<paramref name="during"/>) is dropped if that event is over by its turn, and leaves when the event ends.
         /// </summary>
-        void Toast(string message, Sprite icon, SfxSound sound, float seconds, HS_RoundEvent during = HS_RoundEvent.None) {
+        void Toast(string message, Sprite icon, SfxSound sound, float seconds, HS_RoundEvent during = HS_RoundEvent.None, Color? iconColor = null) {
+            Color tint = iconColor ?? Theme.warning;
             if (ToastBusy) {
                 if (toastQueue.Count >= ToastQueueLimit) toastQueue.Dequeue();
-                toastQueue.Enqueue((message, icon, sound, seconds, during));
+                toastQueue.Enqueue((message, icon, tint, sound, seconds, during));
                 return;
             }
-            ShowToast(message, icon, sound, seconds, during);
+            ShowToast(message, icon, tint, sound, seconds, during);
         }
 
-        /// <summary>A headline is up, or the toast on screen has been there less than <see cref="toastMinSeconds"/>.</summary>
-        bool ToastBusy => alertAt >= 0f || (toast.isVisible && Time.unscaledTime < toastShownAt + toastMinSeconds && Time.unscaledTime < toastUntil);
+        /// <summary>
+        /// A headline is up, the shop window is open (a toast would show through it), or the toast on screen has
+        /// been there less than <see cref="toastMinSeconds"/>.
+        /// </summary>
+        bool ToastBusy => alertAt >= 0f || (shopPanel != null && shopPanel.IsOpen)
+            || (toast.isVisible && Time.unscaledTime < toastShownAt + toastMinSeconds && Time.unscaledTime < toastUntil);
 
         void FlushToastQueue() {
             while (toastQueue.Count > 0 && !ToastBusy) {
-                var (message, icon, sound, seconds, during) = toastQueue.Dequeue();
+                var (message, icon, tint, sound, seconds, during) = toastQueue.Dequeue();
                 if (during != HS_RoundEvent.None && during != activeEvent) continue; // its event is over: stale
-                ShowToast(message, icon, sound, seconds, during);
+                ShowToast(message, icon, tint, sound, seconds, during);
                 return;
             }
         }
@@ -155,12 +189,35 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             }
         }
 
-        void ShowToast(string message, Sprite icon, SfxSound sound, float seconds, HS_RoundEvent during = HS_RoundEvent.None) {
+        /// <summary>
+        /// A headline card takes the screen: the toast on it steps aside and, if it still had a while to run, waits
+        /// at the front of the queue for the rest of its time, so one message is ever up at a time.
+        /// </summary>
+        void PauseToast() {
+            if (!toast.isVisible || Time.unscaledTime >= toastUntil) return;
+            float left = toastUntil - Time.unscaledTime;
+            if (left >= toastMinSeconds) {
+                var rest = toastQueue.ToArray();
+                toastQueue.Clear();
+                toastQueue.Enqueue((toastLabel.text, toastIcon.sprite, toastIcon.color, null, left, toastEvent));
+                foreach (var entry in rest) if (toastQueue.Count < ToastQueueLimit) toastQueue.Enqueue(entry);
+            }
+            HideToast();
+        }
+
+        /// <summary>Takes the toast down now (its queue is left alone).</summary>
+        void HideToast() {
+            toastUntil = Time.unscaledTime;
+            Show(toast, false, 0f);
+        }
+
+        void ShowToast(string message, Sprite icon, Color iconColor, SfxSound sound, float seconds, HS_RoundEvent during) {
             toastEvent = during;
             toastShownAt = Time.unscaledTime;
             FitToastText(message);
             toastLabel.text = message;
             toastIcon.sprite = icon != null ? icon : infoIcon;
+            toastIcon.color = iconColor;
             toastUntil = Time.unscaledTime + seconds;
             Show(toast, true);
             if (sound != null) GameSfx.Play(sound);

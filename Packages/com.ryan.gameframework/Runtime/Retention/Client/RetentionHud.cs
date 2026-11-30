@@ -115,8 +115,12 @@ namespace RyanAssets.Retention.Client {
         public RetentionSnapshotBroadcast Snapshot => snapshot;
         public bool Hidden => hidden;
         public bool ChallengesOpen => challengesPanel != null && challengesPanel.Visible;
+        /// <summary>The challenges panel's rect, for a game that lines its own cards up with it (null without a panel).</summary>
+        public RectTransform ChallengesPanelRect => challengesPanel != null ? (RectTransform)challengesPanel.transform : null;
         /// <summary>Whether the end-of-match summary card is on screen (games make room for it).</summary>
         public bool SummaryVisible => summaryCard != null && summaryCard.Visible;
+        /// <summary>The summary card's rect, for a game that lines it up with its own result cards (null without one).</summary>
+        public RectTransform SummaryCardRect => summaryCard != null ? (RectTransform)summaryCard.transform : null;
 
         /// <summary>Raised when the player's level changes (and on the first snapshot), e.g. to refresh locked items in a shop.</summary>
         public event Action<int> LevelChanged;

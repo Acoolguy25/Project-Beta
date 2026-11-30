@@ -224,13 +224,20 @@ namespace Universes.UniverseData.war_valley.Server
                 case WV_ActiveGameState.AdvanceWave:
                     // The wave being fought and when the next one lands, in one short pill.
                     string current = IsEndless ? $"Wave {WaveNumber + 1}" : $"Wave {WaveNumber + 1}/{WaveTuning.WaveCount}";
+                    // While raiders are still on the field the pill says so: a countdown alone read as
+                    // "nothing is happening" with a fight going on off screen.
+                    int raiders = GameCharacter.TeamCount(WV_Alliances.GetWaveSide());
+                    if (raiders > 0)
+                        current += raiders == 1 ? "  ·  1 raider left" : $"  ·  {raiders} raiders left";
+                    // The last wave has no next one, so it shows no countdown: a timer there read as the
+                    // round ending on its own.
                     SetTopMessage(!IsEndless && WaveNumber + 2 > WaveTuning.WaveCount
-                        ? $"{current}  ·  final in {durationLeft}s"
+                        ? $"{current}  ·  final wave"
                         : $"{current}  ·  next in {durationLeft}s");
                     break;
                 case WV_ActiveGameState.FinishEnemiesOff:
                     int npcs = GameCharacter.TeamCount(WV_Alliances.GetWaveSide());
-                    SetTopMessage($"{npcs} enemies left");
+                    SetTopMessage(npcs == 1 ? "Final wave  ·  1 raider left" : $"Final wave  ·  {npcs} raiders left");
                     return npcs > 0;
                 case WV_ActiveGameState.GameOver:
                     // Returning false ends whichever countdown is running, so the round stops the
@@ -403,7 +410,7 @@ namespace Universes.UniverseData.war_valley.Server
 
             // Enabled before the economy opens accounts so the column exists by the time balances
             // are first published, and so players joining later are given the matching row.
-            SetLeaderboardEnabled(WV_Rules.CoinsLeaderboard, true);
+            SetLeaderboardEnabled(WV_Rules.FundsLeaderboard, true);
 
             PrepareBattlefield();
             SpawnEconomy();

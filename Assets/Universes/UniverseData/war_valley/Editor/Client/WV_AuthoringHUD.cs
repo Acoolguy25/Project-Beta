@@ -67,6 +67,8 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         const float BarHeight = 68f;
         const float ButtonSize = 52f;
         const float GroupWidth = 46f;
+        /// <summary>The "+" in a group tile's corner that saves the current selection into it.</summary>
+        const float SetChipSize = 16f;
         const float Gap = 6f;
         const float Pad = 10f;
         const float SectionGap = 17f;
@@ -74,9 +76,11 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         const float HealthBarHeight = 6f;
         const float ArrowSize = 64f;
         const float ArrowCaptionSize = 18f;
-        const float BannerWidth = 640f;
-        const float BannerEmblemSize = 48f;
-        const float BannerStarSize = 40f;
+        const float BannerWidth = 440f;
+        const float BannerEmblemSize = 34f;
+        const float BannerStarSize = 28f;
+        /// <summary>The wave card's title size: a heading, not a poster, so the field stays the subject.</summary>
+        const float BannerTitleSize = 30f;
         /// <summary>The banner hangs this far below the top edge, under the shared top bar's message pill.</summary>
         const float BannerTopOffset = 58f;
         const float AlarmTopOffset = 64f;
@@ -172,7 +176,9 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
                 }
 
                 WV_ClientController controller = Ensure<WV_ClientController>(host);
-                Wire(controller, ("hudPrefab", AssetDatabase.LoadAssetAtPath<WV_HUD>(HudPath)));
+                Wire(controller, ("hudPrefab", AssetDatabase.LoadAssetAtPath<WV_HUD>(HudPath)),
+                    ("battleFeedback.ruinScorch", AssetDatabase.LoadAssetAtPath<Material>(RuinScorchPath)),
+                    ("battleFeedback.ruinRubble", war_valley.Editor.WV_MapAuthoring.RuinRubblePrefab()));
 
                 UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
                 UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
@@ -181,6 +187,9 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
                 UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
             }
         }
+
+        /// <summary>The burn mark the battlefield's wrecks sit on, reused under fallen buildings.</summary>
+        const string RuinScorchPath = Root + "/Presentation/Materials/Wrecks/WV_Scorch.mat";
 
         static void BuildHud() => RebuildPrefab(HudPath, "WV_HUD", root => {
             var canvas = Ensure<Canvas>(root);
@@ -232,7 +241,8 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             // and long messages end in an ellipsis rather than wrapping over the battlefield.
             RectTransform hintPill = UIKit.Pinned(root.transform, "Hint", new Vector2(0.5f, 0f),
                 new Vector2(0f, HintBottom), new Vector2(400f, HintPillHeight));
-            HudKit.Glass(hintPill, 18f);
+            // Opaque, unlike the see-through HUD cards: an alert is read in a glance over a busy fight.
+            UIKit.Rounded(hintPill, UIColorRole.SurfaceRaised, 18f);
             UIKit.Row(hintPill.gameObject, 8f, new RectOffset(12, 16, 0, 0), TextAnchor.MiddleLeft);
             UIKit.FitContent(hintPill.gameObject, true, false);
             UIKit.Icon(hintPill, "campaign", 18f, UIColorRole.Warning);
@@ -247,6 +257,8 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             WV_AuthoringCampaignHUD.Build(root.transform, hud, Margin,
                 doctrineBottom: HintBottom + HintPillHeight + StackGap, levelChipBottom: LevelChipBottom,
                 abilityBarPosition: new Vector2(Margin + CardWidth + StackGap, Margin));
+            UnifyKeyCaps(root.transform);
+            DeepenGlass(root.transform);
 
             Wire(hud,
                 ("donatePanel", donatePanel), ("selectionBox", selectionBox),
@@ -258,11 +270,64 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             WireArrowOccluders(root.transform);
         });
 
+        static readonly Color KeyCapFill = new(0f, 0f, 0f, 0.55f);
+        static readonly Color KeyCapInk = new(1f, 1f, 1f, 0.92f);
+
+        /// <summary>
+        /// One shortcut style across the commander HUD: the shared kits each bring their own cap (a
+        /// light chip on the level row, a dark corner chip on the toolbar), so every cap is repainted
+        /// as the toolbar's dark chip with a white letter.
+        /// </summary>
+        static void UnifyKeyCaps(Transform root) {
+            foreach (Image cap in root.GetComponentsInChildren<Image>(true)) {
+                if (cap.name != "KeyCap")
+                    continue;
+                if (cap.TryGetComponent(out UIThemeColor capTheme))
+                    Object.DestroyImmediate(capTheme);
+                cap.color = KeyCapFill;
+                foreach (TMP_Text letter in cap.GetComponentsInChildren<TMP_Text>(true)) {
+                    if (letter.TryGetComponent(out UIThemeColor letterTheme))
+                        Object.DestroyImmediate(letterTheme);
+                    letter.color = KeyCapInk;
+                }
+            }
+        }
+
+        /// <summary>
+        /// The shared kit's see-through backing (45%) lets the battlefield's bright marker rings and
+        /// health bars show through the wallet and level cards, which read as markers drawn over the HUD.
+        /// The commander HUD sits over a busy top-down field, so its glass uses the denser Surface backing.
+        /// </summary>
+        static void DeepenGlass(Transform root) {
+            foreach (UIThemeColor paint in root.GetComponentsInChildren<UIThemeColor>(true)) {
+                if (paint.Role != UIColorRole.Overlay)
+                    continue;
+                paint.Role = UIColorRole.Surface;
+                paint.Apply();
+            }
+        }
+
         /// <summary>The panels the wave drama's approach arrows hide under rather than draw across.</summary>
-        static readonly string[] ArrowOccluderPaths = { "DoctrinePanel/Hand", "StructurePanel", "BuildMenu", "CampaignCard" };
+        static readonly string[] ArrowOccluderPaths = {
+            "DoctrinePanel/Hand", "DoctrinePanel/Pill", "Hint", "EconomyPanel", "AbilityBar",
+            "StructurePanel", "BuildMenu", "CampaignCard"
+        };
+
+        /// <summary>Gap between a pinned approach arrow and the screen edge it points past (canvas pixels).</summary>
+        const float ArrowEdgeInset = 24f;
+        /// <summary>The top bar's height: arrows pinned to the top edge sit just under it.</summary>
+        const float TopBarClearance = 64f;
 
         static void WireArrowOccluders(Transform root) {
             var drama = root.GetComponentInChildren<WV_WaveDrama>(true);
+            // The arrows hug the real screen edges: the bottom one rides just above the command bar,
+            // and any HUD piece in the way (doctrine pill, alerts, wallet) hides the arrow instead of
+            // the arrow being pushed into the middle of the field.
+            var margins = new SerializedObject(drama);
+            margins.FindProperty("edgeMargin").floatValue = ArrowEdgeInset;
+            margins.FindProperty("topMargin").floatValue = TopBarClearance;
+            margins.FindProperty("bottomMargin").floatValue = Margin + BarHeight + ArrowEdgeInset;
+            margins.ApplyModifiedPropertiesWithoutUndo();
             var occluders = new System.Collections.Generic.List<Object>();
             foreach (string path in ArrowOccluderPaths) {
                 Transform panel = FindDeep(root, path);
@@ -382,10 +447,20 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             HudBanner banner = HudKit.Banner(layerObject.transform, "WaveBanner", new Vector2(0.5f, 1f),
                 new Vector2(0f, -BannerTopOffset), BannerWidth, "crossed_swords", WaveAccent, BannerEmblemSize, kicker: "WAR VALLEY");
             if (banner.kicker != null) {
-                banner.kicker.fontSize = 15f;
-                banner.kicker.characterSpacing = 4f;
+                banner.kicker.fontSize = 13f;
+                banner.kicker.characterSpacing = 3f;
                 banner.kicker.fontStyle = FontStyles.Bold;
             }
+            // The kit's banner is sized for a full-screen announcement; War Valley's sits over a live
+            // battle, so it is a compact card: tighter padding, a heading-sized title, no spacer.
+            var bannerColumn = banner.GetComponent<VerticalLayoutGroup>();
+            bannerColumn.padding = new RectOffset(20, 20, 12, 14);
+            bannerColumn.spacing = 2f;
+            banner.title.fontSize = BannerTitleSize;
+            banner.subtitle.fontSize = 15f;
+            Transform bannerGap = banner.transform.Find("Gap");
+            if (bannerGap != null)
+                Object.DestroyImmediate(bannerGap.gameObject);
             // The result's stars, as icons under the title that fill one by one.
             RectTransform starRow = UIKit.Node(banner.transform, "Stars");
             UIKit.Row(starRow.gameObject, 10f, new RectOffset(0, 0, 2, 2), TextAnchor.MiddleCenter, controlWidth: false, controlHeight: false);
@@ -487,9 +562,10 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
                 new Vector2(CardWidth, EconomyCardHeight));
             Round(panel, withShadow: true);
 
-            Image coin = Icon(panel.transform, "Coin", "paid", Gold);
+            // Funds are green; gold belongs to the persistent coins in the top bar and the shop.
+            Image coin = Icon(panel.transform, "Coin", "paid", Funds);
             PlaceTopLeft(coin, 14f, 14f, 26f, 26f);
-            TextMeshProUGUI funds = Label(panel.transform, "FundsLabel", "0", 28f, Gold, bold: true);
+            TextMeshProUGUI funds = Label(panel.transform, "FundsLabel", "0", 28f, Funds, bold: true);
             PlaceTopLeft(funds, 46f, 10f, 160f, 34f);
 
             Image trend = Icon(panel.transform, "IncomeIcon", "trending_up", Muted);
@@ -624,20 +700,21 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             }
             x = SectionDivider(bar.transform, "Divider1", x - Gap);
 
-            // Each group is a recall tile with a thin Set strip under it.
+            // Each group is a full-height recall tile named by its key, with a small "+" chip in its
+            // top-right corner that saves the selection into it (an empty strip under the tile read as
+            // a rendering glitch).
             var recalls = new Button[groupCount];
             var sets = new Button[groupCount];
             for (int i = 0; i < groupCount; i++) {
-                recalls[i] = Button(bar.transform, $"Group{i + 1}", (i + 1).ToString(), ButtonFill, 18f, out _);
-                PlaceTopLeft(recalls[i], x, y, GroupWidth, ButtonSize - 20f);
-                TextMeshProUGUI badge = Label(recalls[i].transform, "Key", $"F{i + 1}", 10f, Muted, TextAlignmentOptions.TopRight);
-                Stretch(badge, 0f, 4f, 2f, 0f);
+                recalls[i] = Button(bar.transform, $"Group{i + 1}", $"F{i + 1}", ButtonFill, 16f, out _);
+                PlaceTopLeft(recalls[i], x, y, GroupWidth, ButtonSize);
                 Hover(recalls[i], $"Group {i + 1}");
-                sets[i] = Button(bar.transform, $"SetGroup{i + 1}", "+", ButtonFill, 14f, out TextMeshProUGUI setLabel);
-                setLabel.fontStyle = FontStyles.Normal;
-                setLabel.color = Muted;
+                // The "+" wears the key-cap chip in the same bottom-right corner as every toolbar key,
+                // so it reads as part of the tile's kit rather than a stray glyph.
+                sets[i] = Button(bar.transform, $"SetGroup{i + 1}", "+", KeyCapFill, 13f, out TextMeshProUGUI setLabel);
+                setLabel.color = KeyCapInk;
                 Stretch(setLabel, 0f);
-                PlaceTopLeft(sets[i], x, y + ButtonSize - 16f, GroupWidth, 16f);
+                PlaceTopLeft(sets[i], x + GroupWidth - SetChipSize - 3f, y + ButtonSize - SetChipSize - 3f, SetChipSize, SetChipSize);
                 Hover(sets[i], $"Save group {i + 1}  ·  Ctrl+F{i + 1}");
                 x += GroupWidth + Gap;
             }

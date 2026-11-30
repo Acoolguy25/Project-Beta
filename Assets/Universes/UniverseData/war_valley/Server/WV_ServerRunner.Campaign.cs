@@ -218,6 +218,8 @@ namespace Universes.UniverseData.war_valley.Server {
             roundLive = false;
             preparing = false;
             difficultyChosen = false;
+            // Until the next round's tier is settled, combat reads the default profile, not the last round's.
+            WV_DifficultyProfile.ResetActive();
         }
 
         /// <summary>
@@ -329,6 +331,7 @@ namespace Universes.UniverseData.war_valley.Server {
         /// <summary>The tier is settled: arm the flag for it, announce it, and hand out each commander's start bonus.</summary>
         private void ApplyDifficulty() {
             difficultyChosen = true;
+            WV_DifficultyProfile.Active = Profile;
             if (spawnedFlag != null)
                 spawnedFlag.DamageMultiplier = Profile.FlagDamageMultiplier;
             // The round's briefing banner on every client, in place of two lines on the hint pill.

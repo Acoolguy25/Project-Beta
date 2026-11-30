@@ -33,6 +33,10 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const string RingTexture = "CrosshairRing";
         /// <summary>The respawn card: just the count, the killer and two short lines.</summary>
         const float RespawnCardWidth = 260f;
+        /// <summary>Share of the theme scrim drawn over the world at the result.</summary>
+        const float ResultsScrimOpacity = 0.85f;
+        /// <summary>Upper third, under the score bar: the death camera keeps your body in the middle and lower part of the view.</summary>
+        static readonly Vector2 RespawnCardAnchor = new(0.5f, 0.76f);
         internal const string PrefabPath = CTF_Authoring.Root + "/Prefabs/FlagWarsHUD.prefab";
         const string KitBeamPath = "Packages/com.ryan.gameframework/Runtime/GameFeel/Generated/Prefabs/FxBeaconBeam.prefab";
         /// <summary>How far the beam's motes may lean out of the column while they rise.</summary>
@@ -69,14 +73,19 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
 
             // Waypoints first so every card draws over them.
             hud.waypoints = BuildWaypoints(root);
+            // At the result the world dims behind the banner, board and XP card (try-3 review: the cards
+            // floated over whatever prop the camera happened to face).
+            RectTransform scrim = UIKit.Fill(root, "ResultsScrim");
+            UIKit.Rounded(scrim, UIColorRole.Scrim, 0f, ResultsScrimOpacity, raycast: false);
+            hud.resultsScrim = HudKit.Popup(scrim, false);
             BuildScoreboard(root, hud);
             BuildObjective(root, hud);
 
             // Flag toasts on the right, below the kit's toasts (top right, under the player list).
-            hud.toasts = HudKit.ToastFeed(root, "Feed", new Vector2(1f, FlagFeedHeight), new Vector2(-20f, 0f), 420f);
+            hud.toasts = HudKit.ToastFeed(root, "Feed", new Vector2(1f, FlagFeedHeight), new Vector2(-20f, 0f), 420f, solidRows: true);
             // The big banner is for the result (and its MVP line); a capture during play gets a smaller one, higher
             // up but below the bots and twist chips (try 1: at 230 it covered both), above the respawn card.
-            hud.banner = HudKit.Banner(root, "Banner", new Vector2(0.5f, 0.5f), new Vector2(0f, 120f), 600f, "flying_flag", new Color(1f, 0.79f, 0.24f), 84f);
+            hud.banner = HudKit.Banner(root, "Banner", new Vector2(0.5f, 0.5f), new Vector2(0f, ResultBannerY), RosterWidth, "flying_flag", new Color(1f, 0.79f, 0.24f), 84f);
             hud.captureBanner = HudKit.Banner(root, "CaptureBanner", new Vector2(0.5f, 0.5f), new Vector2(0f, 160f), 420f, "flying_flag", new Color(1f, 0.79f, 0.24f), 54f);
 
             var gunFeel = root.gameObject.AddComponent<CTF_GunFeel>();
@@ -88,6 +97,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             root.GetComponent<CTF_LoadoutHud>().quietWhileShown = combat.respawnCard;
             BuildMedals(root, hud.toasts);
             hud.rosterBoard = BuildRosterBoard(root);
+            // At the result the board hangs under the banner, one centred column of the same width.
+            hud.rosterBoard.stackUnder = (RectTransform)hud.banner.transform;
             BuildCareerCard(root);
             // The tactical map shares the left column with the challenges panel (J), and steps aside for it.
             hud.minimap = CTF_MinimapAuthoring.Build(root, hud, new Vector2(StackLeft, LevelChipBottom + LevelChipClearance));
@@ -95,8 +106,16 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             combat.waypoints = hud.waypoints;
             // Edge markers never sit on the right-hand feeds (try-3 review: a flag marker hid a kill feed line).
             hud.waypoints.keepClear = new[] { (RectTransform)combat.killFeed.transform, (RectTransform)hud.toasts.transform };
+            // Never draw the inside of a robot the camera ends up in.
+            root.gameObject.AddComponent<CTF_NearCameraHider>();
+            // One right-hand column: the kill feed follows the flag toasts' last line.
+            var feeds = root.gameObject.AddComponent<CTF_FeedStack>();
+            feeds.upper = (RectTransform)hud.toasts.transform;
+            feeds.lower = (RectTransform)combat.killFeed.transform;
             hud.waypoints.topMargin = WaypointTopMargin;
             NestRetention(root);
+            // At the result the XP summary's top lines up with the banner's (one row, not two heights).
+            root.gameObject.AddComponent<CTF_ResultRow>().banner = (RectTransform)hud.banner.transform;
             hud.shop = RyanAssets.Shop.Editor.ShopPanelAuthoring.AddTo(root, CTF_ShopCatalog.Catalog);
             // The kit's bottom-left default sat on the loadout card; bottom right, over the ammo card, is free.
             hud.shop.SetOpenButtonPlacement(ShopButtonAnchor, ShopButtonOffset);
@@ -142,64 +161,149 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// under the result banner and above the hotbar. It hangs from its top edge and fits its rows, so a
         /// short roster leaves no empty card below it.
         /// </summary>
-        /// <summary>Board top below the screen centre: under the result banner (which ends about 165 below centre).</summary>
+        /// <summary>Board top below the screen centre when Tab opens it in play; at the result it hangs under the banner (CTF_RosterBoard.stackUnder).</summary>
         const float RosterBoardTop = -121f;
+
+        /// <summary>The roster board's width (two columns, the gap and padding), which the result banner above it shares.</summary>
+        const float RosterWidth = 2f * 296f + 24f + 40f;
+        /// <summary>The result banner's centre above the screen centre; the board hangs under it at the result.</summary>
+        const float ResultBannerY = 170f;
+
+        /// <summary>Roster columns, in canvas units: one team's width, its row height and the stat columns' widths.</summary>
+        const float RosterColumnWidth = 296f, RosterRowHeight = 30f, RosterFlagsWidth = 52f, RosterStatWidth = 40f;
+        /// <summary>Row slots per team: a full 8-a-side match with no fold.</summary>
+        const int RosterSlots = 8;
 
         static CTF_RosterBoard BuildRosterBoard(RectTransform root) {
             var view = root.gameObject.AddComponent<CTF_RosterBoard>();
-            RectTransform card = HudKit.Card(root, "RosterBoard", new Vector2(0.5f, 0.5f), new Vector2(0f, RosterBoardTop), new Vector2(660f, 228f));
+            RectTransform card = HudKit.Card(root, "RosterBoard", new Vector2(0.5f, 0.5f), new Vector2(0f, RosterBoardTop), new Vector2(RosterWidth, 228f));
             card.pivot = new Vector2(0.5f, 1f);
             card.anchoredPosition = new Vector2(0f, RosterBoardTop);
-            UIKit.Row(card.gameObject, 24f, new RectOffset(20, 20, 14, 16), TextAnchor.UpperCenter);
+            UIKit.Row(card.gameObject, 24f, new RectOffset(20, 20, 16, 18), TextAnchor.UpperCenter);
             UIKit.FitContent(card.gameObject, false, true);
-            RosterColumn(card, CTF_Team.Red, out view.redHeader, out view.redRows);
-            RosterColumn(card, CTF_Team.Blue, out view.blueHeader, out view.blueRows);
+            RosterColumn(card, CTF_Team.Red, out view.redHeader, out view.redRows, out view.redMore);
+            RosterColumn(card, CTF_Team.Blue, out view.blueHeader, out view.blueRows, out view.blueMore);
             view.board = card.GetComponent<HudPopup>();
+            UITheme theme = UIKit.Theme;
+            view.look = new CTF_RosterBoard.Look {
+                text = theme.textPrimary, highlight = new Color(1f, 0.85f, 0.3f),
+                ownRow = new Color(1f, 0.85f, 0.3f, 0.14f), stripe = new Color(1f, 1f, 1f, 0.045f),
+            };
             return view;
         }
 
-        static void RosterColumn(RectTransform card, CTF_Team team, out TMP_Text header, out TMP_Text rows) {
+        /// <summary>One team: "RED" and the score, the column captions, then a slot per player (rows, not one text block).</summary>
+        static void RosterColumn(RectTransform card, CTF_Team team, out TMP_Text score, out CTF_BoardRow[] rows, out TMP_Text more) {
             RectTransform column = UIKit.Node(card, CTF_Rules.Name(team));
-            UIKit.Size(column, 296f);
-            UIKit.Column(column.gameObject, 4f, null, TextAnchor.UpperLeft);
-            header = UIKit.Text(column, "Header", CTF_Rules.Name(team), UIText.Title);
-            header.fontSize = 20f;
-            header.richText = true;
-            // Top-aligned and never truncated: the kit's default (middle, ellipsis) showed only the column header.
-            rows = UIKit.Text(column, "Rows", "", UIText.Body, UIColorRole.TextPrimary, TextAlignmentOptions.TopLeft);
-            rows.fontSize = 15f;
-            rows.richText = true;
-            rows.lineSpacing = 6f;
-            rows.overflowMode = TextOverflowModes.Overflow;
-            UIKit.Size(rows, 296f);
+            UIKit.Size(column, RosterColumnWidth);
+            UIKit.Column(column.gameObject, 2f, null, TextAnchor.UpperLeft);
+
+            RectTransform header = UIKit.Node(column, "Header");
+            UIKit.Size(header, RosterColumnWidth, 34f);
+            UIKit.Row(header.gameObject, 8f, new RectOffset(10, 10, 0, 0), TextAnchor.MiddleLeft);
+            HudKit.Icon(header, "flying_flag", 20f, CTF_Rules.Color(team));
+            TMP_Text name = UIKit.Text(header, "Team", CTF_Rules.Name(team), UIText.Title);
+            name.color = CTF_Rules.Color(team);
+            Object.DestroyImmediate(name.GetComponent<UIThemeColor>());
+            UIKit.Size(name, -1f, -1f, 1f);
+            score = UIKit.Text(header, "Score", "0", UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineRight);
+            score.fontSize = 22f;
+
+            RectTransform captions = RosterLine(column, "Captions", 22f, out _);
+            RosterCell(captions, "Player", "Player", -1f, UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.MidlineLeft);
+            RosterCell(captions, "Flags", "Flags", RosterFlagsWidth, UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.MidlineRight);
+            RosterCell(captions, "Kills", "K", RosterStatWidth, UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.MidlineRight);
+            RosterCell(captions, "Deaths", "D", RosterStatWidth, UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.MidlineRight);
+
+            rows = new CTF_BoardRow[RosterSlots];
+            for (int i = 0; i < RosterSlots; i++) {
+                RectTransform line = RosterLine(column, "Row" + (i + 1), RosterRowHeight, out Image background);
+                var row = line.gameObject.AddComponent<CTF_BoardRow>();
+                row.background = background;
+                row.nameLabel = RosterCell(line, "Name", "Player", -1f, UIText.Body, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineLeft);
+                row.flags = RosterCell(line, "Flags", "0", RosterFlagsWidth, UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineRight);
+                row.kills = RosterCell(line, "Kills", "0", RosterStatWidth, UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineRight);
+                row.deaths = RosterCell(line, "Deaths", "0", RosterStatWidth, UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineRight);
+                rows[i] = row;
+                line.gameObject.SetActive(false);
+            }
+            more = UIKit.Text(column, "More", "+1 more", UIText.Small, UIColorRole.TextMuted);
+            more.margin = new Vector4(10f, 4f, 0f, 0f);
+            more.gameObject.SetActive(false);
+        }
+
+        /// <summary>A roster line: fixed height, the columns' horizontal padding, and a rounded backing the row colours itself.</summary>
+        static RectTransform RosterLine(RectTransform column, string name, float height, out Image background) {
+            RectTransform line = UIKit.Node(column, name);
+            UIKit.Size(line, RosterColumnWidth, height);
+            background = UIKit.Rounded(line, UIColorRole.SurfaceInset, 6f, raycast: false);
+            Object.DestroyImmediate(background.GetComponent<UIThemeColor>());
+            background.color = Color.clear;
+            UIKit.Row(line.gameObject, 0f, new RectOffset(10, 10, 0, 0), TextAnchor.MiddleLeft);
+            return line;
+        }
+
+        /// <summary>A cell: fixed width (right-aligned numbers line up down the column), or the flexible name column (width -1).</summary>
+        static TMP_Text RosterCell(RectTransform line, string name, string text, float width, UIText style, UIColorRole role, TextAlignmentOptions align) {
+            TMP_Text cell = UIKit.Text(line, name, text, style, role, align);
+            if (width > 0f) UIKit.Size(cell, width);
+            else UIKit.Size(cell, -1f, -1f, 1f);
+            if (style == UIText.Caption) cell.characterSpacing = 1f;
+            return cell;
         }
 
         // ---------------------------------------------------------------- career card
         /// <summary>The kit's challenges panel width (RetentionHudAuthoring.PanelWidth): the career card sits just right of it.</summary>
-        const float ChallengesPanelWidth = 420f, CareerGap = 12f, CareerWidth = 320f;
+        const float ChallengesPanelWidth = 420f, CareerGap = 12f, CareerWidth = 360f;
+        /// <summary>Goal rows: the label takes what is left after the bar and the count ("Machine Pistol mastery" fits whole).</summary>
+        const float GoalRowHeight = 26f, GoalBarWidth = 56f, GoalBarHeight = 6f, GoalValueWidth = 60f;
 
-        /// <summary>Standing goals beside the challenges panel (J), bottom-aligned with it.</summary>
+        /// <summary>
+        /// Standing goals beside the challenges panel (J), its top level with the panel's (CTF_CareerCard lines
+        /// it up at runtime) and in the panel's colours, so the two read as one pair: one row per goal with a
+        /// slim bar and its count in a right-aligned column.
+        /// </summary>
         static void BuildCareerCard(RectTransform root) {
             var view = root.gameObject.AddComponent<CTF_CareerCard>();
             RectTransform card = HudKit.Card(root, "CareerCard", Vector2.zero,
                 new Vector2(StackLeft + ChallengesPanelWidth + CareerGap, LevelChipBottom + LevelChipClearance), new Vector2(CareerWidth, 200f));
-            UIKit.Column(card.gameObject, 8f, new RectOffset(20, 20, 18, 20), TextAnchor.UpperLeft);
+            card.pivot = new Vector2(0f, 1f);
+            UIKit.Column(card.gameObject, 4f, new RectOffset(20, 20, 18, 18), TextAnchor.UpperLeft);
             UIKit.FitContent(card.gameObject, false, true);
-            HudKit.AccentStripe(card, view.doneColor);
+            UITheme theme = UIKit.Theme;
+            view.barColor = theme.success;
+            view.textColor = theme.textPrimary;
+            HudKit.AccentStripe(card, theme.success);
             RectTransform title = UIKit.Node(card, "Header");
             UIKit.Row(title.gameObject, 8f, null, TextAnchor.MiddleLeft);
-            HudKit.Icon(title, "military_tech", 24f, view.doneColor);
+            HudKit.Icon(title, "military_tech", 24f, theme.success);
             UIKit.Text(title, "Title", "Career goals", UIText.Title);
             view.header = UIKit.Text(card, "Summary", "", UIText.Small, UIColorRole.TextSecondary);
-            view.header.richText = true;
+            view.header.margin = new Vector4(0f, 0f, 0f, 6f);
             UIKit.Size(view.header, CareerWidth - 40f);
-            view.rows = UIKit.Text(card, "Goals", "", UIText.Body, UIColorRole.TextPrimary, TextAlignmentOptions.TopLeft);
-            view.rows.fontSize = 15f;
-            view.rows.richText = true;
-            view.rows.lineSpacing = 8f;
-            view.rows.overflowMode = TextOverflowModes.Overflow;
-            UIKit.Size(view.rows, CareerWidth - 40f);
+            int slots = 4 + CTF_Loadouts.Weapons.Length; // the four ladders, then one row per gun (open or mastered)
+            view.rows = new CTF_GoalRow[slots];
+            for (int i = 0; i < slots; i++) view.rows[i] = GoalRow(card, i, theme.success);
             view.card = card.GetComponent<HudPopup>();
+        }
+
+        static CTF_GoalRow GoalRow(RectTransform card, int index, Color barColor) {
+            RectTransform line = UIKit.Node(card, "Goal" + (index + 1));
+            UIKit.Size(line, CareerWidth - 40f, GoalRowHeight);
+            UIKit.Row(line.gameObject, 10f, null, TextAnchor.MiddleLeft);
+            var row = line.gameObject.AddComponent<CTF_GoalRow>();
+            row.label = UIKit.Text(line, "Label", "Goal", UIText.Body, UIColorRole.TextPrimary);
+            row.label.fontSize = 15f;
+            UIKit.Size(row.label, -1f, -1f, 1f);
+            Object.DestroyImmediate(row.label.GetComponent<UIThemeColor>());
+            row.bar = HudKit.Bar(line, "Bar", GoalBarHeight, barColor);
+            UIKit.Size(row.bar, GoalBarWidth, GoalBarHeight, 0f);
+            row.value = UIKit.Text(line, "Value", "0 / 0", UIText.Strong, UIColorRole.TextSecondary, TextAlignmentOptions.MidlineRight);
+            row.value.fontSize = 14f;
+            UIKit.Size(row.value, GoalValueWidth);
+            Object.DestroyImmediate(row.value.GetComponent<UIThemeColor>());
+            line.gameObject.SetActive(false);
+            return row;
         }
 
         // ---------------------------------------------------------------- loadout and medals
@@ -457,10 +561,10 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             combat.hitMarker.popFrom = 1.2f;
 
             // Kill feed: right side, under the flag toasts.
-            combat.killFeed = HudKit.ToastFeed(root, "KillFeed", new Vector2(1f, KillFeedHeight), new Vector2(-20f, 0f), 380f, 34f);
+            combat.killFeed = HudKit.ToastFeed(root, "KillFeed", new Vector2(1f, KillFeedHeight), new Vector2(-20f, 0f), 380f, 34f, solidRows: true);
 
             // Respawn card: centre, below the banner.
-            RectTransform card = HudKit.Card(root, "RespawnCard", new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(RespawnCardWidth, 120f));
+            RectTransform card = HudKit.Card(root, "RespawnCard", RespawnCardAnchor, Vector2.zero, new Vector2(RespawnCardWidth, 120f));
             UIKit.Column(card.gameObject, 2f, new RectOffset(24, 24, 18, 20), TextAnchor.UpperCenter);
             UIKit.FitContent(card.gameObject, false, true);
             HudKit.AccentStripe(card, new Color(1f, 0.3f, 0.25f));

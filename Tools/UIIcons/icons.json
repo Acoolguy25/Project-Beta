@@ -1,5 +1,5 @@
 {
-  "_comment": "Icons the shared UI and game HUDs use. Run fetch_icons.py after editing. 'material' = Google Material Icons (round style, Apache-2.0); 'game-icons' = game-icons.net (CC BY 3.0, credit the author folder).",
+  "_comment": "A game icon is its path, or {src, rotate (degrees anticlockwise)}. Icons the shared UI and game HUDs use. Run fetch_icons.py after editing. 'material' = Google Material Icons (round style, Apache-2.0); 'game-icons' = game-icons.net (CC BY 3.0, credit the author folder).",
   "material": {
     "out": "Packages/com.ryan.ui/Runtime/UI/Theme/Icons",
     "icons": [
@@ -57,7 +57,38 @@
       "star_medal": "delapouite/star-medal.svg",
       "crosshair": "delapouite/crosshair.svg",
       "mountains": "lorc/mountains.svg",
-      "eye": "delapouite/all-seeing-eye.svg"
+      "eye": "delapouite/all-seeing-eye.svg",
+      "assault_rifle": {"src": "skoll/ak47.svg", "rotate": -45},
+      "machine_pistol": "delapouite/uzi.svg",
+      "burst_rifle": {"src": "skoll/famas.svg", "rotate": -45},
+      "scattergun": {"src": "delapouite/sawed-off-shotgun.svg", "rotate": -30},
+      "marksman_rifle": {"src": "skoll/winchester-rifle.svg", "rotate": -45},
+      "bullets": "lorc/bullets.svg",
+      "health_capsule": "delapouite/health-capsule.svg",
+      "boat_engine": "delapouite/boat-engine.svg",
+      "fishing_boat": "delapouite/fishing-boat.svg",
+      "ringing_bell": "lorc/ringing-bell.svg",
+      "musical_notes": "delapouite/musical-notes.svg",
+      "padlock": "lorc/padlock.svg",
+      "flashlight": "delapouite/flashlight.svg",
+      "wave_crest": "lorc/wave-crest.svg",
+      "binoculars": "delapouite/binoculars.svg",
+      "running_shoe": "delapouite/running-shoe.svg",
+      "gloves": "delapouite/gloves.svg",
+      "footsteps": "skoll/footsteps.svg",
+      "holy_water": "delapouite/holy-water.svg",
+      "lungs": "delapouite/lungs.svg",
+      "candle_light": "lorc/candle-light.svg",
+      "pocket_watch": "skoll/pocket-watch.svg",
+      "knapsack": "lorc/knapsack.svg",
+      "snowflake": "lorc/snowflake-2.svg",
+      "cycle": "lorc/cycle.svg",
+      "radar_sweep": "lorc/radar-sweep.svg",
+      "nose": "delapouite/nose-side.svg",
+      "pumpkin": "delapouite/pumpkin.svg",
+      "megaphone": "delapouite/megaphone.svg",
+      "moon": "lorc/moon.svg",
+      "target_dummy": "lorc/target-dummy.svg"
     }
   }
 }

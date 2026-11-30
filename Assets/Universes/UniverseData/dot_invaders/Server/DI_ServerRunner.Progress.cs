@@ -29,7 +29,10 @@ namespace Universes.UniverseData.dot_invaders {
         readonly Dictionary<int, DI_MatchSummary> matchSummaries = new();
 
         void StartRetention() {
-            retention = new RetentionService<DI_SaveData>(DI_Retention.Rules(retentionTuning), save => save.retention);
+            // The player's own HUD already shows their level-up; the chat line is for everyone else.
+            retention = new RetentionService<DI_SaveData>(DI_Retention.Rules(retentionTuning), save => save.retention) {
+                AnnounceLevelToSelf = false,
+            };
             retention.Ready += OnProgressReady;
             retention.Unlocked += OnUnlocked;
             shop = new ShopService<DI_SaveData>(DI_Shop.Catalog, save => save.shop) {

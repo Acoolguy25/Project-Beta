@@ -24,11 +24,12 @@ namespace Universes.UniverseData.classic_horror.Client {
     /// </summary>
     public sealed class CH_ClientController : MonoBehaviour {
         [Header("Objective card")]
-        public GameObject caseStatusCard;
+        public GameObject objectiveCard;
         public TMP_Text chapterLabel;
         public TMP_Text objectiveLabel;
         public TMP_Text detailLabel;
-        public UnityEngine.UI.Image caseIcon;
+        public UnityEngine.UI.Image actIcon;
+        [Tooltip("Tonight's progress (\"2/4 ready\", \"1/3 freed\") and the time since the night began.")]
         public HudChip progressChip, timerChip;
         [Tooltip("What you are carrying and where it goes; hidden with empty hands.")]
         public HudChip carryChip;
@@ -38,15 +39,24 @@ namespace Universes.UniverseData.classic_horror.Client {
         public HudPopup interactionPrompt;
         public TMP_Text interactionLabel;
         public GameObject interactionKey;
+        [Tooltip("The dot in the middle of the screen; hidden while a card, the shop or a hiding place has the view.")]
+        public GameObject reticle;
         [SerializeField, Min(0.5f)] float interactionReach = CH_Reach.Interaction;
         [SerializeField, Range(0f, 1f)] float focusAlignment = 0.88f;
         [SerializeField, Min(0.02f)] float focusInterval = 0.08f;
+        [Tooltip("Pointing at something this close is easier: the alignment it needs falls to this at closeFocusDistance.")]
+        [SerializeField, Range(0f, 1f)] float closeFocusAlignment = 0.55f;
+        [SerializeField, Min(0.1f)] float closeFocusDistance = 0.8f;
+        [Tooltip("A candidate must be within this much alignment of the best one so far to take the focus from it.")]
+        [SerializeField, Range(0f, 1f)] float focusAlignmentSlack = 0.25f;
         [Tooltip("Seconds the wardrobe crack takes to fade in or out as you hide or leave.")]
         [SerializeField, Min(0.01f)] float hidingFadeSeconds = 0.25f;
         [Tooltip("Above this fear, the hiding label tells you to keep quiet instead of how to leave.")]
         [SerializeField, Range(0f, 1f)] float quietFear = 0.4f;
         [SerializeField, Min(0.5f)] float feedbackSeconds = 2.5f;
         [SerializeField, Min(0.1f)] float pendingInteractionSeconds = 1.5f;
+        [Tooltip("Seconds between requests for the night's state until the first one arrives.")]
+        [SerializeField, Min(0.5f)] float stateRequestInterval = 2f;
 
         [Header("Hiding")]
         [Tooltip("The view through the gaps of a wardrobe door while you hide.")]
@@ -65,7 +75,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         [Header("Presenters")]
         public CH_RadioFeed radio;
         public CH_Journal journal;
-        [Tooltip("Mara's shop: perks and beam colours, bought with account gold (key B).")]
+        [Tooltip("Mara's shop: kit and torch glass, bought with account gold (key P).")]
         public ShopPanel shop;
         public CH_FearLoop fearLoop;
         public CH_AmbientScares ambientScares;
@@ -80,10 +90,17 @@ namespace Universes.UniverseData.classic_horror.Client {
         public HudPopup endingPopup;
         public UnityEngine.UI.Image endingDisc, endingIcon, endingStripe;
         public TMP_Text endingTitle, endingLabel;
-        [Tooltip("The ending card's chips: singers freed, lives lost, the night's time, and when the next night starts.")]
-        public HudChip endingFreed, endingLivesLost, endingTime, endingNextCase;
-        [Tooltip("The record across nights, under tonight's chips: endings found, and the best time when tonight did not set it.")]
-        public HudChip endingEndings, endingBest;
+        [Tooltip("The ending card's numbers, each over its caption: singers freed, lives lost, the night's time.")]
+        public TMP_Text endingFreed, endingLivesLost, endingTime;
+        [Tooltip("The record across nights beside tonight's numbers: endings found, and the best time when tonight did not set it.")]
+        public TMP_Text endingEndings, endingBest;
+        public GameObject endingEndingsStat, endingBestStat;
+        [Tooltip("The line under the numbers: when the next night starts.")]
+        public TMP_Text endingNextNight;
+        [Tooltip("The ending card's emblem for each ending (CH_Story Ending* order; index 0 unused).")]
+        public Sprite[] endingIcons = new Sprite[CH_Story.EndingCount];
+        [Tooltip("How far the ending's title is lightened from its accent towards white.")]
+        [SerializeField, Range(0f, 1f)] float endingTitleLift = 0.3f;
         [SerializeField] Color solvedAccent = new(0.94f, 0.68f, 0.32f);
         [SerializeField] Color failedAccent = new(0.86f, 0.24f, 0.2f);
 
@@ -94,21 +111,29 @@ namespace Universes.UniverseData.classic_horror.Client {
         [SerializeField] SfxCue sermonPageCue = SfxCue.Whoosh;
         [SerializeField, Range(0f, 1f)] float sermonPageVolume = 0.5f;
         [SerializeField, Range(0.3f, 2f)] float sermonPagePitch = 0.55f;
+        [Tooltip("The puff of dust the page crumbles into: its size and how long it hangs.")]
+        [SerializeField, Min(0.05f)] float sermonPageDustSize = 0.4f;
+        [SerializeField, Min(0.05f)] float sermonPageDustSeconds = 0.5f;
+        [Tooltip("How far above the sheet the \"Page III\" callout rises from.")]
+        [SerializeField, Min(0f)] float sermonPageCalloutLift = 0.6f;
 
         [Header("Icons")]
         public Sprite boatIcon;
-        public Sprite choirIcon, bellIcon, solvedIcon, failedIcon;
+        public Sprite choirIcon, bellIcon;
 
         [Header("Feedback")]
         public AudioSource objectiveCollectAudio;
         public AudioClip objectiveCollectCue;
         [SerializeField, Range(0f, 1f)] float collectShake = 0.12f;
+        [SerializeField, Min(0.01f)] float collectShakeSeconds = 0.2f;
         [SerializeField] Color actTitleColor = new(0.94f, 0.68f, 0.32f);
         [SerializeField, Min(0.5f)] float actTitleSeconds = 3.5f;
         [Tooltip("Act card size relative to the shared overlay's largest text (1 = a countdown number).")]
         [SerializeField, Range(0.2f, 1f)] float actTitleSize = 0.45f;
         [SerializeField] bool equipFlashlightOnSpawn = true;
         [SerializeField, Min(0.1f)] float footstepPaceMultiplier = 3f;
+        [Tooltip("Radio lines on one page of the journal's night log.")]
+        [SerializeField, Min(1)] int linesPerLogPage = 4;
 
         enum FocusKind { None, Item, Slot, Hide, Station }
 
@@ -136,6 +161,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         ToolFlashlightShared offeredFlashlight;
         string shownObjective, shownDetail;
         int shownProgress = -1, shownTotal = -1, shownCountdown = -1, shownTranscript = -1;
+        CH_Phase? shownPhase;
         CH_ItemKind? shownCarry;
         bool endingShown, hasProgress;
         CH_ProgressBroadcast progress;
@@ -178,6 +204,8 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         void OnEnable() {
             if (shop != null) shop.Bind(CH_Shop.Catalog);
+            ShopState.InventoryChanged += ApplyGlowReach;
+            ApplyGlowReach();
             // A catch is always fatal and lives are what count: the shared health bar has nothing to say here.
             ClientHealthbar.Suppressed = true;
             ToolControls.interactPressed += Interact;
@@ -188,6 +216,8 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         void OnDisable() {
             ClientHealthbar.Suppressed = false;
+            ShopState.InventoryChanged -= ApplyGlowReach;
+            CH_ItemGlow.ReachScale = 1f;
             ToolControls.interactPressed -= Interact;
             CharacterControls.UnlockKeyboardZoom();
             ToolControls.journalPressed -= OpenJournal;
@@ -225,21 +255,32 @@ namespace Universes.UniverseData.classic_horror.Client {
                 items.Bind(map, manager);
             }
             if (manager != null && manager.Started && Time.unscaledTime > nextSnapshot && !hasState) {
-                nextSnapshot = Time.unscaledTime + 2;
-                manager.Broadcast(new CH_StateRequest { version = 2 });
+                nextSnapshot = Time.unscaledTime + stateRequestInterval;
+                manager.Broadcast(new CH_StateRequest { version = CH_StateRequest.CurrentVersion });
             }
             if (!hasState) return;
-            CH_ItemGlow.ReachScale = ShopState.IsEquipped(CH_PerkIds.KeenEye) ? CH_PerkEffects.Of(CH_PerkIds.KeenEye).GlowScale : 1f;
             if (Time.unscaledTime > nextFocus) { nextFocus = Time.unscaledTime + focusInterval; UpdateFocus(); }
             radio.SetSuppressed(NightOver);
             items.SetLocalHeldVisible(!InCutscene && !localHidden);
             items.SetGlowsAllowed(!InCutscene);
             UpdateHiding();
+            UpdateReticle();
             if (voice.TranscriptRevision != shownTranscript) {
                 shownTranscript = voice.TranscriptRevision;
-                journal.SetEntries(TranscriptEntries(), false);
+                journal.SetEntries(TranscriptEntries());
             }
         }
+
+        /// <summary>The dot is for aiming at the world: not while a card, the journal, the shop or a wardrobe door has the view.</summary>
+        void UpdateReticle() {
+            if (reticle == null) return;
+            bool show = !puzzle.IsOpen && !journal.IsOpen && !(shop != null && shop.IsOpen) && !LocalHidden && !NightOver && !InCutscene;
+            if (reticle.activeSelf != show) reticle.SetActive(show);
+        }
+
+        /// <summary>Field Glasses make items glow from further off: set when the loadout changes, not every frame.</summary>
+        void ApplyGlowReach() =>
+            CH_ItemGlow.ReachScale = ShopState.IsEquipped(CH_PerkIds.KeenEye) ? CH_PerkEffects.Of(CH_PerkIds.KeenEye).GlowScale : 1f;
 
         void ConfigureLocalFootsteps() {
             if (localCharacterAnimator != null || LocalPlayer.Character == null
@@ -295,8 +336,8 @@ namespace Universes.UniverseData.classic_horror.Client {
         }
 
         void ResetNight() {
-            journal.Close();
-            jumpscare.ResetCase();
+            journal.NewNight();
+            jumpscare.ResetNight();
             apparitions.ResetNight();
             voice.ResetNight();
             nightPages.Clear();
@@ -310,6 +351,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             pendingId = -1;
             shownObjective = shownDetail = null;
             shownProgress = shownTotal = shownCountdown = -1;
+            shownPhase = null;
             shownCarry = null;
             foreach (var pair in hiddenCharacters) ShowCharacter(pair.Value);
             hiddenCharacters.Clear();
@@ -349,7 +391,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         void OnProgress(CH_ProgressBroadcast record, Channel channel) {
             progress = record;
             hasProgress = true;
-            journal.SetEntries(TranscriptEntries(), false, false);
+            journal.SetEntries(TranscriptEntries(), announce: false);
             // The card may already be up when the record arrives (it is sent once the night's ending is saved).
             if (endingShown) ShowTonight(state);
         }
@@ -359,9 +401,9 @@ namespace Universes.UniverseData.classic_horror.Client {
             if (!hasState || page.seed != state.seed || !CH_SermonBook.IsValid(page.page)) return;
             AddNightPage(page.page);
             Vector3 sheet = CH_Night.ItemReachPoint(CH_ItemKind.SermonPage, page.position);
-            GameFx.Poof(sheet, 0.4f, sermonPageColor, 0.5f);
+            GameFx.Poof(sheet, sermonPageDustSize, sermonPageColor, sermonPageDustSeconds);
             GameSfx.PlayAt(sermonPageCue, sheet, sermonPageVolume, sermonPagePitch);
-            FloatingText.Callout(sheet + Vector3.up * 0.6f, $"Page {CH_SermonBook.Numeral(page.page)}", sermonPageColor);
+            FloatingText.Callout(sheet + Vector3.up * sermonPageCalloutLift, $"Page {CH_SermonBook.Numeral(page.page)}", sermonPageColor);
         }
 
         /// <summary>
@@ -376,7 +418,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         void AddNightPage(int page) {
             if (!nightPagesShown.Add(page)) return;
             nightPages.Insert(0, CH_SermonBook.Entry(page));
-            journal.SetEntries(TranscriptEntries(), false);
+            journal.SetEntries(TranscriptEntries());
         }
 
         void OnScare(CH_ScareBroadcast scare, Channel channel) {
@@ -400,7 +442,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             pendingId = -1;
             if (result.accepted && result.target is CH_Target.Item or CH_Target.Slot) {
                 if (objectiveCollectAudio != null && objectiveCollectCue != null) objectiveCollectAudio.PlayOneShot(objectiveCollectCue);
-                CameraShake.Kick(collectShake, 0.2f);
+                CameraShake.Kick(collectShake, collectShakeSeconds);
             }
             nextFocus = 0;
         }
@@ -425,26 +467,29 @@ namespace Universes.UniverseData.classic_horror.Client {
         }
 
         void UpdateObjective(CH_StateBroadcast next) {
-            if (caseStatusCard != null && caseStatusCard.activeSelf == NightOver) caseStatusCard.SetActive(!NightOver);
+            if (objectiveCard != null && objectiveCard.activeSelf == NightOver) objectiveCard.SetActive(!NightOver);
             if (next.objective != shownObjective) {
                 shownObjective = next.objective;
                 chapterLabel.text = CH_Story.ActName(next.phase);
                 objectiveLabel.text = next.objective;
-                if (caseIcon != null) caseIcon.sprite = Act(next.phase) == 1 ? boatIcon : Act(next.phase) == 2 ? choirIcon : bellIcon;
+                if (actIcon != null) actIcon.sprite = ActIcon(next.phase);
             }
             if (detailLabel != null && next.detail != shownDetail) {
                 shownDetail = next.detail;
                 detailLabel.text = next.detail;
                 detailLabel.gameObject.SetActive(!string.IsNullOrEmpty(next.detail));
             }
-            if (next.progress != shownProgress || next.progressTotal != shownTotal) {
+            // The act too: the chip's word and icon change with it even when the count happens to stay the same.
+            if (next.progress != shownProgress || next.progressTotal != shownTotal || next.phase != shownPhase) {
                 shownProgress = next.progress;
                 shownTotal = next.progressTotal;
+                shownPhase = next.phase;
                 progressChip.gameObject.SetActive(next.progressTotal > 0);
-                progressChip.SetIcon(Act(next.phase) == 1 ? boatIcon : choirIcon);
-                progressChip.Text = $"{next.progress} / {next.progressTotal}";
+                progressChip.SetIcon(ActIcon(next.phase));
+                progressChip.Text = $"{next.progress}/{next.progressTotal} {ProgressWord(next.phase)}";
             }
-            int seconds = next.phase == CH_Phase.Boarding ? next.countdown : next.nightSeconds;
+            // The clock counts the night up; the boarding card carries the countdown on its own.
+            int seconds = next.nightSeconds;
             if (seconds != shownCountdown) {
                 shownCountdown = seconds;
                 timerChip.Text = FormatTime(seconds);
@@ -454,10 +499,14 @@ namespace Universes.UniverseData.classic_horror.Client {
                 shownCarry = carried;
                 carryChip.gameObject.SetActive(carried.HasValue);
                 if (carried.HasValue) carryChip.Text = CarryText(carried.Value);
-                // The chip row has room for the carry label or the "F Journal" key hint, not both.
-                if (journal.hint != null) journal.hint.gameObject.SetActive(!carried.HasValue);
             }
         }
+
+        // Boarding is about the boat again, whatever act it closes.
+        Sprite ActIcon(CH_Phase phase) => phase is CH_Phase.Boarding or CH_Phase.Departure ? boatIcon : Act(phase) switch { 1 => boatIcon, 2 => choirIcon, _ => bellIcon };
+
+        /// <summary>The word after the act's count: parts "ready", singers "freed", padlocks "open".</summary>
+        static string ProgressWord(CH_Phase phase) => Act(phase) switch { 1 => "ready", 2 => "freed", _ => "open" };
 
         static int Act(CH_Phase phase) => phase switch {
             CH_Phase.Choir or CH_Phase.ChapelOpens => 2,
@@ -467,7 +516,7 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         // One or two words: the chip sits in the objective card's row next to the timer (R drops it, as the hotbar shows).
         static string CarryText(CH_ItemKind kind) => kind switch {
-            CH_ItemKind.Fuel => "Fuel",
+            CH_ItemKind.Fuel => "Fuel can",
             CH_ItemKind.Toolbox => "Toolbox",
             CH_ItemKind.Lantern => "Lantern",
             CH_ItemKind.Photograph => "Photo",
@@ -545,49 +594,46 @@ namespace Universes.UniverseData.classic_horror.Client {
             }
         }
 
-        /// <summary>The ending card: its title, the epilogue, the night in numbers and when the next night starts.</summary>
+        /// <summary>The ending card: its emblem and title, the epilogue, the night in numbers and when the next night starts.</summary>
         void ShowEnding(CH_StateBroadcast next) {
             bool over = next.phase is CH_Phase.Complete or CH_Phase.Failed;
             endingPopup.SetVisible(over);
             // The spectate bar shares the bottom of the screen with the card; while the night is over the card wins.
             ClientSpectate.SetBarHidden(over);
             if (!over) { endingShown = false; return; }
-            endingNextCase.Text = $"{next.nextNightSeconds}s";
+            if (endingNextNight != null) endingNextNight.text = $"Next night in {next.nextNightSeconds}s";
             if (endingShown) return;
             endingShown = true;
-            string text = CH_Story.Endings[Mathf.Clamp(next.ending, 0, CH_Story.Endings.Length - 1)];
+            int ending = Mathf.Clamp(next.ending, 0, CH_Story.Endings.Length - 1);
+            string text = CH_Story.Endings[ending];
             int split = text.IndexOf('\n');
             bool escaped = next.phase == CH_Phase.Complete;
             Color accent = escaped ? solvedAccent : failedAccent;
             endingTitle.text = split >= 0 ? text.Substring(0, split) : text;
-            endingTitle.color = Color.Lerp(accent, Color.white, 0.3f);
+            endingTitle.color = Color.Lerp(accent, Color.white, endingTitleLift);
             endingLabel.text = split >= 0 ? text.Substring(split + 1) : string.Empty;
             ShowTonight(next);
             endingDisc.color = endingStripe.color = accent;
-            endingIcon.sprite = escaped ? solvedIcon : failedIcon;
+            if (ending < endingIcons.Length && endingIcons[ending] != null) endingIcon.sprite = endingIcons[ending];
         }
 
-        /// <summary>The night in numbers on the ending card's chips, and the investigator's record in the quiet row under them.</summary>
+        /// <summary>The night in numbers, and the investigator's record beside them.</summary>
         void ShowTonight(CH_StateBroadcast next) {
             int freed = 0;
             if (next.stations != null) foreach (CH_StationView station in next.stations) if (station.kind == CH_PuzzleKind.Hymn && station.done) freed++;
-            if (endingFreed != null) endingFreed.Text = $"{freed}/{CH_Story.SingersPerNight}";
-            if (endingLivesLost != null) endingLivesLost.Text = next.livesLost.ToString();
-            if (endingTime != null) endingTime.Text = FormatTime(next.nightSeconds);
+            if (endingFreed != null) endingFreed.text = $"{freed}/{CH_Story.SingersPerNight}";
+            if (endingLivesLost != null) endingLivesLost.text = next.livesLost.ToString();
+            if (endingTime != null) endingTime.text = FormatTime(next.nightSeconds);
             ShowRecord(next.nightSeconds);
         }
 
         /// <summary>The investigator's record: endings found, and the best time only when it differs from tonight's.</summary>
         void ShowRecord(int tonightSeconds) {
-            if (endingEndings != null) {
-                endingEndings.gameObject.SetActive(hasProgress);
-                if (hasProgress) endingEndings.Text = $"{EndingsFound(progress)}/{RealEndings.Length}";
-            }
-            if (endingBest != null) {
-                bool show = hasProgress && progress.bestSeconds > 0 && progress.bestSeconds != tonightSeconds;
-                endingBest.gameObject.SetActive(show);
-                if (show) endingBest.Text = FormatTime(progress.bestSeconds);
-            }
+            if (endingEndingsStat != null) endingEndingsStat.SetActive(hasProgress);
+            if (hasProgress && endingEndings != null) endingEndings.text = $"{EndingsFound(progress)}/{RealEndings.Length}";
+            bool showBest = hasProgress && progress.bestSeconds > 0 && progress.bestSeconds != tonightSeconds;
+            if (endingBestStat != null) endingBestStat.SetActive(showBest);
+            if (showBest && endingBest != null) endingBest.text = FormatTime(progress.bestSeconds);
         }
 
         static int EndingsFound(CH_ProgressBroadcast record) {
@@ -674,8 +720,8 @@ namespace Universes.UniverseData.classic_horror.Client {
                 if (distance > interactionReach) return;
                 float alignment = distance < 0.1f ? 1f : Vector3.Dot(forward, direction / distance);
                 // Close things are easier to point at.
-                float needed = Mathf.Lerp(0.55f, best, Mathf.InverseLerp(0.8f, interactionReach, distance));
-                if (alignment <= needed || alignment <= best - 0.25f || !WorldInteraction.CanReach(eye, point, interactionReach, visibilityMask)) return;
+                float needed = Mathf.Lerp(closeFocusAlignment, best, Mathf.InverseLerp(closeFocusDistance, interactionReach, distance));
+                if (alignment <= needed || alignment <= best - focusAlignmentSlack || !WorldInteraction.CanReach(eye, point, interactionReach, visibilityMask)) return;
                 best = Mathf.Max(best, alignment);
                 focusKind = kind;
                 focusIndex = index;
@@ -688,7 +734,7 @@ namespace Universes.UniverseData.classic_horror.Client {
                     if (state.items[index].kind == CH_ItemKind.SermonPage) return "Read";
                     return (carried.HasValue ? "Swap for " : "Take ") + CH_Story.ItemInPrompt(state.items[index].kind);
                 case FocusKind.Slot:
-                    return SlotPrompt(state.slots[index], carried ?? CH_ItemKind.Fuel);
+                    return SlotPrompt(state.slots[index], carried);
                 case FocusKind.Station:
                     return CH_Story.StationPrompt(state.stations[index].kind, state.stations[index].singer);
                 default:
@@ -696,11 +742,15 @@ namespace Universes.UniverseData.classic_horror.Client {
             }
         }
 
-        static string SlotPrompt(CH_SlotView slot, CH_ItemKind carried) => slot.kind switch {
+        /// <summary>What E does at a slot with the item in hand: two or three words, each place its own verb.</summary>
+        static string SlotPrompt(CH_SlotView slot, CH_ItemKind? carried) => slot.kind switch {
+            CH_SlotKind.BoatFuel => "Fill the tank",
+            CH_SlotKind.BoatToolbox => "Stow the toolbox",
+            CH_SlotKind.BoatLantern => "Hang the lantern",
             CH_SlotKind.Grave => "Lay it here",
-            CH_SlotKind.LilyMarker => "Leave it",
+            CH_SlotKind.LilyMarker => "Leave it for Lily",
             CH_SlotKind.BoatBell => "Load the bell",
-            _ => "Fit"
+            _ => carried.HasValue ? "Put down the " + CH_Story.ItemInPrompt(carried.Value) : "Put it here"
         };
 
         void SetFocusedGlow(CH_ItemGlow glow) {
@@ -748,19 +798,50 @@ namespace Universes.UniverseData.classic_horror.Client {
             if (hasState && !InCutscene) journal.Open();
         }
 
+        /// <summary>
+        /// The journal's pages: tonight's sermon page first (the "New" badge announces it), then tonight's radio log a few
+        /// lines to a page, then the Choir Book from the save, opening on its contents.
+        /// </summary>
         string[] TranscriptEntries() {
             var lines = voice.Transcript;
-            // The night's own pages first (they are what the "new entry" badge announces): a sermon page read tonight, then
-            // what was said; then the Choir Book from the save.
-            var entries = new List<string>(nightPages.Count + lines.Count + CH_Story.SingerCount + CH_Story.EndingCount + CH_SermonBook.Count + 1);
+            var entries = new List<string>(nightPages.Count + lines.Count / linesPerLogPage + CH_Story.SingerCount + CH_Story.EndingCount + CH_SermonBook.Count + 3);
             entries.AddRange(nightPages);
-            if (lines.Count == 0 && nightPages.Count == 0) entries.Add($"{CH_Story.Title.ToUpperInvariant()} / Nothing yet.");
-            for (int i = 0; i < lines.Count; i++) entries.Add(lines[i]);
-            if (hasProgress)
+            if (lines.Count == 0 && nightPages.Count == 0) entries.Add($"{TonightHeading}{CH_StoryText.Separator}Nothing yet.");
+            for (int first = 0; first < lines.Count; first += linesPerLogPage) entries.Add(LogPage(lines, first));
+            if (hasProgress) {
+                entries.Add(CH_ChoirBook.Contents(progress.singersMet, progress.endingsSeen, progress.sermonPages));
                 foreach (string page in CH_ChoirBook.Pages(progress.singersMet, progress.endingsSeen, progress.sermonPages))
                     if (!nightPages.Contains(page)) entries.Add(page); // tonight's page already heads the journal
+            }
             return entries.ToArray();
         }
+
+        /// <summary>The log's heading on its first page, and on the pages that carry it on.</summary>
+        const string TonightHeading = "TONIGHT", TonightContinued = "TONIGHT, CONTINUED";
+        /// <summary>The colour of a speaker's name in the log: the muted card text, so the words lead.</summary>
+        const string LogSpeakerHex = "9A97A6";
+
+        /// <summary>One page of the night's log: up to <see cref="linesPerLogPage"/> lines from <paramref name="first"/>, each under its speaker.</summary>
+        string LogPage(IReadOnlyList<string> lines, int first) {
+            logPage.Clear();
+            logPage.Append(first == 0 ? TonightHeading : TonightContinued).Append(CH_StoryText.Separator);
+            int last = Mathf.Min(lines.Count, first + linesPerLogPage);
+            string previousSpeaker = null;
+            for (int i = first; i < last; i++) {
+                if (i > first && lines[i] == lines[i - 1]) continue; // a line said twice is logged once
+                CH_StoryText.Split(lines[i], out string speaker, out string words);
+                // A speaker's name heads their run of lines, as in a script, not every line.
+                if (speaker != previousSpeaker) {
+                    if (i > first) logPage.Append("\n");
+                    if (!string.IsNullOrEmpty(speaker)) logPage.Append("<color=#").Append(LogSpeakerHex).Append("><size=85%>").Append(speaker).Append("</size></color>\n");
+                    previousSpeaker = speaker;
+                }
+                logPage.Append(words).Append("\n");
+            }
+            return logPage.ToString().TrimEnd('\n');
+        }
+
+        readonly System.Text.StringBuilder logPage = new();
 
         // ---- Navigation --------------------------------------------------------------------------------------------------
 

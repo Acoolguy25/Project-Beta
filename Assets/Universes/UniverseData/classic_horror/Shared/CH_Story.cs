@@ -38,32 +38,35 @@ namespace Universes.UniverseData.classic_horror {
         public static readonly string[] Endings = {
             "",
             "SHE CAME HOME\nLily's song went with you.",
-            "YOU ESCAPED\nBehind you, the bell rings again.",
+            "OUT ON THE WATER\nBehind you, the bell rings again.",
             "THE CHOIR SINGS ON\nNobody left Hollowmere."
         };
 
         /// <summary>The minigames' names as the prompt and the panel title them.</summary>
         public static string StationTitle(CH_PuzzleKind kind, int singer) => kind switch {
-            CH_PuzzleKind.Engine => "Engine",
-            CH_PuzzleKind.Hymn => singer >= 0 ? SingerName(singer) : "Hymn",
-            _ => "Bell locks"
+            CH_PuzzleKind.Engine => "The outboard",
+            CH_PuzzleKind.Hymn => singer >= 0 ? FirstName(singer) + "'s hymn" : "The hymn",
+            _ => "Crane's padlocks"
         };
 
         /// <summary>What the prompt says at a station: a verb, two words at most.</summary>
         public static string StationPrompt(CH_PuzzleKind kind, int singer) => kind switch {
-            CH_PuzzleKind.Engine => "Start engine",
+            CH_PuzzleKind.Engine => "Start outboard",
             CH_PuzzleKind.Hymn => "Sing",
-            _ => "Pick locks"
+            _ => "Unchain"
         };
 
+        /// <summary>The key that steps back from a minigame (the same R that sets a carried item down) and its word.</summary>
+        public const string LeaveKey = "R", LeaveLabel = "Leave";
+
         /// <summary>
-        /// The panel's controls: each a key and the word beside its cap (empty for a key that shares the next one's word).
-        /// The hymn has none: its four tiles carry their own keys.
+        /// The panel's controls: each a key and the word beside its cap (empty for a key that shares the next one's word),
+        /// always ending with how to step away. The hymn's four tiles carry their own keys, so its row is only that.
         /// </summary>
         public static (string key, string label)[] StationControls(CH_PuzzleKind kind) => kind switch {
-            CH_PuzzleKind.Engine => new[] { ("E", "Pull") },
-            CH_PuzzleKind.Hymn => System.Array.Empty<(string, string)>(),
-            _ => new[] { ("A", ""), ("D", "Turn"), ("E", "Set") }
+            CH_PuzzleKind.Engine => new[] { ("E", "Pull"), (LeaveKey, LeaveLabel) },
+            CH_PuzzleKind.Hymn => new[] { (LeaveKey, LeaveLabel) },
+            _ => new[] { ("A", ""), ("D", "Turn"), ("E", "Set"), (LeaveKey, LeaveLabel) }
         };
 
         /// <summary>Carried by a mistake's message: whether Crane was in earshot of it.</summary>
@@ -86,6 +89,9 @@ namespace Universes.UniverseData.classic_horror {
 
         /// <summary>The four keys that sing the hymn: not the number row, which selects the hotbar.</summary>
         public static readonly string[] HymnKeys = { "G", "H", "J", "K" };
+
+        /// <summary>A singer's first name, as the objective says it ("Sing Agnes home").</summary>
+        public static string FirstName(int singer) => SingerName(singer).Split(' ')[0];
 
         public static string SingerName(int singer) => singer >= 0 && singer < Singers.Length ? Singers[singer] : "the drowned";
 

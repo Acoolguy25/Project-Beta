@@ -19,7 +19,7 @@ namespace Universes.UniverseData.classic_horror {
             "THE VESTRY / Ruth asked why I barred the vestry. I said the wind. Thomas wanted to fetch his boat. I said, stay. He stayed.",
             "THE AISLE / The water is in the aisle, and they sing louder. Lily is gone through the vestry window. Let her run.",
             "THE BELL / While the bell rings, no voice may leave. I will ring it until the water shuts over the tower, and after.",
-            "THE LAST PAGE / If you are reading this, you came by boat. The hymnals are open at your page. Sing."
+            "THE LAST PAGE / The ferry will bring more. It always brings someone. The hymnals are open at your page. Sing."
         };
 
         public static int Count => Pages.Length;
@@ -45,21 +45,21 @@ namespace Universes.UniverseData.classic_horror {
         /// <summary>A page as the journal shows it: its own heading under the book's name.</summary>
         public static string Entry(int page) {
             if (!IsValid(page)) return null;
-            string[] parts = Pages[page].Split(new[] { " / " }, 2, System.StringSplitOptions.None);
-            return $"{Title.ToUpperInvariant()}, PAGE {Numeral(page)}: {parts[0]} / {parts[1]}";
+            CH_StoryText.Split(Pages[page], out string heading, out string text);
+            return $"{Title.ToUpperInvariant()}, PAGE {Numeral(page)}: {heading}{CH_StoryText.Separator}{text}";
         }
 
         /// <summary>
-        /// The Choir Book's sermon section: every page read so far, then one line on how many are still out there. Nothing
+        /// The Choir Book's sermon section: a line on how many are read and still out there, then every page read. Nothing
         /// until the first page is found: the book is a discovery, not a checklist.
         /// </summary>
         public static void AddChoirBookPages(List<string> into, int found) {
             int read = CountFound(found);
             if (read == 0) return;
-            for (int page = 0; page < Count; page++) if (Has(found, page)) into.Add(Entry(page));
             into.Add(read == Count
                 ? $"{Title.ToUpperInvariant()} / All {Count} pages read."
                 : $"{Title.ToUpperInvariant()} / {read} of {Count} pages read. The rest are somewhere in Hollowmere.");
+            for (int page = 0; page < Count; page++) if (Has(found, page)) into.Add(Entry(page));
         }
 
         /// <summary>

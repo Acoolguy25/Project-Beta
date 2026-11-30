@@ -2552,8 +2552,8 @@ MonoBehaviour:
   showInfoLines: 0
   maxLines: 4
   defaultTitle: Match complete
-  otherLinesFormat: Bonuses x{0}
-  mergedLineFormat: '{0} x{1}'
+  otherLinesFormat: "Bonuses \xD7{0}"
+  mergedLineFormat: "{0} \xD7{1}"
   detailLineFormat: '{0}  <size=85%><alpha=#99>{1}</size>'
   unlockKickerText: UNLOCKED
   unlockKickerManyFormat: UNLOCKED {0}/{1}

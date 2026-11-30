@@ -99,7 +99,7 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// Leaderboard column the player list shows a commander's balance in. The shared leaderboard
         /// is keyed by header name, so the server and the column lookup must use this one constant.
         /// </summary>
-        public const string CoinsLeaderboard = "Coins";
+        public const string FundsLeaderboard = "Funds";
 
         /// <summary>Income buildings pay out on this cadence so the HUD can show a stable per-minute rate.</summary>
         public const float IncomeTickSeconds = 5f;
@@ -192,8 +192,11 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// </summary>
         public const float CorrosionHealthFraction = 0.9f;
 
-        /// <summary>Rusted-through albedo a structure reaches at the instant it dies.</summary>
-        public static readonly Color CorrodedTint = new(0.36f, 0.21f, 0.1f);
+        /// <summary>
+        /// Scorched albedo a structure reaches at the instant it dies: soot over burnt umber, dark enough
+        /// that a dying building reads as charred, never as freshly painted red.
+        /// </summary>
+        public static readonly Color CorrodedTint = new(0.2f, 0.14f, 0.1f);
 
         /// <summary>
         /// 0 while a structure is above <see cref="CorrosionHealthFraction"/> of its health, rising
@@ -278,8 +281,14 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// <summary>How long the hit flash on a damaged structure lasts.</summary>
         public const float HitFlashSeconds = 0.18f;
 
-        /// <summary>Colour a structure flashes toward the instant it takes a hit.</summary>
-        public static readonly Color HitFlashTint = new(1f, 0.55f, 0.35f);
+        /// <summary>
+        /// Colour a structure flashes toward the instant it takes a hit: a pale spark, so a building
+        /// under steady fire flickers rather than turning a flat salmon block.
+        /// </summary>
+        public static readonly Color HitFlashTint = new(1f, 0.93f, 0.82f);
+
+        /// <summary>How far toward <see cref="HitFlashTint"/> a hit pulls the body at its peak.</summary>
+        public const float HitFlashStrength = 0.35f;
 
         /// <summary>Spacing between units fanned out around a single group order.</summary>
         public const float GroupFormationSpacing = 3.2f;
@@ -489,6 +498,47 @@ namespace Universes.UniverseData.war_valley.Shared {
             if (toward.sqrMagnitude < 0.01f)
                 toward = Vector3.forward;
             return flag + toward.normalized * Mathf.Min(distance, toward.magnitude);
+        }
+
+        /// <summary>
+        /// Widest marker ring under the commander's own troops and vehicles (m), whatever the zoom. Every
+        /// own unit wears this one size, so a squad reads as one even row of rings.
+        /// </summary>
+        public const float OwnMarkerMaxDiameter = 5.6f;
+
+        /// <summary>
+        /// Distance between neighbouring troops in a rally formation (m): 1.25 of the widest own marker
+        /// ring, so a squad standing in its slots never shows two rings touching.
+        /// </summary>
+        public const float FormationSpacing = 7f;
+
+        /// <summary>The lowest slot below <paramref name="count"/> that is not taken, or <paramref name="count"/> when all are.</summary>
+        public static int FirstFreeSlot(int count, System.Func<int, bool> isTaken) {
+            for (int i = 0; i < count; i++) {
+                if (!isTaken(i))
+                    return i;
+            }
+            return count;
+        }
+
+        /// <summary>
+        /// Offset of formation slot <paramref name="index"/> from its centre, on the ground plane. Slot 0
+        /// is the centre; ring k holds 6k slots at radius k * <paramref name="spacing"/>, so no two slots
+        /// are ever closer than <paramref name="spacing"/>. Rings are staggered by half a slot, so the
+        /// formation reads as a hex-packed squad rather than spokes on a wheel.
+        /// </summary>
+        public static Vector3 FormationOffset(int index, float spacing) {
+            if (index <= 0)
+                return Vector3.zero;
+            int ring = 1, first = 1;
+            while (index >= first + 6 * ring) {
+                first += 6 * ring;
+                ring++;
+            }
+            int slotsInRing = 6 * ring;
+            float angle = ((index - first) + (ring % 2 == 0 ? 0.5f : 0f)) * (Mathf.PI * 2f / slotsInRing);
+            float radius = ring * spacing;
+            return new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
         }
 
         /// <summary>Aircraft ignore the NavMesh and hold this altitude above their ground target.</summary>

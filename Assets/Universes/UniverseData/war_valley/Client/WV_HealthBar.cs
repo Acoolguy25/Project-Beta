@@ -17,8 +17,9 @@ namespace Universes.UniverseData.war_valley.Client {
         /// <summary>The dark band behind a plated name (TextMesh Pro mark colour, with alpha).</summary>
         const string PlateColor = "#0B0D12D9";
         /// <summary>A plated name is a boss's: half again the size of a soldier's, so it reads at the commander's height.</summary>
-        const int PlatedSizePercent = 150;
+        const int EmphasisedSizePercent = 150;
         bool shownPlated;
+        bool shownEmphasised;
         [Tooltip("Fades the whole bar with distance.")]
         [SerializeField] CanvasGroup group;
 
@@ -35,8 +36,11 @@ namespace Universes.UniverseData.war_valley.Client {
             fill.color = color;
         }
 
-        /// <summary>Shows <paramref name="displayName"/> over the bar, or hides the name when null.</summary>
-        public void SetName(string displayName, Color color, bool plated = false) {
+        /// <summary>
+        /// Shows <paramref name="displayName"/> over the bar, or hides the name when null. A plated name sits
+        /// on a dark band; an emphasised one (a boss) is also drawn half as large again.
+        /// </summary>
+        public void SetName(string displayName, Color color, bool plated = false, bool emphasised = false) {
             if (nameLabel == null)
                 return;
             bool show = !string.IsNullOrEmpty(displayName);
@@ -45,11 +49,13 @@ namespace Universes.UniverseData.war_valley.Client {
             if (!show)
                 return;
             // Names change rarely; skipping the assignment avoids a mesh rebuild every frame.
-            if (!ReferenceEquals(shownName, displayName) || shownPlated != plated) {
+            if (!ReferenceEquals(shownName, displayName) || shownPlated != plated || shownEmphasised != emphasised) {
                 shownName = displayName;
                 shownPlated = plated;
+                shownEmphasised = emphasised;
                 // A plated name sits on a dark band, so it still reads over a swarm and its hit sparks.
-                nameLabel.text = plated ? $"<size={PlatedSizePercent}%><mark={PlateColor}> {displayName} </mark></size>" : displayName;
+                string text = plated ? $"<mark={PlateColor}> {displayName} </mark>" : displayName;
+                nameLabel.text = emphasised ? $"<size={EmphasisedSizePercent}%>{text}</size>" : text;
             }
             nameLabel.color = color;
         }

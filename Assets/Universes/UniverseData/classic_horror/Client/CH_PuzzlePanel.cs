@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace Universes.UniverseData.classic_horror.Client {
     /// <summary>
-    /// The screen for the three minigames: a gauge with a needle and a green zone (the engine), four lit keys played back
+    /// The screen for the three minigames: a gauge with a needle and a brass mark (the engine), four lit keys played back
     /// and sung (a hymn), a dial that warms as it nears its angle (the bell's locks). The server owns the rules
     /// (<see cref="CH_PuzzleRun"/>) and sends what to draw; this only draws it and sends the investigator's presses.
     /// Everything stays under the HUD canvas so the world is still visible around it: you can look up and see him coming.
@@ -17,7 +17,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         public TMP_Text title, status, readout;
         [Tooltip("The controls row for each minigame (indexed by CH_PuzzleKind): key caps and a word.")]
         public GameObject[] controlRows = new GameObject[3];
-        [Tooltip("Gauge: the needle and green zone of the engine, the dial marker of the locks.")]
+        [Tooltip("Gauge: the needle and brass mark of the engine, the dial marker of the locks.")]
         public GameObject gaugeRoot;
         public RectTransform gauge, zone, needle;
         [Tooltip("The lock's dial: a round face (turns a full circle without a jump) and the needle that turns on it.")]
@@ -35,16 +35,29 @@ namespace Universes.UniverseData.classic_horror.Client {
         public TMP_Text[] tileKeys = new TMP_Text[4];
         [Tooltip("One pip per step; the unused ones are hidden.")]
         public Image[] pips = new Image[5];
+        [Tooltip("The card's width for each game (CH_PuzzleKind order): the lock's dial needs less room than a gauge or four keys.")]
+        public float[] cardWidths = { 700f, 700f, 480f };
 
         [Header("Look")]
         [SerializeField] Color pipDone = new(0.94f, 0.68f, 0.32f);
         [SerializeField] Color pipTodo = new(0.25f, 0.22f, 0.2f, 0.9f);
-        [SerializeField] Color good = new(0.5f, 0.85f, 0.5f);
+        [SerializeField] Color good = new(0.45f, 0.7f, 0.52f);
+        [Tooltip("The engine's mark on the gauge: brass, brightening while the needle is inside it.")]
+        [SerializeField] Color zoneColour = new(0.78f, 0.55f, 0.28f, 0.03f);
+        [SerializeField, Range(0f, 1f)] float zoneLitBlend = 0.45f;
+        [Tooltip("How many times more opaque the band's wash is while the needle is in it.")]
+        [SerializeField, Range(1f, 10f)] float zoneLitAlpha = 4f;
+        [Tooltip("The mark is a band through the gauge: this share of the gauge's height is left clear above and below it.")]
+        [SerializeField, Range(0f, 0.45f)] float zoneInset = 0.22f;
         [SerializeField] Color bad = new(0.9f, 0.25f, 0.2f);
-        [SerializeField] Color idle = new(0.18f, 0.16f, 0.15f, 0.95f);
+        [Tooltip("A hymn note-head at rest on the stave; it takes the lit colour while it sounds.")]
+        [SerializeField] Color idle = new(0.42f, 0.39f, 0.35f);
         [SerializeField] Color lit = new(0.98f, 0.8f, 0.45f);
-        [SerializeField] Color coldDial = new(0.35f, 0.5f, 0.85f);
-        [SerializeField] Color hotDial = new(1f, 0.45f, 0.2f);
+        [Tooltip("How much larger a hymn note-head is while it sounds.")]
+        [SerializeField, Range(1f, 2f)] float noteLitScale = 1.3f;
+        [Tooltip("The lock's heat, cold to hot: dull brass warming to the HUD's amber (one accent, not a second hue).")]
+        [SerializeField] Color coldDial = new(0.4f, 0.35f, 0.3f);
+        [SerializeField] Color hotDial = new(0.98f, 0.72f, 0.36f);
 
         [Header("Feel")]
         [Tooltip("Seconds a hymn note is lit and rings while the hymn is played to you.")]
@@ -55,10 +68,21 @@ namespace Universes.UniverseData.classic_horror.Client {
         [Tooltip("The dial is probed at most this often (seconds).")]
         [SerializeField, Min(0.03f)] float probeInterval = 0.1f;
         [SerializeField, Min(0f)] float resultSeconds = 1.4f;
+        [Tooltip("Seconds the card flashes for a step done, a mistake, and being chased off (which also closes it after interruptedSeconds).")]
+        [SerializeField, Min(0f)] float progressFlashSeconds = 0.25f, mistakeFlashSeconds = 0.5f, interruptedFlashSeconds = 0.6f, interruptedSeconds = 0.9f;
+        [Tooltip("How strongly a flash colours the hymn's keys.")]
+        [SerializeField, Range(0f, 1f)] float tileFlashBlend = 0.5f;
+        [Tooltip("Seconds before the hymn is first played, and a played note's light as a share of its length.")]
+        [SerializeField, Min(0f)] float firstPlaybackDelay = 0.8f;
+        [SerializeField, Range(0.1f, 1f)] float noteLitShare = 0.8f;
+        [Tooltip("Seconds a key stays lit when you sing it.")]
+        [SerializeField, Min(0.05f)] float pressLightSeconds = 0.3f;
+        [Tooltip("Pixels between the centres of the step pips (the row is centred on the card for however many steps there are).")]
+        [SerializeField, Min(1f)] float pipSpacing = 40f;
         [SerializeField, Range(0f, 1f)] float volume = 0.8f;
-        [Tooltip("Seconds the dial must have been still before the readout may say HOT: the heat arrives a round trip after the turn that earned it.")]
+        [Tooltip("Seconds the dial must have been still before the readout may say Catching: the heat arrives a round trip after the turn that earned it.")]
         [SerializeField, Min(0f)] float settleSeconds = 0.3f;
-        [Tooltip("Warmth at which the lock reads warm and cool (HOT is exactly where the ring would open: CH_PuzzleRun.HotWarmth).")]
+        [Tooltip("Warmth at which the lock reads Near and Faint (Catching is exactly where the ring would open: CH_PuzzleRun.HotWarmth).")]
         [SerializeField, Range(0f, 1f)] float warmAt = 0.7f, coolAt = 0.35f;
         [Tooltip("Seconds the panel waits for the server to open a station before it asks again.")]
         [SerializeField, Min(0.5f)] float pendingSeconds = 1.5f;
@@ -181,7 +205,7 @@ namespace Universes.UniverseData.classic_horror.Client {
                     break;
                 case CH_PuzzleEvent.Progress:
                     Sync(message);
-                    Flash(good, 0.25f);
+                    Flash(good, progressFlashSeconds);
                     SetPips(message.progress, message.total);
                     if (message.kind == CH_PuzzleKind.Engine) { Play(CH_Tones.Click(), 0.8f); status.text = "Again"; }
                     else if (message.kind == CH_PuzzleKind.BellLock) { Play(CH_Tones.Chain(), 0.7f); status.text = "Open"; dialAngle = UnityEngine.Random.Range(0f, 360f); lastProbedAngle = -1000f; }
@@ -189,14 +213,14 @@ namespace Universes.UniverseData.classic_horror.Client {
                     break;
                 case CH_PuzzleEvent.Mistake:
                     Sync(message);
-                    Flash(bad, 0.5f);
+                    Flash(bad, mistakeFlashSeconds);
                     SetPips(message.progress, message.total);
                     bool heard = message.message != CH_Story.MistakeUnheard;
-                    string tail = heard ? "  ·  HEARD" : "";
+                    string tail = heard ? " He heard that." : "";
                     status.text = message.kind switch {
-                        CH_PuzzleKind.Engine => "Flooded" + tail,
-                        CH_PuzzleKind.Hymn => "Wrong" + tail,
-                        _ => "Clank" + tail
+                        CH_PuzzleKind.Engine => "Flooded." + tail,
+                        CH_PuzzleKind.Hymn => "Wrong note." + tail,
+                        _ => "Clank." + tail
                     };
                     if (message.kind == CH_PuzzleKind.Hymn) replayAt = Time.unscaledTime + replayAfterMistake;
                     else Play(CH_Tones.Chain(), 1f);
@@ -213,9 +237,9 @@ namespace Universes.UniverseData.classic_horror.Client {
                     End(resultSeconds);
                     break;
                 case CH_PuzzleEvent.Interrupted:
-                    Flash(bad, 0.6f);
+                    Flash(bad, interruptedFlashSeconds);
                     status.text = string.IsNullOrEmpty(message.message) ? "Run!" : message.message;
-                    End(0.9f);
+                    End(interruptedSeconds);
                     break;
                 default:
                     if (pendingStation >= 0) pendingStation = -1;
@@ -234,9 +258,11 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         void Layout(CH_PuzzleBroadcast message) {
             title.text = CH_Story.StationTitle(message.kind, StationSingerOf(message));
+            int kind = (int)message.kind;
+            if (kind < cardWidths.Length && transform is RectTransform card) card.sizeDelta = new Vector2(cardWidths[kind], card.sizeDelta.y);
             for (int i = 0; i < controlRows.Length; i++) if (controlRows[i] != null) controlRows[i].SetActive(i == (int)message.kind);
             // The card's column hugs what this game shows: no controls row for the hymn (its tiles carry their keys), and the
-            // readout only for the locks (the engine's needle in the green says "now" by itself).
+            // readout only for the locks (the engine's needle on the mark says "now" by itself).
             if (controlRows.Length > 0 && controlRows[0] != null) controlRows[0].transform.parent.gameObject.SetActive(CH_Story.StationControls(message.kind).Length > 0);
             readout.gameObject.SetActive(message.kind == CH_PuzzleKind.BellLock);
             gaugeRoot.SetActive(message.kind == CH_PuzzleKind.Engine);
@@ -251,7 +277,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             dialAngle = UnityEngine.Random.Range(0f, 360f);
             lastProbedAngle = -1000f;
             litTile = -1;
-            if (message.kind == CH_PuzzleKind.Hymn) StartPlayback(message.sequence, 0.8f);
+            if (message.kind == CH_PuzzleKind.Hymn) StartPlayback(message.sequence, firstPlaybackDelay);
             if (message.kind == CH_PuzzleKind.BellLock) { humSource.clip = CH_Tones.Hum(); humSource.volume = 0f; humSource.Play(); }
             else humSource.Stop();
         }
@@ -269,15 +295,18 @@ namespace Universes.UniverseData.classic_horror.Client {
         }
 
         void SetZone(float center, float width) {
-            zone.anchorMin = new Vector2(center - width * 0.5f, 0f);
-            zone.anchorMax = new Vector2(center + width * 0.5f, 1f);
+            zone.anchorMin = new Vector2(center - width * 0.5f, zoneInset);
+            zone.anchorMax = new Vector2(center + width * 0.5f, 1f - zoneInset);
             zone.offsetMin = zone.offsetMax = Vector2.zero;
         }
 
+        /// <summary>One pip per step, the row centred on the card however many steps this game has.</summary>
         void SetPips(int done, int total) {
+            int shown = Mathf.Min(total, pips.Length);
             for (int i = 0; i < pips.Length; i++) {
-                pips[i].gameObject.SetActive(i < total);
+                pips[i].gameObject.SetActive(i < shown);
                 pips[i].color = i < done ? pipDone : pipTodo;
+                pips[i].rectTransform.anchoredPosition = new Vector2((i - (shown - 1) * 0.5f) * pipSpacing, 0f);
             }
         }
 
@@ -320,7 +349,6 @@ namespace Universes.UniverseData.classic_horror.Client {
                 case CH_PuzzleKind.Hymn: UpdateHymn(); break;
                 default: UpdateLock(); break;
             }
-            UpdateFlash();
         }
 
         /// <summary>The status line takes room on the card only while it says something.</summary>
@@ -329,21 +357,23 @@ namespace Universes.UniverseData.classic_horror.Client {
             if (status.gameObject.activeSelf != show) status.gameObject.SetActive(show);
         }
 
-        void UpdateFlash() {
-            Color baseColour = idle;
-            if (Time.unscaledTime < flashUntil) baseColour = Color.Lerp(idle, flashColour, 0.8f);
-            foreach (Image tile in tiles) if (tile != null && litTile < 0) tile.color = baseColour;
-        }
-
         void UpdateEngine() {
             float position = CH_PuzzleRun.NeedleAt(Time.unscaledTime - syncedAt, current.sweepSpeed);
-            needle.anchorMin = needle.anchorMax = new Vector2(position, 0.5f);
+            // Only across: the needle keeps the band's height (zoneInset from the top and the foot of the well).
+            needle.anchorMin = new Vector2(position, zoneInset);
+            needle.anchorMax = new Vector2(position, 1f - zoneInset);
+            // Pivoted at its own position along the well, so at either end it stops flush with the edge instead of hanging out.
+            needle.pivot = new Vector2(position, 0.5f);
             needle.anchoredPosition = Vector2.zero;
             needleImage.color = Time.unscaledTime < flashUntil ? flashColour : lit;
             float zoneLow = current.zoneCenter - current.zoneWidth * 0.5f, zoneHigh = current.zoneCenter + current.zoneWidth * 0.5f;
             bool inside = position >= zoneLow && position <= zoneHigh;
-            zoneImage.color = inside ? Color.Lerp(good, Color.white, 0.35f) : good * 0.7f;
-            readout.text = inside ? "NOW" : "";
+            // In the band it brightens, but stays a wash: the colour moves towards white and the alpha only a little.
+            if (inside) {
+                Color brighter = Color.Lerp(zoneColour, Color.white, zoneLitBlend);
+                brighter.a = Mathf.Min(1f, zoneColour.a * zoneLitAlpha);
+                zoneImage.color = brighter;
+            } else zoneImage.color = zoneColour;
         }
 
         void UpdateHymn() {
@@ -356,20 +386,33 @@ namespace Universes.UniverseData.classic_horror.Client {
                     litTile = -1;
                     status.text = "Your turn";
                 } else {
-                    LightTile(playing[playPos], noteSeconds * 0.8f);
+                    LightTile(playing[playPos], noteSeconds * noteLitShare);
                     playPos++;
                     playNextAt = Time.unscaledTime + noteSeconds;
                 }
             }
             if (litTile >= 0 && Time.unscaledTime >= litUntil) litTile = -1;
-            for (int i = 0; i < tiles.Length; i++) tiles[i].color = i == litTile ? lit : (Time.unscaledTime < flashUntil ? Color.Lerp(idle, flashColour, 0.5f) : idle);
+            Color unlit = Time.unscaledTime < flashUntil ? Color.Lerp(idle, flashColour, tileFlashBlend) : idle;
+            for (int i = 0; i < tiles.Length; i++) {
+                bool sounding = i == litTile;
+                tiles[i].color = sounding ? lit : unlit;
+                // The sounding note swells as well as lighting, so the cue reads by shape and not only by colour.
+                tiles[i].rectTransform.localScale = Vector3.one * (sounding ? noteLitScale : 1f);
+            }
             if (listening || replayAt > 0f) return;
             for (int i = 0; i < keys.Length; i++) {
                 if (keys[i].WasPressedThisFrame()) Sing(i);
             }
         }
 
-        /// <summary>The lock readout says HOT: the answer to the last probe is the ring's open range and the dial has been still long enough for that answer to be about where it stopped.</summary>
+        /// <summary>
+        /// What the lock's readout says, in a padlock's own terms: the tumbler is Silent, Faint, Near, and Catching where
+        /// setting it opens the ring (<see cref="ReadsHot"/>).
+        /// </summary>
+        internal static string LockReadout(bool catching, float warmth, float warmAt, float coolAt) =>
+            catching ? "Catching" : warmth > warmAt ? "Near" : warmth > coolAt ? "Faint" : "Silent";
+
+        /// <summary>The lock readout says Catching: the answer to the last probe is the ring's open range and the dial has been still long enough for that answer to be about where it stopped.</summary>
         public bool ReadsHot => IsOpen && warmth >= CH_PuzzleRun.HotWarmth && Time.unscaledTime - lastTurnAt >= settleSeconds;
 
         /// <summary>The hymn is being played to the player (or about to be again after a mistake): notes are ignored until it ends.</summary>
@@ -378,7 +421,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         /// <summary>Sings one note of the hymn (what a press of its key does). Bots and tests use it where no keyboard can reach the window.</summary>
         public void Sing(int tile) {
             if (!IsOpen || Listening || tile < 0 || tile >= tiles.Length) return;
-            LightTile(tile, 0.3f);
+            LightTile(tile, pressLightSeconds);
             send(CH_PuzzleAction.Press, stationId, tile);
         }
 
@@ -414,7 +457,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             Color heat = Color.Lerp(coldDial, hotDial, warmth);
             heatImage.color = heat;
             dialNeedleImage.color = Time.unscaledTime < flashUntil ? flashColour : heat;
-            readout.text = ReadsHot ? "HOT" : warmth > warmAt ? "warm" : warmth > coolAt ? "cool" : "cold";
+            readout.text = LockReadout(ReadsHot, warmth, warmAt, coolAt);
             humSource.volume = warmth * warmth * humLoudness * volume;
             humSource.pitch = Mathf.Lerp(humPitch.x, humPitch.y, warmth);
         }

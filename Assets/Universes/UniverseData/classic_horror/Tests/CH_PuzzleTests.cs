@@ -366,10 +366,12 @@ namespace Universes.UniverseData.classic_horror.Tests {
                 Assert.IsNotEmpty(CH_Story.StationTitle(kind, 2), kind.ToString());
                 Assert.IsNotEmpty(CH_Story.StationPrompt(kind, 2), kind.ToString());
             }
-            Assert.IsEmpty(CH_Story.StationControls(CH_PuzzleKind.Hymn), "The hymn's tiles carry their own keys.");
+            Assert.AreEqual(new[] { (CH_Story.LeaveKey, CH_Story.LeaveLabel) }, CH_Story.StationControls(CH_PuzzleKind.Hymn), "The hymn's tiles carry their own keys; the row only says how to step away.");
+            foreach (CH_PuzzleKind kind in System.Enum.GetValues(typeof(CH_PuzzleKind)))
+                CollectionAssert.Contains(CH_Story.StationControls(kind), (CH_Story.LeaveKey, CH_Story.LeaveLabel), "Every card says how to leave it.");
             Assert.IsNotEmpty(CH_Story.StationControls(CH_PuzzleKind.Engine));
             Assert.IsNotEmpty(CH_Story.StationControls(CH_PuzzleKind.BellLock));
-            StringAssert.Contains(CH_Story.SingerName(2), CH_Story.StationTitle(CH_PuzzleKind.Hymn, 2));
+            StringAssert.Contains(CH_Story.FirstName(2), CH_Story.StationTitle(CH_PuzzleKind.Hymn, 2));
         }
 
         /// <summary>The game shows as little text as it can: prompts are a verb or two, titles a name, epilogues one line.</summary>

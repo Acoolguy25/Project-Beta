@@ -14,6 +14,11 @@ namespace RyanAssets.Shop {
         public readonly string icon;
         /// <summary>How many items of this slot can be equipped together (at least 1).</summary>
         public readonly int capacity;
+        /// <summary>
+        /// The tab's colour while it is open, or null for the theme accent. Give a slot whose items share
+        /// a colour (a role's perks) that colour, so the open tab matches its cards.
+        /// </summary>
+        public Color? Accent { get; set; }
 
         public ShopSlot(string id, string title, string icon, int capacity = 1) {
             this.id = id;
@@ -48,6 +53,8 @@ namespace RyanAssets.Shop {
         /// large and untinted over the <see cref="Tint"/> swatch.
         /// </summary>
         public bool IconIsPicture { get; set; }
+        /// <summary>The icon's colour on its swatch, or null for black or white by the swatch's brightness (a beam colour on a dark tile, say).</summary>
+        public Color? GlyphTint { get; set; }
         /// <summary>Player level (the game's own level track) needed to buy it; 0 = none.</summary>
         public int MinLevel { get; set; }
         /// <summary>

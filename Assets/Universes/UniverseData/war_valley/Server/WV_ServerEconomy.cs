@@ -272,8 +272,8 @@ namespace Universes.UniverseData.war_valley.Server {
         /// next to the player who holds them instead of only in the local player's own HUD.
         /// </summary>
         void PublishBalances(WV_Economy economy) {
-            int coinsIndex = SharedGlobalEvents.GetLeaderboardIndex(WV_Rules.CoinsLeaderboard);
-            if (coinsIndex < 0)
+            int fundsIndex = SharedGlobalEvents.GetLeaderboardIndex(WV_Rules.FundsLeaderboard);
+            if (fundsIndex < 0)
                 return;
 
             foreach (KeyValuePair<NetworkConnection, PlayerData> entry in PlayerData.Players) {
@@ -282,14 +282,14 @@ namespace Universes.UniverseData.war_valley.Server {
                 if (connection == null || !connection.IsValid || playerData == null)
                     continue;
                 // A player who joined this frame has not been given their leaderboard row yet.
-                if (coinsIndex >= playerData.leaderboard.Count)
+                if (fundsIndex >= playerData.leaderboard.Count)
                     continue;
 
                 long funds = economy.GetFunds(connection.ClientId);
                 int clamped = (int)System.Math.Clamp(funds, 0L, int.MaxValue);
                 // SyncList writes replicate per assignment, so only publish an actual change.
-                if (playerData.leaderboard[coinsIndex] != clamped)
-                    playerData.leaderboard[coinsIndex] = clamped;
+                if (playerData.leaderboard[fundsIndex] != clamped)
+                    playerData.leaderboard[fundsIndex] = clamped;
             }
         }
     }

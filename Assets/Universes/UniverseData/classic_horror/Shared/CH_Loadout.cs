@@ -69,13 +69,16 @@ namespace Universes.UniverseData.classic_horror {
         public const string Candle = "lantern_candle", Moon = "lantern_moon", Marsh = "lantern_marsh", Blood = "lantern_blood";
         public const string Ember = "lantern_ember", Violet = "lantern_violet", Gold = "lantern_gold";
 
+        /// <summary>The flashlight prefab's own beam (<see cref="Candle"/>, the clear glass everyone starts with), for the shop's swatch.</summary>
+        public static readonly Color ClearGlass = new(0.86f, 0.92f, 0.8f, 1f);
+
         /// <summary>The beam colour of <paramref name="skinId"/>; alpha 0 means "keep the flashlight's own colour" (unknown ids and the candle).</summary>
         public static Color BeamOf(string skinId) => skinId switch {
             Moon => new Color(0.72f, 0.86f, 1f, 1f),
-            Marsh => new Color(0.58f, 1f, 0.66f, 1f),
+            Marsh => new Color(0.55f, 0.8f, 0.58f, 1f),
             Blood => new Color(1f, 0.28f, 0.22f, 1f),
             Ember => new Color(1f, 0.58f, 0.18f, 1f),
-            Violet => new Color(0.76f, 0.52f, 1f, 1f),
+            Violet => new Color(0.64f, 0.52f, 0.8f, 1f),
             Gold => new Color(1f, 0.86f, 0.42f, 1f),
             _ => default
         };

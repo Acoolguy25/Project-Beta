@@ -61,7 +61,7 @@ namespace Universes.UniverseData.classic_horror.Tests {
         static CH_Night.Station Station(CH_Night night, CH_PuzzleKind kind, int singer = -1) =>
             night.Stations.First(station => station.Kind == kind && (singer < 0 || station.Singer == singer));
 
-        /// <summary>Strikes the cord exactly when the needle crosses the middle of the green zone, three times.</summary>
+        /// <summary>Strikes the cord exactly when the needle crosses the middle of the brass mark, three times.</summary>
         static void StartEngine(CH_Night night) {
             CH_Night.Station station = Station(night, CH_PuzzleKind.Engine);
             var run = new CH_PuzzleRun(station, night.Seed, Tuning, 0f);
@@ -264,6 +264,21 @@ namespace Universes.UniverseData.classic_horror.Tests {
             night.Complete();
             Assert.AreEqual(CH_Story.EndingTrue, night.Ending);
             Assert.IsTrue(night.IsOver);
+        }
+
+        [Test] public void ActThreeCountsPadlocksOpenedUntilTheBellIsFree() {
+            CH_Night night = Started();
+            night.Enter(CH_Phase.Sermon);
+            Assert.AreEqual((0, Tuning.lockRings), night.ActProgress(Tuning.lockRings));
+            CH_Night.Station station = Station(night, CH_PuzzleKind.BellLock);
+            var run = new CH_PuzzleRun(station, night.Seed, Tuning, 0f);
+            float[] angles = CH_PuzzleRun.LockAngles(night.Seed, Tuning.lockRings, Tuning.lockMinimumSeparation);
+            for (int ring = 0; ring < angles.Length - 1; ring++) {
+                run.Set(angles[ring]);
+                Assert.AreEqual((ring + 1, Tuning.lockRings), night.ActProgress(Tuning.lockRings), "Each padlock opened shows at once.");
+            }
+            run.Set(angles[angles.Length - 1]);
+            Assert.AreEqual((0, 0), night.ActProgress(Tuning.lockRings), "Once the bell is free, the objective needs no counter.");
         }
 
         [Test] public void EscapingWithoutTheMusicBoxAndDrowningHaveTheirOwnEndings() {

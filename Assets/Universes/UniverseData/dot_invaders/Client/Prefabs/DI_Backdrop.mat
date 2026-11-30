@@ -26,9 +26,9 @@ Material:
     m_Ints: []
     m_Floats:
     - _GridSize: 8
-    - _GridStrength: 0.12
+    - _GridStrength: 0.06
     - _MajorEvery: 5
-    - _MajorStrength: 0.3
+    - _MajorStrength: 0.14
     - _StarCell: 5
     - _StarDensity: 0.32
     - _StarTwinkle: 1.3
@@ -36,7 +36,7 @@ Material:
     - _TerritoryStrength: 0.13
     m_Colors:
     - _BaseColor: {r: 0.018, g: 0.026, b: 0.05199997, a: 1}
-    - _GridColor: {r: 0.13, g: 0.21, b: 0.38, a: 1}
+    - _GridColor: {r: 0.11, g: 0.15, b: 0.25, a: 1}
     - _StarColor: {r: 0.75, g: 0.85, b: 1, a: 1}
     - _StarParallax: {r: 0.35, g: 0.15, b: 0, a: 0}
     - _StarSize: {r: 0.12, g: 0.34, b: 0, a: 0}

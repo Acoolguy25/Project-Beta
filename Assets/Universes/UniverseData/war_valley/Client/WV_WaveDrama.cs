@@ -38,8 +38,6 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField, Range(50, 100)] int detailTextPercent = 85;
         [Tooltip("Size of the confetti burst over the flag when the round is won.")]
         [SerializeField, Min(0.1f)] float victoryConfettiScale = 4f;
-        [Tooltip("A won round whose win does not count for this commander (they joined late).")]
-        [SerializeField] Color lateJoinAccent = new(0.55f, 0.66f, 0.58f, 1f);
         [Tooltip("Theme icons by name, for the fronts' emblems; the HUD builder points this at the retention HUD's table.")]
         [SerializeField] RetentionIcons icons;
 
@@ -84,7 +82,7 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField, Min(0f)] float bannerClearance = 24f;
         [Tooltip("HUD panels an approach arrow hides under instead of drawing across (doctrine hand, inspector, menus).")]
         [SerializeField] RectTransform[] arrowOccluders = Array.Empty<RectTransform>();
-        [Tooltip("Height above an approach's entrance an on-screen arrow hovers (m).")]
+        [Tooltip("Height above the point an arrow aims at (m): an approach's entrance, or the flag.")]
         [SerializeField, Min(0f)] float arrowHeight = 12f;
 
         [Header("Flag Alarm")]
@@ -276,7 +274,7 @@ namespace Universes.UniverseData.war_valley.Client {
             // arrows already show the sides), a boss wave names its boss.
             // How many, not from where: the arrows at the screen edge already point the way, and a
             // compass word cannot, since the commander camera is not north-up.
-            string subtitle = $"{wave.enemyCount} {(wave.enemyCount == 1 ? "enemy" : "enemies")}";
+            string subtitle = $"{wave.enemyCount} {(wave.enemyCount == 1 ? "raider" : "raiders")}";
             if (wave.hasBoss)
                 subtitle += $"\n<size={detailTextPercent}%>{(string.IsNullOrEmpty(wave.bossName) ? WV_WaveBoss.DefaultName : wave.bossName).ToUpperInvariant()}</size>";
             else if (theme != WV_WaveTheme.Standard)
@@ -309,9 +307,11 @@ namespace Universes.UniverseData.war_valley.Client {
                 subtitle = $"Wave {result.waveReached}  ·  {result.enemiesDefeated:N0} kills";
             SetKicker(result.victory && result.firstWin && !result.lateJoin ? $"FIRST {tierName.ToUpperInvariant()} WIN" : string.Empty,
                 result.victory ? victoryAccent : WV_TierStyle.Accent(tier));
+            resultBannerUntil = Time.unscaledTime + resultBannerSeconds;
             if (banner != null)
                 banner.Show(result.victory ? victoryIcon : defeatIcon,
-                    result.victory ? (result.lateJoin ? lateJoinAccent : victoryAccent) : defeatAccent,
+                    // A win is a win in its own colour; a late join is told in words, not in a greyed-out card.
+                    result.victory ? victoryAccent : defeatAccent,
                     result.victory ? "VICTORY" : "DEFEAT", subtitle, resultBannerSeconds);
             if (starred)
                 RevealStars(result.stars);
@@ -320,6 +320,17 @@ namespace Universes.UniverseData.war_valley.Client {
             GameSfx.Play(result.victory ? SfxCue.Win : SfxCue.Lose);
             if (result.victory && WV_Flag.Instance != null)
                 GameFx.Play(FxKind.Confetti, WV_Flag.Instance.transform.position, victoryConfettiScale);
+        }
+
+        float resultBannerUntil;
+
+        /// <summary>
+        /// Takes down a wave, map or front card that is showing, for when a window (the shop) opens over
+        /// the screen. The round's result card stays: it is the one thing the player must see.
+        /// </summary>
+        public void DismissWaveBanner() {
+            if (banner != null && banner.Visible && Time.unscaledTime >= resultBannerUntil)
+                banner.Hide();
         }
 
         void RevealStars(int stars) {
@@ -377,8 +388,10 @@ namespace Universes.UniverseData.war_valley.Client {
             for (int i = 0; i < approachArrows.Length; i++) {
                 RectTransform arrow = approachArrows[i];
                 bool show = now < arrowsUntil && activeApproaches.Contains((WV_Approach)i);
+                // An arrow only points off screen: an entrance in view shows the raiders themselves,
+                // and an arrow floating over open ground mid-screen reads as a stray cursor.
                 if (show)
-                    PlaceArrow(arrow, camera, WV_WavePlan.GetEntrance((WV_Approach)i) + Vector3.up * arrowHeight);
+                    show = !PlaceArrow(arrow, camera, WV_WavePlan.GetEntrance((WV_Approach)i) + Vector3.up * arrowHeight);
                 SetArrowVisible(arrow, show && !IsUnderPanel(arrow));
             }
 

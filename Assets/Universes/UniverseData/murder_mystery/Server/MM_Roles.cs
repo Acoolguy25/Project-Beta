@@ -7,7 +7,8 @@ namespace Universes.UniverseData.murder_mystery.Server {
     /// <summary>
     /// Deals roles. Classic deals one murderer and one sheriff (more in big rounds) by weighted draw
     /// (<see cref="MM_RoleOdds"/>): players weigh more than NPCs and gain luck every round they miss a
-    /// role, so everyone gets a turn. Infection only needs a share of infected NPCs.
+    /// role, so everyone gets a turn, but no player's chance goes above <see cref="MM_ClassicTuning.maxPlayerRoleChance"/>.
+    /// Infection only needs a share of infected NPCs.
     /// </summary>
     public class MM_Roles : MonoBehaviour {
         [Header("Infection")]
@@ -65,19 +66,15 @@ namespace Universes.UniverseData.murder_mystery.Server {
 
         static void BuildWeights(IReadOnlyList<PlayerData> players, int npcCount, MM_ClassicTuning tuning,
             out List<float> murdererWeights, out List<float> sheriffWeights) {
-            murdererWeights = new List<float>(players.Count + npcCount);
-            sheriffWeights = new List<float>(players.Count + npcCount);
+            List<int> murdererLuck = new(players.Count), sheriffLuck = new(players.Count);
             foreach (PlayerData player in players) {
                 MM_SaveData save = MM_SaveData.Of(player);
-                murdererWeights.Add(MM_RoleOdds.Weight(true, save.murdererLuck, tuning.playerRoleWeight, tuning.luckPerRound, tuning.maxLuckRounds));
-                sheriffWeights.Add(MM_RoleOdds.Weight(true, save.sheriffLuck, tuning.playerRoleWeight, tuning.luckPerRound, tuning.maxLuckRounds));
+                murdererLuck.Add(save.murdererLuck);
+                sheriffLuck.Add(save.sheriffLuck);
             }
-            // A small lobby filled up with NPCs keeps a fair share of the big roles for its players.
-            float npcWeight = MM_RoleOdds.NpcWeightFor(players.Count, npcCount, tuning.playerRoleWeight, tuning.playerShareOfBigRoles);
-            for (int i = 0; i < npcCount; i++) {
-                murdererWeights.Add(npcWeight);
-                sheriffWeights.Add(npcWeight);
-            }
+            murdererWeights = new List<float>(players.Count + npcCount);
+            sheriffWeights = new List<float>(players.Count + npcCount);
+            MM_RoleOdds.BuildWeights(tuning, murdererLuck, sheriffLuck, npcCount, murdererWeights, sheriffWeights);
         }
     }
 }

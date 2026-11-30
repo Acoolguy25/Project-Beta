@@ -1,8 +1,14 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
-    /// <summary>The finishes a slab, wall or block can be built from (see <see cref="MM_HotelMaterials"/>).</summary>
-    public enum Finish { Lawn, Paving, Cobbles, Marble, Parquet, Planks, DarkPlanks, KitchenTiles, Carpet, Stucco, Brick, Wood, Roof, Glass, Water, PoolTile }
+    /// <summary>
+    /// The finishes a slab, wall or block can be built from (see <see cref="MM_HotelMaterials"/>). Glow is the
+    /// warm glass of a ceiling fixture: it emits, so a fill light has a visible source. LitGlass is the outside
+    /// windows' pane, glowing like a lamp-lit room behind it (they face the garden wall's brick); FrostedGlass is
+    /// the windows between rooms. Field is the dark meadow beyond the garden wall; DarkPlaster the mansion's ceilings.
+    /// </summary>
+    public enum Finish { Lawn, Paving, Cobbles, Marble, Parquet, Planks, DarkPlanks, KitchenTiles, Carpet, Stucco, Brick, Wood, Roof, Glass, Water, PoolTile, Glow, FrostedGlass, LitGlass, Field, DarkPlaster }
 
     /// <summary>A hole in a wall, measured along the wall from its start point (plan metres).</summary>
     public readonly struct Gap {
@@ -17,7 +23,10 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public static Gap Door(float at, float width = MM_HotelPlan.DoorWidth) => new(at, width, 0f, MM_HotelPlan.DoorHeight, false);
         /// <summary>A wide opening between two big rooms.</summary>
         public static Gap Arch(float at, float width = 3.2f) => new(at, width, 0f, MM_HotelPlan.DoorHeight + 0.4f, false);
-        /// <summary>A glazed window: it blocks bodies and knives but not the view, so a window is a way to be seen.</summary>
+        /// <summary>
+        /// A glazed window: it blocks bodies and knives. Outside, its pane is lit glass under a wooden cross; between
+        /// rooms it is frosted, still a way to be seen (a body behind it shows as a moving shape).
+        /// </summary>
         public static Gap Window(float at, float width = 1.8f, float bottom = 0.9f, float height = 1.6f) => new(at, width, bottom, height, true);
     }
 
@@ -47,7 +56,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
     /// <summary>
     /// A floor area. Indoor rooms get a ceiling. <see cref="fill"/> hangs a grid of dim ceiling lights
     /// (one per <see cref="MM_HotelLighting.FillSpacing"/>) as a multiple of the fill strength, for rooms whose
-    /// lamps alone would leave dark middles; 0 leaves the room to its lamps.
+    /// lamps alone would leave dark middles; 0 leaves the room to its lamps. Every indoor room gets a skirting
+    /// board round its walls; <see cref="dado"/> adds a dado rail at waist height too.
     /// </summary>
     public readonly struct RoomSpec {
         public readonly string name;
@@ -55,9 +65,10 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public readonly Finish floor;
         public readonly bool indoor;
         public readonly float fill;
+        public readonly bool dado;
 
-        public RoomSpec(string name, float x0, float z0, float x1, float z1, Finish floor, bool indoor = true, float fill = 0f) {
-            this.name = name; this.floor = floor; this.indoor = indoor; this.fill = fill;
+        public RoomSpec(string name, float x0, float z0, float x1, float z1, Finish floor, bool indoor = true, float fill = 0f, bool dado = false) {
+            this.name = name; this.floor = floor; this.indoor = indoor; this.fill = fill; this.dado = dado;
             area = Rect.MinMaxRect(Mathf.Min(x0, x1), Mathf.Min(z0, z1), Mathf.Max(x0, x1), Mathf.Max(z0, z1));
         }
     }
@@ -71,9 +82,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public readonly float yaw;
         /// <summary>The canvas's width and height in plan metres (the frame goes round it).</summary>
         public readonly Vector2 canvas;
+        /// <summary>Painted left to right reversed, so a scene used again elsewhere does not read as a copy.</summary>
+        public readonly bool mirrored;
 
-        public PaintingSpec(MM_HotelPaintings.Scene scene, Vector3 at, float yaw, Vector2 canvas) {
-            this.scene = scene; this.at = at; this.yaw = yaw; this.canvas = canvas;
+        public PaintingSpec(MM_HotelPaintings.Scene scene, Vector3 at, float yaw, Vector2 canvas, bool mirrored = false) {
+            this.scene = scene; this.at = at; this.yaw = yaw; this.canvas = canvas; this.mirrored = mirrored;
         }
     }
 
@@ -86,9 +99,16 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public readonly bool solid;
         /// <summary>Gives off light (<see cref="MM_HotelLighting.PropLightFor"/>).</summary>
         public readonly bool lit;
+        /// <summary>Above 0, the model is sized to stand this tall (plan metres) instead of by its pack's scale (<see cref="MM_HotelProps.NeedsHeight"/>).</summary>
+        public readonly float height;
+        /// <summary>
+        /// Stands with its back to a wall: <see cref="at"/> is on the wall's face, and the builder moves the model
+        /// out along its facing until its rearmost point is just off it (models differ in where their origin is).
+        /// </summary>
+        public readonly bool backed;
 
-        public PropSpec(string model, Vector3 at, float yaw = 0f, float scale = 1f, bool solid = true, bool lit = false) {
-            this.model = model; this.at = at; this.yaw = yaw; this.scale = scale; this.solid = solid; this.lit = lit;
+        public PropSpec(string model, Vector3 at, float yaw = 0f, float scale = 1f, bool solid = true, bool lit = false, float height = 0f, bool backed = false) {
+            this.model = model; this.at = at; this.yaw = yaw; this.scale = scale; this.solid = solid; this.lit = lit; this.height = height; this.backed = backed;
         }
     }
 
@@ -97,9 +117,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public readonly string name;
         public readonly Vector3 center, size;
         public readonly Finish finish;
+        /// <summary>Gets a collider. Trim (shelves, mouldings) does not, so it never snags a player or changes the NavMesh.</summary>
+        public readonly bool solid;
 
-        public BlockSpec(string name, Vector3 center, Vector3 size, Finish finish) {
-            this.name = name; this.center = center; this.size = size; this.finish = finish;
+        public BlockSpec(string name, Vector3 center, Vector3 size, Finish finish, bool solid = true) {
+            this.name = name; this.center = center; this.size = size; this.finish = finish; this.solid = solid;
         }
     }
 
@@ -130,10 +152,15 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public const float PoolRimHeight = 0.45f;
         /// <summary>How deep the pool's floor lies below the court (a wading pool: a player who jumps in can walk out).</summary>
         public const float PoolDepth = 0.35f;
+        // Constants as well as rects: Props (in the other part of this class) may be set up before the rects are.
+        const float HouseWidth = 56f, HouseDepth = 42f;
+        const float GroundsWest = -14f, GroundsSouth = -18f, GroundsEast = 70f, GroundsNorth = 54f;
         /// <summary>The hotel's outer walls (centre lines).</summary>
-        public static readonly Rect House = Rect.MinMaxRect(0f, 0f, 56f, 42f);
+        public static readonly Rect House = Rect.MinMaxRect(0f, 0f, HouseWidth, HouseDepth);
         /// <summary>The walled grounds.</summary>
-        public static readonly Rect Grounds = Rect.MinMaxRect(-14f, -18f, 70f, 54f);
+        public static readonly Rect Grounds = Rect.MinMaxRect(GroundsWest, GroundsSouth, GroundsEast, GroundsNorth);
+        /// <summary>The reception desk's and the lounge bar's heights, and the marble slab laid on both.</summary>
+        const float DeskHeight = 1.1f, BarHeight = 1.2f, StoneTop = 0.06f;
         /// <summary>The pool, sunk into the court: walkable round its rim only.</summary>
         public static readonly Rect Pool = Rect.MinMaxRect(22f, 17.5f, 34f, 24.5f);
 
@@ -150,7 +177,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             new("Kitchen", 40f, 12f, 56f, 26f, Finish.KitchenTiles, fill: 1f),
             new("Manager's Office", 40f, 26f, 48f, 30f, Finish.Carpet, fill: 0.5f),
             new("Linen Room", 48f, 26f, 56f, 30f, Finish.Planks, fill: 0.5f),
-            new("Guest Corridor", 0f, 30f, 56f, 34f, Finish.Carpet, fill: 0.85f),
+            new("Guest Corridor", 0f, 30f, 56f, 34f, Finish.Carpet, fill: 0.85f, dado: true),
             new("Room 101", 0f, 34f, 11.2f, 42f, Finish.Carpet, fill: 0.75f),
             new("Room 102", 11.2f, 34f, 22.4f, 42f, Finish.Carpet, fill: 0.75f),
             new("Room 103", 22.4f, 34f, 33.6f, 42f, Finish.Carpet, fill: 0.75f),
@@ -206,25 +233,64 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             new(WallKind.Garden, V(70f, -18f), V(70f, 54f)),
         };
 
-        public static readonly BlockSpec[] Blocks = {
+        // ---- the lounge's back bar on its west wall (x from the wall's inner face; declared before Blocks, which uses them)
+        /// <summary>The wall's inner face, and the back bar's middle along it and its length.</summary>
+        const float BackBarWall = ExteriorThickness * 0.5f, BackBarZ = 6f, BackBarLength = 7f;
+        /// <summary>The cabinet under the shelves: how deep and how tall (bottles stand on its top).</summary>
+        const float BackBarCabinetDepth = 0.6f, BackBarCabinetHeight = 1f;
+        /// <summary>The two open shelves over the cabinet: their tops' heights, depth and thickness.</summary>
+        const float BackBarShelfLow = 1.5f, BackBarShelfHigh = 1.95f, BackBarShelfDepth = 0.35f, BackBarShelfThickness = 0.04f;
+        /// <summary>The dark panel behind the shelves: its top and thickness (it stands just off the wall, so the two never flicker).</summary>
+        const float BackBarPanelTop = 2.4f, BackBarPanelThickness = 0.04f, BackBarPanelGap = 0.005f;
+
+        // ---- the ballroom's columns
+        /// <summary>The four columns round the dance floor (plan x, z), floor to ceiling.</summary>
+        static readonly Vector2[] BallroomColumns = { V(5f, 16f), V(11f, 16f), V(5f, 22f), V(11f, 22f) };
+        const float ColumnWidth = 0.8f;
+        /// <summary>Each column's wooden plinth and capital: this tall, and this far proud of the shaft all round.</summary>
+        const float ColumnTrimHeight = 0.15f, ColumnTrimProud = 0.1f;
+
+        static BlockSpec[] BuildBlocks() {
+            var blocks = new List<BlockSpec>(FixedBlocks);
+            float trim = ColumnWidth + 2f * ColumnTrimProud;
+            foreach (Vector2 c in BallroomColumns) {
+                blocks.Add(new("Column", P(c.x, StoreyHeight * 0.5f, c.y), new Vector3(ColumnWidth, StoreyHeight, ColumnWidth), Finish.Stucco));
+                blocks.Add(new("Column Plinth", P(c.x, ColumnTrimHeight * 0.5f, c.y), new Vector3(trim, ColumnTrimHeight, trim), Finish.Wood, solid: false));
+                blocks.Add(new("Column Capital", P(c.x, StoreyHeight - ColumnTrimHeight * 0.5f, c.y), new Vector3(trim, ColumnTrimHeight, trim), Finish.Wood, solid: false));
+            }
+            // The back bar: a cabinet, a dark panel up the wall, and two open shelves (BackBarBottles stocks them).
+            float cabinetX = BackBarWall + BackBarCabinetDepth * 0.5f, shelfX = BackBarWall + BackBarShelfDepth * 0.5f;
+            blocks.Add(new("Back Bar Cabinet", P(cabinetX, BackBarCabinetHeight * 0.5f, BackBarZ), new Vector3(BackBarCabinetDepth, BackBarCabinetHeight, BackBarLength), Finish.Wood));
+            float panelHeight = BackBarPanelTop - BackBarCabinetHeight;
+            blocks.Add(new("Back Bar Panel", P(BackBarWall + BackBarPanelGap + BackBarPanelThickness * 0.5f, BackBarCabinetHeight + panelHeight * 0.5f, BackBarZ),
+                new Vector3(BackBarPanelThickness, panelHeight, BackBarLength), Finish.DarkPlanks, solid: false));
+            foreach (float top in new[] { BackBarShelfLow, BackBarShelfHigh })
+                blocks.Add(new("Back Bar Shelf", P(shelfX, top - BackBarShelfThickness * 0.5f, BackBarZ), new Vector3(BackBarShelfDepth, BackBarShelfThickness, BackBarLength), Finish.Wood, solid: false));
+            return blocks.ToArray();
+        }
+
+        static readonly BlockSpec[] FixedBlocks = {
             // Reception desk across the back of the lobby, with a gap to walk round behind it.
-            new("Reception Desk", P(23f, 0.55f, 9.6f), new Vector3(8f, 1.1f, 1f), Finish.Wood),
-            new("Reception Desk Return", P(19.5f, 0.55f, 8.6f), new Vector3(1f, 1.1f, 3f), Finish.Wood),
-            // The lounge bar along the west wall.
-            new("Bar Counter", P(3.6f, 0.6f, 6f), new Vector3(1.2f, 1.2f, 7f), Finish.DarkPlanks),
-            new("Bar Back Shelf", P(0.45f, 1.1f, 6f), new Vector3(0.6f, 2.2f, 7f), Finish.Wood),
-            // The ballroom's band stage in the north-west corner (the corridor door is beside it).
-            new("Stage", P(6f, 0.3f, 27.6f), new Vector3(8f, 0.6f, 4f), Finish.Parquet),
-            // The ballroom's four columns, floor to ceiling, round the dance floor.
-            new("Column", P(5f, StoreyHeight * 0.5f, 16f), new Vector3(0.8f, StoreyHeight, 0.8f), Finish.Stucco),
-            new("Column", P(11f, StoreyHeight * 0.5f, 16f), new Vector3(0.8f, StoreyHeight, 0.8f), Finish.Stucco),
-            new("Column", P(5f, StoreyHeight * 0.5f, 22f), new Vector3(0.8f, StoreyHeight, 0.8f), Finish.Stucco),
-            new("Column", P(11f, StoreyHeight * 0.5f, 22f), new Vector3(0.8f, StoreyHeight, 0.8f), Finish.Stucco),
+            new("Reception Desk", P(23f, DeskHeight * 0.5f, 9.6f), new Vector3(8f, DeskHeight, 1f), Finish.Wood),
+            new("Reception Desk Return", P(19.5f, DeskHeight * 0.5f, 8.6f), new Vector3(1f, DeskHeight, 3f), Finish.Wood),
+            // Marble tops a little proud of the desk; the return's stops where the desk's begins, so they never overlap.
+            new("Reception Desk Top", P(23f, DeskHeight + StoneTop * 0.5f, 9.6f), new Vector3(8.2f, StoneTop, 1.2f), Finish.Marble),
+            new("Reception Return Top", P(19.5f, DeskHeight + StoneTop * 0.5f, 8f), new Vector3(1.2f, StoneTop, 2f), Finish.Marble),
+            // The lounge bar along the west wall, with a marble top.
+            new("Bar Counter", P(3.6f, BarHeight * 0.5f, 6f), new Vector3(1.2f, BarHeight, 7f), Finish.DarkPlanks),
+            new("Bar Top", P(3.6f, BarHeight + StoneTop * 0.5f, 6f), new Vector3(1.4f, StoneTop, 7.2f), Finish.Marble),
+            // The ballroom's band stage in the north-west corner (the corridor door is beside it). Built as two
+            // halves so each keeps within URP's 8 lights per object under the ballroom's chandeliers.
+            new("Stage West", P(4f, 0.3f, 27.6f), new Vector3(4f, 0.6f, 4f), Finish.Parquet),
+            new("Stage East", P(8f, 0.3f, 27.6f), new Vector3(4f, 0.6f, 4f), Finish.Parquet),
             // Linen shelves along the side walls, clear of the way through from the kitchen to the corridor.
             new("Linen Rack West", P(49f, 1.1f, 28f), new Vector3(0.7f, 2.2f, 3f), Finish.Wood),
             new("Linen Rack East", P(55.3f, 1.1f, 28f), new Vector3(0.7f, 2.2f, 3f), Finish.Wood),
             // A raised planter in the drive's turning circle (its tree is in the props).
             new("Planter", P(28f, 0.45f, -14f), new Vector3(3.2f, 0.9f, 3.2f), Finish.Brick),
         };
+
+        /// <summary>Every block in the plan. Declared after the pieces it is made from: static fields are set up in order.</summary>
+        public static readonly BlockSpec[] Blocks = BuildBlocks();
     }
 }

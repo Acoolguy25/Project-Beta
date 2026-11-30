@@ -43,10 +43,28 @@ namespace Universes.UniverseData.war_valley.Shared {
         [Tooltip("Multiplies the game XP every line of the round's summary pays.")]
         [Min(0f)] public float XpMultiplier = 1f;
 
+        [Tooltip("Health of a commander's trained troops over a raider of the same kind. Both sides' knives " +
+                 "kill in one hit at equal health, which made every duel a coin flip.")]
+        [Min(0.1f)] public float DefenderHealthMultiplier = 1.5f;
+
+        [Tooltip("Share of a soldier's hit a building takes (vehicles and the flag are unaffected). Low enough " +
+                 "that the first wave cannot raze a building before the squad at the flag reaches it.")]
+        [Range(0.05f, 1f)] public float InfantryStructureDamage = 0.15f;
+
+        /// <summary>
+        /// The tier the current round is played on; the server sets it when the tier is settled. Shared
+        /// combat rules read it, so a round's balance comes from one profile rather than scattered constants.
+        /// </summary>
+        public static WV_DifficultyProfile Active { get; set; } = new();
+
+        /// <summary>Puts <see cref="Active"/> back to the default profile: a round reset, or a test's clean slate.</summary>
+        public static void ResetActive() => Active = new WV_DifficultyProfile();
+
         public WV_DifficultyProfile() { }
 
         public WV_DifficultyProfile(string displayName, string description, float strength, float health,
-            float flagDamage, float startingFunds, float bounty, float xp) {
+            float flagDamage, float startingFunds, float bounty, float xp,
+            float defenderHealth = 1.5f, float infantryStructureDamage = 0.15f) {
             DisplayName = displayName;
             Description = description;
             StrengthMultiplier = strength;
@@ -55,6 +73,8 @@ namespace Universes.UniverseData.war_valley.Shared {
             StartingFundsMultiplier = startingFunds;
             BountyMultiplier = bounty;
             XpMultiplier = xp;
+            DefenderHealthMultiplier = defenderHealth;
+            InfantryStructureDamage = infantryStructureDamage;
         }
     }
 
@@ -65,19 +85,24 @@ namespace Universes.UniverseData.war_valley.Shared {
     [Serializable]
     public sealed class WV_DifficultyTuning {
         public WV_DifficultyProfile Recruit = new("Recruit", "The standard war",
-            strength: 1f, health: 1f, flagDamage: 1f, startingFunds: 1f, bounty: 1f, xp: 1f);
+            strength: 1f, health: 1f, flagDamage: 1f, startingFunds: 1f, bounty: 1f, xp: 1f,
+            defenderHealth: 1.5f, infantryStructureDamage: 0.15f);
 
         public WV_DifficultyProfile Veteran = new("Veteran", "Bigger, tougher waves",
-            strength: 1.25f, health: 1.15f, flagDamage: 1.1f, startingFunds: 1f, bounty: 1.1f, xp: 1.3f);
+            strength: 1.25f, health: 1.15f, flagDamage: 1.1f, startingFunds: 1f, bounty: 1.1f, xp: 1.3f,
+            defenderHealth: 1.35f, infantryStructureDamage: 0.25f);
 
         public WV_DifficultyProfile Elite = new("Elite", "Hard waves, fragile flag",
-            strength: 1.5f, health: 1.3f, flagDamage: 1.25f, startingFunds: 1.1f, bounty: 1.2f, xp: 1.6f);
+            strength: 1.5f, health: 1.3f, flagDamage: 1.25f, startingFunds: 1.1f, bounty: 1.2f, xp: 1.6f,
+            defenderHealth: 1.2f, infantryStructureDamage: 0.3f);
 
         public WV_DifficultyProfile Nightmare = new("Nightmare", "Only the best hold",
-            strength: 1.8f, health: 1.5f, flagDamage: 1.4f, startingFunds: 1.2f, bounty: 1.3f, xp: 2f);
+            strength: 1.8f, health: 1.5f, flagDamage: 1.4f, startingFunds: 1.2f, bounty: 1.3f, xp: 2f,
+            defenderHealth: 1.1f, infantryStructureDamage: 0.35f);
 
         public WV_DifficultyProfile Endless = new("Endless", "Waves never stop",
-            strength: 1.25f, health: 1.15f, flagDamage: 1.1f, startingFunds: 1f, bounty: 1.1f, xp: 1.4f);
+            strength: 1.25f, health: 1.15f, flagDamage: 1.1f, startingFunds: 1f, bounty: 1.1f, xp: 1.4f,
+            defenderHealth: 1.35f, infantryStructureDamage: 0.25f);
 
         [Tooltip("Endless only: extra enemy health for every wave past the standard round's last, as a fraction.")]
         [Min(0f)] public float EndlessHealthPerExtraWave = 0.08f;
@@ -175,7 +200,7 @@ namespace Universes.UniverseData.war_valley.Shared {
 
         /// <summary>
         /// The next goal, in a few words, for the campaign card and the vote: always names the tier to
-        /// play, as in "Win Veteran for Elite + Endless", "3-star Elite", or "Endless: beat wave 23".
+        /// play, as in "Beat Veteran to unlock Elite + Endless", "3-star Elite", or "Endless: beat wave 23".
         /// </summary>
         public static string DescribeNextGoal(IReadOnlyList<int> tierStars, int bestEndlessWave, WV_DifficultyTuning tuning) {
             WV_DifficultyTier target = NextTarget(tierStars);
@@ -186,10 +211,10 @@ namespace Universes.UniverseData.war_valley.Shared {
             if (stars > 0)
                 return $"3-star {name}";
             return target switch {
-                WV_DifficultyTier.Recruit => $"Win {name} for {tuning.Get(WV_DifficultyTier.Veteran).DisplayName}",
-                WV_DifficultyTier.Veteran => $"Win {name} for {tuning.Get(WV_DifficultyTier.Elite).DisplayName} + Endless",
-                WV_DifficultyTier.Elite => $"Win {name} for {tuning.Get(WV_DifficultyTier.Nightmare).DisplayName}",
-                _ => $"Win {name}"
+                WV_DifficultyTier.Recruit => $"Beat {name} to unlock {tuning.Get(WV_DifficultyTier.Veteran).DisplayName}",
+                WV_DifficultyTier.Veteran => $"Beat {name} to unlock {tuning.Get(WV_DifficultyTier.Elite).DisplayName} + Endless",
+                WV_DifficultyTier.Elite => $"Beat {name} to unlock {tuning.Get(WV_DifficultyTier.Nightmare).DisplayName}",
+                _ => $"Beat {name}"
             };
         }
 

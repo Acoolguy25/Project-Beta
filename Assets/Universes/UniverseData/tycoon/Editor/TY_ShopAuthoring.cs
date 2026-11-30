@@ -19,7 +19,7 @@ namespace Universes.UniverseData.tycoon.Editor {
         public static ShopPanel AddTo(RectTransform root, TY_Hud hud) {
             TY_BrickPictures.DrawAll();
             TY_TrailPictures.DrawAll();
-            ShopPanel panel = ShopPanelAuthoring.AddTo(root, TY_Shop.Catalog, TY_BrickPictures.Load);
+            ShopPanel panel = ShopPanelAuthoring.AddTo(root, TY_Shop.Catalog, pictures: TY_BrickPictures.Load);
             panel.SetOpenButtonPlacement(ButtonAnchor, ButtonOffset);
             hud.shopPanel = panel;
             return panel;

@@ -45,11 +45,11 @@ namespace Universes.UniverseData.hide_and_seek {
         static readonly HS_AbilityInfo[] Table = {
             default,
             new(HS_Ability.Dash, false, 0, "Dash", "Burst of speed", "sprint", HS_Retention.UnlockIds.Dash, HS_Retention.UnlockIds.DashPlus),
-            new(HS_Ability.Decoy, false, 1, "Decoy", "Fake taunt", "campaign", HS_Retention.UnlockIds.Decoy, HS_Retention.UnlockIds.DecoyPlus),
+            new(HS_Ability.Decoy, false, 1, "Decoy", "Fake taunt", "target_dummy", HS_Retention.UnlockIds.Decoy, HS_Retention.UnlockIds.DecoyPlus),
             new(HS_Ability.Blend, false, 2, "Blend In", "Fade out", "ghost", HS_Retention.UnlockIds.Blend, HS_Retention.UnlockIds.BlendPlus),
-            new(HS_Ability.Rush, true, 0, "Rush", "Burst of speed", "speed", HS_Retention.UnlockIds.Rush, HS_Retention.UnlockIds.RushPlus),
-            new(HS_Ability.Radar, true, 1, "Radar", "Sense hiders", "radio", HS_Retention.UnlockIds.Radar, HS_Retention.UnlockIds.RadarPlus),
-            new(HS_Ability.Flashlight, true, 2, "Flashlight", "Blind and reveal", "bolt", HS_Retention.UnlockIds.Flashlight, HS_Retention.UnlockIds.FlashlightPlus),
+            new(HS_Ability.Rush, true, 0, "Rush", "Burst of speed", "sprint", HS_Retention.UnlockIds.Rush, HS_Retention.UnlockIds.RushPlus),
+            new(HS_Ability.Radar, true, 1, "Radar", "Sense hiders", "radar_sweep", HS_Retention.UnlockIds.Radar, HS_Retention.UnlockIds.RadarPlus),
+            new(HS_Ability.Flashlight, true, 2, "Flashlight", "Blind and reveal", "flashlight", HS_Retention.UnlockIds.Flashlight, HS_Retention.UnlockIds.FlashlightPlus),
         };
 
         /// <summary>The ability's description, or an invalid one for <see cref="HS_Ability.None"/> and unknown values.</summary>

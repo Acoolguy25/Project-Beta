@@ -1,5 +1,6 @@
 using RyanAssets.Characters.Server;
 using RyanAssets.Characters.Shared;
+using RyanAssets.Shared.Component;
 using RyanAssets.Shared.Declarations;
 using UnityEngine;
 using UnityEngine.AI;
@@ -34,6 +35,7 @@ namespace Universes.UniverseData.war_valley.Server {
         private WV_DestructibleObstacle wallTarget;
         private bool traversingClearedWall;
         private float nextThreatScanTime;
+        private HealthComponent health;
 
         private void Awake() {
             localNPC = GetComponent<LocalNPC>();
@@ -47,6 +49,28 @@ namespace Universes.UniverseData.war_valley.Server {
             agent.autoTraverseOffMeshLink = false;
             lastProgressPosition = transform.position;
             lastProgressTime = Time.time;
+            health = GetComponent<HealthComponent>();
+            if (health != null)
+                health.OnDamage += TurnOnAttacker;
+        }
+
+        private void OnDestroy() {
+            if (health != null)
+                health.OnDamage -= TurnOnAttacker;
+        }
+
+        /// <summary>
+        /// A raider busy wrecking a building turns on the soldier that hits it, so defenders can pull
+        /// raiders off the base instead of trading blows with one that ignores them.
+        /// </summary>
+        private void TurnOnAttacker(DamageType source, IEntity attacker) {
+            if (!enabled || attacker is not GameCharacter soldier || soldier.IsDead)
+                return;
+            IEntity current = localNPC.CurrentAttackEntityTarget;
+            if (current is GameCharacter)
+                return;
+            if (WV_Combat.IsValidTarget(attacker, gameCharacter.GetTeam()))
+                localNPC.TargetEntity(attacker);
         }
 
         private void Start() {

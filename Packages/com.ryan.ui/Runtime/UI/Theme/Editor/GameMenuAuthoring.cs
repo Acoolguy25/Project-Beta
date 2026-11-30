@@ -19,7 +19,7 @@ namespace RyanAssets.UI.Editor {
         const string HeaderPath = Folder + "/Prefabs/GameSettingsCategoryHeaderPrefab.prefab";
 
         public const int SortingOrder = 60;
-        static readonly Vector2 WindowSize = new(640f, 660f);
+        static readonly Vector2 WindowSize = new(640f, 760f);
         const float WindowRadius = 16f;
         const float RowHeight = 52f;
         const float ActionHeight = 44f;
@@ -185,6 +185,33 @@ namespace RyanAssets.UI.Editor {
 
         // --- Canvas ---------------------------------------------------------------
 
+        /// <summary>
+        /// A slim scrollbar in the list's right gutter, shown only when the settings overflow the window,
+        /// so a row cut off by the footer reads as "scroll for more" rather than as clipped content.
+        /// </summary>
+        static void ScrollIndicator(RectTransform listArea, ScrollRect scroll) {
+            RectTransform track = Node(listArea, "Scrollbar");
+            track.anchorMin = new Vector2(1f, 0f);
+            track.anchorMax = new Vector2(1f, 1f);
+            track.pivot = new Vector2(1f, 0.5f);
+            track.sizeDelta = new Vector2(5f, -16f);
+            track.anchoredPosition = new Vector2(-11f, 0f);
+            Rounded(track, UIColorRole.SurfaceInset, 2f, raycast: false);
+
+            RectTransform slide = Fill(track, "SlidingArea");
+            RectTransform handle = Fill(slide, "Handle");
+            Image handleImage = Rounded(handle, UIColorRole.TextSecondary, 2.5f, 0.9f);
+
+            var bar = track.gameObject.AddComponent<Scrollbar>();
+            bar.direction = Scrollbar.Direction.BottomToTop;
+            bar.handleRect = handle;
+            bar.targetGraphic = handleImage;
+            bar.transition = Selectable.Transition.None;
+            NoNavigation(bar);
+            scroll.verticalScrollbar = bar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+        }
+
         static void BuildCanvas(TMP_Text categoryHeader, GameSettingRow sliderRow, GameSettingRow toggleRow) {
             RectTransform root = Canvas("GameSettingsCanvas", SortingOrder);
 
@@ -216,6 +243,7 @@ namespace RyanAssets.UI.Editor {
             RectTransform listArea = Node(window, "Settings");
             Size(listArea, -1f, -1f).flexibleHeight = 1f;
             ScrollRect scroll = ScrollList(listArea, 6f, new RectOffset(28, 28, 4, 16), fitContent: true);
+            ScrollIndicator(listArea, scroll);
 
             // Game actions, pinned under the list: resume / reset / leave
             RectTransform actions = Node(window, "GameActions");

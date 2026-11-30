@@ -1,7 +1,20 @@
 {
     "name": "Universes.UniverseData.dot_invaders.Tests",
-    "references": ["Universes.UniverseData.dot_invaders.Shared", "RyanAssets.Shared.Declarations", "RyanAssets.Retention", "RyanAssets.Shop", "UnityEngine.UI"],
-    "includePlatforms": ["Editor"],
-    "optionalUnityReferences": ["TestAssemblies"],
-    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+    "references": [
+        "Universes.UniverseData.dot_invaders.Shared",
+        "RyanAssets.Shared.Declarations",
+        "RyanAssets.Retention",
+        "RyanAssets.Shop",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
 }

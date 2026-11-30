@@ -47,13 +47,18 @@ namespace Universes.UniverseData.dot_invaders {
 
         /// <summary>
         /// Adds a sample at <paramref name="matchSeconds"/> when one is due (always the first one, and
-        /// <paramref name="force"/> for the final snapshot). Returns true when a sample was added.
+        /// <paramref name="force"/> for the final snapshot, which replaces a sample taken the same second so
+        /// the history ends exactly when the match did). Returns true when a sample was added.
         /// </summary>
         public bool Record(float matchSeconds, IDictionary<int, DI_TeamPower> power, bool force = false) {
             if (power == null || !force && times.Count > 0 && matchSeconds < nextSampleAt)
                 return false;
-            if (times.Count > 0 && matchSeconds <= times[times.Count - 1])
-                return false;
+            if (times.Count > 0 && matchSeconds <= times[times.Count - 1]) {
+                if (!force || matchSeconds < times[times.Count - 1])
+                    return false;
+                times.RemoveAt(times.Count - 1);
+                shares.RemoveAt(shares.Count - 1);
+            }
             long total = 0;
             foreach (KeyValuePair<int, DI_TeamPower> entry in power) {
                 total += entry.Value.Power;
@@ -112,7 +117,10 @@ namespace Universes.UniverseData.dot_invaders {
             int changes = 0, leader = -1;
             for (int i = 0; i < times.Count; i++) {
                 int best = leader;
-                float bestShare = leader >= 0 ? ShareAt(i, leader) + Mathf.Max(0f, margin) : -1f;
+                // The margin keeps a near-tie from flickering the lead; the final sample has none, so the
+                // team that ended ahead (the winner) always holds the lead at the end.
+                bool final = i == times.Count - 1;
+                float bestShare = leader >= 0 ? ShareAt(i, leader) + (final ? 0f : Mathf.Max(0f, margin)) : -1f;
                 for (int t = 0; t < teams.Count; t++)
                     if (ShareAt(i, t) > bestShare) {
                         best = t;

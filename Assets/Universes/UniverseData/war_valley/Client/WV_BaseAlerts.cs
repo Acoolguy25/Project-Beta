@@ -25,7 +25,7 @@ namespace Universes.UniverseData.war_valley.Client {
         /// <summary>No two attack alerts of any kind within this many seconds.</summary>
         const float GlobalAttackCooldown = 4f;
 
-        const string AttackColor = "#FF7A5A";
+        const string AttackColor = "#FF8B70";
         const string LossColor = "#FF4A3A";
         const string CompleteColor = "#8CE07A";
 
@@ -162,7 +162,7 @@ namespace Universes.UniverseData.war_valley.Client {
             nextGlobalAttackAlert = now + GlobalAttackCooldown;
             long max = entry.Entity.MaxHealth.Value;
             int percent = max > 0 ? Mathf.CeilToInt(100f * health / max) : 0;
-            show($"<color={AttackColor}>{entry.Name} under attack  {percent}%</color>");
+            show($"<color={AttackColor}>{entry.Name} under attack  ·  {percent}% health</color>");
         }
     }
 }

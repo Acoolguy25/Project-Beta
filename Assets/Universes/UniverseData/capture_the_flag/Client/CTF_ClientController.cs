@@ -3,6 +3,7 @@ using FishNet;
 using FishNet.Managing.Client;
 using FishNet.Object;
 using FishNet.Transporting;
+using RyanAssets.Client.ClientUI.Toolbar;
 using RyanAssets.Characters.Client;
 using RyanAssets.Characters.Shared;
 using RyanAssets.Client.ClientUI.NameTag;
@@ -38,6 +39,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public HudPopup teamCard;
         public Image teamDisc;
         public HudPopup objective;
+        [Tooltip("Dims the world behind the result cards.")]
+        public HudPopup resultsScrim;
         public Image objectiveDisc, objectiveIcon;
         public TMP_Text objectiveLabel;
 
@@ -105,15 +108,22 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Range(0.1f, 1f)] public float perkTextSize = 0.35f;
         [Min(0.1f)] public float perkFxScale = 1.2f;
 
+        [Tooltip("The clock's slot at the result.")]
+        public string finalText = "FINAL";
+        [Min(6f)] public float finalTextSize = 18f;
         [Tooltip("Sudden death's centre text.")]
         public Color suddenDeathColor = new(1f, 0.45f, 0.2f);
 
         [Header("Danger")]
         [Tooltip("Edge vignette while an enemy carries your flag.")]
         public Color dangerColor = new(1f, 0.25f, 0.15f);
-        [Range(0f, 1f)] public float dangerStrength = 0.7f;
-        [Range(0f, 1f)] public float dangerMaxAlpha = 0.4f;
+        [Range(0f, 1f)] public float dangerStrength = 0.55f;
+        [Range(0f, 1f)] public float dangerMaxAlpha = 0.22f;
         [Min(0f)] public float dangerPulsesPerSecond = 1.2f;
+        [Tooltip("Seconds the warning takes to settle from the theft's flash to its resting level.")]
+        [Min(0f)] public float dangerSettleSeconds = 2f;
+        [Tooltip("Share left once settled: the flag chips and markers carry the rest of the carry.")]
+        [Range(0f, 1f)] public float dangerRestingShare = 0.25f;
         [Min(0.1f)] public float dangerFlashSeconds = 1.2f;
 
         [Header("Name tags")]
@@ -157,7 +167,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         CTF_StateBroadcast state;
         bool hasState, hasTeam, bigCountdownStarted, labelsShown = true;
         Canvas toolbarCanvas;
-        float nextToolbarSearch;
+        float timerSize;
         CTF_Team myTeam;
         float nextRequest, stateAt, speedLinesUntil;
         CTF_DailyTwist twist;
@@ -281,6 +291,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             redScoreLabel.text = blueScoreLabel.text = "0";
             timerLabel.text = "--:--";
             timerColor = timerLabel.color;
+            timerSize = timerLabel.fontSize;
         }
 
         void Start() {
@@ -323,6 +334,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         int MyId => manager != null && manager.Connection != null ? manager.Connection.ClientId : -1;
 
         void Update() {
+            CTF_EdgeVignette.Tick();
             if (manager == null && InstanceFinder.ClientManager != null) {
                 manager = InstanceFinder.ClientManager;
                 manager.RegisterBroadcast<CTF_StateBroadcast>(OnState);
@@ -352,11 +364,14 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             RefreshWaypoints();
             RefreshDanger();
             bool clock = state.phase is CTF_Phase.Playing or CTF_Phase.Countdown;
-            int left = !clock ? -2 : state.phase == CTF_Phase.Playing ? Mathf.Max(0, state.secondsLeft - (int)(Time.unscaledTime - stateAt)) : state.secondsLeft;
+            bool final = state.phase == CTF_Phase.Results;
+            int left = final ? -3 : !clock ? -2 : state.phase == CTF_Phase.Playing ? Mathf.Max(0, state.secondsLeft - (int)(Time.unscaledTime - stateAt)) : state.secondsLeft;
             if (left != shownLeft) {
                 shownLeft = left;
-                // Between matches the clock is blank: the top bar counts to the next one.
-                timerLabel.text = clock ? RoundFormat.Clock(left) : "";
+                // At the result the clock's slot says the score is final (a blank slot read as missing); between
+                // matches it is blank: the top bar counts to the next one.
+                timerLabel.text = final ? finalText : clock ? RoundFormat.Clock(left) : "";
+                timerLabel.fontSize = final ? finalTextSize : timerSize;
             }
             if (state.suddenDeath != shownSuddenDeath) {
                 shownSuddenDeath = state.suddenDeath;
@@ -397,7 +412,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             bool danger = hasTeam && state.phase == CTF_Phase.Playing && Snap(myTeam).state == CTF_FlagState.Carried;
             if (danger == dangerOn) return;
             dangerOn = danger;
-            CTF_EdgeVignette.Set(CTF_EdgeVignette.Source.FlagTaken, danger ? dangerStrength : 0f, dangerColor, dangerMaxAlpha, dangerPulsesPerSecond);
+            CTF_EdgeVignette.Set(CTF_EdgeVignette.Source.FlagTaken, danger ? dangerStrength : 0f, dangerColor, dangerMaxAlpha, dangerPulsesPerSecond,
+                dangerSettleSeconds, dangerRestingShare);
         }
 
         /// <summary>A key for a flag's shown state: changes exactly when its label or chip text would.</summary>
@@ -418,10 +434,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             chipKeys[i] = key;
             // A flag at home is the normal case and needs no chip: the chip appears when it moves.
             chip.SetVisible(snap.state != CTF_FlagState.Home);
-            // Icons say the state; words only for who carries it and how far a return has got.
+            // The icon says the state; a few words say it plainly (round-4 review: a bare name, a bare "30%" or an
+            // icon alone read as a placeholder).
             (Sprite icon, string text) = snap.state switch {
-                CTF_FlagState.Carried => (carriedIcon, snap.carrierId == MyId ? "You" : CarrierName(snap.carrierId)),
-                CTF_FlagState.Dropped => (droppedIcon, ReturnPercent(snap) > 0 ? $"{ReturnPercent(snap)}%" : ""),
+                CTF_FlagState.Carried => (carriedIcon, snap.carrierId == MyId ? "You have it" : $"{CarrierName(snap.carrierId)} has it"),
+                CTF_FlagState.Dropped => (droppedIcon, ReturnPercent(snap) > 0 ? $"Returning {ReturnPercent(snap)}%" : "Dropped"),
                 _ => (homeIcon, ""),
             };
             chip.SetIcon(icon);
@@ -560,8 +577,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         }
 
         void RefreshObjective() {
-            // In play only: during the countdown the loadout card's G/H keys say what to do.
-            bool show = hasTeam && state.phase == CTF_Phase.Playing;
+            // In play only: during the countdown the loadout card's G/H keys say what to do. Not while dead
+            // either: the respawn card has the word then, and the pill sat over your body in the death view.
+            var character = LocalPlayer.Character;
+            bool alive = character != null && !character.IsDead;
+            bool show = hasTeam && alive && state.phase == CTF_Phase.Playing;
             objective.SetVisible(show);
             if (!show) {
                 objectiveKey = -1;
@@ -697,13 +717,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             Celebrate(scorer);
         }
 
-        /// <summary>The final score in team colours, the winners (or, at a draw, your team) first: "3 - 1".</summary>
-        string ScoreLine(CTF_EventBroadcast message) {
-            CTF_Team first = message.kind == CTF_EventKind.Draw ? (hasTeam ? myTeam : CTF_Team.Red) : message.flag;
-            CTF_Team second = CTF_Rules.Other(first);
-            int Score(CTF_Team team) => team == CTF_Team.Red ? message.redScore : message.blueScore;
-            return $"<size=140%><b><color={CTF_Rules.Hex(first)}>{Score(first)}</color> - <color={CTF_Rules.Hex(second)}>{Score(second)}</color></b></size>";
-        }
+        /// <summary>The final score in team colours, red first like the score bar and the board below: "0 - 3".</summary>
+        static string ScoreLine(CTF_EventBroadcast message) =>
+            $"<size=140%><b><color={CTF_Rules.Hex(CTF_Team.Red)}>{message.redScore}</color> - <color={CTF_Rules.Hex(CTF_Team.Blue)}>{message.blueScore}</color></b></size>";
 
         /// <summary>"MVP name" on its own line (the board below has their numbers), or nothing when nobody earned it.</summary>
         string MvpLine(CTF_EventBroadcast message) {
@@ -767,6 +783,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (results == resultsLayout) return;
             resultsLayout = results;
             if (loadout != null) loadout.suppressed = results;
+            if (resultsScrim != null) resultsScrim.SetVisible(results);
             if (results) {
                 teamCard.Hide();
                 if (loadout != null) loadout.card.Hide();
@@ -781,21 +798,14 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (loadout != null && loadout.HasLoadout) loadout.card.Show();
         }
 
-        /// <summary>The shared tool bar's component, found by name (its assembly chain is not worth referencing for one fade).</summary>
-        const string ToolbarTypeName = "ToolbarUI";
-
         /// <summary>
         /// The shared tool bar (gun slots and ammo card) steps aside at the result: nothing to equip, and it sat
         /// under the board. Its own canvas stops drawing (its fades drive a CanvasGroup, which would undo an alpha).
         /// </summary>
         void SetToolbarShown(bool shown) {
             if (toolbarCanvas == null) {
-                // A search walks the whole scene, so at most one a second until the tool bar turns up.
-                if (Time.unscaledTime < nextToolbarSearch) return;
-                nextToolbarSearch = Time.unscaledTime + 1f;
-                // Include, so a tool bar that is briefly inactive is still found.
-                foreach (var candidate in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                    if (candidate.GetType().Name == ToolbarTypeName) { toolbarCanvas = candidate.GetComponent<Canvas>(); break; }
+                if (ToolbarUI.Instance == null) return;
+                toolbarCanvas = ToolbarUI.Instance.GetComponentInParent<Canvas>(true);
                 if (toolbarCanvas == null) return;
             }
             if (toolbarCanvas.enabled != shown) toolbarCanvas.enabled = shown;

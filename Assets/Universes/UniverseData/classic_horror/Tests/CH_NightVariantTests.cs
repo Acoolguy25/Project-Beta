@@ -31,7 +31,7 @@ namespace Universes.UniverseData.classic_horror.Tests {
         }
 
         [Test] public void OnlyTheFirstActCardCarriesTheNightsName() {
-            StringAssert.Contains("FOG NIGHT", CH_Story.ActCard(CH_Phase.Stranded, CH_NightVariant.Fog));
+            StringAssert.Contains("FOG OFF THE WATER", CH_Story.ActCard(CH_Phase.Stranded, CH_NightVariant.Fog));
             StringAssert.DoesNotContain("FOG", CH_Story.ActCard(CH_Phase.Choir, CH_NightVariant.Fog));
             Assert.AreEqual("ACT I\nSTRANDED", CH_Story.ActCard(CH_Phase.Stranded));
         }

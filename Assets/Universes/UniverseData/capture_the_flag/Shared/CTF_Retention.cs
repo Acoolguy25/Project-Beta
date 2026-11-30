@@ -67,11 +67,11 @@ namespace Universes.UniverseData.capture_the_flag {
         /// </summary>
         public static readonly UnlockDefinition[] Unlocks = {
             new(2, UnlockSecondWind, "Second Wind", "Perk: heal on kill (H)", "favorite"),
-            new(3, UnlockBurstRifle, "Burst Rifle", "Long-range bursts (G)", "my_location"),
+            new(3, UnlockBurstRifle, "Burst Rifle", "Long-range bursts (G)", "burst_rifle"),
             new(5, UnlockFleetFoot, "Fleet Foot", "Perk: run faster", "sprint"),
-            new(7, UnlockScattergun, "Scattergun", "Deadly up close", "local_fire_department"),
+            new(7, UnlockScattergun, "Scattergun", "Deadly up close", "scattergun"),
             new(10, UnlockFlagRunner, "Flag Runner", "Perk: full speed with flag", "run"),
-            new(13, UnlockMarksman, "Marksman Rifle", "Two shots, any range", "crosshair"),
+            new(13, UnlockMarksman, "Marksman Rifle", "Two shots, any range", "marksman_rifle"),
             new(15, UnlockSteadyAim, "Steady Aim", "Perk: tighter spread", "visibility"),
             new(17, UnlockAdrenaline, "Adrenaline", "Perk: speed on kill", "bolt"),
             new(19, UnlockGuardian, "Guardian", "Perk: return from 3x range", "shield"),

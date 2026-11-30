@@ -195,7 +195,7 @@ namespace Universes.UniverseData.hide_and_seek.Tests {
             List<RewardLine> lost = HS_RoundEnd.Lines(false, false, false, 0, 0, false, 120, s);
             Assert.That(lost.Any(l => l.Pinned), Is.False);
             Assert.That(lost.Sum(l => l.Xp), Is.EqualTo(s.playedXp), "a lost round still pays Round played");
-            Assert.That(HS_RoundEnd.Title(false, true, false), Is.EqualTo("Everyone found!"));
+            Assert.That(HS_RoundEnd.Title(false, true, false), Is.EqualTo("Everyone found"));
             Assert.That(HS_RoundEnd.Title(false, false, false), Is.EqualTo("Round over"));
         }
 

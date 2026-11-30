@@ -77,9 +77,9 @@ namespace RyanAssets.Retention.Client {
         [Header("Text")]
         public string defaultTitle = "Match complete";
         [Tooltip("Label of the line the smallest rewards are merged into: {0} = how many.")]
-        public string otherLinesFormat = "Bonuses x{0}";
+        public string otherLinesFormat = "Bonuses ×{0}";
         [Tooltip("{0} = reward label, {1} = how many were merged.")]
-        public string mergedLineFormat = "{0} x{1}";
+        public string mergedLineFormat = "{0} ×{1}";
         [Tooltip("A line with a detail and a reward: {0} = label, {1} = detail (rich text; TextMeshPro has no </alpha>).")]
         public string detailLineFormat = "{0}  <size=85%><alpha=#99>{1}</size>";
         public string unlockKickerText = "UNLOCKED";
@@ -423,13 +423,14 @@ namespace RyanAssets.Retention.Client {
                 if (hasReward || (showInfoLines && !string.IsNullOrEmpty(reward.detail))) shownLines.Add(reward);
             }
             if (maxLines <= 0 || shownLines.Count <= maxLines) return;
-            // Headlines (pinned lines: a finish, a medal) always stay; of the rest, keep the biggest rewards that
-            // fit in (maxLines - 1) and merge the others into one line at the end.
+            // Headlines (pinned lines: a finish, a medal) and info lines (no reward, e.g. a rating change: merging
+            // them would hide them inside "Bonuses") always stay; of the rest, keep the biggest rewards that fit
+            // in (maxLines - 1) and merge the others into one line at the end.
             var kept = new bool[shownLines.Count];
             int pinnedCount = 0;
             var order = new System.Collections.Generic.List<int>(shownLines.Count);
             for (int i = 0; i < shownLines.Count; i++) {
-                if (shownLines[i].pinned) { kept[i] = true; pinnedCount++; }
+                if (shownLines[i].pinned || Value(shownLines[i]) == 0) { kept[i] = true; pinnedCount++; }
                 else order.Add(i);
             }
             order.Sort((a, b) => {

@@ -38,8 +38,9 @@ namespace RyanAssets.Retention.Client {
                 count.color = done ? style.challenge : countColor;
             }
             if (bar != null) {
-                bar.Value = challenge.target > 0 ? (float)challenge.progress / challenge.target : 0f;
-                bar.SetColor(done ? style.muted : style.challenge);
+                // A done challenge shows a full bar in the challenge colour: an empty grey track read as disabled, not earned.
+                bar.Value = done ? 1f : challenge.target > 0 ? (float)challenge.progress / challenge.target : 0f;
+                bar.SetColor(style.challenge);
             }
             if (icon != null) {
                 icon.sprite = done && doneIcon != null ? doneIcon : openIcon != null ? openIcon : icon.sprite;

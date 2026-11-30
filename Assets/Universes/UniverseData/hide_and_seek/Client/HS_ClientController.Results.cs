@@ -21,9 +21,10 @@ namespace Universes.UniverseData.hide_and_seek.Client {
     /// <summary>HUD controller, results: the survivors' reveal, the results card and the round recap.</summary>
     public sealed partial class HS_ClientController {
         /// <summary>
-        /// Fills the results card's title, line and colour from your side's view, and returns whether you won.
-        /// A seeker reads "they got away" in the losing colour, a found hider lost, and a seeker whose win does
-        /// not count (they joined late, or left and came back) is told so instead of seeing a green card.
+        /// Fills the results card from your side's view, and returns whether you won. The badge wears the winning
+        /// side's team colour (hider green, seeker red, as everywhere else); the line under the headline says what
+        /// it means for you in your win or loss colour. A seeker whose win does not count (they joined late, or
+        /// left and came back) is told so instead.
         /// </summary>
         bool ShowResultsBanner(HS_Role me) {
             bool hidersWin = state.hidersLeft > 0;
@@ -31,16 +32,40 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             bool mySideWon = me switch { HS_Role.None => hidersWin, HS_Role.Caught => false, _ => hidersWin == (me == HS_Role.Hider) };
             bool winDenied = mySideWon && recapNow && !recap.won && me != HS_Role.None;
             if (winDenied) mySideWon = false;
+            Color team = hidersWin ? Theme.success : Theme.danger;
             bannerTitle.text = hidersWin ? "HIDERS WIN" : "SEEKERS WIN";
-            bannerSubtitle.text = hidersWin
-                ? $"{state.hidersLeft}/{state.hidersAtStart} hidden"
-                : winDenied ? "All found (joined late)" : "All found";
-            Color accent = mySideWon ? Theme.success : winDenied ? Theme.textSecondary : Theme.danger;
-            bannerAccent.color = accent;
             bannerIcon.sprite = hidersWin ? hiderIcon : seekerIcon;
-            bannerIcon.color = accent;
+            bannerIcon.color = GlyphOn(team);
+            bannerBadge.color = new Color(team.r, team.g, team.b, bannerBadge.color.a);
+            string outcome = Outcome(me, hidersWin, winDenied);
+            bannerOutcome.text = outcome;
+            // The badge carries the team colour; the line stays neutral (red reads as a loss everywhere else):
+            // bright for a win, muted otherwise. One accent per card.
+            bannerOutcome.color = mySideWon ? Theme.textPrimary : Theme.textSecondary;
+            bannerOutcome.gameObject.SetActive(outcome.Length > 0);
+            bannerSubtitle.text = ResultsCount(me, hidersWin);
             return mySideWon;
         }
+
+        /// <summary>
+        /// The card's third line: the count ("1 of 2 stayed hidden", "2 of 2 found"), or for a seeker who tagged
+        /// someone, who they got: the line under "You found them all" adds something rather than repeat it.
+        /// </summary>
+        string ResultsCount(HS_Role me, bool hidersWin) {
+            int atStart = Mathf.Max(state.hidersAtStart, state.hidersLeft);
+            if (Seeks(me) && myTags.Count > 0)
+                return myTags.Count == 1 ? $"You tagged {myTags[0]}" : $"You tagged {myTags.Count} hiders";
+            return hidersWin ? $"{state.hidersLeft} of {atStart} stayed hidden" : $"{atStart} of {atStart} found";
+        }
+
+        /// <summary>The results card's line for you: "You survived", "You found them all", "They got away"...</summary>
+        static string Outcome(HS_Role me, bool hidersWin, bool winDenied) => me switch {
+            _ when winDenied => "Joined late: no win this time",
+            HS_Role.Hider => "You survived",
+            HS_Role.Caught => "You were found",
+            HS_Role.Seeker => hidersWin ? "They got away" : "You found them all",
+            _ => "",
+        };
 
         void OnReveal(HS_RevealBroadcast message, Channel channel) {
             spots = message.spots ?? System.Array.Empty<HS_HidingSpot>();
@@ -72,18 +97,29 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         /// <summary>Fills the banner's "who hid where" list from the latest reveal.</summary>
         void RefreshSpots() {
             if (bannerSpots == null) return;
-            if (spots.Length == 0 || spotsRound != state.round) { bannerSpots.text = ""; FitBanner(0); return; }
+            if (spots.Length == 0 || spotsRound != state.round) { SetBannerRow(bannerSpots, ""); return; }
             var text = new StringBuilder();
-            string hex = UITheme.ToRichTextHex(Theme.success);
+            string hex = UITheme.ToRichTextHex(Theme.textPrimary), muted = UITheme.ToRichTextHex(Theme.textMuted);
             int shown = Mathf.Min(spots.Length, bannerSpotLines);
             for (int i = 0; i < shown; i++) {
                 string area = SpotName(spots[i].position);
                 if (i > 0) text.Append('\n');
-                text.Append("<color=#").Append(hex).Append('>').Append(spots[i].name).Append("</color>  ").Append(area.Length > 0 ? area : "?");
+                if (spots[i].clientId == MyId) {
+                    // Your own line speaks to you: "You hid in the Foyer".
+                    text.Append(area.Length > 0 ? $"You hid in the {area}" : "You stayed hidden");
+                    continue;
+                }
+                text.Append("<color=#").Append(hex).Append('>').Append(spots[i].name).Append("</color>");
+                if (area.Length > 0) text.Append(" <color=#").Append(muted).Append(">·</color> ").Append(area);
             }
             if (spots.Length > shown) text.Append($"\n+{spots.Length - shown} more");
-            bannerSpots.text = text.ToString();
-            FitBanner(shown + (spots.Length > shown ? 1 : 0));
+            SetBannerRow(bannerSpots, text.ToString());
+        }
+
+        /// <summary>Sets a results card row; an empty row is switched off, so the card closes up around it.</summary>
+        static void SetBannerRow(TMP_Text row, string text) {
+            row.text = text;
+            row.gameObject.SetActive(text.Length > 0);
         }
 
         /// <summary>Where a survivor hid, as precisely as the map knows: a closet by name, else the room.</summary>
@@ -91,15 +127,6 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             if (map == null) return "";
             HS_HideDoor door = map.Door(map.DoorAround(position));
             return door != null && !string.IsNullOrEmpty(door.spotName) ? door.spotName : map.AreaAt(position);
-        }
-
-        /// <summary>Sizes the results card (and its shadow, a sibling) to the header plus this many list lines.</summary>
-        void FitBanner(int lines) {
-            if (bannerCard == null) return;
-            float height = bannerListTop + lines * bannerLineHeight + bannerBottomMargin;
-            float shadowExtra = bannerShadow != null ? bannerShadow.sizeDelta.y - bannerCard.sizeDelta.y : 0f;
-            bannerCard.sizeDelta = new Vector2(bannerCard.sizeDelta.x, height);
-            if (bannerShadow != null) bannerShadow.sizeDelta = new Vector2(bannerShadow.sizeDelta.x, height + shadowExtra);
         }
 
         void OnRecap(HS_RoundRecapBroadcast message, Channel channel) {
@@ -110,8 +137,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             if (hasState && state.phase == HS_Phase.Results && recapRound == state.round) ShowResultsBanner(MyRole);
             if (!message.played) return;
             if (message.newBest || message.winStreak >= 2) GameSfx.Play(recordSound);
-            var me = LocalPlayer.Character;
-            if (message.newBest && me != null) GameFx.Play(FxKind.Confetti, me.transform.position + Vector3.up * pointsPopupHeight, Theme.warning);
+            if (message.newBest && TryCelebrationPoint(out Vector3 point)) GameFx.Play(FxKind.Confetti, point, Theme.warning, celebrationScale);
         }
 
         /// <summary>
@@ -120,13 +146,13 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         /// </summary>
         void RefreshRecap() {
             if (bannerMvp == null) return;
-            // Your own MVP is the summary card's title already; the line names someone else's.
-            if (recapRound != state.round || recap.mvpClientId < 0 || recap.mvpClientId == MyId || string.IsNullOrEmpty(recap.mvpName)) {
-                bannerMvp.text = "";
+            if (recapRound != state.round || recap.mvpClientId < 0 || string.IsNullOrEmpty(recap.mvpName)) {
+                SetBannerRow(bannerMvp, "");
                 return;
             }
-            string gold = UITheme.ToRichTextHex(Theme.warning), muted = UITheme.ToRichTextHex(Theme.textMuted);
-            bannerMvp.text = $"<color=#{gold}>MVP</color>  {recap.mvpName} <color=#{muted}>{recap.mvpPoints}</color>";
+            string muted = UITheme.ToRichTextHex(Theme.textMuted);
+            string who = recap.mvpClientId == MyId ? "You" : recap.mvpName;
+            SetBannerRow(bannerMvp, $"<b>MVP</b>{Separator}{who}  <color=#{muted}>{recap.mvpPoints} pts</color>");
         }
     }
 }

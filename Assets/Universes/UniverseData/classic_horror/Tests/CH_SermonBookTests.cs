@@ -103,10 +103,10 @@ namespace Universes.UniverseData.classic_horror.Tests {
             Assert.IsFalse(none.Any(page => page.Contains(CH_SermonBook.Title.ToUpperInvariant())), "The book is a discovery: nothing before the first page.");
             List<string> two = CH_ChoirBook.Pages(0, 0, 0b101);
             Assert.AreEqual(CH_Story.SingerCount + 3, two.Count, "Two pages and the count line.");
-            StringAssert.Contains("PAGE I:", two[CH_Story.SingerCount]);
-            StringAssert.Contains("PAGE III:", two[CH_Story.SingerCount + 1]);
-            StringAssert.Contains("2 of 8", two.Last());
-            StringAssert.Contains("All 8", CH_ChoirBook.Pages(0, 0, CH_SermonBook.AllPages).Last());
+            StringAssert.Contains("2 of 8", two[CH_Story.SingerCount], "The count heads the sermon section.");
+            StringAssert.Contains("PAGE I:", two[CH_Story.SingerCount + 1]);
+            StringAssert.Contains("PAGE III:", two.Last());
+            StringAssert.Contains("All 8", CH_ChoirBook.Pages(0, 0, CH_SermonBook.AllPages)[CH_Story.SingerCount]);
         }
 
         [Test] public void EveryPageFitsTheJournal() {

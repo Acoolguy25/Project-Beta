@@ -185,8 +185,8 @@ namespace Universes.UniverseData.war_valley.Server {
 
         /// <summary>
         /// The round's scheduled hand after <paramref name="wavesHeld"/> waves, for every commander in
-        /// <paramref name="clientIds"/>. Commanders who joined late are dealt the hands they missed,
-        /// one after another, as they pick.
+        /// <paramref name="clientIds"/>. Commanders who joined late, or still hold an earlier hand, are
+        /// dealt the hands they missed one after another, as they pick.
         /// </summary>
         public void DealRound(int wavesHeld, IEnumerable<int> clientIds) {
             scheduledDeals++;
@@ -195,6 +195,11 @@ namespace Universes.UniverseData.war_valley.Server {
                 if (clientId == WV_Owned.NoOwner)
                     continue;
                 Commander commander = GetOrAdd(clientId);
+                // A commander still holding cards keeps their hand: settling it for them under a new
+                // one read as the game picking behind their back. The hand they are owed is dealt
+                // by CatchUp the moment they pick.
+                if (commander.OfferId != 0)
+                    continue;
                 Offer(clientId, wavesHeld, scheduled: true);
                 commander.ScheduledDeals++;
             }

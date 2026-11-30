@@ -131,10 +131,10 @@ namespace Universes.UniverseData.dot_invaders {
         /// <summary>"BLUE TEAM" in the team's readable colour, for chat lines.</summary>
         static string ColoredTeamName(int teamId) =>
             TeamConfig.ColorRichText(GetDotInvadersTeamName(teamId, teamId >= NpcTeamIdStart),
-                DI_Rules.Readable(TeamConfig.TeamToColor(DI_Rules.GetTeamColor(teamId)), DI_Rules.DefaultMinTeamLuminance));
+                DI_Rules.Readable(DI_Rules.TeamDisplayColor(teamId), DI_Rules.DefaultMinTeamLuminance));
 
         static string GetDotInvadersTeamName(int teamId, bool npc) {
-            string name = DI_Rules.GetTeamColor(teamId).ToString().ToUpperInvariant();
+            string name = DI_Rules.TeamColorName(teamId).ToUpperInvariant();
             return npc ? $"{name} BOT" : name;
         }
 

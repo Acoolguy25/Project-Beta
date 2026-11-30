@@ -103,7 +103,11 @@ namespace Universes.UniverseData.classic_horror {
         public string message;
     }
 
-    public struct CH_StateRequest : IBroadcast { public byte version; }
+    public struct CH_StateRequest : IBroadcast {
+        /// <summary>The snapshot format the client reads (see <see cref="CurrentVersion"/>).</summary>
+        public byte version;
+        public const byte CurrentVersion = 2;
+    }
 
     /// <summary>An investigator at a station (<see cref="CH_Night.Station"/>): open it, close it, or play its next move.</summary>
     public struct CH_PuzzleRequest : IBroadcast {

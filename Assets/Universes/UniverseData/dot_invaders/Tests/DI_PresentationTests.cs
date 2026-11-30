@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using NUnit.Framework;
+using TMPro;
 using UnityEditor;
 using RyanAssets.Shared.Declarations;
 using UnityEngine;
@@ -24,6 +26,45 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             Assert.That(material.globalIlluminationFlags & MaterialGlobalIlluminationFlags.EmissiveIsBlack, Is.EqualTo(MaterialGlobalIlluminationFlags.None));
             // An exactly black emission is flagged EmissiveIsBlack.
             Assert.That(material.GetColor("_EmissionColor").maxColorComponent, Is.GreaterThan(1f / 255f));
+        }
+
+        [Test]
+        public void CommanderKeyCapsAreDistinctAndLeaveTheShopKeyAlone() {
+            // The shared shop opens on P; a perks chip labelled P once sent players to the wrong window.
+            var hud = AssetDatabase.LoadAssetAtPath<GameObject>(HudPrefabPath);
+            Assert.That(hud, Is.Not.Null, HudPrefabPath);
+            Transform commander = FindDeep(hud.transform, "Commander");
+            Assert.That(commander, Is.Not.Null, "Commander");
+            var keys = new HashSet<string>();
+            foreach (TMP_Text text in commander.GetComponentsInChildren<TMP_Text>(true)) {
+                if (text.transform.parent == null || text.transform.parent.name is not ("KeyCap" or "Key"))
+                    continue;
+                Assert.That(text.text, Is.Not.EqualTo("P"), $"{text.transform.parent.parent.name} shows the shop's key.");
+                Assert.That(keys.Add(text.text), Is.True, $"Two commander key caps read {text.text}.");
+            }
+            Assert.That(keys, Has.Count.GreaterThanOrEqualTo(2));
+        }
+
+        [Test]
+        public void EveryPerkHasItsOwnThemeIconAndPlainCopy() {
+            // UIThemeAssets.Icon looks in the Material set first, then the game-icons set.
+            const string theme = "Packages/com.ryan.ui/Runtime/UI/Theme";
+            var icons = new HashSet<string>();
+            foreach (DI_PerkDefinition perk in DI_Perks.All) {
+                bool found = AssetDatabase.LoadAssetAtPath<Texture2D>($"{theme}/Icons/icon_{perk.Icon}.png") != null ||
+                             AssetDatabase.LoadAssetAtPath<Texture2D>($"{theme}/GameIcons/icon_{perk.Icon}.png") != null;
+                Assert.That(found, Is.True, $"{perk.Id}: no theme icon named {perk.Icon}.");
+                if (perk.IsShopPerk)
+                    Assert.That(icons.Add(perk.Icon), Is.True, $"{perk.Id} reuses the {perk.Icon} icon in the shop.");
+                Assert.That(perk.Description, Does.Not.Contain("(").And.Not.Contain("{"), $"{perk.Id}: placeholder text in \"{perk.Description}\".");
+            }
+        }
+
+        static Transform FindDeep(Transform root, string name) {
+            if (root.name == name) return root;
+            foreach (Transform child in root)
+                if (FindDeep(child, name) is { } found) return found;
+            return null;
         }
 
         [Test]

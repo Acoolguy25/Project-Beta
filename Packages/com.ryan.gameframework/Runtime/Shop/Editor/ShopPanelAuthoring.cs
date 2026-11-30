@@ -25,20 +25,24 @@ namespace RyanAssets.Shop.Editor {
         /// <summary>Above the retention HUD (30), below the shared top bar (50).</summary>
         public const int SortingOrder = 35;
 
-        const float CardWidth = 190f;
+        const float WindowWidth = 900f;
+        const float WindowHeight = 636f;
         const int GridColumns = 4;
-        const float GridSpacing = 14f, GridSidePadding = 2f, WindowSidePadding = 20f;
-        // As wide as the grid, so the tab row and the cards share one left and right edge.
-        const float WindowWidth = GridColumns * CardWidth + (GridColumns - 1) * GridSpacing + 2f * (GridSidePadding + WindowSidePadding);
-        const float WindowHeight = 650f;
-        // Two full rows of cards fit the window's grid without scrolling (the third row scrolls in).
-        const float CardHeight = 256f;
-        // The item's picture or glyph tile: large enough that a brick or trail picture fills the top of the card.
-        const float SwatchSize = 104f;
+        // Four cards and their gaps fill the window's inner width (900 - 2 x 20 padding - 2 x 2 grid padding), so the
+        // grid's left edge lines up with the tabs above it.
+        const float CardWidth = 203f;
+        // Swatch, title, two-line description and the action row (Buy and Equip side by side), with
+        // no dead band: the rank is a badge on the swatch. Two full rows fit the window's grid.
+        const float CardHeight = 248f;
+        // The item's picture or glyph tile: large enough that a game's own picture (a brick, a trail) fills the card's top.
+        const float SwatchSize = 96f;
         const float ButtonHeight = 34f;
+        const float HeaderHeight = 48f;
+        const float SectionGap = 12f;
+        static RectOffset WindowPadding => Pad(20, 18);
         const string OpenIcon = "coins";
         const string GoldIcon = "paid";
-        const string CloseIcon = "cancel";
+        const string CloseIcon = "close";
         const string LockIcon = "lock";
         const string CheckIcon = "check_circle";
 
@@ -73,18 +77,20 @@ namespace RyanAssets.Shop.Editor {
             openRect.anchorMin = openRect.anchorMax = openRect.pivot = Vector2.zero;
             openRect.anchoredPosition = new Vector2(16f, 124f);
             RectTransform keyHint = KeyHint(openRect, "B", UIColorRole.TextPrimary);
-            // Over the game world (not a panel) the kit's faint keycap read as a grey smudge: an opaque raised cap instead.
-            Paint(keyHint.GetComponent<Image>(), UIColorRole.SurfaceRaised);
             keyHint.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            // Out of the button's layout, nothing sizes the cap: it kept a new RectTransform's 100x100 and
-            // covered the HUD beside the button as a blank grey square. Fit it to its key instead.
-            var fit = keyHint.gameObject.AddComponent<ContentSizeFitter>();
-            fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            // Centred on the button's bottom edge: a corner cap stuck out sideways and was cut off when a
-            // game put the button against the screen's right edge.
+            // Out of the button's layout nothing sizes the cap, and a fitted cap stretched into a wide
+            // translucent bar over bright terrain. A fixed, opaque chip reads as a key at any backdrop.
+            // It is centred on the bottom edge: a corner cap was cut off when a game put the button
+            // against the screen's right edge.
+            Paint(keyHint.GetComponent<Image>(), UIColorRole.Surface);
+            // The cap's own row padding would squeeze the letter out of so small a chip: the letter
+            // fills it, centred.
+            Object.DestroyImmediate(keyHint.GetComponent<HorizontalLayoutGroup>());
+            Stretch((RectTransform)keyHint.GetComponentInChildren<TMP_Text>().transform);
             keyHint.anchorMin = keyHint.anchorMax = new Vector2(0.5f, 0f);
             keyHint.pivot = new Vector2(0.5f, 0.5f);
-            keyHint.anchoredPosition = new Vector2(0f, 2f);
+            keyHint.sizeDelta = new Vector2(22f, 18f);
+            keyHint.anchoredPosition = new Vector2(0f, 3f);
 
             // Window: scrim + card.
             RectTransform windowRect = Fill(root, "Window");
@@ -98,18 +104,19 @@ namespace RyanAssets.Shop.Editor {
             NoNavigation(scrimButton);
 
             RectTransform card = HudKit.Card(windowRect, "Card", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(WindowWidth, WindowHeight), popup: false);
-            Column(card.gameObject, 12f, Pad((int)WindowSidePadding, 18), TextAnchor.UpperLeft);
+            Column(card.gameObject, SectionGap, WindowPadding, TextAnchor.UpperLeft);
 
             // Header: tabs on the left, gold and close on the right.
             RectTransform header = Node(card, "Header");
-            Size(header, -1f, 48f, 1f);
+            Size(header, -1f, HeaderHeight, 1f);
             Row(header.gameObject, 10f, Pad(0), TextAnchor.MiddleLeft, true, true, false);
             RectTransform tabRoot = Node(header, "Tabs");
             Size(tabRoot, -1f, 44f, 1f);
             Row(tabRoot.gameObject, 8f, Pad(0), TextAnchor.MiddleLeft, true, true, false);
             Button tabTemplate = Tab(tabRoot);
             HudChip goldChip = HudKit.Chip(header, "Gold", GoldIcon, "0", Theme.currency, 44f);
-            Button close = IconButton(header, "Close", CloseIcon, 44f, UIColorRole.SurfaceInset, 22f, out Image _, out Image _);
+            // The same rounded-square close button as the game menu, so every window closes the same way.
+            Button close = IconButton(header, "Close", CloseIcon, 36f, UIColorRole.SurfaceInset, 10f, out Image _, out Image _);
 
             // Grid inside a vertical scroll.
             RectTransform area = Node(card, "Grid");
@@ -119,9 +126,9 @@ namespace RyanAssets.Shop.Editor {
             DestroyImmediate(content.GetComponent<VerticalLayoutGroup>());
             var grid = content.gameObject.AddComponent<GridLayoutGroup>();
             grid.cellSize = new Vector2(CardWidth, CardHeight);
-            grid.spacing = new Vector2(GridSpacing, GridSpacing);
-            grid.padding = new RectOffset((int)GridSidePadding, (int)GridSidePadding, 4, 12);
-            // Centred: left-aligned cards left a wide gutter on the right only.
+            grid.spacing = new Vector2(14f, 14f);
+            grid.padding = new RectOffset(2, 2, 4, 12);
+            // Centred: a tab with fewer cards than a row reads as a set, not as a row that ran out.
             grid.childAlignment = TextAnchor.UpperCenter;
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = GridColumns;
@@ -144,6 +151,8 @@ namespace RyanAssets.Shop.Editor {
             SerializedFields.Set(panel, "cardTemplate", cardTemplate);
             SerializedFields.Set(panel, "scroll", scroll);
             SerializedFields.Set(panel, "icons", icons);
+            SerializedFields.Set(panel, "windowCard", card);
+            SerializedFields.Set(panel, "grid", grid);
             SetColor(panel, "tabOn", Theme.accent);
             SetColor(panel, "tabOff", Theme.surfaceHover);
 
@@ -168,8 +177,19 @@ namespace RyanAssets.Shop.Editor {
         /// <paramref name="catalog"/> names. The game binds the catalog at runtime with
         /// <see cref="ShopPanel.Bind"/> and may move the open button with <see cref="ShopPanel.SetOpenButtonPlacement"/>.
         /// </summary>
-        /// <param name="pictures">The game's own pictures by icon name (items with <see cref="ShopItem.IconIsPicture"/>); null or a null result falls back to the theme icon.</param>
-        public static ShopPanel AddTo(Transform parent, ShopCatalog catalog, System.Func<string, Sprite> pictures = null) {
+        /// <summary>
+        /// Adds the panel restyled for one game with <paramref name="style"/> (its
+        /// accent instead of the shared blue and green, say; the changes are overrides on this game's instance only)
+        /// and showing the game's own <paramref name="pictures"/> by icon name for items with
+        /// <see cref="ShopItem.IconIsPicture"/> (null, or a null result, falls back to the theme icon).
+        /// </summary>
+        public static ShopPanel AddTo(Transform parent, ShopCatalog catalog, ShopStyle style = null, System.Func<string, Sprite> pictures = null) {
+            ShopPanel panel = AddToUnstyled(parent, catalog, pictures);
+            if (style != null) Restyle(panel, style);
+            return panel;
+        }
+
+        static ShopPanel AddToUnstyled(Transform parent, ShopCatalog catalog, System.Func<string, Sprite> pictures) {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             if (prefab == null) prefab = Build();
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
@@ -179,6 +199,29 @@ namespace RyanAssets.Shop.Editor {
             FillIcons(icons, CommonIcons.Concat(catalog.Slots.Select(s => s.icon)).Concat(catalog.Items.Select(i => i.icon)), pictures);
             PrefabUtility.RecordPrefabInstancePropertyModifications(icons);
             return instance.GetComponent<ShopPanel>();
+        }
+
+        static void Restyle(ShopPanel panel, ShopStyle style) {
+            if (style.tabOn.HasValue) SetColor(panel, "tabOn", style.tabOn.Value);
+            if (style.tabOff.HasValue) SetColor(panel, "tabOff", style.tabOff.Value);
+            var serialized = new SerializedObject(panel);
+            var card = (ShopItemCard)serialized.FindProperty("cardTemplate").objectReferenceValue;
+            var grid = ((RectTransform)serialized.FindProperty("gridRoot").objectReferenceValue).GetComponent<GridLayoutGroup>();
+            if (card != null) {
+                if (style.equip.HasValue) SetColor(card, "equipColor", style.equip.Value);
+                if (style.worn.HasValue) SetColor(card, "wornColor", style.worn.Value);
+                if (style.wornLabel != null) {
+                    var cardSerialized = new SerializedObject(card);
+                    cardSerialized.FindProperty("wornLabel").stringValue = style.wornLabel;
+                    cardSerialized.ApplyModifiedPropertiesWithoutUndo();
+                }
+                PrefabUtility.RecordPrefabInstancePropertyModifications(card);
+            }
+            if (grid != null && style.centreGrid) {
+                grid.childAlignment = TextAnchor.UpperCenter;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(grid);
+            }
+            PrefabUtility.RecordPrefabInstancePropertyModifications(panel);
         }
 
         // ---------------------------------------------------------------- parts
@@ -208,14 +251,24 @@ namespace RyanAssets.Shop.Editor {
             Size(swatch, SwatchSize, SwatchSize, 0f);
             Image swatchImage = Rounded(swatch, UIColorRole.Accent, 18f, raycast: false);
             Free(swatchImage);
-            Image glyph = Icon(swatch, "star", 46f, UIColorRole.TextPrimary);
+            // Most of the swatch: a long gun's silhouette is thin, and at 46 it read as a tiny mark on a big tile.
+            Image glyph = Icon(swatch, "star", 62f, UIColorRole.TextPrimary);
             Free(glyph);
             Center(glyph.rectTransform);
 
             TextMeshProUGUI title = Text(rect, "Title", "Item", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             Size(title, -1f, 24f, 1f);
-            TextMeshProUGUI rank = Text(rect, "Rank", "Rank 1 of 3", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
-            Size(rank, -1f, 18f, 1f);
+            // The owned rank is a badge on the swatch's corner, so owning an item never moves the
+            // description or the price line of its card out of line with its neighbours.
+            RectTransform rankBadge = Node(swatch, "RankBadge");
+            rankBadge.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            rankBadge.anchorMin = rankBadge.anchorMax = rankBadge.pivot = new Vector2(1f, 1f);
+            rankBadge.sizeDelta = new Vector2(30f, 18f);
+            rankBadge.anchoredPosition = new Vector2(6f, 6f);
+            Rounded(rankBadge, UIColorRole.Surface, 9f, raycast: false);
+            TextMeshProUGUI rank = Text(rankBadge, "Rank", "1/3", UIText.Small, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            Stretch(rank.rectTransform);
+            rank.overflowMode = TextOverflowModes.Overflow;
             TextMeshProUGUI description = Text(rect, "Description", "What it does", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Top);
             Size(description, -1f, 30f, 1f);
             description.textWrappingMode = TextWrappingModes.Normal;
@@ -224,13 +277,19 @@ namespace RyanAssets.Shop.Editor {
             RectTransform spacer = Node(rect, "Spacer");
             Size(spacer, 1f, 1f, 0f).flexibleHeight = 1f;
 
-            Button buy = ActionButton(rect, "Buy", out Image buyBg, out Image buyIcon, out TextMeshProUGUI buyLabel);
-            Button equip = ActionButton(rect, "Equip", out Image equipBg, out Image equipIcon, out TextMeshProUGUI equipLabel);
+            // Price and Equip share one row at the card's foot, so every price sits on the same line
+            // whether or not the item is owned.
+            RectTransform actions = Node(rect, "Actions");
+            Size(actions, -1f, ButtonHeight, 1f);
+            Row(actions.gameObject, 6f, Pad(0), TextAnchor.MiddleCenter, true, true, false);
+            Button buy = ActionButton(actions, "Buy", out Image buyBg, out Image buyIcon, out TextMeshProUGUI buyLabel);
+            Button equip = ActionButton(actions, "Equip", out Image equipBg, out Image equipIcon, out TextMeshProUGUI equipLabel);
 
             SerializedFields.Set(card, "swatch", swatchImage);
             SerializedFields.Set(card, "glyph", glyph);
             SerializedFields.Set(card, "title", title);
             SerializedFields.Set(card, "rankLabel", rank);
+            SerializedFields.Set(card, "rankBadge", rankBadge.gameObject);
             SerializedFields.Set(card, "buyButton", buy);
             SerializedFields.Set(card, "buyBackground", buyBg);
             SerializedFields.Set(card, "buyIcon", buyIcon);
@@ -245,8 +304,7 @@ namespace RyanAssets.Shop.Editor {
             SetColor(card, "brokeColor", Theme.surfaceHover);
             SetColor(card, "equipColor", Theme.accent);
             SetColor(card, "wornColor", Theme.success);
-            // Primary text on the grey "can't afford yet" button: secondary text there fell to about 2:1.
-            SetColor(card, "mutedText", Theme.textPrimary);
+            SetColor(card, "mutedText", Theme.textMuted);
             return card;
         }
 
@@ -261,7 +319,11 @@ namespace RyanAssets.Shop.Editor {
             label = Text(rect, "Label", "0", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             label.overflowMode = TextOverflowModes.Overflow;
             Free(label);
-            return Clickable(rect, 10f);
+            Button button = Clickable(rect, 10f);
+            // The press / disabled shade goes behind the price, not over it: over it, a button the player cannot
+            // afford dimmed its own "Need N" until it could not be read.
+            rect.Find("StateLayer").SetSiblingIndex(0);
+            return button;
         }
 
         /// <summary>Takes a graphic off the theme so its colour can be set by code.</summary>

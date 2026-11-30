@@ -41,9 +41,10 @@ namespace RyanAssets.Shared.Declarations {
         public static Color32 TeamToColor(TeamColor teamColor) {
             return teamColor switch {
                 TeamColor.White => Color.white,
-                TeamColor.Blue => Color.blue,
-                TeamColor.Red => Color.red,
-                TeamColor.Green => Color.green,
+                // The theme's accent, danger and success hues: pure primaries read as debug colours.
+                TeamColor.Blue => new Color32(61, 139, 255, 255),
+                TeamColor.Red => new Color32(242, 84, 91, 255),
+                TeamColor.Green => new Color32(52, 199, 123, 255),
                 TeamColor.Orange => new Color32(255, 184, 51, 255),
                 TeamColor.Purple => new Color32(184, 97, 255, 255),
                 TeamColor.Cyan => new Color32(26, 230, 224, 255),

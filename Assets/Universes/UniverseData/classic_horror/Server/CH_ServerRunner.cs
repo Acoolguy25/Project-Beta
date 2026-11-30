@@ -1316,17 +1316,9 @@ namespace Universes.UniverseData.classic_horror.Server {
         /// the rest, so <paramref name="detail"/> stays empty (the field is kept for the wire format).
         /// </summary>
         void Objective(out string objective, out string detail, out int progress, out int total) {
-            progress = total = 0;
             detail = "";
             objective = night.ObjectiveText(BellTaken());
-            switch (night.Phase) {
-                case CH_Phase.Stranded:
-                    progress = night.PartsFixed + (night.EngineStarted ? 1 : 0); total = CH_Story.BoatParts.Length + 1;
-                    break;
-                case CH_Phase.Choir:
-                    progress = night.SingersFreed; total = CH_Story.SingersPerNight;
-                    break;
-            }
+            (progress, total) = night.ActProgress(puzzleTuning.lockRings);
         }
 
         bool BellTaken() {

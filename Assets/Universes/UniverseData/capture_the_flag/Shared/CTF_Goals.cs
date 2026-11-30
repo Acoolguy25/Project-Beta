@@ -12,6 +12,7 @@ namespace Universes.UniverseData.capture_the_flag {
             this.target = target;
         }
         public float Progress => target > 0 ? Math.Clamp(value / (float)target, 0f, 1f) : 1f;
+        public bool Done => value >= target;
         public override string ToString() => $"{label} {value}/{target}";
     }
 
@@ -63,27 +64,14 @@ namespace Universes.UniverseData.capture_the_flag {
         }
 
         /// <summary>
-        /// The career card's rows as rich text, one goal a line: the label on the left, "34 / 50" in a
-        /// column, done goals' count in <paramref name="doneHex"/>. Mastered guns get a gold line of their own.
+        /// The career card's rows, in order: every open goal (<see cref="All"/>), then one done row per
+        /// mastered gun ("✓ Sidearm", its kills over the mastery count), which the card draws full and gold.
         /// </summary>
-        /// <summary>Where the card's numbers start (share of the row width).</summary>
-        public const string CardColumn = "68%";
-
-        public static string CardLines(in CTF_CareerBroadcast career, List<CTF_Goal> scratch, string doneHex, System.Text.StringBuilder sb) {
-            All(career, scratch);
-            sb.Clear();
-            foreach (var goal in scratch) {
-                if (sb.Length > 0) sb.Append('\n');
-                sb.Append(goal.label).Append("<pos=").Append(CardColumn).Append('>').Append(goal.value).Append(" / ").Append(goal.target);
-            }
-            for (int i = 0; career.gunKills != null && i < career.gunKills.Length && i < CTF_Loadouts.Weapons.Length; i++) {
-                if (!Mastered(career.gunKills[i])) continue;
-                // "✓ Marksman Rifle" | "mastered": the word sits in the number column, as the longest gun name
-                // with " mastered" after it would run into that column on the 320 px card.
-                sb.Append('\n').Append("<color=").Append(doneHex).Append('>').Append(MasteryMark).Append(' ')
-                    .Append(CTF_Loadouts.Weapons[i].title).Append("<pos=").Append(CardColumn).Append(">mastered</color>");
-            }
-            return sb.ToString();
+        public static void CardRows(in CTF_CareerBroadcast career, List<CTF_Goal> into) {
+            All(career, into);
+            for (int i = 0; career.gunKills != null && i < career.gunKills.Length && i < CTF_Loadouts.Weapons.Length; i++)
+                if (Mastered(career.gunKills[i]))
+                    into.Add(new CTF_Goal($"{MasteryMark} {CTF_Loadouts.Weapons[i].title}", career.gunKills[i], CTF_Retention.MasteryKills));
         }
 
         /// <summary>

@@ -28,7 +28,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [Tooltip("The board's edge renderers (DI_Base.mat, emission enabled by DI_Authoring).")]
         [SerializeField] Renderer[] borders = System.Array.Empty<Renderer>();
         [SerializeField] Color borderColor = new(0.1f, 0.2f, 0.35f);
-        [SerializeField, ColorUsage(false, true)] Color borderGlow = new(0.25f, 0.65f, 1.4f);
+        [Tooltip("Kept below the team colours: a full-neon frame competed with the bases.")]
+        [SerializeField, ColorUsage(false, true)] Color borderGlow = new(0.15f, 0.35f, 0.8f);
 
         readonly Vector4[] sites = new Vector4[MaxBases];
         readonly Vector4[] colors = new Vector4[MaxBases];

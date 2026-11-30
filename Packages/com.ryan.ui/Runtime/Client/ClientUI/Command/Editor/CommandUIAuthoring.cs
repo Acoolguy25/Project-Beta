@@ -1,6 +1,7 @@
 using TMPro;
 using UnityEditor;
 using UnityEngine;
+using RyanAssets.UI.Editor;
 using UnityEngine.UI;
 using static RyanAssets.Client.ClientUI.Command.Editor.UIAuthoringKit;
 
@@ -82,6 +83,24 @@ namespace RyanAssets.Client.ClientUI.Command.Editor {
                 && new SerializedObject(panel).FindProperty("closeButton").objectReferenceValue != null;
         }
 
+        /// <summary>Size of every panel's close button, matching the game menu's (px).</summary>
+        const float CloseButtonSize = 32f;
+
+        /// <summary>
+        /// The one close button every command panel uses: a rounded inset square with the shared close
+        /// icon, the same as the game menu's, never a typed letter.
+        /// </summary>
+        static Button CloseButton(Transform parent) {
+            Button close = Button(parent, "CloseButton", string.Empty, UIThemeAssets.Theme.surfaceHover, 14f, out TextMeshProUGUI caption);
+            caption.gameObject.SetActive(false);
+            Image glyph = Icon(close.transform, "Icon", "close", Ink);
+            RectTransform rect = Rect(glyph);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(16f, 16f);
+            return close;
+        }
+
         static T Load<T>(string path) where T : Component {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             T component = prefab != null ? prefab.GetComponent<T>() : null;
@@ -125,7 +144,7 @@ namespace RyanAssets.Client.ClientUI.Command.Editor {
             TextMeshProUGUI subtitle = Label(root.transform, "Subtitle", "Category", 12f, Muted, TextAlignmentOptions.Center);
             TopBand(subtitle, 104f, 16f, 6f, 6f);
 
-            TextMeshProUGUI cost = Label(root.transform, "Cost", "0", 15f, Gold, TextAlignmentOptions.MidlineLeft, bold: true);
+            TextMeshProUGUI cost = Label(root.transform, "Cost", "0", 15f, Funds, TextAlignmentOptions.MidlineLeft, bold: true);
             Anchor(cost, Vector2.zero, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(10f, 12f), new Vector2(-10f, 22f));
             TextMeshProUGUI time = Label(root.transform, "Time", "0s", 13f, Muted, TextAlignmentOptions.MidlineRight);
             Anchor(time, new Vector2(0.5f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-10f, 12f), new Vector2(-10f, 22f));
@@ -162,6 +181,9 @@ namespace RyanAssets.Client.ClientUI.Command.Editor {
                 ("progressRoot", progressTrack.gameObject), ("countBadge", badge.gameObject),
                 ("countLabel", badgeLabel), ("hover", hover));
 
+            // Prices are in the match's funds, so they wear the funds green, never the coins' gold.
+            SetColors(card, ("costColor", Funds), ("unaffordableCostColor", new Color(1f, 0.47f, 0.45f, 1f)));
+
             // Idle cards are clean: the progress track, lock band, and badge appear only when bound data needs them.
             progressTrack.gameObject.SetActive(false);
             stateBand.gameObject.SetActive(false);
@@ -183,8 +205,8 @@ namespace RyanAssets.Client.ClientUI.Command.Editor {
             TextMeshProUGUI subtitle = Label(root.transform, "Subtitle", string.Empty, 13f, Muted);
             TopBand(subtitle, 38f, 18f, PanelPadding + 2f, 48f);
 
-            Button close = Button(root.transform, "CloseButton", "X", new Color(0.2f, 0.22f, 0.26f, 1f), 14f, out _);
-            Anchor(close, Vector2.one, Vector2.one, Vector2.one, new Vector2(-10f, -10f), new Vector2(28f, 28f));
+            Button close = CloseButton(root.transform);
+            Anchor(close, Vector2.one, Vector2.one, Vector2.one, new Vector2(-10f, -10f), new Vector2(CloseButtonSize, CloseButtonSize));
             Hover(close, "Close", gameHelp: true);
 
             Image divider = Panel(root.transform, "Divider", PanelBorder, rounded: false);
@@ -344,6 +366,9 @@ namespace RyanAssets.Client.ClientUI.Command.Editor {
             var hover = Hover(background, string.Empty);
             var action = Ensure<CommandActionButton>(root);
             Wire(action, ("button", button), ("background", background), ("label", label), ("hover", hover));
+            // Deep enough that the white label reads at well over 4.5:1 on both.
+            SetColors(action, ("normalColor", new Color(0.13f, 0.38f, 0.78f, 1f)),
+                ("destructiveColor", new Color(0.62f, 0.16f, 0.18f, 1f)));
         });
 
         // --- Selection panel --------------------------------------------------
@@ -388,7 +413,11 @@ namespace RyanAssets.Client.ClientUI.Command.Editor {
             Image healthTrack = Panel(root.transform, "Health", Track);
             healthTrack.raycastTarget = false;
             Layout(healthTrack, preferredHeight: 18f);
-            Image healthFill = Fill(healthTrack.transform, "HealthFill", new Color(0.35f, 0.85f, 0.4f, 1f));
+            // A rounded fill cut to length by its right anchor (SelectionInfoPanel.SetBar), so both
+            // ends keep their radius instead of the squashed capsule a radial fill makes. Darker
+            // greens and ambers keep the white figure across it legible.
+            Image healthFill = Panel(healthTrack.transform, "HealthFill", new Color(0.18f, 0.6f, 0.34f, 1f));
+            healthFill.raycastTarget = false;
             Stretch(healthFill, 2f);
             TextMeshProUGUI healthLabel = Label(healthTrack.transform, "HealthLabel", "0 / 0", 12f, Ink,
                 TextAlignmentOptions.Center, bold: true);
@@ -417,12 +446,14 @@ namespace RyanAssets.Client.ClientUI.Command.Editor {
 
             // The X closes whatever the panel describes. It sits in the top-right corner, outside
             // the column, so it stays put however tall the panel grows.
-            Button close = Button(root.transform, "CloseButton", "X", new Color(0.2f, 0.22f, 0.26f, 1f), 14f, out _);
+            Button close = CloseButton(root.transform);
             Layout(close).ignoreLayout = true;
-            Anchor(close, Vector2.one, Vector2.one, Vector2.one, new Vector2(-10f, -10f), new Vector2(28f, 28f));
+            Anchor(close, Vector2.one, Vector2.one, Vector2.one, new Vector2(-10f, -10f), new Vector2(CloseButtonSize, CloseButtonSize));
             Hover(close, "Close [Esc]", gameHelp: true);
 
             var panel = Ensure<SelectionInfoPanel>(root);
+            SetColors(panel, ("healthyColor", new Color(0.18f, 0.6f, 0.34f, 1f)),
+                ("woundedColor", new Color(0.78f, 0.52f, 0.1f, 1f)), ("criticalColor", new Color(0.74f, 0.2f, 0.18f, 1f)));
             Wire(panel,
                 ("titleLabel", title), ("subtitleLabel", subtitle), ("icon", icon), ("ownerAccent", owner),
                 ("healthRoot", healthTrack.gameObject), ("healthFill", healthFill), ("healthLabel", healthLabel),
@@ -480,11 +511,11 @@ namespace RyanAssets.Client.ClientUI.Command.Editor {
             TopBand(title, 10f, 28f, PanelPadding + 2f, 48f);
             TextMeshProUGUI balanceCaption = Label(root.transform, "BalanceCaption", "You have", 13f, Muted);
             TopBand(balanceCaption, 40f, 18f, PanelPadding + 2f, 150f);
-            TextMeshProUGUI balance = Label(root.transform, "Balance", "0", 15f, Gold, TextAlignmentOptions.MidlineRight, bold: true);
+            TextMeshProUGUI balance = Label(root.transform, "Balance", "0", 15f, Funds, TextAlignmentOptions.MidlineRight, bold: true);
             TopBand(balance, 40f, 18f, 150f, PanelPadding + 2f);
 
-            Button close = Button(root.transform, "CloseButton", "X", new Color(0.2f, 0.22f, 0.26f, 1f), 14f, out _);
-            Anchor(close, Vector2.one, Vector2.one, Vector2.one, new Vector2(-10f, -10f), new Vector2(28f, 28f));
+            Button close = CloseButton(root.transform);
+            Anchor(close, Vector2.one, Vector2.one, Vector2.one, new Vector2(-10f, -10f), new Vector2(CloseButtonSize, CloseButtonSize));
             Hover(close, "Close", gameHelp: true);
 
             // Recipients: a scrolling list, since a full server has more allies than fit.

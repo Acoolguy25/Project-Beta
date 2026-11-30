@@ -52,7 +52,8 @@ namespace Universes.UniverseData.classic_horror.Tests {
 
         [Test] public void TheCardKeepsOnlyTheRowsItsGameUses() {
             Open(CH_PuzzleKind.Hymn);
-            Assert.IsFalse(panel.controlRows[0].transform.parent.gameObject.activeSelf, "The hymn's tiles carry their own keys: no controls row.");
+            Assert.IsTrue(panel.controlRows[(int)CH_PuzzleKind.Hymn].activeInHierarchy, "The hymn's tiles carry their own keys; its row only says how to leave.");
+            Assert.IsFalse(panel.controlRows[(int)CH_PuzzleKind.Engine].activeInHierarchy, "and no other game's row shows.");
             Assert.IsFalse(panel.readout.gameObject.activeSelf, "and no readout.");
             Assert.IsFalse(panel.heatRoot.activeSelf);
             Open(CH_PuzzleKind.BellLock);

@@ -17,12 +17,17 @@ namespace Universes.UniverseData.murder_mystery {
         public const string MurdererPerkSlot = "perk_murderer";
         public const string InnocentPerkSlot = "perk_innocent";
 
+        /// <summary>The perk cards' icon plate before the role's colour is washed in (the theme's inset surface).</summary>
+        static readonly Color PerkPlate = new Color32(0x1B, 0x1E, 0x28, 0xFF);
+        /// <summary>How much of the perk's colour tints its plate (0..1).</summary>
+        const float PerkPlateWash = 0.2f;
+
         public static readonly ShopCatalog Catalog = Build();
 
         static ShopCatalog Build() {
             var slots = new List<ShopSlot> {
-                new(MurdererPerkSlot, "Murderer perk", "dagger", 1),
-                new(InnocentPerkSlot, "Innocent perk", "innocent", 1),
+                new(MurdererPerkSlot, "Murderer perk", "dagger", 1) { Accent = MM_Text.RoleColor(MM_Role.Murderer) },
+                new(InnocentPerkSlot, "Innocent perk", "innocent", 1) { Accent = MM_Text.RoleColor(MM_Role.Innocent) },
                 new(KnifeSlot, "Knife", "dagger", 1),
                 new(GunSlot, "Gun", "pistol", 1),
                 new(SmokeSlot, "Smoke", "visibility_off", 1),
@@ -32,7 +37,12 @@ namespace Universes.UniverseData.murder_mystery {
                 if (perk.perk == MM_Perk.None)
                     continue;
                 items.Add(new ShopItem(PerkId(perk.perk), perk.slot == MM_PerkSlot.Murderer ? MurdererPerkSlot : InnocentPerkSlot,
-                    perk.title, perk.description, perk.icon, perk.price) { Tint = perk.color });
+                    perk.title, perk.description, perk.icon, perk.price) {
+                    // A perk is an ability, not a colour: a dark plate washed with the role's colour, the icon in it
+                    // full strength (a solid red slab per card was the loudest thing on screen).
+                    Tint = Color.Lerp(PerkPlate, perk.color, PerkPlateWash),
+                    GlyphTint = perk.color,
+                });
             }
             for (int i = 0; i < MM_KnifeSkins.All.Length; i++) {
                 MM_KnifeSkins.Skin skin = MM_KnifeSkins.All[i];

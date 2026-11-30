@@ -64,9 +64,11 @@ namespace RyanAssets.Client.ClientUI.Vote {
         float minWindowWidth = 480f;
 
         readonly System.Collections.Generic.Dictionary<int, TextMeshProUGUI> optionCountTexts = new();
-        readonly System.Collections.Generic.Dictionary<Image, Color> buttonColors = new();
-        Image selectedVoteButtonImage;
-        Image selectedSkipButtonImage;
+        /// <summary>Name of the highlight child a card or button shows while it holds the local player's vote.</summary>
+        const string SelectedHighlightName = "Selected";
+        const float SelectFadeSeconds = 0.15f;
+        CanvasGroup selectedVoteHighlight;
+        CanvasGroup selectedSkipHighlight;
         SharedGlobalEvents subscribedEvents;
         bool initialized;
         bool displayedVote;
@@ -332,73 +334,52 @@ namespace RyanAssets.Client.ClientUI.Vote {
                 voterCount = events.DynamicVote.Value.VoterCount(voterCount);
             if (noVoteCountText != null) {
                 int noVoteCount = Mathf.Max(0, voterCount - selectedVotes);
-                noVoteCountText.text = $"No Vote ({noVoteCount})";
+                noVoteCountText.text = $"No vote · {noVoteCount}";
             }
 
             if (skipVoteCountText != null)
-                skipVoteCountText.text = $"Skip Vote ({events.SkipVoteCount.Value}/{voterCount})";
+                skipVoteCountText.text = $"Skip · {events.SkipVoteCount.Value}/{voterCount}";
         }
 
-        void FadeSelectedVoteButton(Button button) {
-            if (button == null)
+        /// <summary>Moves the vote highlight to <paramref name="button"/> (the option, or No vote).</summary>
+        void FadeSelectedVoteButton(Button button) => MoveHighlight(ref selectedVoteHighlight, button);
+
+        void FadeSelectedSkipButton(Button button) => MoveHighlight(ref selectedSkipHighlight, button);
+
+        static void MoveHighlight(ref CanvasGroup current, Button button) {
+            CanvasGroup next = Highlight(button);
+            if (current == next)
                 return;
-
-            Image image = button.targetGraphic as Image ?? button.GetComponent<Image>();
-            if (image == null)
-                return;
-
-            if (!buttonColors.TryGetValue(image, out Color initialColor)) {
-                initialColor = image.color;
-                buttonColors.Add(image, initialColor);
-            }
-
-            if (selectedVoteButtonImage != null && selectedVoteButtonImage != image)
-                RestoreButtonColor(selectedVoteButtonImage);
-
-            selectedVoteButtonImage = image;
-            FadeImage(image, new Color(0.20f, 0.72f, 0.34f, initialColor.a));
-        }
-
-        void FadeSelectedSkipButton(Button button) {
-            if (button == null)
-                return;
-
-            Image image = button.targetGraphic as Image ?? button.GetComponent<Image>();
-            if (image == null)
-                return;
-
-            if (!buttonColors.TryGetValue(image, out Color initialColor)) {
-                initialColor = image.color;
-                buttonColors.Add(image, initialColor);
-            }
-
-            if (selectedSkipButtonImage != null && selectedSkipButtonImage != image)
-                RestoreButtonColor(selectedSkipButtonImage);
-
-            selectedSkipButtonImage = image;
-            FadeImage(image, new Color(0.20f, 0.72f, 0.34f, initialColor.a));
+            FadeHighlight(current, 0f);
+            FadeHighlight(next, 1f);
+            current = next;
         }
 
         void ResetButtonSelections() {
-            RestoreButtonColor(selectedVoteButtonImage);
-            RestoreButtonColor(selectedSkipButtonImage);
-            selectedVoteButtonImage = null;
-            selectedSkipButtonImage = null;
+            FadeHighlight(selectedVoteHighlight, 0f);
+            FadeHighlight(selectedSkipHighlight, 0f);
+            selectedVoteHighlight = null;
+            selectedSkipHighlight = null;
         }
 
-        void RestoreButtonColor(Image image) {
-            if (image != null && buttonColors.TryGetValue(image, out Color initialColor))
-                FadeImage(image, initialColor);
+        /// <summary>The highlight under <paramref name="button"/> (made by Ryan/UI/Rebuild Vote Window), or null.</summary>
+        static CanvasGroup Highlight(Button button) {
+            if (button == null)
+                return null;
+            Transform child = button.transform.Find(SelectedHighlightName);
+            return child != null ? child.GetComponent<CanvasGroup>() : null;
         }
 
-        static void FadeImage(Image image, Color color) {
+        static void FadeHighlight(CanvasGroup highlight, float alpha) {
+            if (highlight == null)
+                return;
             if (TweenManager.Instance == null) {
-                image.color = color;
+                highlight.alpha = alpha;
                 return;
             }
-            TweenManager.Instance.ClearTweens(image);
-            Color startColor = image.color;
-            TweenManager.Instance.RegisterTween(0.2f, percent => image.color = Color.Lerp(startColor, color, percent), targetObject: image);
+            TweenManager.Instance.ClearTweens(highlight);
+            float start = highlight.alpha;
+            TweenManager.Instance.RegisterTween(SelectFadeSeconds, percent => highlight.alpha = Mathf.Lerp(start, alpha, percent), targetObject: highlight);
         }
 
         void Clear() {

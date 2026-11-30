@@ -15,8 +15,8 @@ MonoBehaviour:
   surface: {r: 0.05882353, g: 0.07058824, b: 0.09411765, a: 0.95}
   surfaceRaised: {r: 0.08235294, g: 0.09803922, b: 0.13333334, a: 1}
   overlay: {r: 0.05882353, g: 0.07058824, b: 0.09411765, a: 1}
-  surfaceInset: {r: 1, g: 1, b: 1, a: 0.06}
-  surfaceHover: {r: 1, g: 1, b: 1, a: 0.12}
+  surfaceInset: {r: 0.6156863, g: 0.7058824, b: 1, a: 0.08}
+  surfaceHover: {r: 0.6156863, g: 0.7058824, b: 1, a: 0.15}
   stroke: {r: 1, g: 1, b: 1, a: 0.09}
   scrim: {r: 0.019607844, g: 0.02745098, b: 0.039215688, a: 0.6}
   textPrimary: {r: 0.95686275, g: 0.9647059, b: 0.98039216, a: 1}

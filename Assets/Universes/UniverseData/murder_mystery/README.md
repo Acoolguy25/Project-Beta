@@ -13,7 +13,7 @@ murderer is shot or the clock runs out with anyone left.
 |---|---|---|
 | Role reveal | 6 s | Roles are dealt (`MM_Roles.DealClassic`), everyone is invulnerable, each player sees a private role card with their goal. |
 | Hunt | 180 s | The murderer stabs up close or throws the knife (**E**). The sheriff has one bullet at a time (2.2 s reload). Coins spawn round the house for everyone to collect. The top bar shows how many innocents are left and the clock. |
-| Results | 12 s | "Innocents win" or "Murderer wins", who stopped the murderer, the cast (murderer, sheriff, hero), your own round (win or loss, coins, XP), every character's role, fate, kills and coins, and your odds for the next round (a dagger and a badge, each with a percentage). Your own row is highlighted, so name colours stay neutral. |
+| Results | 12 s | Starts the moment a death decides the round (`MM_ClassicRound.OnCharacterDied` cuts the hunt's 1 s wait short); the top bar reads "Next round · 0:05". "Innocents win" or "Murderer wins", who stopped the murderer, the cast (murderer, sheriff, hero), your own round (win or loss, coins, XP), every character's role, fate, kills and coins, and your odds for the next round (a dagger and a badge, each with a percentage). Your own row is highlighted, so name colours stay neutral. |
 
 The round fills to 18 characters with NPCs (at least 4). One murderer and one sheriff per 24 characters.
 Players start each round in the open and in light (`MM_ServerRunner` spawn settings): of `spawnSamples` (24)
@@ -21,6 +21,15 @@ NavMesh points, the one with the most room around it (8 rays at `spawnClearanceH
 within `spawnClearance`, 7 m) wins, and a lamp within `litSpawnDistance` (16 m) with a clear line to the point
 breaks ties. Open beats lit, so the camera is never jammed against a wall when the role card shows. There is
 no spawn-shield ring in Classic. A player who joins during the results gets that round's results card.
+Every character plays under an alias from `alien_names` (`MM_AliasDeck`): the deck is shuffled each round and
+dealt without repeats, so no two characters share a name. Each player is sent their own alias
+(`MM_StateBroadcast.alias`) so the role card and the results can show which character is theirs.
+
+Stamina (`MM_ClassicTuning`, applied by `MM_ServerRunner.OnSetPlayerTeam` in every mode): a murderer gets
+`murdererStaminaMax` 165, `murdererStaminaRegen` 25 a second and `murdererStaminaCooldown` 0.6 s before it
+refills; everyone else `staminaMax` 100, `staminaRegen` 15 and `staminaCooldown` 0.8 s. Players walk at
+`walkSpeed` 16 and sprint at `sprintSpeed` 21; NPCs walk at `npcWalkSpeed` 18 and run (fleeing or charging)
+at `npcRunSpeed` 21.
 
 ### The roles
 
@@ -53,15 +62,18 @@ murderer who gives themselves away (knife out, a recent kill or throw: `LocalNPC
 murderer who keeps the knife away blends in. NPC murderers sometimes throw from mid range after a short
 wind-up (the sheriff's chance to react).
 
-If no player is left alive the round is cut to 25 s and the NPC murderers stop waiting between kills
-("No players left"), so spectators are not kept watching a long NPC chase.
+If no player is left alive the round is cut to 25 s, the NPC murderers stop waiting between kills and search
+`huntAttackDetectionMultiplier` (3.5) times as far for a target ("No players left"), so spectators are not
+kept watching a long NPC chase. NPCs vs Players gives its NPC killers the same reach from the start.
 
 ### Who gets the big roles
 
 `MM_RoleOdds` (unit-tested): players weigh 3 in the draw against 1 for an NPC, and every round a player
 misses a role adds 1.5 to their weight for it (up to 12 rounds), saved between sessions. In a small lobby
 the NPCs' weight is lowered so the players together hold `playerShareOfBigRoles` (40%) of each big role,
-so a solo player is not "innocent among bots" almost every round. The murderer is
+so a solo player is not "innocent among bots" almost every round. Luck never takes one player's chance of
+either role above `maxPlayerRoleChance` (50%, `MM_RoleOdds.CapPlayerWeights`), so a solo player is not the
+murderer most rounds either. The murderer is
 drawn first, the sheriff from whoever is left. Players see their exact chance for the next round in the
 lobby and on the results card.
 
@@ -232,6 +244,17 @@ The wall paintings are four landscapes drawn in code (`Editor/Hotel/MM_HotelPain
 the other materials; add a scene to `MM_HotelPaintings.Scene` and its `Sample` case to hang a new one.
 **Wire Maps** gathers the mansion's scene pieces under its `Map Mansion` root; it is safe to run again.
 
+**Ryan > Murder Mystery > Light Mansion** (`Editor/MM_MansionLighting.cs`) warms the mansion. URP gives each
+object only 8 lights, and the mansion's floors, walls and ceilings are a few huge meshes, so most of a hall went
+black. The pass cuts every big map mesh into 4 m tiles (saved in `map1/MM_MansionTiles.asset`). The originals keep
+their colliders, so physics and the NavMesh are unchanged, but stop drawing. Next it probes the floors (collider hits
+with a ceiling over them and NavMesh under them). It stands a KayKit lamp with a little furniture against an
+unbroken wall about every 8 m, and hangs a warm fill under a ceiling fixture wherever a spot is still dark,
+about every 7 m. It leaves out any light that would put a surface over the limit and logs the worst surface.
+Everything goes under `Map Mansion/MM_MansionDressing`, with no colliders, and a rerun replaces it. Run it after
+**Apply Atmosphere** (it reads that pass's lamps). **Remove Mansion Lighting** undoes it.
+The hotel's outside windows are frosted (they face the garden wall).
+
 ## Saved progress
 
 `Server/MM_SaveData.cs` (version 5): rounds played, Classic wins per role, the current and best win
@@ -243,6 +266,7 @@ without the role.
 
 - `Server/MM_ServerRunner.Maps.cs` the map vote and switching (see Maps). `Shared/MM_Maps.cs`, `Shared/MM_MapSite.cs`, `Client/MM_MapPresenter.cs`.
 - `Server/MM_ServerRunner.cs` spawning, roles, tools, win conditions, mode vote; sends each player an `MM_StateBroadcast` twice a second.
+  Its **Debug Single Npc** switch spawns one NPC `debugNpcDistance` (3) in front of the players, on whichever map is played.
 - `Server/MM_ClassicRound.cs` the Classic phases above: deaths, the gun drop and the hero, coins, knife throws, results, XP and saves.
 - `Server/MM_KnifeThrows.cs` server-simulated thrown knives. `Server/MM_NpcSheriff.cs` the NPC sheriff. `Server/MM_Sight.cs` line-of-sight checks.
 - `Server/MM_NpcGunSeeker.cs` sends an NPC townsperson for a dropped gun nobody took.
@@ -250,7 +274,7 @@ without the role.
   exception was the MM2 rework, which removed the meeting and body-report messages and fields in the same
   change that removed meetings; server and client ship together.)
 - `Shared/MM_ClassicTuning.cs`, `Shared/MM_KillClock.cs`, `Shared/MM_RoleOdds.cs`, `Shared/MM_RoundRules.cs`,
-  `Shared/MM_DropRules.cs`, `Shared/MM_KnifeSkins.cs` Classic tuning and pure rules (tested in `Tests/`).
+  `Shared/MM_DropRules.cs`, `Shared/MM_KnifeSkins.cs`, `Shared/MM_AliasDeck.cs` Classic tuning and pure rules (tested in `Tests/`).
 - `Client/MM_ClientHUD.cs` role card and chip, coin bag, throw prompt, odds, announcements, results, sounds and effects.
   `Client/MM_KnifeFx.cs` thrown knives and knife skins.
 - `Editor/MM_Authoring.cs` (menu **Ryan > Murder Mystery > Rebuild HUD and Knife**) rebuilds `Prefabs/MM_HUD.prefab`,
@@ -263,4 +287,7 @@ Outside this folder: the coin look is generated by the same menu onto the shared
 coin prefab, which only this game spawns: `CoinGold.mat` (emissive gold body), `CoinFace.mat` and
 `CoinFace.png` (an embossed star on both faces), `CoinFloat.anim` (a steady spin), scale 70, value 1 (so the
 bag and the gold counter agree). The constants are at the top of `MM_Authoring.cs`.
-`FloatingToolShared.HoverTransform` was exposed so the HUD can enlarge a dropped gun. `com.ryan.hud`'s `ClientSpectate.SetBarHidden` (opt-in, off by default) lets a game hide the spectate bar.
+The mode vote's title and pitches ("Pick a mode", "One hidden murderer, one hidden sheriff") are in
+`com.ryan.hud`'s `VoteDeclarations.prefab`. `LevelsServer.AwardPlayerXP` (shared by every game) sends one
+"Name reached level N" line per award, for the highest level reached; the results pay the win and survival XP
+as one award. `FloatingToolShared.HoverTransform` was exposed so the HUD can enlarge a dropped gun. `com.ryan.hud`'s `ClientSpectate.SetBarHidden` (opt-in, off by default) lets a game hide the spectate bar.

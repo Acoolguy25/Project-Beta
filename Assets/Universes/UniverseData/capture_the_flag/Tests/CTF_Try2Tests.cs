@@ -61,13 +61,12 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             var rows = new List<CTF_BotView>();
             CTF_Board.Rows(bots, players, CTF_Team.Red, rows);
             Assert.That(rows.Select(r => r.name), Is.EqualTo(new[] { "Bolt", "Gear", "Rivet", "Sam" }), "captures, then eliminations, then fewest deaths");
-            string text = CTF_Board.Lines(rows, 10, 3, "#FFD84D", new StringBuilder());
-            Console.WriteLine(text);
-            Assert.That(text, Does.Contain("Flags").And.Contain(">K<").And.Contain(">D<"));
-            Assert.That(text, Does.Contain("+1 more"), "rows past the cap fold into a count");
-            Assert.That(text, Does.Contain("<color=#8A93A3>Gear"), "a downed bot is dimmed");
-            CTF_Board.Rows(bots, players, CTF_Team.Red, rows);
-            Assert.That(CTF_Board.Lines(rows, 10, 6, "#FFD84D", new StringBuilder()), Does.Contain("<b><color=#FFD84D>You"), "your own row is yours");
+            Assert.That(CTF_Board.Shown(rows.Count, 3, out int more), Is.EqualTo(3));
+            Assert.That(more, Is.EqualTo(1), "rows past the cap fold into a count");
+            Assert.That(CTF_Board.Shown(rows.Count, 6, out more), Is.EqualTo(4));
+            Assert.That(more, Is.Zero);
+            Assert.That(CTF_Board.NameOf(rows[3], 10), Is.EqualTo("You"), "your own row is yours");
+            Assert.That(CTF_Board.NameOf(rows[0], 10), Is.EqualTo("Bolt"));
             CTF_Board.Rows(bots, players, CTF_Team.Blue, rows);
             Assert.That(rows.Count, Is.EqualTo(1));
         }
@@ -142,9 +141,11 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             Assert.That(goals.Select(g => g.label), Is.EqualTo(new[] { "Wins", "MVPs", "Best streak", "Captures", "Burst Rifle mastery", "Scattergun mastery", "Marksman Rifle mastery", "Assault Rifle mastery", "Machine Pistol mastery" }));
             var nearest = CTF_Goals.Nearest(career, goals);
             Assert.That(nearest.ToString(), Is.EqualTo("Scattergun mastery 49/50"));
-            string card = CTF_Goals.CardLines(career, goals, "#FFCC40", new StringBuilder());
-            Console.WriteLine(CTF_Goals.CardHeader(career) + "\n" + card);
-            Assert.That(card, Does.Contain("\u2713 Sidearm<pos=" + CTF_Goals.CardColumn + ">mastered</color>"));
+            CTF_Goals.CardRows(career, goals);
+            Console.WriteLine(CTF_Goals.CardHeader(career) + "\n" + string.Join("\n", goals));
+            Assert.That(goals.Last().label, Is.EqualTo("\u2713 Sidearm"), "mastered guns close the list");
+            Assert.That(goals.Last().Done, Is.True);
+            Assert.That(goals.Count(g => g.Done), Is.EqualTo(1));
             Assert.That(CTF_Goals.CardHeader(career), Is.EqualTo("80 matches \u00b7 400 eliminations"));
             career.matches = 1;
             Assert.That(CTF_Goals.CardHeader(career), Is.EqualTo("1 match \u00b7 400 eliminations"));

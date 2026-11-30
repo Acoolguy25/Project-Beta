@@ -31,19 +31,48 @@ namespace RyanAssets.Client.ClientUI.Toolbar
         [SerializeField] bool showWeaponName = false;
         [Tooltip("Pad the magazine count with grey zeros (\"007\"). Off shows just the number.")]
         [SerializeField] bool padAmmo = false;
+        [Tooltip("With an endless reserve, show the magazine's size after the count (\"8 / 14\"). Off shows the count alone.")]
+        [SerializeField] bool showClipSize = true;
+        [Tooltip("Colour of the count while the magazine is empty (reloading).")]
+        [SerializeField] Color emptyAmmoColor = new(0.94f, 0.33f, 0.31f);
+        Color ammoColor;
+        [Tooltip("A slot's background while its tool is in hand.")]
+        [SerializeField] Color equippedSlotColor = new Color32(60, 81, 161, 219);
+        [Tooltip("A slot's background otherwise.")]
+        [SerializeField] Color idleSlotColor = new Color32(13, 14, 15, 219);
+        [Tooltip("How long a slot takes to change colour (seconds).")]
+        [SerializeField, Min(0f)] float slotFadeSeconds = 0.15f;
         TextMeshProUGUI weaponTitleText;
         GameObject ammoSlash;
         TextMeshProUGUI currentAmmoText, maxAmmoText;
         GameObject maxAmmoFinite, maxAmmoInfinte;
+        /// <summary>Names of the ammo card's parts (kept by ToolbarAuthoring when it restyles the card).</summary>
+        public const string TitleName = "Title", CurrentAmmoName = "CurrentAmmo", SlashName = "Slash",
+            MaxAmmoFiniteName = "MaxAmmoFinite", MaxAmmoInfiniteName = "MaxAmmoInfinite";
+
+        /// <summary>The tool bar on screen, for games that hide or restyle it (null until one wakes).</summary>
+        public static ToolbarUI Instance { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetInstance() => Instance = null;
+
+        protected override void Awake() {
+            base.Awake();
+            Instance = this;
+        }
+
         protected override void Start()
         {
             base.Start();
-            weaponTitleText = weaponAmmoUI.transform.GetChild(0).GetComponent<TextMeshProUGUI>();
-            currentAmmoText = weaponAmmoUI.transform.GetChild(1).GetComponent<TextMeshProUGUI>();
-            maxAmmoText = weaponAmmoUI.transform.GetChild(3).GetComponent<TextMeshProUGUI>();
-            maxAmmoFinite = weaponAmmoUI.transform.GetChild(3).gameObject;
-            maxAmmoInfinte = weaponAmmoUI.transform.GetChild(4).gameObject;
-            ammoSlash = weaponAmmoUI.transform.GetChild(2).gameObject;
+            // By name, so the card's layout (ToolbarAuthoring) may order and add parts freely.
+            Transform card = weaponAmmoUI.transform;
+            weaponTitleText = card.Find(TitleName).GetComponent<TextMeshProUGUI>();
+            currentAmmoText = card.Find(CurrentAmmoName).GetComponent<TextMeshProUGUI>();
+            maxAmmoFinite = card.Find(MaxAmmoFiniteName).gameObject;
+            maxAmmoText = maxAmmoFinite.GetComponent<TextMeshProUGUI>();
+            maxAmmoInfinte = card.Find(MaxAmmoInfiniteName).gameObject;
+            ammoSlash = card.Find(SlashName).gameObject;
+            ammoColor = currentAmmoText.color;
             weaponTitleText.gameObject.SetActive(showWeaponName);
 
             ToolBaseShared.createStaticEvent += OnToolCreated;
@@ -61,6 +90,7 @@ namespace RyanAssets.Client.ClientUI.Toolbar
         }
         protected override void OnDestroy() {
             base.OnDestroy();
+            if (Instance == this) Instance = null;
             LocalPlayer.OnCharacterAdded.Unsubscribe(OnCharacterAdded);
             LocalPlayer.OnCharacterRemoved -= OnCharacterRemoved;
             if (LocalPlayer.Character != null) {
@@ -111,13 +141,13 @@ namespace RyanAssets.Client.ClientUI.Toolbar
             ToolBaseClient baseClient = toolBase.GetComponent<ToolBaseClient>();
             UnityEngine.Assertions.Assert.IsNotNull(baseClient, $"ToolBaseShared {toolBase.name} does not have a ToolBaseClient component.");
             Image backingImage = prefabClone.GetComponent<Image>();
+            backingImage.color = idleSlotColor;
             prefabClone.transform.GetChild(0).GetComponent<Image>().sprite = toolBase.toolImage;
             Image sliderImage = prefabClone.transform.GetChild(1).GetComponent<Image>();
             prefabClone.transform.GetChild(2).GetComponent<TextMeshProUGUI>().text = (orderedTools.FindIndex(t => t == toolBase) + 1).ToString();
             toolBaseToItem.Add(toolBase, prefabClone.transform);
             toolBase.equippedEvent += (ToolBaseShared _) => {
-                //prefabClone.GetComponent<Image>().color = new Color32(60, 81, 161, 219);
-                TweenImage.ColorImage(backingImage, 0.15f, new Color32(60, 81, 161, 219));
+                TweenImage.ColorImage(backingImage, slotFadeSeconds, equippedSlotColor);
                 equippedToolShared = toolBase;
 
                 weaponTitleText.text = toolBase.toolName;
@@ -125,13 +155,13 @@ namespace RyanAssets.Client.ClientUI.Toolbar
                 RefreshMaxAmmoUI();
             };
             toolBase.unequippedEvent += (ToolBaseShared _) => {
-                //prefabClone.GetComponent<Image>().color = new Color32(13, 14, 15, 219);
-                TweenImage.ColorImage(backingImage, 0.15f, new Color32(13, 14, 15, 219));
+                TweenImage.ColorImage(backingImage, slotFadeSeconds, idleSlotColor);
                 equippedToolShared = null;
                 RefreshCurrentAmmoUI();
                 RefreshMaxAmmoUI();
             };
-            toolBase.currentAmmoEvent += (int ammo) => RefreshCurrentAmmoUI();
+            // The magazine's size can change with the count (a new gun or loadout), so both refresh.
+            toolBase.currentAmmoEvent += (int ammo) => { RefreshCurrentAmmoUI(); RefreshMaxAmmoUI(); };
             toolBase.maxAmmoEvent += (int ammo) => RefreshMaxAmmoUI();
             baseClient.onCooldownChangeEvent += (float start, float stop) => {
                 if (sliderImage == null)
@@ -161,18 +191,21 @@ namespace RyanAssets.Client.ClientUI.Toolbar
         void RefreshCurrentAmmoUI() {
             if (weaponAmmoUI)
                 weaponAmmoUI.SetVisible(equippedToolShared != null && equippedToolShared.currentAmmo >= 0);
-            if (equippedToolShared)
+            if (equippedToolShared) {
                 currentAmmoText.text = FormatAmmo(equippedToolShared.currentAmmo);
+                currentAmmoText.color = equippedToolShared.currentAmmo == 0 ? emptyAmmoColor : ammoColor;
+            }
 
         }
         void RefreshMaxAmmoUI() {
             if (equippedToolShared) {
-                maxAmmoText.text = FormatAmmo(equippedToolShared.currentStoredAmmo);
                 bool finite = equippedToolShared.currentStoredAmmo >= 0;
-                maxAmmoFinite.SetActive(finite);
-                // An endless reserve is the usual case: the card then shows only the magazine.
+                // An endless reserve is the usual case: the card then shows the magazine's size, or the count alone.
+                bool clip = !finite && showClipSize && equippedToolShared.maxClipAmmo > 0;
+                maxAmmoText.text = finite ? FormatAmmo(equippedToolShared.currentStoredAmmo) : clip ? equippedToolShared.maxClipAmmo.ToString() : string.Empty;
+                maxAmmoFinite.SetActive(finite || clip);
                 maxAmmoInfinte.SetActive(false);
-                ammoSlash.SetActive(finite);
+                ammoSlash.SetActive(finite || clip);
             }
         }
         void OnPrefabClicked(GameObject prefabClone, ToolBaseShared toolBase) {

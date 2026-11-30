@@ -239,8 +239,31 @@ namespace Universes.UniverseData.war_valley.Shared {
         public static bool DealDamage(IEntity target, long damage, DamageType damageType, IEntity attacker) {
             if (target == null || target.IsDead || damage <= 0)
                 return false;
-            return target.TakeDamage(damage, damageType, attacker);
+            return target.TakeDamage(ScaleForTarget(damage, target, attacker), damageType, attacker);
         }
 #endif
+
+        /// <summary>
+        /// Damage after the target's resistance to the attacker. Rifles and knives barely dent concrete:
+        /// a soldier's hit on a building (not the flag, which carries its own armour) is scaled by
+        /// the round's <see cref="WV_DifficultyProfile.InfantryStructureDamage"/>, so raiders take long enough over a
+        /// building for its defenders to arrive. Never below 1, so a hit always counts.
+        /// </summary>
+        public static long ScaleForTarget(long damage, IEntity target, IEntity attacker) {
+            // Infantry is every attacker that is neither a vehicle nor a structure's own gun.
+            bool infantry = attacker != null && attacker is not WV_Unit && attacker is not StructureComponent;
+            return ScaleForTarget(damage, infantry, target is StructureComponent);
+        }
+
+        /// <summary>The rule behind <see cref="ScaleForTarget(long, IEntity, IEntity)"/>, on plain facts.</summary>
+        public static long ScaleForTarget(long damage, bool infantryAttacker, bool structureTarget) =>
+            ScaleForTarget(damage, infantryAttacker, structureTarget, WV_DifficultyProfile.Active.InfantryStructureDamage);
+
+        /// <summary>The same rule with the building's share of a soldier's hit given explicitly.</summary>
+        public static long ScaleForTarget(long damage, bool infantryAttacker, bool structureTarget, float structureShare) {
+            if (!infantryAttacker || !structureTarget || damage <= 0)
+                return damage;
+            return System.Math.Max(1L, (long)System.Math.Round(damage * (double)structureShare));
+        }
     }
 }

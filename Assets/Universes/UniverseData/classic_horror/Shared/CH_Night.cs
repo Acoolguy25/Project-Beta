@@ -107,6 +107,20 @@ namespace Universes.UniverseData.classic_horror {
         public int RelicsLaid => CountFilled(CH_SlotKind.Grave);
         /// <summary>Singers set free: relic laid and hymn sung.</summary>
         public int SingersFreed => CountDone(CH_PuzzleKind.Hymn);
+        /// <summary>A singer tonight whose relic is on their grave and whose hymn is still to be sung, or null.</summary>
+        public int? SingerAwaitingHymn {
+            get {
+                foreach (Station station in Stations)
+                    if (station.Kind == CH_PuzzleKind.Hymn && !station.Done && IsGraveFilled(station.Singer)) return station.Singer;
+                return null;
+            }
+        }
+
+        bool IsGraveFilled(int singer) {
+            foreach (Slot slot in Slots) if (slot.Kind == CH_SlotKind.Grave && slot.Singer == singer) return slot.Filled;
+            return false;
+        }
+
         public bool EngineStarted => CountDone(CH_PuzzleKind.Engine) > 0;
         public bool BellUnchained => CountDone(CH_PuzzleKind.BellLock) > 0;
         public bool MusicBoxReturned => CountFilled(CH_SlotKind.LilyMarker) > 0;
@@ -223,12 +237,29 @@ namespace Universes.UniverseData.classic_horror {
             return takenByAnother ? "Taken." : null;
         }
 
+        /// <summary>
+        /// The act card's counter, as (done, out of); (0, 0) for none. Act I counts the ferry's parts and its engine, Act II
+        /// tonight's singers freed, and Act III the padlocks opened while the bell is chained (the same count as the lock
+        /// card's pips, out of <paramref name="lockRings"/>); once the bell is free the objective needs no counter.
+        /// </summary>
+        public (int done, int total) ActProgress(int lockRings) {
+            switch (Phase) {
+                case CH_Phase.Stranded: return (PartsFixed + (EngineStarted ? 1 : 0), CH_Story.BoatParts.Length + 1);
+                case CH_Phase.Choir: return (SingersFreed, CH_Story.SingersPerNight);
+                case CH_Phase.Sermon:
+                    if (BellUnchained) return (0, 0);
+                    Station locks = Stations.Find(station => station.Kind == CH_PuzzleKind.BellLock);
+                    return (locks?.Progress ?? 0, lockRings);
+                default: return (0, 0);
+            }
+        }
+
         /// <summary>The act card's objective: two to four words, never a sentence (the progress chip and radio say the rest).</summary>
         public string ObjectiveText(bool bellTaken) => Phase switch {
-            CH_Phase.Stranded => PartsFixed == CH_Story.BoatParts.Length ? "Start the engine" : "Fix the boat",
-            CH_Phase.Choir => RelicsLaid > SingersFreed ? "Sing at the grave" : "Free the choir",
-            CH_Phase.Sermon => bellTaken ? "Bell to the boat" : BellUnchained ? "Take the bell" : "Pick the locks",
-            CH_Phase.Boarding => "Board the boat",
+            CH_Phase.Stranded => PartsFixed == CH_Story.BoatParts.Length ? "Start the outboard" : "Ready the ferry",
+            CH_Phase.Choir => SingerAwaitingHymn is int singer ? $"Sing {CH_Story.FirstName(singer)} home" : "Find the singers' things",
+            CH_Phase.Sermon => bellTaken ? "Carry the bell aboard" : BellUnchained ? "Take the bell" : "Unchain the bell",
+            CH_Phase.Boarding => "Get aboard",
             CH_Phase.Complete => "Escaped",
             CH_Phase.Failed => "Lost",
             _ => CH_Story.Title

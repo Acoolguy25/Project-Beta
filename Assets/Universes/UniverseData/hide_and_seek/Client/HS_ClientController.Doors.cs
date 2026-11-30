@@ -106,7 +106,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             var me = LocalPlayer.Character;
             bool opener = message.clientId == MyId, behind = me != null && door.Contains(me.transform.position);
             if (opener || behind) CameraShake.Kick(doorFoundShake, 0.35f);
-            if (opener) Toast("FOUND ONE!", tagIcon, null, ToastShort);
+            if (opener) Toast("Found one", tagIcon, null, ToastShort);
         }
 
         /// <summary>Matches every door to the round state's mask (a late joiner, or a door message that was missed).</summary>

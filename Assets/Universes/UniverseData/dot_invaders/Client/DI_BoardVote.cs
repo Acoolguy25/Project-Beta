@@ -39,8 +39,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] string oneVoteText = "1 vote";
         [Tooltip("{0} = votes.")]
         [SerializeField] string votesFormat = "{0} votes";
-        [SerializeField] string hint = string.Empty;
-        [SerializeField] string votedHint = string.Empty;
+        [Tooltip("On the tile you voted for. {0} = its vote count text.")]
+        [SerializeField] string yourVoteFormat = "Your vote  ·  {0}";
+        [SerializeField] string hint = "Click a board to vote";
+        [SerializeField] string votedHint = "Vote cast  ·  click another board to change it";
         [SerializeField] string spectatorHint = "Spectating";
 
         readonly List<DI_BoardVoteTile> tiles = new();
@@ -127,6 +129,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 int votes = tile.Option < events.VoteTotals.Count ? events.VoteTotals[tile.Option] : 0;
                 // An empty count says nothing, so a tile only shows votes once it has some.
                 string text = votes == 0 ? string.Empty : votes == 1 ? oneVoteText : string.Format(votesFormat, votes);
+                if (tile.Option == selected && votes > 0)
+                    text = string.Format(yourVoteFormat, text);
                 tile.SetState(tile.Option == selected, top > 0 && votes == top, canVote, text, accent);
             }
         }

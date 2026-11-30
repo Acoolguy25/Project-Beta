@@ -55,10 +55,12 @@ def whiten(svg: str) -> str:
     return svg.replace("<svg ", '<svg fill="#fff" ', 1)
 
 
-def render(svg_path: Path, out: Path, size: int, padding: float) -> None:
+def render(svg_path: Path, out: Path, size: int, padding: float, rotate: float = 0) -> None:
     inner = round(size * (1 - 2 * padding))
     png = cairosvg.svg2png(bytestring=whiten(svg_path.read_text()).encode(), output_width=inner, output_height=inner)
     glyph = Image.open(io.BytesIO(png)).convert("RGBA")
+    if rotate:
+        glyph = straighten(glyph, rotate, inner)
     # Keep only coverage: pure white with the rendered alpha, so tinting is exact.
     alpha = glyph.getchannel("A")
     canvas = Image.new("RGBA", (size, size), (255, 255, 255, 0))
@@ -68,6 +70,18 @@ def render(svg_path: Path, out: Path, size: int, padding: float) -> None:
     canvas.paste(white, (offset, offset), white)
     out.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out, optimize=True)
+
+
+def straighten(glyph: Image.Image, degrees: float, inner: int) -> Image.Image:
+    """Turns the glyph anticlockwise by `degrees` (so a set of guns all point right) and fits it back
+    into the inner square, centred, at the largest size that keeps its proportions."""
+    turned = glyph.rotate(degrees, resample=Image.BICUBIC, expand=True)
+    turned = turned.crop(turned.getbbox())
+    scale = inner / max(turned.size)
+    turned = turned.resize((max(1, round(turned.width * scale)), max(1, round(turned.height * scale))), Image.LANCZOS)
+    fitted = Image.new("RGBA", (inner, inner), (255, 255, 255, 0))
+    fitted.paste(turned, ((inner - turned.width) // 2, (inner - turned.height) // 2), turned)
+    return fitted
 
 
 def author_names(license_txt: str) -> dict[str, tuple[str, bool]]:
@@ -104,8 +118,10 @@ def main() -> int:
     authors = author_names((gi / "license.txt").read_text())
     out_dir = REPO_ROOT / game["out"]
     rows = []
-    for name, source in sorted(game["icons"].items()):
-        render(gi / source, out_dir / f"icon_{name}.png", 128, 0.04)
+    for name, entry in sorted(game["icons"].items()):
+        # An entry is the icon's path, or {"src": path, "rotate": degrees anticlockwise}.
+        source, rotate = (entry, 0) if isinstance(entry, str) else (entry["src"], entry.get("rotate", 0))
+        render(gi / source, out_dir / f"icon_{name}.png", 128, 0.04, rotate)
         folder = source.split("/")[0]
         display, cc0 = authors.get(re.sub(r"[^a-z0-9]", "", folder.lower()), (folder, False))
         slug = Path(source).stem

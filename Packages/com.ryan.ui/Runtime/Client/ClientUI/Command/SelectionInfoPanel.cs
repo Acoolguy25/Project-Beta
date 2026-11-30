@@ -26,9 +26,9 @@ namespace RyanAssets.Client.ClientUI.Command {
         [SerializeField] GameObject healthRoot;
         [SerializeField] Image healthFill;
         [SerializeField] TextMeshProUGUI healthLabel;
-        [SerializeField] Color healthyColor = new(0.35f, 0.85f, 0.4f, 1f);
-        [SerializeField] Color woundedColor = new(0.95f, 0.75f, 0.2f, 1f);
-        [SerializeField] Color criticalColor = new(0.85f, 0.25f, 0.2f, 1f);
+        [SerializeField] Color healthyColor = new(0.18f, 0.6f, 0.34f, 1f);
+        [SerializeField] Color woundedColor = new(0.78f, 0.52f, 0.1f, 1f);
+        [SerializeField] Color criticalColor = new(0.74f, 0.2f, 0.18f, 1f);
 
         [Header("Status")]
         [SerializeField] GameObject statusRoot;
@@ -95,6 +95,20 @@ namespace RyanAssets.Client.ClientUI.Command {
                 ? Color.Lerp(criticalColor, woundedColor, fraction / 0.5f)
                 : Color.Lerp(woundedColor, healthyColor, (fraction - 0.5f) / 0.5f);
 
+        /// <summary>
+        /// Shows <paramref name="fraction"/> on a bar. A sliced (rounded) fill is cut to length by its
+        /// right anchor, so its ends keep their radius; a filled image would squash the rounded sprite.
+        /// </summary>
+        static void SetBar(Image fill, float fraction) {
+            if (fill.type == Image.Type.Filled) {
+                fill.fillAmount = fraction;
+                return;
+            }
+            RectTransform rect = fill.rectTransform;
+            if (!Mathf.Approximately(rect.anchorMax.x, fraction))
+                rect.anchorMax = new Vector2(fraction, rect.anchorMax.y);
+        }
+
         void Update() {
             // An unanswered confirmation lapses back to the plain label, so a half-finished
             // demolish does not sit armed waiting for a click meant for something else.
@@ -129,7 +143,7 @@ namespace RyanAssets.Client.ClientUI.Command {
             if (hasHealth) {
                 float fraction = Mathf.Clamp01(header.Health / (float)header.MaxHealth);
                 if (healthFill != null) {
-                    healthFill.fillAmount = fraction;
+                    SetBar(healthFill, fraction);
                     healthFill.color = GetHealthColor(fraction);
                 }
                 if (healthLabel != null)
@@ -145,7 +159,7 @@ namespace RyanAssets.Client.ClientUI.Command {
                 bool showFill = hasStatus && header.StatusProgress >= 0f;
                 (statusBar != null ? statusBar : statusFill.gameObject).SetActive(showFill);
                 if (showFill)
-                    statusFill.fillAmount = Mathf.Clamp01(header.StatusProgress);
+                    SetBar(statusFill, Mathf.Clamp01(header.StatusProgress));
             }
         }
 

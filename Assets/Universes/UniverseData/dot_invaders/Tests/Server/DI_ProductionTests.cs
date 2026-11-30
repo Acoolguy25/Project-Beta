@@ -1059,12 +1059,13 @@ namespace Universes.UniverseData.dot_invaders.Tests {
         public void EliminatedTeamsFinishBehindEveryTeamStillIn() {
             var teams = (System.Collections.Generic.HashSet<int>)Get(runner, "dotInvadersTeams");
             foreach (int team in new[] { 0, 1, 100 }) teams.Add(team);
-            AddBase(team: 0, troops: 5);
-            AddBase(team: 0, troops: 5);
-            AddBase(team: 100, troops: 50);
+            // Placement follows match power (the power bar's share), as the time-out winner does.
+            AddBase(team: 0, troops: 30);
+            AddBase(team: 0, troops: 30);
+            AddBase(team: 100, troops: 20);
             Call("RecordElimination", 1);
             var results = (System.Collections.Generic.List<DI_TeamResult>)Call("BuildResults", -1);
-            Assert.That(DI_Rating.Placement(0, results), Is.EqualTo(1), "Two bases beat one.");
+            Assert.That(DI_Rating.Placement(0, results), Is.EqualTo(1), "More power places higher.");
             Assert.That(DI_Rating.Placement(100, results), Is.EqualTo(2));
             Assert.That(DI_Rating.Placement(1, results), Is.EqualTo(3));
             results = (System.Collections.Generic.List<DI_TeamResult>)Call("BuildResults", 100);

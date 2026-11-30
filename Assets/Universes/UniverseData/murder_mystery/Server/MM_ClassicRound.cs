@@ -31,6 +31,8 @@ namespace Universes.murder_mystery.Server {
     public sealed class MM_ClassicRound {
         // Lethal for any character in this game (100 health), used if a thrower's knife tool is gone.
         const long FallbackKnifeDamage = 1000;
+        /// <summary>Every phase countdown (reveal, hunt, results) ticks once a second.</summary>
+        const int CountdownTickMs = 1000;
 
         /// <summary>Someone who had a role this round, kept for the results.</summary>
         sealed class Participant {
@@ -73,6 +75,8 @@ namespace Universes.murder_mystery.Server {
         readonly HashSet<GameCharacter> gunSeekersTried = new();
         float nextCoinAt;
         int huntLength;
+        // Cancelled the moment a death decides the hunt, so the round ends then rather than on the next clock tick.
+        CancellationTokenSource huntDecided;
         bool resolvingThrow, playersOut, lastSurvivorAnnounced, manhuntRanksStale = true;
         string stoppedBy;
 
@@ -396,6 +400,10 @@ namespace Universes.murder_mystery.Server {
             TickBoosts();
             if (Phase != MM_Phase.Hunt)
                 return;
+            // A deciding death or a deciding disconnect (the last murderer leaves) ends the hunt this frame,
+            // not on the clock's next second.
+            if (huntDecided != null && Decide(false) != MM_Outcome.None)
+                huntDecided.Cancel();
             TickSixthSense();
             if (Time.time >= nextCoinAt) {
                 nextCoinAt = Time.time + tuning.coinSpawnInterval;
@@ -588,6 +596,8 @@ namespace Universes.murder_mystery.Server {
             if (MM_DropRules.DropsGun(dead.role))
                 DropGun(victim);
             AnnounceMilestones();
+            if (Phase == MM_Phase.Hunt && Decide(false) != MM_Outcome.None)
+                huntDecided?.Cancel();
         }
 
         /// <summary>The sheriff shot an innocent: MM2 rules kill the sheriff too (their gun drops), or the gun jams.</summary>
@@ -762,7 +772,7 @@ namespace Universes.murder_mystery.Server {
             for (int i = tuning.roleRevealSeconds; i > 0; i--) {
                 SecondsLeft = i;
                 ServerRunner.SetTopMessage($"Round {Round} · {MM_Text.Clock(i)}");
-                if (await runner.AwaitTime(1000, token))
+                if (await runner.AwaitTime(CountdownTickMs, token))
                     break;
             }
         }
@@ -780,13 +790,29 @@ namespace Universes.murder_mystery.Server {
             SpawnCoins(tuning.coinsAtStart);
             nextCoinAt = Time.time + tuning.coinSpawnInterval;
             bool skipped = false;
-            while (SecondsLeft > 0 && Decide(false) == MM_Outcome.None) {
-                ServerRunner.SetTopMessage(TopMessage());
-                if (await runner.AwaitTime(1000, token)) {
-                    skipped = true;
-                    break;
+            CancellationTokenSource decidedSource = CancellationTokenSource.CreateLinkedTokenSource(token);
+            huntDecided = decidedSource;
+            try {
+                while (SecondsLeft > 0 && Decide(false) == MM_Outcome.None) {
+                    ServerRunner.SetTopMessage(TopMessage());
+                    // A deciding death cancels the wait (OnCharacterDied), so the results follow the last kill at once.
+                    (bool cancelled, bool skip) = await runner.AwaitTime(CountdownTickMs, decidedSource.Token).SuppressCancellationThrow();
+                    if (cancelled) {
+                        token.ThrowIfCancellationRequested();
+                        huntDecided = null;
+                        // That cancel ran inside the death event: let the death finish (its RPCs, the ragdoll) first.
+                        await UniTask.Yield(PlayerLoopTiming.Update, token);
+                        break;
+                    }
+                    if (skip) {
+                        skipped = true;
+                        break;
+                    }
+                    SecondsLeft--;
                 }
-                SecondsLeft--;
+            } finally {
+                huntDecided = null;
+                decidedSource.Dispose();
             }
             Outcome = Decide(timeUp: true);
             if (skipped && Outcome == MM_Outcome.None)
@@ -797,7 +823,7 @@ namespace Universes.murder_mystery.Server {
         }
 
         string TopMessage() {
-            return $"{SurvivorsAlive()} left · {MM_Text.Clock(SecondsLeft)}";
+            return $"{SurvivorsAlive()} alive · {MM_Text.Clock(SecondsLeft)}";
         }
 
         MM_Outcome Decide(bool timeUp) => MM_RoundRules.Decide(MurderersAlive(), SurvivorsAlive(), timeUp);
@@ -812,8 +838,8 @@ namespace Universes.murder_mystery.Server {
                     continue;
                 bool won = MM_RoundRules.IsWinner(p.role, Outcome);
                 bool survived = p.Alive;
-                if (won) Award(p, tuning.xpForWinning);
-                if (survived) Award(p, tuning.xpForSurviving);
+                // One award, so a level reached on the results gets one chat line.
+                Award(p, (won ? tuning.xpForWinning : 0) + (survived ? tuning.xpForSurviving : 0));
                 MM_Role role = p.role;
                 int milestoneGold = 0;
                 PlayerProgress.Modify<MM_SaveData>(p.player, save => {
@@ -842,8 +868,8 @@ namespace Universes.murder_mystery.Server {
                 SendResults(player);
             for (int i = seconds; i > 0; i--) {
                 SecondsLeft = i;
-                ServerRunner.SetTopMessage(MM_Text.Clock(i));
-                if (await runner.AwaitTime(1000, token))
+                ServerRunner.SetTopMessage(MM_Text.NextRound(i));
+                if (await runner.AwaitTime(CountdownTickMs, token))
                     break;
             }
         }
@@ -971,6 +997,7 @@ namespace Universes.murder_mystery.Server {
             if (me == null)
                 return state;
             state.hero = me.hero;
+            state.alias = me.alias;
             state.coins = me.coins;
             state.coinCap = tuning.BagSizeFor(me.perk);
             state.perk = me.perk;
@@ -1017,11 +1044,15 @@ namespace Universes.murder_mystery.Server {
             return false;
         }
 
-        /// <summary>The living murderers and sheriffs of the round, for NPC policies.</summary>
-        public IEnumerable<GameCharacter> LivingWithRole(MM_Role role) {
+        /// <summary>
+        /// Fills <paramref name="into"/> (cleared first) with the round's living characters dealt <paramref name="role"/>,
+        /// for NPC policies. The caller keeps the list, so a scan several times a second allocates nothing.
+        /// </summary>
+        public void LivingWithRole(MM_Role role, List<GameCharacter> into) {
+            into.Clear();
             foreach (Participant p in participants)
                 if (p.role == role && p.Alive)
-                    yield return p.character;
+                    into.Add(p.character);
         }
 
         static bool TryGetLivingCharacter(NetworkConnection conn, out GameCharacter character) {

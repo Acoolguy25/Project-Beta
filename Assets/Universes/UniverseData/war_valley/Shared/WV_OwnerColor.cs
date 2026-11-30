@@ -104,10 +104,13 @@ namespace Universes.UniverseData.war_valley.Shared {
             Apply();
         }
 
-        /// <summary>1 at the instant of a hit, fading to 0 over <see cref="WV_Rules.HitFlashSeconds"/>.</summary>
+        /// <summary>
+        /// <see cref="WV_Rules.HitFlashStrength"/> at the instant of a hit, fading to 0 over
+        /// <see cref="WV_Rules.HitFlashSeconds"/>.
+        /// </summary>
         float Flash => flashUntil <= 0f
             ? 0f
-            : Mathf.Clamp01((flashUntil - Time.unscaledTime) / WV_Rules.HitFlashSeconds) * 0.6f;
+            : Mathf.Clamp01((flashUntil - Time.unscaledTime) / WV_Rules.HitFlashSeconds) * WV_Rules.HitFlashStrength;
 
         /// <summary>
         /// Structures - those without explicit Team Color body parts - are brought onto the shared
@@ -115,7 +118,7 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// </summary>
         bool UsesStructurePalette => bodyRenderers.Length == 0;
 
-        /// <summary>Rust pulls a colour toward brown and darkens it, as weathered steel does.</summary>
+        /// <summary>Damage pulls a colour toward soot and darkens it, as a burning building does.</summary>
         static Color Corrode(Color color, float corrosion) {
             if (corrosion <= 0f)
                 return color;
@@ -154,11 +157,11 @@ namespace Universes.UniverseData.war_valley.Shared {
             float corrosion = Corrosion;
             float flash = Flash;
             bool palette = UsesStructurePalette;
-            // Damage rusts the body, never the team paint: a battered building must still read as
-            // whose it is, not as if it changed hands.
-            Color paint = Finish(
-                palette ? WV_Rules.GetCommanderPaintColor(owned.OwnerClientId) : WV_Rules.GetCommanderUIColor(owned.OwnerClientId),
-                0f, flash);
+            // Damage rusts and flashes the body, never the team paint: a building under fire must
+            // still read as whose it is, not as if it changed hands.
+            Color paint = palette
+                ? WV_Rules.GetCommanderPaintColor(owned.OwnerClientId)
+                : WV_Rules.GetCommanderUIColor(owned.OwnerClientId);
 
             for (int r = 0; r < tintedRenderers.Length; r++) {
                 Renderer renderer = tintedRenderers[r];

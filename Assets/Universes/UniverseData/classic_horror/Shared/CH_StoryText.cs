@@ -1,6 +1,6 @@
 namespace Universes.UniverseData.classic_horror {
     /// <summary>
-    /// Story lines are written "SPEAKER / words" ("DISPATCH / ...", "Keeper's instructions / ...").
+    /// Story lines are written "SPEAKER / words" ("MARA / Check the houses and sheds.", "THE VESTRY / Ruth asked why...").
     /// The radio shows the speaker on its caption and the journal uses it as the entry heading.
     /// </summary>
     public static class CH_StoryText {

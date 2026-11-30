@@ -30,7 +30,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         float[] baseIntensity, outLevel;
         Color ambientSky, ambientEquator, ambientGround;
         float level = 1f, applied = -1f;
-        bool dark, captured;
+        bool dark, captured, ready;
 
         void Start() {
             // The map lists the lights a blackout dims (HS_Authoring fills it: the sun and the lamps, not the
@@ -42,10 +42,19 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             } else lights = System.Array.FindAll(map.blackoutLights, light => light != null);
             baseIntensity = new float[lights.Length];
             outLevel = new float[lights.Length];
-            for (int i = 0; i < lights.Length; i++) {
-                baseIntensity[i] = lights[i].intensity;
+            for (int i = 0; i < lights.Length; i++)
                 outLevel[i] = lights[i].type == LightType.Directional ? sunLevel : lampLevel;
-            }
+            ready = true;
+        }
+
+        /// <summary>
+        /// Remembers the normal light levels, just before the power goes. Not in Start: the HUD can start while
+        /// another scene is the active one, and RenderSettings then hold that scene's (darker) ambient, which the
+        /// blackout would "restore" for the rest of the session.
+        /// </summary>
+        void CaptureNormal() {
+            for (int i = 0; i < lights.Length; i++)
+                if (lights[i] != null) baseIntensity[i] = lights[i].intensity;
             ambientSky = RenderSettings.ambientSkyColor;
             ambientEquator = RenderSettings.ambientEquatorColor;
             ambientGround = RenderSettings.ambientGroundColor;
@@ -53,14 +62,16 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         }
 
         void Update() {
-            if (!captured) return;
+            if (!ready) return;
             bool wantDark = controller.HasState && controller.ActiveEvent == HS_RoundEvent.Blackout;
             if (wantDark != dark) {
+                // Fully lit (not mid-fade back): what is on now is the normal level to come back to.
+                if (wantDark && level >= 1f) CaptureNormal();
                 dark = wantDark;
                 GameSfx.Play(dark ? powerDown : powerUp);
             }
             level = Mathf.MoveTowards(level, dark ? 0f : 1f, Time.deltaTime / (dark ? fadeOutSeconds : fadeInSeconds));
-            if (Mathf.Approximately(level, applied)) return;
+            if (!captured || Mathf.Approximately(level, applied)) return;
             Apply(level);
         }
 

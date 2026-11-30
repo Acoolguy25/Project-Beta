@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Universes.UniverseData.hide_and_seek.Client {
     /// <summary>
     /// One key of the ability bar: icon, key cap, name, a radial recharge sweep with the seconds left, a
-    /// ring while the ability is running, and a lock with the unlock level until the player reaches it.
+    /// ring while the ability is running, a gold ring once it is upgraded, and the unlock level over a dimmed face until the player reaches it.
     /// Built by <c>HS_HudAuthoring</c>; <see cref="HS_AbilityBar"/> feeds it.
     /// </summary>
     public sealed class HS_AbilitySlotView : MonoBehaviour {
@@ -19,6 +19,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         [Tooltip("Covers the slot until the ability is unlocked: a lock and the level that unlocks it.")]
         [SerializeField] GameObject lockOverlay;
         [SerializeField] TMP_Text lockLabel;
+        [Tooltip("The gold ring around the face once the ability is upgraded (its stronger version).")]
+        [SerializeField] GameObject upgradeRing;
         [Tooltip("Scaled for the 'ready' and 'not yet' punches.")]
         [SerializeField] RectTransform punchTarget;
 
@@ -48,9 +50,10 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             if (sprite != null) icon.sprite = sprite;
             keyLabel.text = key;
             HS_AbilityInfo info = HS_Abilities.Info(data.ability);
-            nameLabel.text = data.upgraded ? info.Name + "+" : info.Name;
+            nameLabel.text = info.Name;
             lockOverlay.SetActive(!data.unlocked);
-            if (!data.unlocked) lockLabel.text = $"LV {data.unlockLevel}";
+            if (upgradeRing != null) upgradeRing.SetActive(data.unlocked && data.upgraded);
+            if (!data.unlocked) lockLabel.text = $"Lv {data.unlockLevel}";
             shownSeconds = -1;
             // A new ability in the slot starts out quietly; the same one keeps its ready state so a refresh does not punch.
             if (!sameAbility) wasReady = ReadyIn(receivedAt) <= 0f;

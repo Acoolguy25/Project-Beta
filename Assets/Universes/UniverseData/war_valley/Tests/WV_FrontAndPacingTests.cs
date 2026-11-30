@@ -119,7 +119,7 @@ namespace Universes.UniverseData.war_valley.Tests {
         static WV_RoundOutcome Win(WV_DifficultyTier tier, int present, bool firstWin = false) => new() {
             Tier = tier, Victory = true, WaveReached = 20, WaveCount = 20, Held = 20, WavesPresent = present,
             Kills = 300, Stars = 2, LowestFlagFraction = 0.6f, FirstWin = firstWin, Doctrines = 9,
-            NextGoal = "Win Veteran for Elite + Endless", Front = WV_Front.WarProfiteers
+            NextGoal = "Beat Veteran to unlock Elite + Endless", Front = WV_Front.WarProfiteers
         };
 
         [Test]

@@ -14,7 +14,7 @@ namespace Universes.UniverseData.war_valley.Shared {
         [Min(1)] public int WaveCount = 20;
 
         [Tooltip("Strength of the first wave, in knifemen. Tougher troops are worth more.")]
-        [Min(1f)] public float BaseStrength = 4f;
+        [Min(1f)] public float BaseStrength = 4.5f;
 
         [Tooltip("Strength added every wave.")]
         [Min(0f)] public float StrengthPerWave = 1.5f;

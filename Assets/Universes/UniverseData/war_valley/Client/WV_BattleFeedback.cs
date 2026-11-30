@@ -48,6 +48,32 @@ namespace Universes.UniverseData.war_valley.Client {
         [Min(1f)] public float vehicleExplosionRadius = 50f;
         [Tooltip("Size of the smoke left over a destroyed building, per grid cell of its footprint.")]
         [Min(0.1f)] public float structureSmokeScale = 3f;
+        [Tooltip("A building at or below this share of its health trails smoke from its roof.")]
+        [Range(0f, 1f)] public float damagedSmokeHealth = 0.5f;
+        [Tooltip("Seconds between smoke puffs over a badly damaged building.")]
+        [Min(0.2f)] public float damagedSmokeInterval = 1.2f;
+        [Tooltip("Size of the smoke over a badly damaged building, per grid cell of its footprint.")]
+        [Min(0.1f)] public float damagedSmokeScale = 1.2f;
+
+        [Header("Ruins")]
+        [Tooltip("Burn mark left on the ground where a building falls, so a lost building leaves a scar " +
+                 "rather than a clean patch of grass. The same mark the battlefield's wrecks sit on.")]
+        public Material ruinScorch;
+        [Tooltip("Width of the burn mark as a multiple of the building's footprint.")]
+        [Min(0.1f)] public float ruinScorchScale = 2f;
+        [Tooltip("How long a burn mark stays (s). A rebuilt building simply covers it.")]
+        [Min(1f)] public float ruinSeconds = 90f;
+        [Tooltip("Charred rubble pile laid on the burn mark: a one-metre pile, scaled to the building. " +
+                 "Built by Ryan/War Valley/Rebuild Ruin Rubble.")]
+        public GameObject ruinRubble;
+        [Tooltip("Width of the rubble pile as a share of the burn mark's width.")]
+        [Range(0.1f, 1f)] public float ruinRubbleScale = 0.45f;
+        [Tooltip("Chance each chunk but the first is left out of a pile, so ruins differ.")]
+        [Range(0f, 0.8f)] public float ruinRubbleDropChance = 0.3f;
+        [Tooltip("How far each chunk may slide from its spot in the pile (share of the pile's width).")]
+        [Range(0f, 0.3f)] public float ruinRubbleJitter = 0.08f;
+        [Tooltip("Most burn marks on the map at once; the oldest goes first.")]
+        [Min(1)] public int maxRuins = 24;
 
         [Header("Shells")]
         [Tooltip("Camera-shake radius of an artillery shell or a tank round (m).")]
@@ -103,6 +129,8 @@ namespace Universes.UniverseData.war_valley.Client {
         readonly WV_BattleFeedbackTuning tuning;
         readonly WV_CommanderSelection selection;
         readonly Dictionary<EntityBase, Tracked> tracked = new();
+        float damagedSmokeTimer;
+        readonly Queue<GameObject> ruins = new();
         bool enabled;
 
         public WV_BattleFeedback(WV_BattleFeedbackTuning tuning, WV_CommanderSelection selection) {
@@ -142,6 +170,42 @@ namespace Universes.UniverseData.war_valley.Client {
             foreach (Tracked entry in tracked.Values)
                 entry.Unbind?.Invoke();
             tracked.Clear();
+            foreach (GameObject ruin in ruins) {
+                if (ruin != null)
+                    UnityEngine.Object.Destroy(ruin);
+            }
+            ruins.Clear();
+        }
+
+        /// <summary>
+        /// Called every frame: a building at half health or less trails smoke from its roof, so the
+        /// commander sees which part of the base is about to fall without reading a health bar.
+        /// </summary>
+        public void Tick(float deltaTime) {
+            if (!enabled)
+                return;
+            damagedSmokeTimer -= deltaTime;
+            if (damagedSmokeTimer > 0f)
+                return;
+            damagedSmokeTimer = tuning.damagedSmokeInterval;
+            foreach (Tracked entry in tracked.Values) {
+                if (entry.Entity is not StructureComponent || !IsBadlyDamaged(entry.Entity))
+                    continue;
+                Vector3 top = GetTop(entry.Entity);
+                if (!IsWorthShowing(top))
+                    continue;
+                float cells = entry.Entity.TryGetComponent(out WV_Constructable site) ? Mathf.Sqrt(site.FootprintCells) : 1f;
+                GameFx.Play(FxKind.Smoke, top, tuning.damagedSmokeScale * cells);
+            }
+        }
+
+        bool IsBadlyDamaged(EntityBase entity) {
+            if (entity == null || entity.HealthComponent == null)
+                return false;
+            if (entity.TryGetComponent(out WV_Constructable site) && !site.IsOperational)
+                return false;
+            long max = entity.MaxHealth.Value, health = entity.Health.Value;
+            return max > 0 && health > 0 && health <= max * tuning.damagedSmokeHealth;
         }
 
         // --- Tracking -----------------------------------------------------------
@@ -222,7 +286,67 @@ namespace Universes.UniverseData.war_valley.Client {
                     // blast its boom and camera shake; this only adds smoke that hangs over the ruin.
                     float cells = entity.TryGetComponent(out WV_Constructable site) ? Mathf.Sqrt(site.FootprintCells) : 1f;
                     GameFx.Play(FxKind.Smoke, position, tuning.structureSmokeScale * cells);
+                    LeaveRuin(position, cells * WV_Rules.GridSize * tuning.ruinScorchScale);
                     break;
+            }
+        }
+
+        /// <summary>A flat burn mark on the ground where a building fell, removed after a while.</summary>
+        void LeaveRuin(Vector3 position, float width) {
+            if (tuning.ruinScorch == null)
+                return;
+            while (ruins.Count >= tuning.maxRuins) {
+                GameObject oldest = ruins.Dequeue();
+                if (oldest != null)
+                    UnityEngine.Object.Destroy(oldest);
+            }
+            // A building's origin sits on its levelled pad; Terrain.activeTerrain can be another
+            // map's terrain, so the origin is the ground height to trust.
+            // An unscaled root holds the stretched burn quad and the rubble, so the chunks keep their shape.
+            var ruin = new GameObject("Ruin");
+            ruin.transform.position = position;
+            var mark = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            mark.name = "Ruin Scorch";
+            UnityEngine.Object.Destroy(mark.GetComponent<Collider>());
+            mark.transform.SetParent(ruin.transform, false);
+            mark.transform.SetPositionAndRotation(position + Vector3.up * 0.08f,
+                Quaternion.Euler(90f, UnityEngine.Random.Range(0f, 360f), 0f));
+            mark.transform.localScale = new Vector3(width, width, 1f);
+            var renderer = mark.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = tuning.ruinScorch;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            PileRubble(ruin.transform, position, width);
+            ruins.Enqueue(ruin);
+            UnityEngine.Object.Destroy(ruin, tuning.ruinSeconds);
+        }
+
+        /// <summary>
+        /// The charred pile on the inner part of the burn, under the ruin's root so it goes with it. Every
+        /// ruin shuffles the pile: a random turn, a mirror, a few chunks dropped and the rest nudged and
+        /// tipped, so two ruins side by side never read as copies.
+        /// </summary>
+        void PileRubble(Transform root, Vector3 centre, float width) {
+            if (tuning.ruinRubble == null)
+                return;
+            GameObject pile = UnityEngine.Object.Instantiate(tuning.ruinRubble, centre,
+                Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f), root);
+            float scale = width * tuning.ruinRubbleScale;
+            float mirror = UnityEngine.Random.value < 0.5f ? -1f : 1f;
+            pile.transform.localScale = new Vector3(scale * mirror, scale, scale);
+            Transform chunks = pile.transform;
+            for (int i = 0; i < chunks.childCount; i++) {
+                Transform chunk = chunks.GetChild(i);
+                // The first chunk is the heart of the pile and always stays.
+                if (i > 0 && UnityEngine.Random.value < tuning.ruinRubbleDropChance) {
+                    chunk.gameObject.SetActive(false);
+                    continue;
+                }
+                Vector2 nudge = UnityEngine.Random.insideUnitCircle * tuning.ruinRubbleJitter;
+                chunk.localPosition += new Vector3(nudge.x, 0f, nudge.y);
+                chunk.localRotation = Quaternion.Euler(UnityEngine.Random.Range(-12f, 12f), UnityEngine.Random.Range(0f, 360f),
+                    UnityEngine.Random.Range(-12f, 12f)) * chunk.localRotation;
+                chunk.localScale *= UnityEngine.Random.Range(0.85f, 1.15f);
             }
         }
 

@@ -55,6 +55,11 @@ namespace Universes.UniverseData.murder_mystery {
         public float senseCooldown;
         /// <summary>The map being played; a client that missed <see cref="MM_MapBroadcast"/> catches up from this.</summary>
         public MM_MapId map;
+        /// <summary>
+        /// The alias this player's character goes by this round (the name over its head and on the results card), or
+        /// null when they are not dealt into a Classic round. The role card and the results show it so a player can find their own character.
+        /// </summary>
+        public string alias;
     }
 
     /// <summary>Sixth Sense: where every living non-murderer stood at the moment of the ping. Sent to that murderer only.</summary>
@@ -164,7 +169,9 @@ namespace Universes.UniverseData.murder_mystery {
     }
 
     public struct MM_ResultEntry {
+        /// <summary>The alias the character played under (what everyone saw over its head).</summary>
         public string name;
+        /// <summary>The player's username, or null for an NPC.</summary>
         public string username;
         public MM_Role role;
         public bool isPlayer;
@@ -207,7 +214,7 @@ namespace Universes.UniverseData.murder_mystery {
         public static string RoleName(MM_Role role, bool hero) => hero && role == MM_Role.Sheriff ? "Hero" : RoleName(role);
 
         public static string RoleGoal(MM_Role role) => role switch {
-            MM_Role.Innocent => "Survive, grab coins",
+            MM_Role.Innocent => "Survive and collect coins",
             MM_Role.Sheriff => "Shoot the murderer",
             MM_Role.Murderer => "Kill everyone",
             MM_Role.Spectator => "Next round soon",
@@ -224,9 +231,9 @@ namespace Universes.UniverseData.murder_mystery {
         public static bool MurdererWon(MM_Outcome outcome) => outcome == MM_Outcome.MurdererWon;
 
         public static Color RoleColor(MM_Role role) => role switch {
-            MM_Role.Innocent => new Color(0.35f, 0.85f, 0.45f),
-            MM_Role.Sheriff => new Color(0.35f, 0.6f, 1f),
-            MM_Role.Murderer => new Color(0.95f, 0.3f, 0.3f),
+            MM_Role.Innocent => new Color(0.204f, 0.780f, 0.482f), // #34C77B
+            MM_Role.Sheriff => new Color(0.239f, 0.545f, 1f), // #3D8BFF
+            MM_Role.Murderer => new Color(0.949f, 0.329f, 0.357f), // #F2545B
             _ => new Color(0.8f, 0.8f, 0.8f),
         };
 
@@ -240,5 +247,8 @@ namespace Universes.UniverseData.murder_mystery {
             seconds = Mathf.Max(0, seconds);
             return $"{seconds / 60}:{seconds % 60:00}";
         }
+
+        /// <summary>"Next round · 0:05": the countdown while the results show.</summary>
+        public static string NextRound(int seconds) => $"Next round · {Clock(seconds)}";
     }
 }

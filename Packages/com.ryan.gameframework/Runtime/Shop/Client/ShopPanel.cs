@@ -40,6 +40,9 @@ namespace RyanAssets.Shop.Client {
         [SerializeField] ShopItemCard cardTemplate;
         [SerializeField] ScrollRect scroll;
         [SerializeField] ShopIcons icons;
+        [Tooltip("The window's card: it shrinks to the rows the open tab needs (see maxRows).")]
+        [SerializeField] RectTransform windowCard;
+        [SerializeField] GridLayoutGroup grid;
 
         [Header("Look")]
         [SerializeField] Color tabOn = new(0.25f, 0.5f, 0.95f);
@@ -53,6 +56,8 @@ namespace RyanAssets.Shop.Client {
         [SerializeField] bool showOpenButton = true;
         [SerializeField] Vector2 openButtonAnchor = new(0f, 0f);
         [SerializeField] Vector2 openButtonOffset = new(16f, 124f);
+        [Tooltip("Rows of cards the window is authored to show; a tab with fewer rows shrinks the window from the bottom, more scroll.")]
+        [SerializeField, Min(1)] int maxRows = 2;
 
         readonly List<ShopItemCard> cards = new();
         readonly List<Button> tabs = new();
@@ -63,6 +68,7 @@ namespace RyanAssets.Shop.Client {
         float nextSyncTime;
         CursorLockMode cursorBefore;
         int slotIndex;
+        float fullHeight;
 
         public bool IsOpen => open;
         public ShopCatalog Catalog => catalog;
@@ -111,6 +117,18 @@ namespace RyanAssets.Shop.Client {
         public void Close() => SetOpen(false);
         public void Toggle() => SetOpen(!open);
 
+        /// <summary>Makes <paramref name="slotId"/> the tab the shop shows (now, or when it next opens), e.g. the player's own role's perks.</summary>
+        public void SelectSlot(string slotId) {
+            if (catalog == null) return;
+            for (int i = 0; i < catalog.Slots.Count; i++) {
+                if (catalog.Slots[i].id != slotId || i == slotIndex) continue;
+                slotIndex = i;
+                if (scroll != null) scroll.verticalNormalizedPosition = 1f;
+                Refresh();
+                return;
+            }
+        }
+
         // ---------------------------------------------------------------- lifecycle
 
         void Awake() {
@@ -122,6 +140,25 @@ namespace RyanAssets.Shop.Client {
             if (openButton != null) openButton.onClick.AddListener(Toggle);
             if (cardTemplate != null) cardTemplate.gameObject.SetActive(false);
             if (tabTemplate != null) tabTemplate.gameObject.SetActive(false);
+            PinWindowTop();
+        }
+
+        /// <summary>The window keeps its top edge where it was authored, so a shorter tab shrinks it from the bottom (the tabs never move).</summary>
+        void PinWindowTop() {
+            if (windowCard == null) return;
+            fullHeight = windowCard.sizeDelta.y;
+            Vector2 top = windowCard.anchoredPosition + new Vector2(0f, (1f - windowCard.pivot.y) * fullHeight);
+            windowCard.pivot = new Vector2(windowCard.pivot.x, 1f);
+            windowCard.anchoredPosition = top;
+        }
+
+        /// <summary>Fits the window to <paramref name="items"/> cards: one row of two guns left two thirds of it empty.</summary>
+        void FitWindow(int items) {
+            if (windowCard == null || grid == null || fullHeight <= 0f) return;
+            int columns = grid.constraint == GridLayoutGroup.Constraint.FixedColumnCount ? Mathf.Max(1, grid.constraintCount) : 1;
+            int rows = Mathf.Clamp(Mathf.CeilToInt(items / (float)columns), 1, maxRows);
+            float row = grid.cellSize.y + grid.spacing.y;
+            windowCard.sizeDelta = new Vector2(windowCard.sizeDelta.x, fullHeight - (maxRows - rows) * row);
         }
 
         void OnDestroy() {
@@ -251,7 +288,7 @@ namespace RyanAssets.Shop.Client {
             ShopSlot slot = catalog.Slots[Mathf.Clamp(slotIndex, 0, catalog.Slots.Count - 1)];
             for (int i = 0; i < tabs.Count; i++) {
                 var image = tabs[i].GetComponent<Image>();
-                if (image != null) image.color = i == slotIndex ? tabOn : tabOff;
+                if (image != null) image.color = i == slotIndex ? catalog.Slots[i].Accent ?? tabOn : tabOff;
             }
             ulong gold = PlayerData.localData != null ? PlayerData.localData.gold.Value : 0UL;
             int level = levelOf != null ? levelOf() : int.MaxValue;
@@ -266,6 +303,7 @@ namespace RyanAssets.Shop.Client {
                     goldSprite, lockSprite, checkSprite, Buy, Equip);
             }
             for (int i = used; i < cards.Count; i++) cards[i].gameObject.SetActive(false);
+            FitWindow(used);
             RefreshGold();
         }
 
