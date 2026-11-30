@@ -78,9 +78,9 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Seconds after a lucky callout before another may show; lucky bricks dropping in between get their chime and sparkle only.")]
         [Min(0f)] public float luckyCalloutCooldown = 20f;
         [Tooltip("Text colour of the Diamond and Cosmic callouts: deeper than the bricks' own pale colours, so the word reads over the pale floor.")]
-        public Color diamondCallout = new(0.1f, 0.5f, 0.95f), cosmicCallout = new(0.6f, 0.2f, 0.95f);
+        public Color diamondCallout = new(0.04f, 0.33f, 0.92f), cosmicCallout = new(0.45f, 0.1f, 0.85f);
         [Tooltip("Seconds a lucky callout stays up.")]
-        [Min(0.5f)] public float luckyCalloutSeconds = 1.8f;
+        [Min(0.5f)] public float luckyCalloutSeconds = 2.4f;
         [Tooltip("Size of the '+$' over someone else's lucky brick at their furnace, relative to popupSize.")]
         [Min(0f)] public float neighbourLuckyPopupScale = 0.7f;
         [Tooltip("Part of the view (0-1 across and up) a lucky callout's centre is kept inside, so the word never runs off the screen's edge.")]
@@ -594,7 +594,8 @@ namespace Universes.UniverseData.tycoon.Client {
             ScreenFx.Flash(rebirthFlash, rebirthFlashSeconds);
             // The headline, and under it what the reset bought: the reason it was worth it.
             string reward = $"x{TY_Catalog.RebirthMultiplier(rebirths):0.#} income, kept forever";
-            Banner($"REBIRTH {rebirths}!\n<size=42%><color=#{ColorUtility.ToHtmlStringRGB(bannerSubtitleColor)}>{reward}</color></size>",
+            // The subtitle sits on a dark band: thin white letters over the pale floor had almost no contrast.
+            Banner($"REBIRTH {rebirths}!\n<size=42%><mark=#1B2230D9 padding=\"24,24,8,8\"><color=#{ColorUtility.ToHtmlStringRGB(bannerSubtitleColor)}>{reward}</color></mark></size>",
                 rebirthColor, bannerSeconds + 0.6f, bannerSize);
             GameSfx.Play(SfxCue.Win);
         }

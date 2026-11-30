@@ -538,9 +538,12 @@ namespace Universes.UniverseData.tycoon.Editor {
         /// <summary>Height of that light above the brick's bottom face, so it never flickers into the belt.</summary>
         const float BrickGlowLift = 0.03f;
 
-        /// <summary>Studs along the brick's top (a 1x2 toy brick), their radius and height in metres.</summary>
-        const int BrickStuds = 2;
-        const float StudRadius = 0.19f, StudHeight = 0.12f;
+        /// <summary>
+        /// Studs on the brick's top: a 2x4 toy brick (four along, two across). Small studs keep the box the silhouette;
+        /// two fat studs made the riding bricks read as round lumps from the camera.
+        /// </summary>
+        const int BrickStudsAlong = 4, BrickStudsAcross = 2;
+        const float StudRadius = 0.085f, StudHeight = 0.08f;
 
         /// <summary>
         /// The brick body as one mesh (box plus studs), so a stud never needs its own renderer and the client's stage
@@ -550,17 +553,20 @@ namespace Universes.UniverseData.tycoon.Editor {
             string path = Root + "/Models/BrickBody.asset";
             Mesh cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
             Mesh cylinder = Resources.GetBuiltinResource<Mesh>("Cylinder.fbx");
-            var parts = new CombineInstance[1 + BrickStuds];
+            var parts = new CombineInstance[1 + BrickStudsAlong * BrickStudsAcross];
             parts[0] = new CombineInstance { mesh = cube, transform = Matrix4x4.Scale(BrickSize) };
-            for (int i = 0; i < BrickStuds; i++) {
-                float x = (i + 0.5f) / BrickStuds * BrickSize.x - BrickSize.x * 0.5f;
-                // The built-in cylinder is 2 m tall and 1 m across, centred.
-                parts[1 + i] = new CombineInstance {
-                    mesh = cylinder,
-                    transform = Matrix4x4.TRS(new Vector3(x, BrickSize.y * 0.5f + StudHeight * 0.5f, 0f), Quaternion.identity,
-                        new Vector3(StudRadius * 2f, StudHeight * 0.5f, StudRadius * 2f)),
-                };
-            }
+            int part = 1;
+            for (int i = 0; i < BrickStudsAlong; i++)
+                for (int j = 0; j < BrickStudsAcross; j++) {
+                    float x = (i + 0.5f) / BrickStudsAlong * BrickSize.x - BrickSize.x * 0.5f;
+                    float z = (j + 0.5f) / BrickStudsAcross * BrickSize.z - BrickSize.z * 0.5f;
+                    // The built-in cylinder is 2 m tall and 1 m across, centred.
+                    parts[part++] = new CombineInstance {
+                        mesh = cylinder,
+                        transform = Matrix4x4.TRS(new Vector3(x, BrickSize.y * 0.5f + StudHeight * 0.5f, z), Quaternion.identity,
+                            new Vector3(StudRadius * 2f, StudHeight * 0.5f, StudRadius * 2f)),
+                    };
+                }
             var mesh = new Mesh { name = "BrickBody" };
             mesh.CombineMeshes(parts, true, true);
             mesh.RecalculateBounds();
@@ -696,9 +702,9 @@ namespace Universes.UniverseData.tycoon.Editor {
             b = RendererBounds(tunnel);
             Color fieldColor = m.upgradeFields[tier % m.upgradeFields.Length].GetColor("_BaseColor");
             fieldColor.a = 1f;
-            var band = Kit.Mat($"UpgraderBand{tier % m.upgradeFields.Length}", fieldColor, emission: 0.6f, smoothness: 0.5f);
+            var band = Kit.Mat($"UpgraderBand{tier % m.upgradeFields.Length}", fieldColor, emission: 0.35f, smoothness: 0.5f);
             // A thin light strip along the roof, not a slab: a wide band read as a pastel plank lying on the machine.
-            Cube("Band", root.transform, new Vector3(b.center.x - root.transform.position.x, b.max.y + 0.03f, 0f), new Vector3(b.size.x * 0.8f, 0.06f, 0.22f), band, false);
+            Cube("Band", root.transform, new Vector3(b.center.x - root.transform.position.x, b.max.y + 0.03f, 0f), new Vector3(b.size.x * 0.8f, 0.06f, 0.12f), band, false);
             PlatedLabel(root.transform, new Vector3(0f, RendererBounds(tunnel).max.y + 1.1f, 0f), $"x{item.value:0.##}",
                 UpgraderLabelColor(m.upgradeFields[tier % m.upgradeFields.Length].GetColor("_BaseColor")));
             return Kit.Save(root, "Items", name);

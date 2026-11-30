@@ -152,6 +152,7 @@ namespace Universes.UniverseData.tycoon.Client {
             plates.Setup(hudMask);
             preview.UsePlates(plates);
             preview.UseBlockers(map.transform);
+            plates.UseBlockedTest(preview.Blocked);
             if (feedback != null) feedback.ScreenReserved += plates.Reserve;
             pets = gameObject.AddComponent<TY_PetFollowers>();
             pets.Setup(map, feedback);

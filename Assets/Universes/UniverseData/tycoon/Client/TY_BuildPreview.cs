@@ -236,7 +236,7 @@ namespace Universes.UniverseData.tycoon.Client {
         /// left end, centre or right end. Tags are drawn with depth, so a tag that is partly behind a machine would show
         /// cut ("$2,5"); it folds away whole instead, and shows again once its pad is in the clear.
         /// </summary>
-        bool Blocked(Camera view, Bounds tag, Transform pad) {
+        public bool Blocked(Camera view, Bounds tag, Transform pad) {
             RefreshBlockers();
             Vector3 eye = view.transform.position;
             Vector3 across = view.transform.right * tag.extents.magnitude * 0.8f;
