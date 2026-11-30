@@ -775,8 +775,12 @@ namespace Universes.UniverseData.murder_mystery.Client {
             RefreshDroppedGunDisplay();
             RefreshGunCompass();
             // A new round (a role reveal or a hunt) always clears the last round's card, even if it came early.
-            if (hasState && (state.phase == MM_Phase.RoleReveal || state.phase == MM_Phase.Hunt) && state.round > resultsShownRound)
+            // It goes at once, not with a fade: the new round's pill is already up.
+            if (hasState && (state.phase == MM_Phase.RoleReveal || state.phase == MM_Phase.Hunt) && state.round > resultsShownRound
+                && resultsUntil > 0f) {
                 resultsUntil = 0f;
+                results.HideImmediate();
+            }
             // The next round's vote opens in the card's place: the two must never stack.
             if (VoteShowing())
                 resultsUntil = 0f;
@@ -858,7 +862,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 return;
             throwKey.color = mode == 1 ? MM_Text.RoleColor(MM_Role.Murderer) : KeyDisabled;
             if (mode == 0)
-                throwText.SetText("{0}s", seconds);
+                throwText.SetText("Knife in {0}s", seconds);
             else
                 throwText.text = mode == 1 ? "Throw" : "<color=#9AA3AF>Draw knife</color>";
         }

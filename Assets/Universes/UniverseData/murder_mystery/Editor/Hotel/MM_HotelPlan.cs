@@ -13,12 +13,13 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
     /// SafeSteel, Brass and Leather dress the manager's office: the safe's painted steel and its brass dial, and the ledger's cover.
     /// CarHeadlamp and CarTaillamp are the parked cars' lamp glass, glowing faintly so the cars read as cars at night.
     /// Runner is the field of the mansion corridors' runner rugs (<see cref="MM_MansionLighting"/>). RugFringe is the cream
-    /// fringe at a rug's ends; Curtain the velvet half-drawn behind each outside window.
+    /// fringe at a rug's ends; Curtain the velvet half-drawn behind each outside window. RugWine is the lobby's round rug's
+    /// field; BloomRed and BloomCream the flowers in its urn.
     /// </summary>
     public enum Finish {
         Lawn, Paving, Cobbles, Marble, Parquet, Planks, DarkPlanks, KitchenTiles, Carpet, Stucco, Brick, Wood, Roof, Glass, Water, PoolTile, Glow,
         FrostedGlass, LitGlass, NightGlass, Field, DarkPlaster, MansionFloor, MansionPlaster, RugBorder, RugField, CourtPlaster, RoofUnit,
-        SafeSteel, Brass, Leather, CarHeadlamp, CarTaillamp, Runner, RugFringe, Curtain,
+        SafeSteel, Brass, Leather, CarHeadlamp, CarTaillamp, Runner, RugFringe, Curtain, RugWine, BloomRed, BloomCream,
     }
 
     /// <summary>What a piece of upholstered furniture is covered in (<see cref="MM_HotelUpholstery"/>).</summary>
@@ -401,6 +402,47 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             // A raised planter in the drive's turning circle (its tree is in the props).
             new("Planter", P(28f, 0.45f, -14f), new Vector3(3.2f, 0.9f, 3.2f), Finish.Brick),
         };
+
+        // ---- doorways: no standing lamp in one
+        /// <summary>
+        /// A standing lamp's foot keeps this clear (plan metres, edge to edge) of every doorway and arch, and its pole is
+        /// about this far across from its middle; a lamp counts as in a doorway when it is within this of the wall's
+        /// centre line across the opening. A lamp stood 0.8 m in front of the lounge's door to the ballroom (frame 12).
+        /// </summary>
+        const float LampOpeningClearance = 0.6f, LampFootRadius = 0.3f, DoorwayDepth = 1.2f;
+        /// <summary>How many times a lamp is pushed clear: one push can bring it to another opening.</summary>
+        const int LampClearancePasses = 3;
+
+        /// <summary>
+        /// <paramref name="at"/> (a standing lamp's foot) pushed along the wall until it is <see cref="LampOpeningClearance"/>
+        /// clear of every door and arch (glazed windows do not count) it would stand in front of; unchanged when it already is.
+        /// Read at build time (by <see cref="MM_HotelBuilder"/>), when every static here is set up.
+        /// </summary>
+        public static Vector3 ClearOfOpenings(Vector3 at) {
+            float reach = LampOpeningClearance + LampFootRadius;
+            for (int pass = 0; pass < LampClearancePasses; pass++) {
+                bool moved = false;
+                foreach (WallSpec wall in Walls) {
+                    Vector2 along = (wall.b - wall.a).normalized, offset = new Vector2(at.x, at.z) - wall.a;
+                    float u = Vector2.Dot(offset, along), across = Mathf.Abs(offset.x * along.y - offset.y * along.x);
+                    if (across > DoorwayDepth)
+                        continue;
+                    foreach (Gap gap in wall.gaps) {
+                        float lo = gap.at - gap.width * 0.5f - reach, hi = gap.at + gap.width * 0.5f + reach;
+                        if (gap.glazed || u <= lo || u >= hi)
+                            continue;
+                        float to = u - lo < hi - u ? lo : hi;
+                        Vector2 shift = along * (to - u);
+                        at += new Vector3(shift.x, 0f, shift.y);
+                        u = to;
+                        moved = true;
+                    }
+                }
+                if (!moved)
+                    break;
+            }
+            return at;
+        }
 
         /// <summary>Every block in the plan. Declared after the pieces it is made from: static fields are set up in order.</summary>
         public static readonly BlockSpec[] Blocks = BuildBlocks();

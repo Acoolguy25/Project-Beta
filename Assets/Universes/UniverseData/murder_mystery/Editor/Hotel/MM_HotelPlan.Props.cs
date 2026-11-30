@@ -192,19 +192,21 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// floor between the desk and the door was 55% of the frame with nothing on it.
         /// </summary>
         const float LobbyTableX = 23.5f, LobbyTableZ = 5f, LobbyRugDiameter = 3f;
-        const string LobbyTableModel = "restaurant/table_round_A";
         /// <summary>
-        /// A wooden top laid over the table's own (its diameter, a little over the model's, and thickness): KayKit's top is
-        /// a flat red cloth (#390D02 on screen), and the lobby wants a polished wood table. The round rug's middle is wine
-        /// pile (the runner's), not the gold field, so it reads against the cream checker.
+        /// The centre table, built rather than KayKit's: a light-oak top on a wooden pedestal and a dark foot (diameters and
+        /// heights). KayKit's round table had a red cloth top (#390D02 on screen) and a slate stand that read navy (#13141F);
+        /// its slate is too grey for the warming (MM_HotelUpholstery's ColdMinSaturation) to reach. A wooden plate hidden
+        /// inside the top (<see cref="LobbyTablePlate"/> square, thinner than the top) is its collider.
         /// </summary>
-        const float LobbyTableTopDiameter = 1.35f, LobbyTableTopThickness = 0.03f;
+        const float LobbyTableTopDiameter = 1.2f, LobbyTableTopThickness = 0.04f, LobbyTablePedestalDiameter = 0.16f;
+        const float LobbyTableFootDiameter = 0.6f, LobbyTableFootHeight = 0.04f, LobbyTablePlate = 0.8f, LobbyTablePlateThickness = 0.02f;
         /// <summary>
         /// The brass urn on the table (body and neck: diameter and height) and the flowers in it (a ring of blooms round a
         /// taller middle one). At two thirds this size the flowers read as one 30 px bottle.
         /// </summary>
         const float UrnDiameter = 0.26f, UrnHeight = 0.38f, UrnNeckDiameter = 0.14f, UrnNeckHeight = 0.1f;
-        const float BloomDiameter = 0.12f, BloomHeight = 0.09f, BloomRing = 0.09f, BloomMiddleLift = 0.06f;
+        /// <summary>The blooms: 0.14 m heads, standing this far above the urn's rim (a ring, and the middle one higher), so they show over it.</summary>
+        const float BloomDiameter = 0.14f, BloomHeight = 0.12f, BloomRing = 0.1f, BloomLift = 0.04f, BloomMiddleLift = 0.1f;
         const int BloomCount = 5;
         /// <summary>
         /// The bellhop's luggage trolley just inside the front door, east of it (plan x, z, turn): a carpeted deck on four
@@ -380,7 +382,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             p.Add(Covered("furniture/couch_pillows", 11f, 10.9f, 180f, LoungeCover));
             p.Add(Solid("furniture/table_low", 11f, 8.8f));
             p.Add(Lamp("furniture/lamp_standing", 15f, 1f));
-            p.Add(Lamp("furniture/lamp_standing", 7.6f, 11.2f));
+            // West of the door to the ballroom (x 6.8-9.2), clear of it (ClearOfOpenings): at x 7.6 it stood in the doorway.
+            p.Add(Lamp("furniture/lamp_standing", 5.8f, 11.2f));
             p.Add(Lamp("furniture/lamp_standing", 1.2f, 11f));
             p.Add(Lamp("furniture/lamp_standing", 1.2f, 1f));
             BackBarBottles(p);
@@ -409,8 +412,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             p.Add(Solid("furniture/couch_pillows", 34f, 8.6f, 180f));
             p.Add(Solid("furniture/table_low", 34f, 6f));
             p.Add(Solid("furniture/armchair", 37.8f, 6f, -90f));
-            // The centre table on its round rug, with an urn of flowers (LobbyBlocks lays the rug and the urn).
-            p.Add(Solid(LobbyTableModel, LobbyTableX, LobbyTableZ));
+            // (The centre table on its round rug, with an urn of flowers, is blocks: LobbyBlocks.)
             // Console tables against the front wall either side of the door (KayKit's only plants are cacti), and the desk lamp.
             p.Add(AgainstWall("furniture/cabinet_small", 25.4f, ExteriorFace, FacesNorth));
             p.Add(AgainstWall("furniture/cabinet_small", 30.6f, ExteriorFace, FacesNorth));
@@ -472,7 +474,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             p.Add(Lamp("furniture/lamp_standing", 15f, 13f));
             p.Add(Lamp("furniture/lamp_standing", 2.4f, 29.2f, 0f, 0.6f));
             p.Add(Lamp("furniture/lamp_standing", 9.6f, 29.2f, 0f, 0.6f));
-            p.Add(Lamp("furniture/lamp_standing", 15f, 29f));
+            // East of the corridor door (x 12.1-14.7), clear of it.
+            p.Add(Lamp("furniture/lamp_standing", 15.6f, 28.8f));
         }
 
         static void PoolCourt(List<PropSpec> p) {
@@ -552,28 +555,30 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             blocks.Add(BlockSpec.Drum("Desk Bell Dome", P(DeskBellX, bellDome + BellDomeHeight * 0.5f, DeskBellZ), BellDomeDiameter, BellDomeHeight, Finish.Brass));
             blocks.Add(BlockSpec.Drum("Desk Bell Knob", P(DeskBellX, bellKnob + BellKnobHeight * 0.5f, DeskBellZ), BellKnobDiameter, BellKnobHeight, Finish.Brass));
 
-            // The round rug under the centre table (its table is a prop: Lobby), and the urn of flowers on the table.
+            // The round rug under the centre table: a wine field in the dark border.
             blocks.Add(BlockSpec.Drum("Round Rug Border", P(LobbyTableX, RugBorderThickness * 0.5f, LobbyTableZ), LobbyRugDiameter, RugBorderThickness, Finish.RugBorder));
-            blocks.Add(BlockSpec.Drum("Round Rug", P(LobbyTableX, RugFieldThickness * 0.5f, LobbyTableZ), LobbyRugDiameter - 2f * RugBorder, RugFieldThickness, Finish.Runner));
-            blocks.Add(BlockSpec.Drum("Lobby Table Top", P(LobbyTableX, TableTop + LobbyTableTopThickness * 0.5f, LobbyTableZ), LobbyTableTopDiameter, LobbyTableTopThickness,
+            blocks.Add(BlockSpec.Drum("Round Rug", P(LobbyTableX, RugFieldThickness * 0.5f, LobbyTableZ), LobbyRugDiameter - 2f * RugBorder, RugFieldThickness, Finish.RugWine));
+            // The table: foot, pedestal and top, with its collider plate inside the top; then the urn of flowers on it.
+            float topBottom = TableTop - LobbyTableTopThickness, pedestal = topBottom - LobbyTableFootHeight;
+            blocks.Add(BlockSpec.Drum("Lobby Table Foot", P(LobbyTableX, LobbyTableFootHeight * 0.5f, LobbyTableZ), LobbyTableFootDiameter, LobbyTableFootHeight, Finish.DarkPlanks));
+            blocks.Add(BlockSpec.Drum("Lobby Table Pedestal", P(LobbyTableX, LobbyTableFootHeight + pedestal * 0.5f, LobbyTableZ), LobbyTablePedestalDiameter, pedestal, Finish.Wood));
+            blocks.Add(BlockSpec.Drum("Lobby Table Top", P(LobbyTableX, topBottom + LobbyTableTopThickness * 0.5f, LobbyTableZ), LobbyTableTopDiameter, LobbyTableTopThickness,
                 Finish.Parquet));
-            float urn = TableTop + LobbyTableTopThickness, neck = urn + UrnHeight, blooms = neck + UrnNeckHeight;
+            blocks.Add(new("Lobby Table", P(LobbyTableX, topBottom + LobbyTableTopThickness * 0.5f, LobbyTableZ),
+                new Vector3(LobbyTablePlate, LobbyTablePlateThickness, LobbyTablePlate), Finish.Wood));
+            float urn = TableTop, neck = urn + UrnHeight, blooms = neck + UrnNeckHeight + BloomLift;
             blocks.Add(BlockSpec.Drum("Urn", P(LobbyTableX, urn + UrnHeight * 0.5f, LobbyTableZ), UrnDiameter, UrnHeight, Finish.Brass));
             blocks.Add(BlockSpec.Drum("Urn Neck", P(LobbyTableX, neck + UrnNeckHeight * 0.5f, LobbyTableZ), UrnNeckDiameter, UrnNeckHeight, Finish.Brass));
             for (int i = 0; i < BloomCount; i++) {
                 Vector3 ring = Quaternion.Euler(0f, i * 360f / BloomCount, 0f) * Vector3.forward * BloomRing;
                 blocks.Add(BlockSpec.Drum("Bloom", P(LobbyTableX + ring.x, blooms + BloomHeight * 0.5f, LobbyTableZ + ring.z), BloomDiameter, BloomHeight, BloomFinish(i)));
             }
-            blocks.Add(BlockSpec.Drum("Bloom", P(LobbyTableX, blooms + BloomMiddleLift + BloomHeight * 0.5f, LobbyTableZ), BloomDiameter, BloomHeight, Finish.Carpet));
+            blocks.Add(BlockSpec.Drum("Bloom", P(LobbyTableX, blooms + BloomMiddleLift + BloomHeight * 0.5f, LobbyTableZ), BloomDiameter, BloomHeight, Finish.BloomRed));
             LuggageTrolleyBlocks(blocks);
         }
 
-        /// <summary>The blooms round the urn's ring, in turn: gold, rose and cream (the rugs' and the carpet's woven colours).</summary>
-        static Finish BloomFinish(int i) => (i % 3) switch {
-            0 => Finish.RugField,
-            1 => Finish.Carpet,
-            _ => Finish.RugFringe,
-        };
+        /// <summary>The blooms round the urn's ring, in turn: red and cream roses.</summary>
+        static Finish BloomFinish(int i) => i % 2 == 0 ? Finish.BloomRed : Finish.BloomCream;
 
         /// <summary>
         /// The reception desk's front panel (its south face, east of the return): a plinth, a frieze under the top with a

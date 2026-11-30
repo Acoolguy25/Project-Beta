@@ -50,13 +50,13 @@ MonoBehaviour:
     description: Vote for the next round
     options:
     - title: NPCs vs Players
-      description: The NPCs are murderers, every player a sheriff
+      description: The NPCs are the murderers. Every player is a sheriff
       image: {fileID: 21300000, guid: 902f1f9a65013797a8fe17a52ff0eee0, type: 3}
     - title: Classic
       description: One hidden murderer, one hidden sheriff
       image: {fileID: 21300000, guid: 0347bfe7cbc48e878ae222e4ebe4d379, type: 3}
     - title: Infection
-      description: A few NPCs start infected, every kill spreads it
+      description: A few NPCs start infected. Every kill spreads it
       image: {fileID: 21300000, guid: 6e711830a9f2c7d00a08bce0df334499, type: 3}
   - voteId: 1
     title: Pick a mode

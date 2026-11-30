@@ -116,6 +116,15 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const int OpeningProbes = 7;
         /// <summary>How far the wall behind may vary along the group (a niche or a pillar is not a wall to stand against).</summary>
         const float WallFlatness = 0.25f;
+        /// <summary>
+        /// Apply Atmosphere's standing lamps (<see cref="CheckAtmosphereLamps"/>) get the same wall test as a group: the wall
+        /// behind must be unbroken and flat across the lamp and this much either side of its pole (plan metres), or across
+        /// its corner furniture (<see cref="GroupHalfWidth"/>), and no further behind it than this. One stood in a doorway
+        /// (frame 24) and two in front of niches (25, 26).
+        /// </summary>
+        const float LampOpeningClearance = 0.6f, LampPoleHalfWidth = 0.3f, AtmosphereLampWallReach = 1.4f;
+        /// <summary>A lamp that fails is tried this far along its wall either way (plan metres, nearest first); with none clear it is taken out.</summary>
+        static readonly float[] AtmosphereLampSlides = { 0.75f, -0.75f, 1.5f, -1.5f, 2.5f, -2.5f };
         /// <summary>The floor under the group may step by at most this (no lamp on a stair).</summary>
         const float MaxFloorStep = 0.15f;
         /// <summary>The footprint check starts this high over the floor, so the floor itself is not an obstacle.</summary>
@@ -312,10 +321,11 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// The second, smaller kind of centrepiece, for a hall that misses <see cref="HallClearance"/> (a column, a stair or a
         /// side room's doorway near its middle): a spot this clear all round, at least this far from any other centrepiece,
         /// at most this many in the house, with a smaller rug (<see cref="SmallHallRugSize"/>). The mansion hall in the
-        /// critic's frames 06/07 read as an empty #1F140F floor without one.
+        /// critic's frames 06/07 read as an empty #1F140F floor without one; at 9 m spacing it got one, and its near half
+        /// stayed empty, so small ones stand closer.
         /// </summary>
-        const float SmallHallClearance = 3.2f, SmallHallSpacing = 9f;
-        const int MaxSmallCentrepieces = 4;
+        const float SmallHallClearance = 3.2f, SmallHallSpacing = 7f;
+        const int MaxSmallCentrepieces = 6;
         /// <summary>
         /// A hall counts as played in when the NavMesh joins it to at least this share of the lamp groups (sampled, at most
         /// <see cref="HallReachSamples"/>): a hall only the probes reach (a sealed shaft, a ledge) gets no centrepiece.
@@ -473,6 +483,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             PhysicsScene physics = scene.GetPhysicsScene();
             List<FloorSpot> spots = FindFloors(mansion, physics);
 
+            (int lampsMoved, int lampsDropped) = CheckAtmosphereLamps(mansion, physics);
+            Physics.SyncTransforms();
             var reach = new LightReach(mansion);
             var placedGroups = new List<(Transform group, bool painted)>();
             var paintings = new List<(Vector3 at, MM_HotelPaintings.Scene scene)>();
@@ -486,7 +498,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             (int most, string where) = reach.Worst();
             string summary = $"at most {most} lights reach one surface ({where})";
             string halledAt = string.Join(", ", centrepieces.Select(c => $"({c.floor.x:0}, {c.floor.y:0}, {c.floor.z:0})"));
-            Debug.Log($"[MM] Mansion lighting: {tiled} surfaces cut into {tileCount} tiles, {spots.Count} floor spots, {groups.placed} lamp groups "
+            Debug.Log($"[MM] Mansion lighting: {lampsMoved} of Apply Atmosphere's lamps moved and {lampsDropped} taken out of doorways and niches, "
+                + $"{tiled} surfaces cut into {tileCount} tiles, {spots.Count} floor spots, {groups.placed} lamp groups "
                 + $"({groups.painted} with a painting, {groups.upFills} with an up fill, {groups.skipped} slots left empty), {centrepieces.Count} hall centrepieces "
                 + $"at {halledAt}, {dressed.corridors} corridors dressed ({dressed.paintings} paintings, {dressed.runners} runners, {dressed.endCovers} end-wall gaps covered), {fillsAdded} ceiling fills "
                 + $"({groups.blocked + fillsBlocked} left out at the light limit or by a pillar), {trimPieces} pieces of skirting and picture rail, vote picture {framed}, {summary}.");
@@ -1028,6 +1041,77 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 placed++;
             }
             return new GroupCounts(placed, painted, upFills, skipped, blocked);
+        }
+
+        /// <summary>
+        /// Apply Atmosphere's standing lamps (under <see cref="AtmosphereLampsName"/>) checked like a group: each must have
+        /// unbroken, flat wall behind it close by (<see cref="LampWallClear"/>). One that fails is slid along its wall to the
+        /// nearest spot that passes (<see cref="AtmosphereLampSlides"/>), with level floor under it; failing that, it is
+        /// taken out (the lamp groups and fills that follow cover the room). Returns how many moved and how many went.
+        /// </summary>
+        static (int moved, int dropped) CheckAtmosphereLamps(Transform mansion, PhysicsScene physics) {
+            Transform atmosphere = mansion.Find(AtmosphereLampsName);
+            if (atmosphere == null)
+                return (0, 0);
+            int moved = 0, dropped = 0;
+            // Only the lamps: the extra fills there are bare lights, with nothing drawn.
+            var lamps = atmosphere.Cast<Transform>().Where(t => t.GetComponentInChildren<Light>() != null && t.GetComponentInChildren<MeshRenderer>() != null).ToList();
+            foreach (Transform lamp in lamps) {
+                Vector3 toward = -Level(lamp.forward);
+                if (toward == Vector3.zero)
+                    continue;
+                bool corner = lamp.Cast<Transform>().Any(piece => TryFamilyOf(piece.name, out _));
+                float halfWidth = (corner ? GroupHalfWidth : LampPoleHalfWidth + LampOpeningClearance) * Scale;
+                // The lamp's own pieces (its pole, its corner's chairs) must not count as the wall or as something in the way.
+                Collider[] own = lamp.GetComponentsInChildren<Collider>().Where(c => c.enabled).ToArray();
+                foreach (Collider collider in own)
+                    collider.enabled = false;
+                bool clear = LampWallClear(physics, lamp.position, toward, halfWidth);
+                if (!clear) {
+                    Vector3 right = Vector3.Cross(Vector3.up, toward);
+                    foreach (float slide in AtmosphereLampSlides) {
+                        Vector3 spot = lamp.position + right * (slide * Scale);
+                        float step = MaxFloorStep * Scale;
+                        if (!physics.Raycast(spot + Vector3.up * step, Vector3.down, out RaycastHit ground, 2f * step, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                            || ground.normal.y < FloorNormalMin || !LampWallClear(physics, ground.point, toward, halfWidth))
+                            continue;
+                        lamp.position = ground.point;
+                        clear = true;
+                        moved++;
+                        break;
+                    }
+                }
+                if (clear) {
+                    foreach (Collider collider in own)
+                        collider.enabled = true;
+                } else {
+                    Debug.Log($"[MM] Mansion: '{lamp.name}' stood in a doorway or a niche with no clear wall beside it; taken out.", atmosphere);
+                    Object.DestroyImmediate(lamp.gameObject);
+                    dropped++;
+                }
+            }
+            return (moved, dropped);
+        }
+
+        /// <summary>
+        /// Whether the wall behind a lamp at <paramref name="foot"/> (looking along <paramref name="toward"/> at it) is near
+        /// (<see cref="AtmosphereLampWallReach"/>), unbroken (no doorway: every ray hits it) and flat (no niche or pillar:
+        /// every ray hits it at about the same distance) across <paramref name="halfWidth"/> either side, at every opening height.
+        /// </summary>
+        static bool LampWallClear(PhysicsScene physics, Vector3 foot, Vector3 toward, float halfWidth) {
+            if (!physics.Raycast(foot + Vector3.up * (OpeningProbeHeights[1] * Scale), toward, out RaycastHit back, AtmosphereLampWallReach * Scale,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return false;
+            float depth = back.distance, flat = WallFlatness * Scale;
+            Vector3 right = Vector3.Cross(Vector3.up, toward);
+            foreach (float height in OpeningProbeHeights)
+                for (int i = 0; i < OpeningProbes; i++) {
+                    Vector3 from = foot + right * Mathf.Lerp(-halfWidth, halfWidth, i / (OpeningProbes - 1f)) + Vector3.up * (height * Scale);
+                    if (!physics.Raycast(from, toward, out RaycastHit wall, depth + flat, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                        || Mathf.Abs(wall.distance - depth) > flat)
+                        return false;
+                }
+            return true;
         }
 
         /// <summary>A repeatable 0..1 value for a spot (to the centimetre, in plan metres) and a salt: moving one group never reshuffles the others.</summary>

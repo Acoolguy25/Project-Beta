@@ -718,7 +718,14 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         void PlaceProp(PropSpec spec) {
             GameObject source = MM_HotelProps.Load(spec.model);
             GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(source, furniture);
-            model.transform.localPosition = spec.at;
+            // A standing lamp never stands in a doorway: pushed along the wall clear of it (and logged, so the plan can follow).
+            Vector3 at = spec.at;
+            if (spec.lit && spec.at.y <= 0f) {
+                at = MM_HotelPlan.ClearOfOpenings(spec.at);
+                if (at != spec.at)
+                    Debug.LogWarning($"[MM] Hotel: '{spec.model}' at ({spec.at.x}, {spec.at.z}) stood in a doorway; moved to ({at.x:0.##}, {at.z:0.##}).");
+            }
+            model.transform.localPosition = at;
             model.transform.localRotation = Quaternion.Euler(0f, spec.yaw, 0f);
             model.transform.localScale = Vector3.one * (MM_HotelProps.PackScale(spec.model) * spec.scale);
             if (spec.height > 0f) {
