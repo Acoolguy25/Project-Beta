@@ -5,6 +5,7 @@ using FishNet.Object;
 using FishNet.Transporting;
 using RyanAssets.Cameras;
 using RyanAssets.Characters.Client;
+using RyanAssets.Client.ClientUI.Chat;
 using RyanAssets.Client.ClientUI.NameTag;
 using RyanAssets.Client.ClientUI.Spectate;
 using RyanAssets.Characters.Shared;
@@ -107,13 +108,23 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Header("Maps")]
         public MM_MapTitleSettings mapTitle = new();
 
+        [Header("Text")]
+        [Tooltip("Secondary words inside a line (\"Disguised as\", your \"you\" tag in the results).")]
+        public Color hintTextColor = new Color32(0x7D, 0x87, 0x96, 0xFF);
+
+        [Header("Chat")]
+        [Tooltip("How visible chat lines stay once the chat goes idle while this game runs: 0 lets them fade, so an old line (a team from the last mode) never sits over a new round.")]
+        [Range(0f, 1f)] public float idleChatAlpha = 0f;
+
         [Header("Name tags")]
         [Tooltip("Tags start fading beyond this distance (m). The maps are rooms and corridors, so names fade sooner than in the open games.")]
         [Min(0f)] public float tagFadeStart = 45f;
         [Tooltip("Tags are hidden beyond this distance (m).")]
         [Min(0f)] public float tagFadeEnd = 70f;
         [Tooltip("Dark outline round names, as a share of the glyph: keeps them readable against lit walls and the night sky.")]
-        [Range(0f, 0.5f)] public float tagNameOutline = 0.2f;
+        [Range(0f, 0.5f)] public float tagNameOutline = 0.3f;
+        [Tooltip("Colour of that outline.")]
+        public Color tagOutlineColor = new(0f, 0f, 0f, 0.9f);
         [Tooltip("Largest share of the screen height a name may cover, so a name next to the camera stays small.")]
         [Range(0.01f, 0.2f)] public float tagMaxScreenHeight = 0.035f;
 
@@ -234,7 +245,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Tooltip("A second announcement this soon after \"sheriff shot an innocent\" (the sheriff falling) adds to it instead of replacing it.")]
         [Min(0f)] public float mistakeMergeSeconds = 2f;
         [Tooltip("Confetti burst over your character when your side wins.")]
-        [Min(0f)] public float winConfettiScale = 0.9f;
+        [Min(0f)] public float winConfettiScale = 0.6f;
 
         ClientManager manager;
         MM_StateBroadcast state;
@@ -329,7 +340,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
             // A crowd of NPCs is the point of this game: nearer names win, and none is cut off at the screen edge.
             tagView.DeclutterNames = true;
             tagView.NameOutlineWidth = tagNameOutline;
-            tagView.NameOutlineColor = new Color(0f, 0f, 0f, 0.9f);
+            tagView.NameOutlineColor = tagOutlineColor;
+            hintHex = ColorUtility.ToHtmlStringRGB(hintTextColor);
         }
 
         void OnDisable() {
@@ -339,6 +351,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
             MoodVolume.Clear(moodFadeSeconds);
             tagView?.Dispose();
             tagView = null;
+            RestoreChat();
             ClearDroppedGun();
             gunOnFloor = false;
             BannerQueue.Clear();
@@ -362,6 +375,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         }
 
         void Update() {
+            QuietChat();
             if (manager == null && InstanceFinder.ClientManager != null) {
                 manager = InstanceFinder.ClientManager;
                 manager.RegisterBroadcast<MM_MapBroadcast>(OnMap);
@@ -805,7 +819,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
             string goal = hero ? MM_Text.RoleGoal(MM_Role.Sheriff) : MM_Text.RoleGoal(role);
             // Classic deals everyone a fake name: say which one is yours, so you know what others see over you.
             if (!string.IsNullOrEmpty(state.alias))
-                goal = $"{goal}\n<color=#7D8796>Disguised as</color> {state.alias}";
+                goal = $"{goal}\n<color=#{hintHex}>Disguised as</color> {state.alias}";
             Color color = MM_Text.RoleColor(role, hero);
             roleReveal.Show(RoleIcon(role, hero), color, title.ToUpperInvariant(), goal, 0f);
             GameSfx.Play(roleRevealSound);
@@ -919,8 +933,33 @@ namespace Universes.UniverseData.murder_mystery.Client {
             resultsMore.gameObject.SetActive(hidden > 0);
         }
 
-        /// <summary>After your own name in the results, in the muted text colour.</summary>
-        const string YouTag = "  <size=85%><color=#7D8796>you</color></size>";
+        /// <summary>After your own name in the results, in <see cref="hintTextColor"/>.</summary>
+        string YouTag => $"  <size=85%><color=#{hintHex}>you</color></size>";
+
+        /// <summary><see cref="hintTextColor"/> as rich-text hex, set in OnEnable.</summary>
+        string hintHex = "7D8796";
+
+        // ---------- chat ----------
+
+        ClientChat quietedChat;
+        float chatIdleAlphaBefore;
+
+        /// <summary>Lets idle chat lines fade while this game runs (the chat may spawn after the HUD).</summary>
+        void QuietChat() {
+            ClientChat chat = ClientChat.Instance;
+            if (chat == null || chat == quietedChat)
+                return;
+            RestoreChat();
+            quietedChat = chat;
+            chatIdleAlphaBefore = chat.IdleMessagesAlpha;
+            chat.IdleMessagesAlpha = idleChatAlpha;
+        }
+
+        void RestoreChat() {
+            if (quietedChat != null)
+                quietedChat.IdleMessagesAlpha = chatIdleAlphaBefore;
+            quietedChat = null;
+        }
 
         /// <summary>Your own row: its stripe shown in <see cref="ownRowHighlight"/>. Others keep the zebra pattern HudRows set, in <see cref="rowStripe"/>.</summary>
         void HighlightRow(HudRow row, bool you) {

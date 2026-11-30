@@ -29,6 +29,14 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         const float CopingHeight = 0.08f, CopingOverhang = 0.04f;
         /// <summary>Brick piers along the garden wall, about this far apart, with a stucco cap.</summary>
         const float PierSpacing = 8f, PierWidth = 0.8f, PierHeight = 3.6f, PierCapWidth = 0.9f, PierCapHeight = 0.1f;
+        /// <summary>
+        /// The dark meadow beyond the garden wall, so the night past it is ground, not a black void: how far it reaches
+        /// out from the wall, and the band next to the wall (within reach of the garden's lamps) that is cut into
+        /// lawn-sized tiles for the per-object light limit; past it, no light reaches and the field is a few big pieces.
+        /// </summary>
+        const float FieldReach = 100f, FieldLitBand = 8f;
+        /// <summary>The field's top (just under the lawn's, which meets it under the garden wall) and its thickness.</summary>
+        const float FieldTop = -0.03f, FieldThickness = 0.04f;
 
         // ---- walls and joinery (plan metres)
         /// <summary>The brick skin on an outside wall's outer face.</summary>
@@ -41,6 +49,13 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         const float CasingLining = 0.02f;
         /// <summary>A window sill's thickness, and how far it stands out from each face (beyond the casing, so it reads as a ledge).</summary>
         const float SillThickness = 0.05f, SillProud = 0.075f;
+        /// <summary>
+        /// The wooden cross over an outside window's pane: its bars' width, and their depth through the wall (they
+        /// straddle the glass, <see cref="PaneThickness"/> thick, at the wall's centre line).
+        /// </summary>
+        const float MullionWidth = 0.04f, MullionDepth = 0.09f, PaneThickness = 0.05f;
+        /// <summary>A prop with its back to a wall (<see cref="PropSpec.backed"/>) stands this far off the wall's face.</summary>
+        const float BackedWallGap = 0.02f;
         /// <summary>
         /// The skirting board at the foot of every indoor face, and the dado rail (centre height) in rooms that have
         /// one (<see cref="RoomSpec.dado"/>). Each stands less proud than a casing, so the casing covers its ends.
@@ -80,6 +95,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public IReadOnlyList<Transform> NotWalkable => notWalkable;
 
         public Transform Build() {
+            // A plan that hangs the same scene twice in a room or in two rooms side by side fails here, before any work.
+            MM_HotelPlan.CheckPaintings();
             structure = Group("Structure");
             glazing = Group("Windows");
             furniture = Group("Furniture");
@@ -138,7 +155,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             renderer.sharedMaterial = materials.For(finish, size);
             if (!shadows)
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
-            if (finish is Finish.Glass or Finish.FrostedGlass or Finish.Water or Finish.Glow)
+            if (finish is Finish.Glass or Finish.FrostedGlass or Finish.LitGlass or Finish.Water or Finish.Glow)
                 skipLightCheck.Add(renderer);
             if (!collider)
                 Object.DestroyImmediate(shape.GetComponent<Collider>());
@@ -163,8 +180,9 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         }
 
         /// <summary>A slab whose top is at <paramref name="top"/>, covering <paramref name="area"/>.</summary>
-        Transform Slab(string name, Transform parent, Rect area, float top, float thickness, Finish finish, bool collider = true, float maxTile = MM_HotelLighting.MaxTile) =>
-            Tiled(name, parent, new Vector3(area.center.x, top - thickness * 0.5f, area.center.y), new Vector3(area.width, thickness, area.height), finish, collider, maxTile: maxTile);
+        Transform Slab(string name, Transform parent, Rect area, float top, float thickness, Finish finish, bool collider = true, bool shadows = true,
+            float maxTile = MM_HotelLighting.MaxTile) =>
+            Tiled(name, parent, new Vector3(area.center.x, top - thickness * 0.5f, area.center.y), new Vector3(area.width, thickness, area.height), finish, collider, shadows, maxTile);
 
         /// <summary><paramref name="rect"/> grown by <paramref name="by"/> on every side.</summary>
         static Rect Grow(Rect rect, float by) => Rect.MinMaxRect(rect.xMin - by, rect.yMin - by, rect.xMax + by, rect.yMax + by);
@@ -202,6 +220,23 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 Slab($"Garden Walk {++part}", grounds, strip, 0.02f, 0.04f, Finish.Paving, maxTile: MM_HotelLighting.MaxLawnTile);
             Slab("Drive", grounds, Rect.MinMaxRect(DriveWest, MM_HotelPlan.Grounds.yMin, DriveEast, house.yMin - GardenWalk), 0.025f, 0.05f, Finish.Cobbles, maxTile: MM_HotelLighting.MaxLawnTile);
             Slab("Turning Circle", grounds, Rect.MinMaxRect(16f, -14f, 40f, -6f), 0.03f, 0.06f, Finish.Cobbles, maxTile: MM_HotelLighting.MaxLawnTile);
+            BuildField();
+        }
+
+        /// <summary>
+        /// The meadow round the outside of the garden wall (<see cref="FieldReach"/>). It has no collider: nobody can
+        /// get over the wall, and with nothing to rasterise the NavMesh bake (physics colliders only) never sees it.
+        /// </summary>
+        void BuildField() {
+            Transform field = Group("Field", grounds);
+            Rect wall = MM_HotelPlan.Grounds, lit = Grow(wall, FieldLitBand);
+            int part = 0;
+            foreach (Rect band in Around(lit, wall))
+                Slab($"Field Edge {++part}", field, band, FieldTop, FieldThickness, Finish.Field, collider: false, shadows: false, maxTile: MM_HotelLighting.MaxLawnTile);
+            part = 0;
+            foreach (Rect far in Around(Grow(wall, FieldReach), lit))
+                Box($"Field {++part}", field, new Vector3(far.center.x, FieldTop - FieldThickness * 0.5f, far.center.y), new Vector3(far.width, FieldThickness, far.height),
+                    Finish.Field, collider: false, shadows: false);
         }
 
         void BuildRoom(RoomSpec room) {
@@ -360,18 +395,35 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 float top = g.bottom + g.height;
                 if (top < height)
                     Strip(w, u0, u1, top, height, finish, joinery);
-                if (g.glazed) {
-                    Vector2 mid = w.At((u0 + u1) * 0.5f);
-                    // Outside windows look at the garden wall's brick a few metres off: frosted, they read as lit panes instead.
-                    Finish glass = wall.kind == WallKind.Exterior ? Finish.FrostedGlass : Finish.Glass;
-                    Box("Window", glazing, new Vector3(mid.x, g.bottom + g.height * 0.5f, mid.y), Oriented(w.along, u1 - u0, g.height, 0.05f), glass, shadows: false);
-                }
+                if (g.glazed)
+                    Glaze(w, u0, u1, g);
             }
             if (joinery)
                 foreach (Gap gap in wall.gaps)
                     Case(w, gap);
             if (wall.kind == WallKind.Garden)
                 GardenWallTop(w, height);
+        }
+
+        /// <summary>
+        /// The pane in a window from <paramref name="u0"/> to <paramref name="u1"/> along the wall. An outside window
+        /// looks at the garden wall's brick a few metres off, so it is warm lit glass under a wooden cross (from the
+        /// garden, a lamp-lit room behind a blind); a window between rooms is frosted, so a body moving past still
+        /// shows as a shape but the room behind does not read through.
+        /// </summary>
+        void Glaze(WallFrame w, float u0, float u1, Gap g) {
+            bool outside = w.spec.kind == WallKind.Exterior;
+            Vector2 mid = w.At((u0 + u1) * 0.5f);
+            float middle = g.bottom + g.height * 0.5f;
+            Box("Window", glazing, new Vector3(mid.x, middle, mid.y), Oriented(w.along, u1 - u0, g.height, PaneThickness),
+                outside ? Finish.LitGlass : Finish.FrostedGlass, shadows: false);
+            if (!outside)
+                return;
+            // The cross: an upright the full height, and a transom either side of it (so no two bars overlap and flicker).
+            float centre = (u0 + u1) * 0.5f, half = MullionWidth * 0.5f;
+            Run("Mullion", w, centre - half, centre + half, g.bottom, g.bottom + g.height, 0f, MullionDepth, Finish.Wood);
+            Run("Transom", w, u0, centre - half, middle - half, middle + half, 0f, MullionDepth, Finish.Wood);
+            Run("Transom", w, centre + half, u1, middle - half, middle + half, 0f, MullionDepth, Finish.Wood);
         }
 
         /// <summary>
@@ -520,6 +572,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 Object.DestroyImmediate(existing);
             GameObjectUtility.SetStaticEditorFlags(model, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic);
             Bounds local = LocalBounds(model.transform, model.transform);
+            if (spec.backed) {
+                // The model faces +z: move it out along its facing until its back (scaled) is just off the wall.
+                float back = local.min.z * model.transform.localScale.z;
+                model.transform.localPosition += model.transform.localRotation * Vector3.forward * (BackedWallGap - back);
+            }
             if (spec.solid) {
                 BoxCollider box = model.AddComponent<BoxCollider>();
                 box.center = local.center;
@@ -529,31 +586,9 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 AddPropLight(spec, model.transform, local);
         }
 
-        /// <summary>Frame thickness round the canvas, and how far the frame stands off the wall (plan metres).</summary>
-        const float FrameBorder = 0.07f, FrameDepth = 0.05f;
-
-        /// <summary>A wooden frame flat on the wall with the painting's canvas just in front of it.</summary>
-        void HangPainting(PaintingSpec spec) {
-            Transform pivot = new GameObject($"Painting {spec.scene}").transform;
-            pivot.SetParent(furniture, false);
-            pivot.localPosition = spec.at;
-            pivot.localRotation = Quaternion.Euler(0f, spec.yaw, 0f);
-            Vector3 frame = new(spec.canvas.x + 2f * FrameBorder, spec.canvas.y + 2f * FrameBorder, FrameDepth);
-            Box("Frame", pivot, new Vector3(0f, 0f, FrameDepth * 0.5f), frame, Finish.Wood, collider: false, shadows: false);
-
-            GameObject canvas = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            canvas.name = "Canvas";
-            Object.DestroyImmediate(canvas.GetComponent<Collider>());
-            canvas.transform.SetParent(pivot, false);
-            // A quad shows its face to -z; turned round, it faces out of the wall like the frame's front.
-            canvas.transform.localPosition = new Vector3(0f, 0f, FrameDepth + 0.004f);
-            canvas.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-            canvas.transform.localScale = new Vector3(spec.canvas.x, spec.canvas.y, 1f);
-            MeshRenderer renderer = canvas.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = materials.Painting(spec.scene, spec.canvas);
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            GameObjectUtility.SetStaticEditorFlags(canvas, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic);
-        }
+        /// <summary>A wooden frame flat on the wall with the painting's canvas just in front of it (plan metres; the root scales it).</summary>
+        void HangPainting(PaintingSpec spec) =>
+            MM_HotelPaintings.Hang(materials, spec.scene, spec.canvas, spec.mirrored, furniture, spec.at, spec.yaw, 1f);
 
         void AddPropLight(PropSpec spec, Transform model, Bounds local) {
             PropLight preset = MM_HotelLighting.PropLightFor(spec.model);

@@ -4,10 +4,11 @@ using UnityEngine;
 namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
     /// <summary>
     /// The finishes a slab, wall or block can be built from (see <see cref="MM_HotelMaterials"/>). Glow is the
-    /// warm glass of a ceiling fixture: it emits, so a fill light has a visible source. FrostedGlass is the
-    /// outside windows' pane (they face the garden wall's brick).
+    /// warm glass of a ceiling fixture: it emits, so a fill light has a visible source. LitGlass is the outside
+    /// windows' pane, glowing like a lamp-lit room behind it (they face the garden wall's brick); FrostedGlass is
+    /// the windows between rooms. Field is the dark meadow beyond the garden wall; DarkPlaster the mansion's ceilings.
     /// </summary>
-    public enum Finish { Lawn, Paving, Cobbles, Marble, Parquet, Planks, DarkPlanks, KitchenTiles, Carpet, Stucco, Brick, Wood, Roof, Glass, Water, PoolTile, Glow, FrostedGlass }
+    public enum Finish { Lawn, Paving, Cobbles, Marble, Parquet, Planks, DarkPlanks, KitchenTiles, Carpet, Stucco, Brick, Wood, Roof, Glass, Water, PoolTile, Glow, FrostedGlass, LitGlass, Field, DarkPlaster }
 
     /// <summary>A hole in a wall, measured along the wall from its start point (plan metres).</summary>
     public readonly struct Gap {
@@ -22,7 +23,10 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public static Gap Door(float at, float width = MM_HotelPlan.DoorWidth) => new(at, width, 0f, MM_HotelPlan.DoorHeight, false);
         /// <summary>A wide opening between two big rooms.</summary>
         public static Gap Arch(float at, float width = 3.2f) => new(at, width, 0f, MM_HotelPlan.DoorHeight + 0.4f, false);
-        /// <summary>A glazed window: it blocks bodies and knives but not the view, so a window is a way to be seen.</summary>
+        /// <summary>
+        /// A glazed window: it blocks bodies and knives. Outside, its pane is lit glass under a wooden cross; between
+        /// rooms it is frosted, still a way to be seen (a body behind it shows as a moving shape).
+        /// </summary>
         public static Gap Window(float at, float width = 1.8f, float bottom = 0.9f, float height = 1.6f) => new(at, width, bottom, height, true);
     }
 
@@ -78,9 +82,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public readonly float yaw;
         /// <summary>The canvas's width and height in plan metres (the frame goes round it).</summary>
         public readonly Vector2 canvas;
+        /// <summary>Painted left to right reversed, so a scene used again elsewhere does not read as a copy.</summary>
+        public readonly bool mirrored;
 
-        public PaintingSpec(MM_HotelPaintings.Scene scene, Vector3 at, float yaw, Vector2 canvas) {
-            this.scene = scene; this.at = at; this.yaw = yaw; this.canvas = canvas;
+        public PaintingSpec(MM_HotelPaintings.Scene scene, Vector3 at, float yaw, Vector2 canvas, bool mirrored = false) {
+            this.scene = scene; this.at = at; this.yaw = yaw; this.canvas = canvas; this.mirrored = mirrored;
         }
     }
 
@@ -95,9 +101,14 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public readonly bool lit;
         /// <summary>Above 0, the model is sized to stand this tall (plan metres) instead of by its pack's scale (<see cref="MM_HotelProps.NeedsHeight"/>).</summary>
         public readonly float height;
+        /// <summary>
+        /// Stands with its back to a wall: <see cref="at"/> is on the wall's face, and the builder moves the model
+        /// out along its facing until its rearmost point is just off it (models differ in where their origin is).
+        /// </summary>
+        public readonly bool backed;
 
-        public PropSpec(string model, Vector3 at, float yaw = 0f, float scale = 1f, bool solid = true, bool lit = false, float height = 0f) {
-            this.model = model; this.at = at; this.yaw = yaw; this.scale = scale; this.solid = solid; this.lit = lit; this.height = height;
+        public PropSpec(string model, Vector3 at, float yaw = 0f, float scale = 1f, bool solid = true, bool lit = false, float height = 0f, bool backed = false) {
+            this.model = model; this.at = at; this.yaw = yaw; this.scale = scale; this.solid = solid; this.lit = lit; this.height = height; this.backed = backed;
         }
     }
 

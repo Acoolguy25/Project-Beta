@@ -26,9 +26,28 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         static readonly Color White = Color.white;
         /// <summary>A ceiling fixture's frosted glass: a soft sheen, not a mirror.</summary>
         const float FixtureSmoothness = 0.4f;
-        /// <summary>The outside windows' frost: how opaque, how glossy, and the warm glow that keeps them from going grey at night.</summary>
-        const float FrostOpacity = 0.7f, FrostSmoothness = 0.35f;
-        static readonly Color FrostGlow = new(0.16f, 0.12f, 0.07f);
+        /// <summary>
+        /// The outside windows' pane (<see cref="Finish.LitGlass"/>): how opaque and glossy, its warm cream colour, and
+        /// the glow that makes it read from the garden as a lamp-lit room behind a blind, not a blank white card.
+        /// </summary>
+        const float LitGlassOpacity = 0.85f, LitGlassSmoothness = 0.35f;
+        static readonly Color LitGlassColor = new(0.95f, 0.78f, 0.52f);
+        static readonly Color LitGlassGlow = new(0.45f, 0.30f, 0.14f);
+        /// <summary>
+        /// The windows between rooms (<see cref="Finish.FrostedGlass"/>): pale, unlit and only half opaque, so a body
+        /// moving behind one still shows as a shape (a window is a way to be seen) without the room reading through.
+        /// </summary>
+        const float FrostOpacity = 0.5f, FrostSmoothness = 0.5f;
+        static readonly Color FrostColor = new(0.86f, 0.9f, 0.92f);
+
+        // Tints that set a finish's overall shade: each is the wanted colour divided by its texture's average
+        // (stucco about 84% grey, the grass a mid olive), since the texture multiplies the tint.
+        /// <summary>The flat roof: tar and gravel, about #3A3430 (from #453F3B over the stucco), light enough to read from above at night.</summary>
+        static readonly Color RoofTint = new(0.271f, 0.247f, 0.231f);
+        /// <summary>The meadow beyond the garden wall: dark green, about #1C2418 (from the grass's colour).</summary>
+        static readonly Color FieldTint = new(0.185f, 0.275f, 0.27f);
+        /// <summary>The mansion's ceilings: dark warm plaster, about #2A2420 (from #322B26 over the stucco).</summary>
+        static readonly Color DarkPlasterTint = new(0.196f, 0.169f, 0.153f);
 
         static readonly Dictionary<Finish, Look> Looks = new() {
             [Finish.Lawn] = new("leafy_grass", 4f, new Color(0.78f, 0.86f, 0.72f)),
@@ -47,9 +66,13 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             [Finish.Brick] = new("large_red_bricks", 2.5f, new Color(0.92f, 0.86f, 0.82f)),
             // Joinery, frames and the desk: a mid oak, light enough to keep its grain in lamplight.
             [Finish.Wood] = new("brown_planks_05", 2f, new Color(0.74f, 0.52f, 0.34f)),
-            // Weathered clay, light enough to read against the night sky from above.
-            [Finish.Roof] = new("clay_roof_tiles", 2.5f, new Color(0.58f, 0.52f, 0.5f), 0.4f),
+            // A flat roof's tar and gravel: the stucco's grain at a small repeat reads as grit, matte. (The clay tiles
+            // were too dark a brown to show at all under the moon.)
+            [Finish.Roof] = new("white_stucco", 1.2f, RoofTint, 0.4f),
             [Finish.PoolTile] = new("interior_tiles", 1f, new Color(0.55f, 0.8f, 0.95f)),
+            // The meadow past the garden wall, darker than the lawn so the grounds still read as the lit place.
+            [Finish.Field] = new("leafy_grass", 6f, FieldTint),
+            [Finish.DarkPlaster] = new("white_stucco", 3f, DarkPlasterTint),
         };
 
         readonly string folder;
@@ -71,10 +94,20 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public Material For(Finish finish, Vector3 boxSize) => finish switch {
             Finish.Glass => Glass(),
             Finish.FrostedGlass => FrostedGlass(),
+            Finish.LitGlass => LitGlass(),
             Finish.Water => Water(),
             Finish.Glow => Glow(),
             _ => For(finish, FaceSize(boxSize)),
         };
+
+        /// <summary>How many metres one repeat of a textured finish covers (for surfaces UV-mapped in metres, not 0..1).</summary>
+        public static float RepeatMetres(Finish finish) => Looks[finish].metres;
+
+        /// <summary>
+        /// A textured finish at one repeat per UV unit, for meshes whose UVs are laid out in repeats
+        /// (position / <see cref="RepeatMetres"/>) rather than 0..1 across a box.
+        /// </summary>
+        public Material Repeating(Finish finish) => For(finish, Vector2.one * Looks[finish].metres);
 
         Material For(Finish finish, Vector2 faceMetres) {
             Look look = Looks[finish];
@@ -105,15 +138,21 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         }
 
         /// <summary>A painting's canvas (<see cref="MM_HotelPaintings"/>), saved with the other materials.</summary>
-        public Material Painting(MM_HotelPaintings.Scene scene, Vector2 canvasMetres) => MM_HotelPaintings.MaterialFor(scene, canvasMetres, folder);
+        public Material Painting(MM_HotelPaintings.Scene scene, Vector2 canvasMetres, bool mirrored = false) =>
+            MM_HotelPaintings.MaterialFor(scene, canvasMetres, folder, mirrored);
 
         Material Glass() => Transparent("Glass", new Color(0.72f, 0.86f, 0.95f, 0.2f), 0.95f, Color.black);
 
         /// <summary>
-        /// Frosted glass for the outside windows: a 70% warm-white pane with a faint glow, so from inside it reads as
-        /// a lit window rather than a view of brick, and from the garden as a lamp-lit room.
+        /// The outside windows' pane: warm and glowing, so from the garden it reads as a lamp-lit room behind a blind,
+        /// and from inside as a lit window rather than a view of the garden wall's brick a few metres off.
         /// </summary>
-        Material FrostedGlass() => Transparent("FrostedGlass", new Color(0.93f, 0.9f, 0.84f, FrostOpacity), FrostSmoothness, FrostGlow);
+        Material LitGlass() => Transparent("LitGlass", WithAlpha(LitGlassColor, LitGlassOpacity), LitGlassSmoothness, LitGlassGlow);
+
+        /// <summary>Frosted glass for the windows between rooms (see <see cref="FrostOpacity"/>).</summary>
+        Material FrostedGlass() => Transparent("FrostedGlass", WithAlpha(FrostColor, FrostOpacity), FrostSmoothness, Color.black);
+
+        static Color WithAlpha(Color color, float alpha) => new(color.r, color.g, color.b, alpha);
 
         /// <summary>The pool's surface: see-through blue that glows a little, so the court has a centre at night.</summary>
         Material Water() => Transparent("Water", new Color(0.18f, 0.55f, 0.8f, 0.62f), 0.98f, new Color(0.04f, 0.22f, 0.36f));
@@ -154,8 +193,14 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             material.SetOverrideTag("RenderType", "Transparent");
             material.renderQueue = (int)RenderQueue.Transparent;
             material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            if (emission.maxColorComponent > 0f)
+            if (emission.maxColorComponent > 0f) {
                 Emit(material, emission);
+            } else {
+                // A saved material that used to glow (the frosted panes did) must stop.
+                material.SetColor("_EmissionColor", Color.black);
+                material.DisableKeyword("_EMISSION");
+                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+            }
             EditorUtility.SetDirty(material);
             return cache[name] = material;
         }

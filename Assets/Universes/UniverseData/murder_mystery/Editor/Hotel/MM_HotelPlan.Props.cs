@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
+using static Universes.UniverseData.murder_mystery.Editor.Hotel.MM_HotelPaintings;
 
 namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
     /// <summary>The furniture, lamps and garden of Hotel Aurora (see <see cref="MM_HotelPlan"/>).</summary>
@@ -38,20 +40,41 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// <summary>Yaws that turn a painting (or a lantern post's arm) to face north (+z), south, east (+x) or west.</summary>
         const float FacesNorth = 0f, FacesSouth = 180f, FacesEast = 90f, FacesWest = -90f;
 
+        // ---- which scene hangs where. Every room has its own set, and no scene hangs twice in one room or in two
+        // rooms that meet (CheckPaintings holds the plan to that): the corridor takes four scenes, so the guest
+        // rooms, the ballroom and the office it opens into share the other two, every second one reversed.
+        /// <summary>The corridor's paintings, one per wall between guest room doors, west to east.</summary>
+        static readonly Scene[] CorridorScenes = { Scene.Harbour, Scene.SnowPeaks, Scene.WheatFields, Scene.StormCoast };
+        /// <summary>Over each guest room's bed, 101 to 105: the two scenes the corridor does not use, in turn.</summary>
+        static readonly Scene[] BedScenes = { Scene.SunsetHills, Scene.MoonlitLake };
+
         /// <summary>
         /// Two paintings in each public room, on walls clear of doors, arches, windows and lamps (plan x, z of the
-        /// canvas centre on the wall's face, and the way it faces): the lounge's north wall over the couch and by
-        /// the bar, the lobby behind the reception desk and beside the arch to the restaurant, the restaurant's
-        /// north wall and between its east windows, and the ballroom's east wall and over the band stage.
+        /// canvas centre on the wall's face, the way it faces, and its scene): the lounge's north wall over the couch
+        /// and by the bar, the lobby behind the reception desk and beside the arch to the restaurant, the restaurant's
+        /// north wall and between its east windows, and the ballroom's east wall (its stage has the other).
         /// </summary>
-        static readonly (float x, float z, float yaw)[] PublicPaintings = {
-            (11f, 12f - InteriorFace, FacesSouth), (3.6f, 12f - InteriorFace, FacesSouth),
-            (24.25f, 12f - InteriorFace, FacesSouth), (40f - InteriorFace, 2.6f, FacesWest),
-            (45f, 12f - InteriorFace, FacesSouth), (HouseWidth - ExteriorFace, 6.5f, FacesWest),
-            (16f - InteriorFace, 18.75f, FacesWest),
+        static readonly (float x, float z, float yaw, Scene scene)[] PublicPaintings = {
+            (11f, 12f - InteriorFace, FacesSouth, Scene.Harbour), (3.6f, 12f - InteriorFace, FacesSouth, Scene.SnowPeaks),
+            (24.25f, 12f - InteriorFace, FacesSouth, Scene.WheatFields), (40f - InteriorFace, 2.6f, FacesWest, Scene.StormCoast),
+            (45f, 12f - InteriorFace, FacesSouth, Scene.MoonlitLake), (HouseWidth - ExteriorFace, 6.5f, FacesWest, Scene.SunsetHills),
+            (16f - InteriorFace, 18.75f, FacesWest, Scene.MoonlitLake),
         };
         /// <summary>The painting over the ballroom's band stage (north wall, stage centre).</summary>
         const float StagePaintingX = 6f;
+        const Scene StageScene = Scene.SunsetHills;
+
+        // ---- the manager's office (x 40..48, z 26..30; its door is at x 44 on the corridor wall, its window at z 28 on the west wall)
+        /// <summary>The desk, and its chair pulled out from it (towards the door) and turned a little, as if just left.</summary>
+        const float DeskX = 45.8f, DeskZ = 27.4f, DeskChairZ = 28.75f, DeskChairTurn = 15f;
+        /// <summary>The table lamp on the desk's far corner: the small one, at this share of its pack size, so the shade is not half the desk.</summary>
+        const float DeskLampX = 46.15f, DeskLampZ = 27f, DeskLampScale = 0.6f;
+        /// <summary>The bookcase's middle along the south wall (west of the desk, clear of the window and the way in).</summary>
+        const float OfficeShelfX = 42.2f;
+        /// <summary>The painting on the east wall, over the desk: its canvas and its centre's height.</summary>
+        static readonly Vector2 OfficeCanvas = new(1f, 0.7f);
+        const float OfficePaintingHeight = 1.75f;
+        const Scene OfficeScene = Scene.MoonlitLake;
 
         // ---- the bottles on the lounge's back bar (MM_HotelPlan.Blocks builds the shelves)
         /// <summary>The bottle models, in the order they stand along a shelf.</summary>
@@ -121,7 +144,9 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         static PropSpec Solid(string model, float x, float z, float yaw = 0f, float scale = 1f, float y = 0f) => new(model, P(x, y, z), yaw, scale);
         static PropSpec Flat(string model, float x, float z, float yaw = 0f, float scale = 1f, float y = 0f) => new(model, P(x, y, z), yaw, scale, solid: false);
         /// <summary>A light: solid when it stands on the floor, not when it sits on a table or hangs on a wall (<paramref name="y"/> above 0).</summary>
-        static PropSpec Lamp(string model, float x, float z, float yaw = 0f, float y = 0f) => new(model, P(x, y, z), yaw, 1f, solid: y <= 0f, lit: true);
+        static PropSpec Lamp(string model, float x, float z, float yaw = 0f, float y = 0f, float scale = 1f) => new(model, P(x, y, z), yaw, scale, solid: y <= 0f, lit: true);
+        /// <summary>A solid piece with its back to the wall whose face is at (<paramref name="x"/>, <paramref name="z"/>), facing the way <paramref name="yaw"/> turns it.</summary>
+        static PropSpec AgainstWall(string model, float x, float z, float yaw) => new(model, P(x, z), yaw, backed: true);
         /// <summary>Something small laid on a table top (no collider: the table's own covers it).</summary>
         static PropSpec OnTable(string model, float x, float z, float yaw = 0f, float y = TableTop) => Flat(model, x, z, yaw, TableWareScale, y);
 
@@ -316,13 +341,14 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         }
 
         static void BackOfHouse(List<PropSpec> p) {
-            // The manager's office: a desk, a lamp and a bookcase. The desk stands east of the door (x 44 on the
-            // corridor wall), the office's only way in, so the doorway stays clear.
-            p.Add(Solid("furniture/table_medium", 45.8f, 27.4f));
-            p.Add(Solid("furniture/chair_A_wood", 45.8f, 28.3f, 180f));
-            p.Add(Lamp("furniture/lamp_table", 46.6f, 27.4f, 0f, 0.75f));
-            p.Add(Solid("furniture/shelf_B_large_decorated", 40.5f, 28f, 90f));
-            p.Add(Solid("furniture/cabinet_medium_decorated", 47.3f, 29.4f, 180f));
+            // The manager's office: a desk with a small lamp, a bookcase on the south wall and a cabinet in the
+            // north-east corner (a painting over the desk: BuildPaintings). The desk stands east of the door (x 44 on
+            // the corridor wall), the office's only way in, so the doorway and the way round the desk stay clear.
+            p.Add(Solid("furniture/table_medium", DeskX, DeskZ));
+            p.Add(Solid("furniture/chair_A_wood", DeskX, DeskChairZ, 180f - DeskChairTurn));
+            p.Add(Lamp("furniture/lamp_table", DeskLampX, DeskLampZ, 0f, TableTop, DeskLampScale));
+            p.Add(AgainstWall("furniture/shelf_B_large_decorated", OfficeShelfX, 26f + InteriorFace, FacesNorth));
+            p.Add(AgainstWall("furniture/cabinet_medium_decorated", 47f, 30f - InteriorFace, FacesSouth));
             // The corridor: a console table with a lamp at the west end, plants between the doors.
             p.Add(Solid("furniture/cabinet_small_decorated", 0.6f, 32f, 90f));
             p.Add(Lamp("furniture/lamp_table", 0.6f, 32f, 0f, 0.8f));
@@ -349,21 +375,53 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             }
         }
 
-        /// <summary>The paintings: one on each corridor wall between guest room doors, one over every bed, and two in each public room.</summary>
+        /// <summary>
+        /// The paintings: one on each corridor wall between guest room doors, one over every bed, two in each public
+        /// room and one in the manager's office, each scene where the tables above put it.
+        /// </summary>
         static PaintingSpec[] BuildPaintings() {
             var paintings = new List<PaintingSpec>();
-            MM_HotelPaintings.Scene[] scenes = MM_HotelPaintings.All;
             float[] corridor = CorridorPaintingXs();
             for (int i = 0; i < corridor.Length; i++)
-                paintings.Add(new PaintingSpec(scenes[i % scenes.Length], P(corridor[i], CorridorPaintingHeight, CorridorNorthWall - InteriorThickness * 0.5f), 180f, CorridorCanvas));
-            for (int i = 0; i < GuestRoomCentres.Length; i++)
-                paintings.Add(new PaintingSpec(scenes[(i + 2) % scenes.Length], P(GuestRoomCentres[i] - BedOffset, BedPaintingHeight, GuestRoomBackWall - ExteriorThickness * 0.5f), 180f, BedCanvas));
-            for (int i = 0; i < PublicPaintings.Length; i++) {
-                var (x, z, yaw) = PublicPaintings[i];
-                paintings.Add(new PaintingSpec(scenes[(i + 1) % scenes.Length], P(x, PublicPaintingHeight, z), yaw, PublicCanvas));
+                paintings.Add(new PaintingSpec(CorridorScenes[i % CorridorScenes.Length], P(corridor[i], CorridorPaintingHeight, CorridorNorthWall - InteriorFace), FacesSouth, CorridorCanvas));
+            for (int i = 0; i < GuestRoomCentres.Length; i++) {
+                // The scenes alternate room to room; each time one comes round again it is reversed, so 101 and 103 differ.
+                bool mirrored = i / BedScenes.Length % 2 == 1;
+                paintings.Add(new PaintingSpec(BedScenes[i % BedScenes.Length], P(GuestRoomCentres[i] - BedOffset, BedPaintingHeight, GuestRoomBackWall - ExteriorFace), FacesSouth, BedCanvas, mirrored));
             }
-            paintings.Add(new PaintingSpec(scenes[0], P(StagePaintingX, StageTop + PublicPaintingHeight, 30f - InteriorFace), FacesSouth, StageCanvas));
+            foreach (var (x, z, yaw, scene) in PublicPaintings)
+                paintings.Add(new PaintingSpec(scene, P(x, PublicPaintingHeight, z), yaw, PublicCanvas));
+            paintings.Add(new PaintingSpec(StageScene, P(StagePaintingX, StageTop + PublicPaintingHeight, 30f - InteriorFace), FacesSouth, StageCanvas));
+            paintings.Add(new PaintingSpec(OfficeScene, P(48f - InteriorFace, OfficePaintingHeight, DeskZ), FacesWest, OfficeCanvas));
             return paintings.ToArray();
+        }
+
+        /// <summary>Rooms closer than this (plan metres) count as meeting: they share a wall, or touch at a corner.</summary>
+        const float RoomsMeet = 0.01f;
+
+        /// <summary>
+        /// Fails when a scene hangs twice in one room, or in two rooms that meet: a guest walking through would see
+        /// the same picture again at once. Called by the builder (not while the plan's statics are set up: the rooms
+        /// are in the other part of this class, and may not be yet).
+        /// </summary>
+        public static void CheckPaintings() {
+            RoomSpec RoomOf(PaintingSpec painting) {
+                Vector2 at = new(painting.at.x, painting.at.z);
+                foreach (RoomSpec room in Rooms)
+                    if (room.area.Contains(at))
+                        return room;
+                throw new System.InvalidOperationException($"[MM] The {painting.scene} painting at plan {at} hangs in no room.");
+            }
+            static bool Meet(Rect a, Rect b) =>
+                a.xMin <= b.xMax + RoomsMeet && b.xMin <= a.xMax + RoomsMeet && a.yMin <= b.yMax + RoomsMeet && b.yMin <= a.yMax + RoomsMeet;
+
+            var hung = Paintings.Select(painting => (painting.scene, room: RoomOf(painting))).ToArray();
+            for (int i = 0; i < hung.Length; i++)
+            for (int j = i + 1; j < hung.Length; j++)
+                if (hung[i].scene == hung[j].scene && Meet(hung[i].room.area, hung[j].room.area))
+                    throw new System.InvalidOperationException(hung[i].room.name == hung[j].room.name
+                        ? $"[MM] The {hung[i].scene} painting hangs twice in the {hung[i].room.name}: give the room another scene."
+                        : $"[MM] The {hung[i].scene} painting hangs in both the {hung[i].room.name} and the {hung[j].room.name}, which meet: give one another scene.");
         }
 
         /// <summary>The corridor walls between neighbouring guest room doors: half a room either side of each centre.</summary>

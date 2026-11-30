@@ -5385,7 +5385,7 @@ MonoBehaviour:
     whooshVolume: 0.6
   tagFadeStart: 45
   tagFadeEnd: 70
-  tagNameOutline: 0.2
+  tagNameOutline: 0.3
   tagMaxScreenHeight: 0.035
   roleRevealSound:
     clips:
@@ -5487,7 +5487,7 @@ MonoBehaviour:
   gunDroppedKickStrength: 0.25
   gunDroppedKickSeconds: 0.25
   mistakeMergeSeconds: 2
-  winConfettiScale: 0.9
+  winConfettiScale: 0.6
 --- !u!114 &2540017625725340116
 MonoBehaviour:
   m_ObjectHideFlags: 0

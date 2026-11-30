@@ -31,8 +31,8 @@ namespace Universes.murder_mystery.Server {
     public sealed class MM_ClassicRound {
         // Lethal for any character in this game (100 health), used if a thrower's knife tool is gone.
         const long FallbackKnifeDamage = 1000;
-        // The hunt's clock ticks once a second.
-        const int HuntTickMs = 1000;
+        /// <summary>Every phase countdown (reveal, hunt, results) ticks once a second.</summary>
+        const int CountdownTickMs = 1000;
 
         /// <summary>Someone who had a role this round, kept for the results.</summary>
         sealed class Participant {
@@ -400,6 +400,10 @@ namespace Universes.murder_mystery.Server {
             TickBoosts();
             if (Phase != MM_Phase.Hunt)
                 return;
+            // A deciding death or a deciding disconnect (the last murderer leaves) ends the hunt this frame,
+            // not on the clock's next second.
+            if (huntDecided != null && Decide(false) != MM_Outcome.None)
+                huntDecided.Cancel();
             TickSixthSense();
             if (Time.time >= nextCoinAt) {
                 nextCoinAt = Time.time + tuning.coinSpawnInterval;
@@ -768,7 +772,7 @@ namespace Universes.murder_mystery.Server {
             for (int i = tuning.roleRevealSeconds; i > 0; i--) {
                 SecondsLeft = i;
                 ServerRunner.SetTopMessage($"Round {Round} · {MM_Text.Clock(i)}");
-                if (await runner.AwaitTime(1000, token))
+                if (await runner.AwaitTime(CountdownTickMs, token))
                     break;
             }
         }
@@ -792,7 +796,7 @@ namespace Universes.murder_mystery.Server {
                 while (SecondsLeft > 0 && Decide(false) == MM_Outcome.None) {
                     ServerRunner.SetTopMessage(TopMessage());
                     // A deciding death cancels the wait (OnCharacterDied), so the results follow the last kill at once.
-                    (bool cancelled, bool skip) = await runner.AwaitTime(HuntTickMs, decidedSource.Token).SuppressCancellationThrow();
+                    (bool cancelled, bool skip) = await runner.AwaitTime(CountdownTickMs, decidedSource.Token).SuppressCancellationThrow();
                     if (cancelled) {
                         token.ThrowIfCancellationRequested();
                         huntDecided = null;
@@ -865,7 +869,7 @@ namespace Universes.murder_mystery.Server {
             for (int i = seconds; i > 0; i--) {
                 SecondsLeft = i;
                 ServerRunner.SetTopMessage(MM_Text.NextRound(i));
-                if (await runner.AwaitTime(1000, token))
+                if (await runner.AwaitTime(CountdownTickMs, token))
                     break;
             }
         }

@@ -78,6 +78,8 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             public bool DeclutterNames;
             /// <summary>With <see cref="DeclutterNames"/>: share of the screen width at each side where names are hidden.</summary>
             public float ScreenEdgeMargin = 0.02f;
+            /// <summary>With <see cref="DeclutterNames"/>: the clear space (pixels) a kept name needs round it; names that only touch still read as one.</summary>
+            public float NameGap = 6f;
 
             internal ViewOverride() { }
 
@@ -586,7 +588,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                     PlaceCharacterTag(tag, mainCamera);
             }
             if (ViewOverrides.Count > 0 && ViewOverrides[^1].DeclutterNames && mainCamera != null)
-                DeclutterNames(mainCamera, ViewOverrides[^1].ScreenEdgeMargin);
+                DeclutterNames(mainCamera, ViewOverrides[^1].ScreenEdgeMargin, ViewOverrides[^1].NameGap);
 
             for (int i = entityNameTags.Count - 1; i >= 0; i--) {
                 EntityTag tag = entityNameTags[i];
@@ -627,10 +629,10 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         readonly Vector3[] nameCorners = new Vector3[4];
 
         /// <summary>
-        /// Nearest names first: each one that overlaps a name already kept, or reaches into the screen's side
+        /// Nearest names first: each one that overlaps (or comes within <paramref name="gap"/> pixels of) a name already kept, or reaches into the screen's side
         /// margins, is faded to nothing for this frame (its canvas stays up, so it returns the moment it is clear).
         /// </summary>
-        void DeclutterNames(Camera camera, float edgeMargin) {
+        void DeclutterNames(Camera camera, float edgeMargin, float gap) {
             declutterOrder.Clear();
             Vector3 eye = camera.transform.position;
             foreach (CharacterTag tag in nameTags)
@@ -642,6 +644,8 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             float left = Screen.width * edgeMargin, right = Screen.width * (1f - edgeMargin);
             foreach ((CharacterTag tag, float _) in declutterOrder) {
                 Rect rect = ScreenRect(tag.Name, camera, out bool inFront);
+                // Grown by half the gap on every side, so two kept names are at least the gap apart.
+                rect = new Rect(rect.x - gap * 0.5f, rect.y - gap * 0.5f, rect.width + gap, rect.height + gap);
                 bool clear = inFront && rect.xMin >= left && rect.xMax <= right;
                 for (int i = 0; clear && i < keptNameRects.Count; i++)
                     if (keptNameRects[i].Overlaps(rect))

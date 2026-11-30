@@ -38,8 +38,12 @@ namespace Universes.UniverseData.murder_mystery.Client {
             this.title = title ?? new MM_MapTitleSettings();
             MM_MapSite.Shown += OnShown;
             Sprite[] previews = new Sprite[MM_Maps.Count];
-            for (int i = 0; i < previews.Length; i++)
+            for (int i = 0; i < previews.Length; i++) {
                 previews[i] = MM_MapSite.Find((MM_MapId)i) is { } site ? site.preview : null;
+                // A missing picture leaves a blank card on the map vote: say which map and how to fix it.
+                if (previews[i] == null)
+                    Debug.LogError($"[MM] No vote picture for the {(MM_MapId)i} map: run Ryan > Murder Mystery > Render Map Previews in the start scene.");
+            }
             ClientVote.RegisterImages(MM_Maps.VoteImageSet, previews);
         }
 

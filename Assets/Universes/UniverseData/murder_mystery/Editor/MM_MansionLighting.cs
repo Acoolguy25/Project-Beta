@@ -15,11 +15,18 @@ namespace Universes.UniverseData.murder_mystery.Editor {
     /// object) gives each only its 8 most important lights, so most of a hall got none and went black whatever
     /// lights stood in it. This pass first cuts every big surface into tiles about <see cref="SurfaceTile"/>
     /// across (copies of the map's own triangles and materials; the originals keep their colliders, so the
-    /// NavMesh and physics are untouched, but stop rendering). Then it probes the floors on a grid (collider
+    /// NavMesh and physics are untouched, but stop rendering); the tiles' ceiling faces get a dark warm plaster
+    /// (<see cref="CeilingFinish"/>) in place of the map's rock. Then it probes the floors on a grid (collider
     /// hits with a ceiling over them and the mansion's NavMesh under them) and adds, against the walls, a KayKit
-    /// standing lamp with a small furniture group about every <see cref="LampSpacing"/>, and a warm ceiling fill
-    /// under a flush fixture wherever a spot is still dark, about every <see cref="FillSpacing"/>. A light that
-    /// would push a surface past the per-object limit is left out, and the worst surface is logged.
+    /// standing lamp with a furniture set roughly every <see cref="LampSpacing"/>, and a warm ceiling fill under a
+    /// flush fixture wherever a spot is still dark, about every <see cref="FillSpacing"/>. A light that would push
+    /// a surface past the per-object limit is left out, and the worst surface is logged.
+    /// </para>
+    /// <para>
+    /// The lamp groups must not look stamped from one template: each takes one of several <see cref="Sets"/> by a
+    /// hash of where it stands (never the same set as a group close by), its spacing varies, some slots are left
+    /// empty on purpose, every piece is turned a few degrees off square, and about half hang a painting from the
+    /// hotel's (<see cref="MM_HotelPaintings"/>) flush on the wall behind them, where that wall is flat and clear.
     /// </para>
     /// Everything it makes is under one root (<see cref="RootName"/>) in the mansion's root, and the tile meshes
     /// are one asset (<see cref="TileMeshPath"/>): running it again replaces both. Decoration has no colliders.
@@ -97,6 +104,42 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// <summary>The footprint check only needs to know whether anything is there.</summary>
         static readonly Collider[] FootprintHits = new Collider[1];
 
+        // ---- variety: no two groups alike (every choice is a hash of where a group stands, so a rerun places the same)
+        /// <summary>Seeds every choice below.</summary>
+        const int DressingSeed = 4271;
+        /// <summary>Each slot's spacing from its neighbours is <see cref="LampSpacing"/> times a share between these.</summary>
+        const float SpacingMin = 0.8f, SpacingMax = 1.35f;
+        /// <summary>Share of slots left empty on purpose (a ceiling fill lights the gap), so the rhythm along a wall breaks.</summary>
+        const float SkipShare = 0.2f;
+        /// <summary>Each piece is turned up to this many degrees either way off its set's angle, as furniture stands in a lived-in room.</summary>
+        const float PieceYawJitter = 8f;
+        /// <summary>No set is used again within this distance (metres, same storey).</summary>
+        const float SetRepeatDistance = 20f;
+        // Salts: one per choice, so the choices at one spot do not follow each other.
+        const int SaltSpacing = 1, SaltSkip = 2, SaltSet = 3, SaltPainting = 4, SaltCanvas = 5, SaltScene = 6, SaltMirror = 7;
+        /// <summary>The yaw salts of a group's pieces start here (one each).</summary>
+        const int SaltPieceBase = 100;
+
+        // ---- paintings over the groups (metres)
+        /// <summary>Share of groups that hang a painting over their furniture (where the wall allows).</summary>
+        const float PaintingShare = 0.55f;
+        /// <summary>The canvas's centre height over the floor.</summary>
+        const float PaintingHeight = 1.8f;
+        /// <summary>The canvases a painting may have, tried from a hashed start; one that clashes with the furniture or the ceiling gives way to a smaller one.</summary>
+        static readonly Vector2[] PaintingCanvases = { new(1.05f, 0.7f), new(0.9f, 0.6f), new(0.8f, 0.55f), new(0.7f, 0.45f) };
+        /// <summary>A frame keeps this clear of any piece of its group (beside or under it) and of the ceiling.</summary>
+        const float PaintingClearance = 0.12f;
+        /// <summary>The wall behind a frame is found by rays from this far in front of it, aimed this far in from the frame's corners.</summary>
+        const float PaintingProbeOut = 0.3f, PaintingProbeInset = 0.02f;
+        /// <summary>The space a frame takes is checked for the map's things from this far off the wall (so the wall itself is not one).</summary>
+        const float PaintingOverlapInset = 0.01f;
+        /// <summary>The wall under a frame may vary by at most this (so the frame sits flush, neither floating nor sunk in).</summary>
+        const float PaintingFlushTolerance = 0.01f;
+        /// <summary>The wall under a frame must face the room this squarely (dot of its normal and the group's facing).</summary>
+        const float PaintingWallSquare = 0.995f;
+        /// <summary>No scene hangs again within this distance (metres, same storey).</summary>
+        const float PaintingRepeatDistance = 25f;
+
         /// <summary>One piece of a lamp group: a model, how far along the wall from the lamp (right is +), and its turn (0 faces the room).</summary>
         readonly struct Piece {
             public readonly string model;
@@ -104,13 +147,33 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             public Piece(string model, float along, float yaw = 0f) { this.model = model; this.along = along; this.yaw = yaw; }
         }
 
-        /// <summary>The furniture beside each lamp, in turn round the house: shallow pieces with their backs to the wall.</summary>
-        static readonly Piece[][] Groups = {
-            new[] { new Piece("furniture/cabinet_medium_decorated", -1f), new Piece("furniture/cactus_medium_A", 0.9f) },
-            new[] { new Piece("furniture/shelf_B_large_decorated", -1.05f) },
-            new[] { new Piece("furniture/armchair", 1f, -20f), new Piece("furniture/table_small", -0.8f) },
-            new[] { new Piece("furniture/cabinet_small_decorated", -0.8f), new Piece("furniture/chair_A_wood", 0.9f, -15f), new Piece("furniture/cactus_small_B", -1.5f) },
+        /// <summary>A furniture set beside a lamp, and where along the wall (metres, right of the lamp is +) a painting over it hangs.</summary>
+        readonly struct FurnitureSet {
+            public readonly string name;
+            public readonly float paintingAlong;
+            public readonly Piece[] pieces;
+            public FurnitureSet(string name, float paintingAlong, params Piece[] pieces) { this.name = name; this.paintingAlong = paintingAlong; this.pieces = pieces; }
+        }
+
+        /// <summary>
+        /// The sets a lamp group can be: shallow pieces with their backs to the wall, all within
+        /// <see cref="GroupHalfWidth"/> of the lamp. Only one has a plant, so the house is not lined with cacti.
+        /// </summary>
+        static readonly FurnitureSet[] Sets = {
+            new("Reading Corner", -1.15f, new Piece("furniture/armchair", 1f, -20f), new Piece("furniture/table_small", -0.8f)),
+            new("Sideboard", -1.1f, new Piece("furniture/cabinet_medium_decorated", -1f)),
+            new("Bookcase", 1.15f, new Piece("furniture/shelf_B_large_decorated", -1.05f)),
+            new("Writing Corner", -1.15f, new Piece("furniture/cabinet_small_decorated", -0.8f), new Piece("furniture/chair_A_wood", 0.9f, -15f)),
+            new("Plant Stand", -1.15f, new Piece("furniture/cabinet_small_decorated", -0.75f), new Piece("furniture/cactus_medium_A", 0.9f)),
+            new("Waiting Chairs", -1.15f, new Piece("furniture/chair_B_wood", -0.8f, 12f), new Piece("furniture/chair_B_wood", -1.42f, -8f)),
+            new("Armchairs", 1.15f, new Piece("furniture/armchair_pillows", 1f, -15f), new Piece("furniture/armchair_pillows", -1.05f, 15f)),
         };
+
+        // ---- ceilings
+        /// <summary>A tiled triangle whose normals point down at least this steeply is ceiling.</summary>
+        const float CeilingNormalMin = 0.7f;
+        /// <summary>What the mansion's ceilings are finished in (the hotel's plaster, dark and warm), UV-mapped flat in metres.</summary>
+        const Finish CeilingFinish = Finish.DarkPlaster;
 
         [MenuItem("Ryan/Murder Mystery/Light Mansion")]
         public static void LightMansion() {
@@ -149,20 +212,22 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             Transform root = new GameObject(RootName).transform;
             root.SetParent(mansion, false);
             Transform tiles = Group(TilesName, root), fills = Group(FillsName, root), lampGroups = Group(LampsName, root);
+            var materials = new MM_HotelMaterials(MM_HotelAssets.MaterialFolder);
 
-            int tiled = TileSurfaces(mansion, root, tiles, tiledBefore, out int tileCount);
+            int tiled = TileSurfaces(mansion, root, tiles, tiledBefore, materials.Repeating(CeilingFinish), out int tileCount);
             Physics.SyncTransforms();
             PhysicsScene physics = scene.GetPhysicsScene();
             List<FloorSpot> spots = FindFloors(mansion, physics);
 
             var reach = new LightReach(mansion);
-            int lampsAdded = PlaceLampGroups(mansion, physics, spots, lampGroups, reach, out int lampsBlocked);
-            int fillsAdded = PlaceFills(spots, fills, reach, out int fillsBlocked);
+            GroupCounts groups = PlaceLampGroups(mansion, physics, spots, lampGroups, reach, materials);
+            int fillsAdded = PlaceFills(spots, fills, reach, materials, out int fillsBlocked);
 
             (int most, string where) = reach.Worst();
             string summary = $"at most {most} lights reach one surface ({where})";
-            Debug.Log($"[MM] Mansion lighting: {tiled} surfaces cut into {tileCount} tiles, {spots.Count} floor spots, {lampsAdded} lamp groups, "
-                + $"{fillsAdded} ceiling fills ({lampsBlocked + fillsBlocked} left out at the light limit), {summary}.");
+            Debug.Log($"[MM] Mansion lighting: {tiled} surfaces cut into {tileCount} tiles, {spots.Count} floor spots, {groups.placed} lamp groups "
+                + $"({groups.painted} with a painting, {groups.skipped} slots left empty), {fillsAdded} ceiling fills "
+                + $"({groups.blocked + fillsBlocked} left out at the light limit), {summary}.");
             if (most > MM_HotelLighting.MaxLightsPerObject)
                 Debug.LogWarning($"[MM] Mansion: {summary}, over URP's {MM_HotelLighting.MaxLightsPerObject} per object; lamp pools there will pop.");
         }
@@ -236,9 +301,11 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
         /// <summary>
         /// Cuts every map mesh wider than a tile into tiles (under <paramref name="tiles"/>, one child per source,
-        /// named by its path under the mansion so a rerun can find it) and switches the source's renderer off.
+        /// named by its path under the mansion so a rerun can find it) and switches the source's renderer off. Ceiling
+        /// faces are drawn in <paramref name="ceiling"/> (a material at one repeat per UV unit).
         /// </summary>
-        static int TileSurfaces(Transform mansion, Transform root, Transform tiles, List<MeshRenderer> tiledBefore, out int tileCount) {
+        static int TileSurfaces(Transform mansion, Transform root, Transform tiles, List<MeshRenderer> tiledBefore, Material ceiling, out int tileCount) {
+            float ceilingRepeat = MM_HotelMaterials.RepeatMetres(CeilingFinish) * Scale;
             float tile = SurfaceTile * Scale;
             var sources = new List<MeshRenderer>(tiledBefore);
             foreach (string part in SurfaceParts) {
@@ -263,22 +330,29 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                     Debug.LogWarning($"[MM] {Path(source.transform, mansion)} has no triangle mesh to tile; left as it is.", source);
                     continue;
                 }
-                var pieces = Cut(mesh, root.worldToLocalMatrix * source.transform.localToWorldMatrix, tile).ToList();
+                var pieces = Cut(mesh, root.worldToLocalMatrix * source.transform.localToWorldMatrix, tile, ceilingRepeat).ToList();
                 if (pieces.Count == 0) {
                     // An unreadable mesh reads as empty: the source keeps drawing rather than vanish.
                     Debug.LogWarning($"[MM] Could not read {Path(source.transform, mansion)}'s mesh; left as it is.", source);
                     continue;
                 }
+                // A material for each of the source's submeshes (none past its materials: those never drew), then the ceiling's.
+                var slots = new Material[mesh.subMeshCount + 1];
+                for (int i = 0; i < mesh.subMeshCount; i++)
+                    slots[i] = i < source.sharedMaterials.Length ? source.sharedMaterials[i] : null;
+                slots[mesh.subMeshCount] = ceiling;
                 Transform group = Group(Path(source.transform, mansion), tiles);
                 foreach (var (cell, piece) in pieces) {
-                    Mesh tileMesh = ToMesh(piece, $"{source.name} {cell.x},{cell.y}");
+                    Mesh tileMesh = ToMesh(piece, $"{source.name} {cell.x},{cell.y}", slots, out Material[] tileMaterials);
+                    if (tileMesh == null)
+                        continue;
                     meshes.Add(tileMesh);
                     var go = new GameObject($"Tile {cell.x},{cell.y}", typeof(MeshFilter), typeof(MeshRenderer));
                     go.transform.SetParent(group, false);
                     go.layer = source.gameObject.layer;
                     go.GetComponent<MeshFilter>().sharedMesh = tileMesh;
                     MeshRenderer renderer = go.GetComponent<MeshRenderer>();
-                    renderer.sharedMaterials = source.sharedMaterials;
+                    renderer.sharedMaterials = tileMaterials;
                     renderer.shadowCastingMode = source.shadowCastingMode;
                     renderer.receiveShadows = source.receiveShadows;
                     GameObjectUtility.SetStaticEditorFlags(go, GameObjectUtility.GetStaticEditorFlags(source.gameObject));
@@ -294,9 +368,11 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
         /// <summary>
         /// The triangles of <paramref name="mesh"/>, moved by <paramref name="toRoot"/>, sorted into square cells
-        /// <paramref name="tile"/> wide on the ground plan; a triangle across a cell edge is clipped at it.
+        /// <paramref name="tile"/> wide on the ground plan; a triangle across a cell edge is clipped at it. A ceiling
+        /// triangle (facing down) goes into an extra last submesh, its UVs laid flat in repeats of
+        /// <paramref name="ceilingRepeat"/> (world units), whatever the map's own UVs were.
         /// </summary>
-        static IEnumerable<(Vector2Int cell, TileMesh piece)> Cut(Mesh mesh, Matrix4x4 toRoot, float tile) {
+        static IEnumerable<(Vector2Int cell, TileMesh piece)> Cut(Mesh mesh, Matrix4x4 toRoot, float tile, float ceilingRepeat) {
             var positions = new List<Vector3>(); mesh.GetVertices(positions);
             var normals = new List<Vector3>(); mesh.GetNormals(normals);
             var tangents = new List<Vector4>(); mesh.GetTangents(tangents);
@@ -321,9 +397,10 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             }
 
             var cells = new Dictionary<Vector2Int, TileMesh>();
+            int ceilingSubmesh = mesh.subMeshCount;
             TileMesh CellMesh(Vector2Int cell) {
                 if (!cells.TryGetValue(cell, out TileMesh piece))
-                    cells[cell] = piece = new TileMesh(mesh.subMeshCount);
+                    cells[cell] = piece = new TileMesh(mesh.subMeshCount + 1);
                 return piece;
             }
             var triangle = new List<int>();
@@ -331,13 +408,18 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 mesh.GetTriangles(triangle, sub);
                 for (int i = 0; i + 2 < triangle.Count; i += 3) {
                     Vert a = verts[triangle[i]], b = mirrored ? verts[triangle[i + 2]] : verts[triangle[i + 1]], c = mirrored ? verts[triangle[i + 1]] : verts[triangle[i + 2]];
+                    int target = sub;
+                    if ((a.normal.y + b.normal.y + c.normal.y) / 3f < -CeilingNormalMin) {
+                        target = ceilingSubmesh;
+                        a = Plastered(a, ceilingRepeat); b = Plastered(b, ceilingRepeat); c = Plastered(c, ceilingRepeat);
+                    }
                     float minX = Mathf.Min(a.position.x, b.position.x, c.position.x), maxX = Mathf.Max(a.position.x, b.position.x, c.position.x);
                     float minZ = Mathf.Min(a.position.z, b.position.z, c.position.z), maxZ = Mathf.Max(a.position.z, b.position.z, c.position.z);
                     int x0 = Mathf.FloorToInt(minX / tile), x1 = Mathf.FloorToInt(maxX / tile);
                     int z0 = Mathf.FloorToInt(minZ / tile), z1 = Mathf.FloorToInt(maxZ / tile);
                     if (x0 == x1 && z0 == z1) {
                         TileMesh piece = CellMesh(new Vector2Int(x0, z0));
-                        piece.Add(sub, a); piece.Add(sub, b); piece.Add(sub, c);
+                        piece.Add(target, a); piece.Add(target, b); piece.Add(target, c);
                         continue;
                     }
                     for (int cx = x0; cx <= x1; cx++)
@@ -351,12 +433,22 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                             continue;
                         TileMesh piece = CellMesh(new Vector2Int(cx, cz));
                         for (int k = 1; k + 1 < polygon.Count; k++) {
-                            piece.Add(sub, polygon[0]); piece.Add(sub, polygon[k]); piece.Add(sub, polygon[k + 1]);
+                            piece.Add(target, polygon[0]); piece.Add(target, polygon[k]); piece.Add(target, polygon[k + 1]);
                         }
                     }
                 }
             }
             return cells.OrderBy(cell => cell.Key.x).ThenBy(cell => cell.Key.y).Select(cell => (cell.Key, cell.Value));
+        }
+
+        /// <summary>
+        /// A ceiling vertex mapped flat: UVs from its plan position in repeats of <paramref name="repeat"/>, and the
+        /// tangent along +x that goes with them on a face looking down (the mansion stands upright in its root).
+        /// </summary>
+        static Vert Plastered(Vert v, float repeat) {
+            v.uv0 = new Vector2(v.position.x, v.position.z) / repeat;
+            v.tangent = new Vector4(1f, 0f, 0f, 1f);
+            return v;
         }
 
         /// <summary>
@@ -384,7 +476,15 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             return sum.magnitude * 0.5f;
         }
 
-        static Mesh ToMesh(TileMesh piece, string name) {
+        /// <summary>
+        /// The tile's mesh, with one submesh for each of <paramref name="slots"/> that has a material and triangles
+        /// here, and <paramref name="materials"/> to draw them; null when nothing in the tile is drawn.
+        /// </summary>
+        static Mesh ToMesh(TileMesh piece, string name, Material[] slots, out Material[] materials) {
+            int[] used = Enumerable.Range(0, piece.triangles.Length).Where(i => slots[i] != null && piece.triangles[i].Count > 0).ToArray();
+            materials = used.Select(i => slots[i]).ToArray();
+            if (used.Length == 0)
+                return null;
             var mesh = new Mesh { name = name };
             if (piece.positions.Count > ushort.MaxValue)
                 mesh.indexFormat = IndexFormat.UInt32;
@@ -394,9 +494,9 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             mesh.SetUVs(0, piece.uv0);
             mesh.SetUVs(1, piece.uv1);
             mesh.SetColors(piece.colors);
-            mesh.subMeshCount = piece.triangles.Length;
-            for (int i = 0; i < piece.triangles.Length; i++)
-                mesh.SetTriangles(piece.triangles[i], i, false);
+            mesh.subMeshCount = used.Length;
+            for (int i = 0; i < used.Length; i++)
+                mesh.SetTriangles(piece.triangles[used[i]], i, false);
             mesh.RecalculateBounds();
             return mesh;
         }
@@ -529,28 +629,43 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
         // ---------------------------------------------------------------- lamp groups
 
+        /// <summary>What <see cref="PlaceLampGroups"/> did: groups placed, of them with a painting, slots left empty, and groups left out at the light limit.</summary>
+        readonly struct GroupCounts {
+            public readonly int placed, painted, skipped, blocked;
+            public GroupCounts(int placed, int painted, int skipped, int blocked) { this.placed = placed; this.painted = painted; this.skipped = skipped; this.blocked = blocked; }
+        }
+
         /// <summary>
-        /// A standing lamp and a little furniture against a wall near every probed spot that has no lamp within
-        /// <see cref="LampSpacing"/>, where the wall behind is unbroken (no doorway) and the floor in front is clear.
+        /// A standing lamp and a furniture set against a wall near every probed spot that has no lamp (or empty slot)
+        /// within its spacing, where the wall behind is unbroken (no doorway) and the floor in front is clear. See the
+        /// class summary for how the groups vary.
         /// </summary>
-        static int PlaceLampGroups(Transform mansion, PhysicsScene physics, List<FloorSpot> spots, Transform parent, LightReach reach, out int blocked) {
-            var lamps = new List<Vector3>();
+        static GroupCounts PlaceLampGroups(Transform mansion, PhysicsScene physics, List<FloorSpot> spots, Transform parent, LightReach reach, MM_HotelMaterials materials) {
+            // Every slot taken so far: Apply Atmosphere's lamps, our groups, and the slots left empty on purpose.
+            var taken = new List<Vector3>();
             Transform atmosphere = mansion.Find(AtmosphereLampsName);
             if (atmosphere != null)
                 foreach (Transform lamp in atmosphere)
                     if (lamp.GetComponentInChildren<Light>() != null)
-                        lamps.Add(lamp.position);
+                        taken.Add(lamp.position);
+            var sets = new List<(Vector3 at, int set)>();
+            var paintings = new List<(Vector3 at, MM_HotelPaintings.Scene scene)>();
             Material glow = AssetDatabase.LoadAssetAtPath<Material>(LampGlowMaterialPath);
             PropLight bulb = MM_HotelLighting.PropLightFor(LampModel);
-            blocked = 0;
-            int placed = 0;
+            int placed = 0, painted = 0, skipped = 0, blocked = 0;
             foreach (FloorSpot spot in spots) {
-                if (lamps.Any(l => Near(l, spot.floor, LampSpacing * Scale)))
+                float spacing = LampSpacing * Mathf.Lerp(SpacingMin, SpacingMax, Hash01(spot.floor, SaltSpacing)) * Scale;
+                if (taken.Any(l => Near(l, spot.floor, spacing)))
                     continue;
                 if (!FindWall(physics, mansion, spot.floor, out Vector3 origin, out Quaternion facing))
                     continue;
-                if (lamps.Any(l => Near(l, origin, LampSpacing * Scale)))
+                if (taken.Any(l => Near(l, origin, spacing)))
                     continue;
+                if (Hash01(origin, SaltSkip) < SkipShare) {
+                    taken.Add(origin);
+                    skipped++;
+                    continue;
+                }
                 Transform group = new GameObject($"Lamp Group {placed + 1:00}").transform;
                 group.SetParent(parent, false);
                 group.SetPositionAndRotation(origin, facing);
@@ -568,14 +683,129 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 }
                 Light light = MM_HotelLighting.NewPointLight("Lamp Light", group, group.InverseTransformPoint(bulbAt), bulb.color, range, bulb.intensity * Scale * Scale);
                 reach.Add(light);
-                foreach (Piece piece in Groups[placed % Groups.Length])
-                    AddPiece(group, piece);
+
+                int setIndex = ChooseSet(origin, sets);
+                FurnitureSet set = Sets[setIndex];
+                group.name += $" ({set.name})";
+                for (int i = 0; i < set.pieces.Length; i++) {
+                    Piece piece = set.pieces[i];
+                    float turn = (Hash01(origin, SaltPieceBase + i) * 2f - 1f) * PieceYawJitter;
+                    AddPiece(group, new Piece(piece.model, piece.along, piece.yaw + turn));
+                }
+                if (Hash01(origin, SaltPainting) < PaintingShare && TryHangPainting(physics, mansion, group, set, paintings, materials))
+                    painted++;
                 foreach (MeshRenderer renderer in group.GetComponentsInChildren<MeshRenderer>())
                     reach.Track(renderer);
-                lamps.Add(origin);
+                taken.Add(origin);
+                sets.Add((origin, setIndex));
                 placed++;
             }
-            return placed;
+            return new GroupCounts(placed, painted, skipped, blocked);
+        }
+
+        /// <summary>A repeatable 0..1 value for a spot (to the centimetre, in plan metres) and a salt: moving one group never reshuffles the others.</summary>
+        static float Hash01(Vector3 at, int salt) {
+            unchecked {
+                uint h = (uint)DressingSeed;
+                h = h * 31u + (uint)Mathf.RoundToInt(at.x / Scale * 100f);
+                h = h * 31u + (uint)Mathf.RoundToInt(at.y / Scale * 100f);
+                h = h * 31u + (uint)Mathf.RoundToInt(at.z / Scale * 100f);
+                h = h * 31u + (uint)salt;
+                h ^= h >> 15;
+                h *= 0x2c1b3c6du;
+                h ^= h >> 12;
+                h *= 0x297a2d39u;
+                h ^= h >> 15;
+                return (h & 0xffffu) / 65536f;
+            }
+        }
+
+        /// <summary>Picks from <paramref name="count"/> choices from a hashed start, stepping on past any <paramref name="usedNearby"/> rejects.</summary>
+        static int Pick(Vector3 at, int salt, int count, System.Func<int, bool> usedNearby) {
+            int start = Mathf.FloorToInt(Hash01(at, salt) * count);
+            for (int k = 0; k < count; k++) {
+                int choice = (start + k) % count;
+                if (!usedNearby(choice))
+                    return choice;
+            }
+            return start;
+        }
+
+        /// <summary>The set for a group at <paramref name="at"/>: hashed, but never one a group within <see cref="SetRepeatDistance"/> already has.</summary>
+        static int ChooseSet(Vector3 at, List<(Vector3 at, int set)> placed) =>
+            Pick(at, SaltSet, Sets.Length, set => placed.Any(p => p.set == set && Near(p.at, at, SetRepeatDistance * Scale)));
+
+        // ---------------------------------------------------------------- paintings
+
+        /// <summary>
+        /// Hangs a painting over <paramref name="set"/>'s furniture at <see cref="PaintingHeight"/>, flush on the wall
+        /// the group backs onto, if a canvas fits there: clear of every piece of the group (the lamp's shade too) and
+        /// of the ceiling, inside the stretch of wall <see cref="CanStand"/> checked, on wall that is flat and square
+        /// under the whole frame, with nothing of the map's in the way.
+        /// </summary>
+        static bool TryHangPainting(PhysicsScene physics, Transform mansion, Transform group, FurnitureSet set,
+            List<(Vector3 at, MM_HotelPaintings.Scene scene)> hung, MM_HotelMaterials materials) {
+            Vector3 origin = group.position, inward = group.forward;
+            if (!physics.Raycast(origin + inward * (GroupDepth * 0.5f * Scale) + Vector3.up * (FootprintLift * Scale), Vector3.up, out RaycastHit ceiling,
+                    MaxCeilingHeight * Scale, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return false;
+            float headroom = (ceiling.point.y - origin.y) / Scale;
+            var pieces = new List<Bounds>();
+            foreach (Transform piece in group)
+                if (piece.GetComponentInChildren<MeshRenderer>() != null)
+                    pieces.Add(MM_HotelBuilder.LocalBounds(piece, group));
+
+            float along = set.paintingAlong * Scale, centreY = PaintingHeight * Scale, gap = PaintingClearance * Scale;
+            int first = Mathf.FloorToInt(Hash01(origin, SaltCanvas) * PaintingCanvases.Length);
+            for (int k = 0; k < PaintingCanvases.Length; k++) {
+                Vector2 canvas = PaintingCanvases[(first + k) % PaintingCanvases.Length];
+                float halfWidth = canvas.x * 0.5f + MM_HotelPaintings.FrameBorder, halfHeight = canvas.y * 0.5f + MM_HotelPaintings.FrameBorder;
+                if (PaintingHeight + halfHeight + PaintingClearance > headroom || Mathf.Abs(set.paintingAlong) + halfWidth > GroupHalfWidth)
+                    continue;
+                float left = along - halfWidth * Scale, right = along + halfWidth * Scale, bottom = centreY - halfHeight * Scale;
+                if (pieces.Any(b => b.max.y > bottom - gap && b.min.x < right + gap && b.max.x > left - gap))
+                    continue;
+                if (!FlushWall(physics, mansion, group, along, centreY, halfWidth * Scale, halfHeight * Scale, out float wallZ))
+                    continue;
+                // Nothing of the map's (a sconce, a pipe) where the frame goes.
+                Vector3 frameCentre = group.TransformPoint(new Vector3(along, centreY, wallZ + (PaintingOverlapInset + MM_HotelPaintings.FrameDepth) * 0.5f * Scale));
+                Vector3 frameHalf = new Vector3(halfWidth, halfHeight, (MM_HotelPaintings.FrameDepth - PaintingOverlapInset) * 0.5f) * Scale;
+                if (physics.OverlapBox(frameCentre, frameHalf, FootprintHits, group.rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) > 0)
+                    continue;
+
+                MM_HotelPaintings.Scene scene = MM_HotelPaintings.All[Pick(origin, SaltScene, MM_HotelPaintings.All.Length,
+                    i => hung.Any(h => h.scene == MM_HotelPaintings.All[i] && Near(h.at, origin, PaintingRepeatDistance * Scale)))];
+                bool mirrored = Hash01(origin, SaltMirror) < 0.5f;
+                MM_HotelPaintings.Hang(materials, scene, canvas, mirrored, group, new Vector3(along, centreY, wallZ), 0f, Scale);
+                hung.Add((origin, scene));
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Whether the wall behind a frame (centred <paramref name="along"/> the group's wall at <paramref name="centreY"/>,
+        /// these half sizes; all in the group's space) is flat and square to the group under all of it:
+        /// <paramref name="wallZ"/> is where its face is (the frontmost hit, so the frame's back never sinks into it).
+        /// </summary>
+        static bool FlushWall(PhysicsScene physics, Transform mansion, Transform group, float along, float centreY, float halfWidth, float halfHeight, out float wallZ) {
+            wallZ = 0f;
+            float probeOut = PaintingProbeOut * Scale, inset = PaintingProbeInset * Scale;
+            float nearest = float.NegativeInfinity, furthest = float.PositiveInfinity;
+            for (int sx = -1; sx <= 1; sx++)
+            for (int sy = -1; sy <= 1; sy++) {
+                Vector3 from = group.TransformPoint(new Vector3(along + sx * (halfWidth - inset), centreY + sy * (halfHeight - inset), probeOut));
+                if (!physics.Raycast(from, -group.forward, out RaycastHit wall, probeOut + WallFlatness * Scale, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                    || !wall.collider.transform.IsChildOf(mansion) || Vector3.Dot(wall.normal, group.forward) < PaintingWallSquare)
+                    return false;
+                float z = group.InverseTransformPoint(wall.point).z;
+                nearest = Mathf.Max(nearest, z);
+                furthest = Mathf.Min(furthest, z);
+            }
+            if (nearest - furthest > PaintingFlushTolerance * Scale)
+                return false;
+            wallZ = nearest;
+            return true;
         }
 
         /// <summary>
@@ -652,9 +882,11 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
         // ---------------------------------------------------------------- ceiling fills
 
-        /// <summary>A warm fill under a flush fixture over every probed spot still dark, at least <see cref="FillSpacing"/> apart.</summary>
-        static int PlaceFills(List<FloorSpot> spots, Transform parent, LightReach reach, out int blocked) {
-            var materials = new MM_HotelMaterials(MM_HotelAssets.MaterialFolder);
+        /// <summary>
+        /// A warm fill over every probed spot still dark, at least <see cref="FillSpacing"/> apart, each under a flush
+        /// fixture on the ceiling straight over it (in a tall hall the fill hangs lower, but its light still has a source).
+        /// </summary>
+        static int PlaceFills(List<FloorSpot> spots, Transform parent, LightReach reach, MM_HotelMaterials materials, out int blocked) {
             var fills = new List<Vector3>();
             blocked = 0;
             float range = FillRange * Scale, intensity = FillIntensity * Scale * Scale;
@@ -672,9 +904,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 Light light = MM_HotelLighting.NewPointLight($"Fill {fills.Count + 1:00}", parent, parent.InverseTransformPoint(at), MM_HotelLighting.FillColor, range, intensity);
                 reach.Add(light);
                 fills.Add(spot.floor);
-                // A fixture on the ceiling only where the fill hangs from it; in a tall hall it is a bounce with no source.
-                if (Mathf.Approximately(at.y, hung))
-                    Fixture(light.transform, spot.ceiling, materials);
+                Fixture(light.transform, spot.ceiling, materials);
             }
             return fills.Count;
         }
