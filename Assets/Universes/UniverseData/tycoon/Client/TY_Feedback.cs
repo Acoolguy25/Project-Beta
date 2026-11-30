@@ -28,7 +28,7 @@ namespace Universes.UniverseData.tycoon.Client {
         [Min(0.1f)] public float registerResetSeconds = 1.2f;
         [Tooltip("Height of '+$' popups above the pad they come from.")]
         public float popupHeight = 2.4f;
-        [Min(0.1f)] public float popupSize = 1.05f;
+        [Min(0.1f)] public float popupSize = 0.75f;
         [Tooltip("Size of the small popups an auto-collector shows.")]
         [Min(0.1f)] public float autoPopupSize = 0.9f;
         [Tooltip("An auto-collector's popup rings the register only every this many popups, so the late game does not nag.")]
@@ -92,7 +92,7 @@ namespace Universes.UniverseData.tycoon.Client {
         public Vector3 luckyDropSemitones = new(5f, 9f, 12f);
         [Range(0f, 1f)] public float luckyDropVolume = 0.7f;
         [Tooltip("Size of the '+$' popup of a sold lucky brick, relative to popupSize (per tier).")]
-        public Vector3 luckyPopupScale = new(1f, 1.25f, 1.6f);
+        public Vector3 luckyPopupScale = new(1f, 1.1f, 1.25f);
         [Tooltip("Screen flash when a Cosmic brick pays its owner.")]
         public Color cosmicFlash = new(0.82f, 0.42f, 1f, 0.22f);
 
@@ -260,27 +260,11 @@ namespace Universes.UniverseData.tycoon.Client {
         void MoneyPopup(Vector3 at, long amount, float size) {
             // Off screen, a popup pulled into the view would float over unrelated things: the toast or wallet says it.
             if (KeptInView(at + Vector3.up * popupHeight, out Vector3 shown))
-                FloatingText.Money(shown, amount, TY_Catalog.Money, size * ScreenSizeScale(shown));
+                FloatingText.Money(shown, amount, TY_Catalog.Money, size);
         }
 
         [Tooltip("Part of the view (0-1 across and up) a \"+$\" popup's centre is kept inside: the middle half, so a payout reads as part of the action, never as a stray number by the player list.")]
-        public Rect popupViewport = Rect.MinMaxRect(0.25f, 0.2f, 0.75f, 0.72f);
-        [Tooltip("Camera distance (metres) at which a popup shows at its own size; nearer, it shrinks so it never outgrows the wallet's figure on screen.")]
-        [Min(1f)] public float popupReferenceDistance = 24f;
-        [Tooltip("Smallest share of its size a popup shrinks to up close.")]
-        [Range(0.1f, 1f)] public float popupMinScale = 0.35f;
-
-        /// <summary>
-        /// The kit's popups are world-sized, so one beside the camera filled the screen. This keeps a popup's on-screen
-        /// size about the same at any distance up to <see cref="popupReferenceDistance"/>.
-        /// </summary>
-        float ScreenSizeScale(Vector3 at) {
-            Camera view = Camera.main;
-            if (view == null) return 1f;
-            float distance = Vector3.Distance(view.transform.position, at);
-            return Mathf.Clamp(distance / popupReferenceDistance, popupMinScale, 1f);
-        }
-
+        public Rect popupViewport = Rect.MinMaxRect(0.25f, 0.2f, 0.75f, 0.62f);
         /// <summary>
         /// False when <paramref name="at"/> is off screen; otherwise <paramref name="shown"/> is <paramref name="at"/>
         /// moved at the same depth into <see cref="popupViewport"/>.
