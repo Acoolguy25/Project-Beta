@@ -242,7 +242,7 @@ MonoBehaviour:
   boardFx: {fileID: 5617957021403870758}
   backdrop: {fileID: 853092653313331591}
   labelClearRoom: 1
-  labelOwnershipMargin: 1.35
+  labelOwnershipMargin: 1.6
   minimumPickRadiusPixels: 24
   pickPaddingPixels: 8
   neighborSnapRadiusPixels: 38

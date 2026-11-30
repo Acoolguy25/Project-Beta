@@ -143,7 +143,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [Tooltip("Size in base units the placement keeps clear for a label that is not shown yet (a bounty clock).")]
         [SerializeField] Vector2 reservedLabelSize = new(4f, 1.4f);
         [Tooltip("Base units under the count that the FULL tag sits, below the ring.")]
-        [SerializeField, Min(0f)] float capacityLabelOffset = 2.6f;
+        [SerializeField, Min(0f)] float capacityLabelOffset = 3.3f;
+        [Tooltip("Base units between the ring's outer edge and the FULL tag's centre.")]
+        [SerializeField, Min(0f)] float capacityRingGap = 0.9f;
 
         [Header("Troop count")]
         [Tooltip("Font scale for a three-digit count, so 100+ fits inside the body with the margin two digits have.")]
@@ -808,7 +810,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 }
                 if (capacityLabel != null && troopLabel != null && capacityLabel.gameObject.activeSelf) {
                     capacityLabel.transform.rotation = facing;
-                    capacityLabel.transform.position = troopLabel.transform.position - boardUp * (capacityLabelOffset * scale);
+                    // Below the ring whatever the base's size (a capital's ring is wider than a plain base's).
+                    float below = Mathf.Max(capacityLabelOffset * scale, PickRadius + capacityRingGap * scale);
+                    capacityLabel.transform.position = troopLabel.transform.position - boardUp * below;
                 }
             }
             // Glow pulses run per frame (snapshots arrive only about ten times a second).

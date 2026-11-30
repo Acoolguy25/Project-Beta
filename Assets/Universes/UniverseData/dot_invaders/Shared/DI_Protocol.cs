@@ -97,16 +97,18 @@ namespace Universes.UniverseData.dot_invaders {
 
         /// <summary>
         /// One precision for a whole set of shares (the power bar, the standings, the end banner): the fewest
-        /// decimals (up to two) at which no two different shares print alike, so no list shows a tie the
-        /// ranking breaks.
+        /// decimals (one to two) at which no two different shares print alike, so no list shows a tie the
+        /// ranking breaks. Never fewer than one: switching between "24%" and "24.0%" every few ticks made the
+        /// numbers jitter in width.
         /// </summary>
         public static int ShareDecimals(System.Collections.Generic.IReadOnlyList<float> percents) {
-            for (int decimals = 0; decimals < MaxShareDecimals; decimals++)
+            for (int decimals = MinShareDecimals; decimals < MaxShareDecimals; decimals++)
                 if (!SharesCollide(percents, decimals))
                     return decimals;
             return MaxShareDecimals;
         }
 
+        const int MinShareDecimals = 1;
         const int MaxShareDecimals = 2;
 
         static bool SharesCollide(System.Collections.Generic.IReadOnlyList<float> percents, int decimals) {
