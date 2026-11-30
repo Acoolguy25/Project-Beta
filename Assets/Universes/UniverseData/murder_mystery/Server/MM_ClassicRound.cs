@@ -863,7 +863,9 @@ namespace Universes.murder_mystery.Server {
             };
             string headline = results.headline;
             // The card is sent once; its countdown follows the state broadcast's secondsLeft.
+            // The pill switches to the next-round countdown before the card arrives, so the two never disagree.
             SecondsLeft = seconds;
+            ServerRunner.SetTopMessage(MM_Text.NextRound(seconds));
             foreach (PlayerData player in PlayerData.Players.Values)
                 SendResults(player);
             for (int i = seconds; i > 0; i--) {

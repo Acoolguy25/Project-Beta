@@ -83,13 +83,25 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public const float FixtureDiameter = 0.7f, FixtureDepth = 0.05f, FixtureRimDiameter = 0.8f, FixtureRimDepth = 0.03f;
         /// <summary>A fixture or chandelier keeps this clear (plan metres, past its rim) of a column: in the ballroom one cut into a column's capital.</summary>
         public const float FixtureColumnClearance = 0.6f;
+        /// <summary>
+        /// A chandelier keeps this clear (plan metres, past its ring) of a column instead: it hangs down into the view, so
+        /// at 0.6 m it still overlapped a column's capital on screen from anywhere near the column (the ballroom's views).
+        /// Clear by this much it hangs over the open floor between the columns and the walls.
+        /// </summary>
+        public const float ChandelierColumnClearance = 1.5f;
 
         static readonly Color Lamp = new(1f, 0.76f, 0.48f);
         static readonly Color Flame = new(1f, 0.62f, 0.3f);
-        /// <summary>The pool's underwater glow: a softer teal, at half the strength that blew the tiles out to white spots (2.2).</summary>
-        public static readonly Color PoolGlow = new(0.3f, 0.7f, 0.85f);
-        public const float PoolGlowIntensity = 1.1f;
+        /// <summary>
+        /// The pool's underwater lights: a greyed teal that lights the tiles under the water. The water's colour is its
+        /// own glow (MM_HotelMaterials' water), so these only add depth: at 1.1, 0.15 m over the tiles, the floor under
+        /// each still blew out to a white hotspot, so they are dimmer and hang just under the surface.
+        /// </summary>
+        public static readonly Color PoolGlow = new(0.42f, 0.7f, 0.8f);
+        public const float PoolGlowIntensity = 0.3f;
         public const float PoolGlowRange = 6f;
+        /// <summary>How far above the pool's floor its lights hang (plan metres): just under the water, as far from the tiles as the pool allows.</summary>
+        public const float PoolGlowAboveFloor = 0.24f;
 
         /// <summary>The light a model gives off when it is placed with lit: true.</summary>
         public static bool TryGetPropLight(string model, out PropLight light) {

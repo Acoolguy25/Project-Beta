@@ -255,8 +255,16 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Min(0f)] public float winConfettiScale = 1f;
         [Tooltip("How high over your character's feet the confetti bursts (world units): well above the head, so it has room to tumble and fall past the body.")]
         [Min(0f)] public float winConfettiHeight = 5f;
-        [Tooltip("Multiplies the shared confetti's rainbow colours: a warm gold pulls them towards gold, ivory and green, the house's palette.")]
-        public Color winConfettiTint = new(1f, 0.86f, 0.55f);
+        [Tooltip("The win confetti's own colours (each piece takes one): the house's gold, ivory and green. They replace the shared confetti's rainbow on this game's own copy, so other games keep theirs.")]
+        public Color[] winConfettiColors = { new(0.851f, 0.706f, 0.353f), new(0.949f, 0.91f, 0.816f), new(0.247f, 0.749f, 0.498f) };
+        [Tooltip("Radius of the disc the confetti is thrown up from (world units, before the scale): wide, so it rains round the winner rather than rising as a column.")]
+        [Min(0f)] public float winConfettiSpreadRadius = 4f;
+        [Tooltip("Gravity on the confetti's pieces (the shared effect's is 0.5): lighter, so they flutter down slowly.")]
+        [Min(0f)] public float winConfettiGravity = 0.3f;
+
+        const string WinConfettiName = "MM Win Confetti";
+        /// <summary>This game's own confetti (<see cref="WinConfetti"/>), made on first use.</summary>
+        ParticleSystem winConfetti;
 
         ClientManager manager;
         MM_StateBroadcast state;
@@ -371,6 +379,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
             tagView = null;
             RestoreChat();
             ClientHealthbar.Suppressed = false;
+            resultsPillSeconds = -1;
+            ClientTopbar.SetStatusOverride(null);
             ClearDroppedGun();
             gunOnFloor = false;
             BannerQueue.Clear();
@@ -380,6 +390,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
 
         void OnDestroy() {
             maps?.Dispose();
+            if (winConfetti != null)
+                Destroy(winConfetti.gameObject);
             if (gunGlow != null)
                 Destroy(gunGlow);
             if (manager == null)
@@ -607,7 +619,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
             lastResults = next;
             resultsAlias = hasState ? state.alias : null;
             // Gone by the time the next round's top bar starts counting (state broadcasts can trail it by half a second).
-            resultsUntil = Time.unscaledTime + next.secondsLeft - 0.25f;
+            resultsUntil = Time.unscaledTime + next.secondsLeft - ResultsTimerLead;
             smoke.Clear();
             if (resultsShownRound != next.round) {
                 resultsShownRound = next.round;
@@ -764,11 +776,29 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 resultsUntil = 0f;
             // The last kill of a round ends it at once: let "KILLED" play out before the card covers it.
             results.SetVisible(now < resultsUntil && now >= deathTextUntil);
+            RefreshResultsPill(now);
             // The spectate bar sits where the results card's table ends; the card wins.
             ClientSpectate.SetBarHidden(Classic && now < resultsUntil);
             bool betweenRounds = ShowOdds() && now >= resultsUntil;
             if (oddsRow.activeSelf != betweenRounds)
                 oddsRow.SetActive(betweenRounds);
+        }
+
+        /// <summary>How far the card's timer runs ahead of the round countdown (see <see cref="OnResults"/>).</summary>
+        const float ResultsTimerLead = 0.25f;
+        int resultsPillSeconds = -1;
+
+        /// <summary>
+        /// While the results card is up, the status pill counts down to the next round from the card's own timer.
+        /// The server's shared message can arrive a tick after the card, and the pill must never still read
+        /// "N alive" under "Time's up".
+        /// </summary>
+        void RefreshResultsPill(float now) {
+            int seconds = now < resultsUntil ? Mathf.Max(1, Mathf.CeilToInt(resultsUntil + ResultsTimerLead - now)) : -1;
+            if (seconds == resultsPillSeconds)
+                return;
+            resultsPillSeconds = seconds;
+            ClientTopbar.SetStatusOverride(seconds > 0 ? MM_Text.NextRound(seconds) : null);
         }
 
         // What the action prompt currently says (so a steady hunt builds no strings).
@@ -1032,7 +1062,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         }
 
         /// <summary>The flame chip's number: your wins in a row, marked "best" when it is your best yet.</summary>
-        static string StreakLine(int streak, int best) => streak >= best && streak > 1 ? $"{streak} streak · best" : $"{streak} streak";
+        static string StreakLine(int streak, int best) => streak >= best && streak > 1 ? $"{streak} wins in a row · best" : $"{streak} wins in a row";
 
         /// <summary>The sting for how the round went for you, and confetti on a win.</summary>
         void PlayResultsMoment() {
@@ -1042,8 +1072,61 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 GameSfx.Play(r.youWon ? SfxCue.Win : SfxCue.Lose);
                 LocalCharacter character = LocalPlayer.Character;
                 if (r.youWon && winConfettiScale > 0f && character != null)
-                    GameFx.Play(FxKind.Confetti, character.transform.position + Vector3.up * winConfettiHeight, winConfettiTint, winConfettiScale);
+                    PlayWinConfetti(character.transform.position + Vector3.up * winConfettiHeight);
             }
+        }
+
+        /// <summary>
+        /// Bursts the win confetti at <paramref name="position"/>: this game's own copy of the shared confetti
+        /// (<see cref="WinConfetti"/>), or the shared one as designed if the kit has none.
+        /// </summary>
+        void PlayWinConfetti(Vector3 position) {
+            ParticleSystem confetti = WinConfetti();
+            if (confetti == null) {
+                GameFx.Play(FxKind.Confetti, position, winConfettiScale);
+                return;
+            }
+            confetti.transform.SetPositionAndRotation(position, Quaternion.identity);
+            confetti.transform.localScale = Vector3.one * winConfettiScale;
+            // Stop-and-clear rewinds the system, so its time-zero bursts fire again.
+            confetti.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            confetti.Play(true);
+        }
+
+        /// <summary>
+        /// This game's copy of the kit's confetti, made on first use: the shared prefab with the house's colours
+        /// (<see cref="winConfettiColors"/>), a wide disc to throw from and a light gravity. The shared pool's
+        /// instances are left alone, so every other game keeps the kit's rainbow. Null when the kit has no confetti.
+        /// </summary>
+        ParticleSystem WinConfetti() {
+            if (winConfetti != null)
+                return winConfetti;
+            GameFeelSettings settings = GameFeelSettings.Active;
+            GameFxLibrary.Entry entry = settings != null && settings.effects != null ? settings.effects.Get(FxKind.Confetti) : null;
+            if (entry == null || entry.prefab == null)
+                return null;
+            winConfetti = Instantiate(entry.prefab);
+            winConfetti.name = WinConfettiName;
+            ParticleSystem.MainModule main = winConfetti.main;
+            main.startColor = new ParticleSystem.MinMaxGradient(ConfettiPalette(winConfettiColors)) { mode = ParticleSystemGradientMode.RandomColor };
+            main.gravityModifier = winConfettiGravity;
+            ParticleSystem.ShapeModule shape = winConfetti.shape;
+            shape.radius = winConfettiSpreadRadius;
+            return winConfetti;
+        }
+
+        /// <summary>A stepped gradient with one band per colour, so a piece picked at random is exactly one of them.</summary>
+        static Gradient ConfettiPalette(Color[] colors) {
+            if (colors == null || colors.Length == 0)
+                colors = new[] { Color.white };
+            GradientColorKey[] keys = new GradientColorKey[colors.Length];
+            for (int i = 0; i < keys.Length; i++)
+                keys[i] = new GradientColorKey(colors[i], (i + 1f) / keys.Length);
+            return new Gradient {
+                mode = GradientMode.Fixed,
+                colorKeys = keys,
+                alphaKeys = new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) },
+            };
         }
 
         static Color WithAlpha(Color color, float alpha) => new(color.r, color.g, color.b, alpha);

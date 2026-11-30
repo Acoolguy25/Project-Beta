@@ -11,11 +11,28 @@ namespace Universes.UniverseData.murder_mystery {
         /// <summary>The alias dealt when the list has no names at all.</summary>
         public const string FallbackAlias = "Guest";
 
+        /// <summary>
+        /// Generated names can spell a swear word by accident ("Shitorl"); any alias containing one of these,
+        /// ignoring case, never makes it into the deck.
+        /// </summary>
+        public static readonly string[] BlockedFragments = {
+            "shit", "fuck", "cunt", "cock", "dick", "piss", "twat", "slut", "whore", "fag", "nig", "rape",
+            "anus", "porn", "nazi", "bitch", "wank", "turd", "cum", "tit", "sex", "kkk",
+        };
+
+        /// <summary>True when <paramref name="alias"/> contains a blocked fragment.</summary>
+        public static bool IsBlocked(string alias) {
+            foreach (string fragment in BlockedFragments)
+                if (alias.IndexOf(fragment, StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+            return false;
+        }
+
         readonly string[] names;
         readonly Func<int, int, int> range;
         int next;
 
-        /// <param name="list">One alias per line; blank lines and surrounding spaces are dropped, and so are repeats.</param>
+        /// <param name="list">One alias per line; blank lines and surrounding spaces are dropped, and so are repeats and blocked names.</param>
         /// <param name="range">Returns a whole number from the first argument up to, not including, the second.</param>
         public MM_AliasDeck(string list, Func<int, int, int> range) {
             this.range = range ?? throw new ArgumentNullException(nameof(range));
@@ -24,7 +41,7 @@ namespace Universes.UniverseData.murder_mystery {
             if (list != null)
                 foreach (string line in list.Split('\n')) {
                     string name = line.Trim();
-                    if (name.Length > 0 && seen.Add(name))
+                    if (name.Length > 0 && !IsBlocked(name) && seen.Add(name))
                         unique.Add(name);
                 }
             names = unique.ToArray();

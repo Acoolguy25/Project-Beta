@@ -36,5 +36,12 @@ namespace Universes.UniverseData.murder_mystery.Tests {
             Assert.That(Deck(string.Empty).Next(), Is.EqualTo(MM_AliasDeck.FallbackAlias));
             Assert.That(Deck(null).Next(), Is.EqualTo(MM_AliasDeck.FallbackAlias));
         }
+
+        [Test]
+        public void NamesThatSpellASwearWordAreLeftOut() {
+            MM_AliasDeck deck = Deck("Shitorl\nAna\nVorSHITh");
+            Assert.That(deck.Count, Is.EqualTo(1));
+            Assert.That(deck.Next(), Is.EqualTo("Ana"));
+        }
     }
 }

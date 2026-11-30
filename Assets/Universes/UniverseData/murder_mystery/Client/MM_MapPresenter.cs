@@ -16,7 +16,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Tooltip("The name's size as a share of the screen-text's largest size (the countdown's). One fixed size, so every map's name reads the same; a long name still shrinks to fit.")]
         [Range(0.2f, 2f)] public float scale = 0.55f;
         [Tooltip("The map's one-line pitch under its name.")]
-        public Color pitchColor = new(0.706f, 0.737f, 0.784f);
+        public Color pitchColor = new(0.847f, 0.824f, 0.769f);
         [Tooltip("The pitch's size as a share of the name's.")]
         [Range(0.1f, 1f)] public float pitchScale = 0.24f;
         [Tooltip("The backdrop behind the name: held while the name shows, then faded out as the round starts.")]
@@ -58,10 +58,17 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 MM_MapSite.Show(map);
         }
 
+        /// <summary>
+        /// The title clears this much before the server's wait ends, so it has fully gone (fade included) by the
+        /// time the role card arrives, even when this client heard about the map a little late.
+        /// </summary>
+        const float TitleClearLeadSeconds = 0.6f;
+
         void OnShown(MM_MapId map) {
-            float hold = Mathf.Max(0f, MM_Maps.TitleSeconds - title.backdropFadeSeconds);
+            float seconds = Mathf.Max(title.backdropFadeSeconds, MM_Maps.TitleSeconds - TitleClearLeadSeconds);
+            float hold = Mathf.Max(0f, seconds - title.backdropFadeSeconds);
             ScreenFx.Flash(title.backdrop, title.backdropFadeSeconds, hold);
-            ScreenFx.ShowText(TitleText(MM_Maps.Info(map)), title.color, MM_Maps.TitleSeconds, title.scale);
+            ScreenFx.ShowText(TitleText(MM_Maps.Info(map)), title.color, seconds, title.scale);
             GameSfx.Play(SfxCue.Whoosh, title.whooshVolume);
         }
 

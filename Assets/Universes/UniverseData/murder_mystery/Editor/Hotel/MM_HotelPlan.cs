@@ -10,10 +10,14 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
     /// beyond the garden wall. DarkPlaster, MansionFloor and MansionPlaster are the mansion's ceilings, floors and walls
     /// (<see cref="MM_MansionLighting"/>). RugBorder and RugField are a rug's edge and middle (<see cref="MM_HotelPlan"/>'s rugs).
     /// CourtPlaster is the warm skin on the walls round the open pool court; RoofUnit the roof's plant housings and skylight curbs.
+    /// SafeSteel, Brass and Leather dress the manager's office: the safe's painted steel and its brass dial, and the ledger's cover.
+    /// CarHeadlamp and CarTaillamp are the parked cars' lamp glass, glowing faintly so the cars read as cars at night.
+    /// Runner is the field of the mansion corridors' runner rugs (<see cref="MM_MansionLighting"/>).
     /// </summary>
     public enum Finish {
         Lawn, Paving, Cobbles, Marble, Parquet, Planks, DarkPlanks, KitchenTiles, Carpet, Stucco, Brick, Wood, Roof, Glass, Water, PoolTile, Glow,
         FrostedGlass, LitGlass, NightGlass, Field, DarkPlaster, MansionFloor, MansionPlaster, RugBorder, RugField, CourtPlaster, RoofUnit,
+        SafeSteel, Brass, Leather, CarHeadlamp, CarTaillamp, Runner,
     }
 
     /// <summary>What a piece of upholstered furniture is covered in (<see cref="MM_HotelUpholstery"/>).</summary>
@@ -22,6 +26,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         Pack,
         /// <summary>Oxblood leather with brass-gold cushions, so one room's seating is not another's.</summary>
         Oxblood,
+        /// <summary>
+        /// The pack's own colours with its cold blues, teals and mints turned to a warm cream (<see cref="MM_HotelUpholstery.Warmed"/>):
+        /// what the builder gives any piece <see cref="MM_HotelUpholstery.NeedsWarming"/> names that keeps the pack's colours.
+        /// </summary>
+        Warmed,
     }
 
     /// <summary>A hole in a wall, measured along the wall from its start point (plan metres).</summary>
@@ -132,16 +141,23 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         }
     }
 
-    /// <summary>Built-in joinery and set pieces made of boxes (the reception desk, the bar, the stage).</summary>
+    /// <summary>Built-in joinery and set pieces made of boxes (the reception desk, the bar, the stage, the office's safe and ledger).</summary>
     public readonly struct BlockSpec {
         public readonly string name;
         public readonly Vector3 center, size;
         public readonly Finish finish;
         /// <summary>Gets a collider. Trim (shelves, mouldings) does not, so it never snags a player or changes the NavMesh.</summary>
         public readonly bool solid;
+        /// <summary>Turned this many degrees about the vertical (a book left off square on a desk).</summary>
+        public readonly float yaw;
+        /// <summary>
+        /// A round boss facing along z (a safe's dial) instead of a box: <see cref="size"/>.x is its diameter and .z its
+        /// depth. Trim only: no collider.
+        /// </summary>
+        public readonly bool round;
 
-        public BlockSpec(string name, Vector3 center, Vector3 size, Finish finish, bool solid = true) {
-            this.name = name; this.center = center; this.size = size; this.finish = finish; this.solid = solid;
+        public BlockSpec(string name, Vector3 center, Vector3 size, Finish finish, bool solid = true, float yaw = 0f, bool round = false) {
+            this.name = name; this.center = center; this.size = size; this.finish = finish; this.solid = solid && !round; this.yaw = yaw; this.round = round;
         }
     }
 
@@ -293,6 +309,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 blocks.Add(new("Back Bar Shelf", P(shelfX, top - BackBarShelfThickness * 0.5f, BackBarZ), new Vector3(BackBarShelfDepth, BackBarShelfThickness, BackBarLength), Finish.Wood, solid: false));
             RugBlocks(blocks);
             DanceFloorBlocks(blocks);
+            OfficeSafeBlocks(blocks);
+            LedgerBlocks(blocks);
             return blocks.ToArray();
         }
 

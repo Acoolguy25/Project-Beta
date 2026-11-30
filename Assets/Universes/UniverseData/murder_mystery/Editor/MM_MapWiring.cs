@@ -59,9 +59,24 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const float MoonAzimuth = 20f, MoonElevation = 24f;
         /// <summary>The moon's disc: its angular radius, and how far its edge softens.</summary>
         const float MoonRadius = 1.6f, MoonEdge = 0.35f;
-        /// <summary>The disc's colour (a cool ivory, past 1 so it glows) and the faint halo round it: its colour at the rim and how far it fades out.</summary>
-        static readonly Color MoonColor = new(1.6f, 1.55f, 1.4f), MoonHaloColor = new(0.1f, 0.11f, 0.15f);
-        const float MoonHaloRadius = 9f;
+        /// <summary>
+        /// The disc's colour (a cool ivory, past 1 so it glows) and the halo round it: its colour at the rim and how far
+        /// (degrees) it fades out. At (0.1, 0.11, 0.15) over 9 degrees the grade's toe swallowed it and the moon had no halo.
+        /// </summary>
+        static readonly Color MoonColor = new(1.6f, 1.55f, 1.4f), MoonHaloColor = new(0.38f, 0.38f, 0.46f);
+        const float MoonHaloRadius = 12f;
+
+        // ---- the stars: a sparse, fixed scatter of single texels (each about a third of a degree)
+        /// <summary>The share of the sky's texels that hold a star.</summary>
+        const float StarDensity = 0.0025f;
+        /// <summary>Stars start this high (degrees) and reach full strength this many degrees higher: the horizon haze hides the low ones.</summary>
+        const float StarMinElevation = 6f, StarFadeDegrees = 20f;
+        /// <summary>A star's brightness (linear, added to the sky) runs from the first to the second, most of them faint.</summary>
+        const float StarMinBrightness = 0.08f, StarMaxBrightness = 0.55f;
+        /// <summary>A faint blue-white.</summary>
+        static readonly Color StarColor = new(0.85f, 0.88f, 1f);
+        /// <summary>Seeds for where the stars are and how bright each is, so a rerun draws the same sky.</summary>
+        const int StarPlaceSeed = 17, StarBrightnessSeed = 29;
         /// <summary>The panoramic sky shader doubles its tint (unity_ColorSpaceDouble): mid grey leaves the gradient's colours as drawn.</summary>
         static readonly Color PanoramicNeutralTint = new(0.5f, 0.5f, 0.5f, 0.5f);
         /// <summary>
@@ -172,14 +187,10 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                     sky = Color.Lerp(NightHaze.linear, NightGround.linear, Mathf.SmoothStep(0f, 1f, -elevation / NightHorizonBlur));
                 }
                 for (int column = 0; column < NightSkyColumns; column++) {
-                    Color c = sky;
+                    Color c = sky + Star(row, column, elevation, moon);
                     // Only rows near the moon's height can hold any of it.
                     if (Mathf.Abs(elevation - MoonElevation) < MoonHaloRadius) {
-                        // The panoramic shader's longitude: u = 0.5 - atan2(z, x) / 2pi.
-                        float longitude = (0.5f - (column + 0.5f) / NightSkyColumns) * 2f * Mathf.PI;
-                        float lat = elevation * Mathf.Deg2Rad;
-                        Vector3 look = new(Mathf.Cos(longitude) * Mathf.Cos(lat), Mathf.Sin(lat), Mathf.Sin(longitude) * Mathf.Cos(lat));
-                        float away = Vector3.Angle(look, moon);
+                        float away = Vector3.Angle(LookOf(column, elevation), moon);
                         if (away < MoonHaloRadius) {
                             float halo = 1f - away / MoonHaloRadius;
                             c += moonHalo * (halo * halo);
@@ -197,6 +208,42 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             else
                 EditorUtility.SetDirty(gradient);
             return gradient;
+        }
+
+        /// <summary>The direction the sky texture's <paramref name="column"/> looks at <paramref name="elevation"/> (degrees).</summary>
+        static Vector3 LookOf(int column, float elevation) {
+            // The panoramic shader's longitude: u = 0.5 - atan2(z, x) / 2pi.
+            float longitude = (0.5f - (column + 0.5f) / NightSkyColumns) * 2f * Mathf.PI;
+            float lat = elevation * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Cos(longitude) * Mathf.Cos(lat), Mathf.Sin(lat), Mathf.Sin(longitude) * Mathf.Cos(lat));
+        }
+
+        /// <summary>
+        /// The star, if any, in the sky texture's texel at <paramref name="row"/> and <paramref name="column"/> (added to the
+        /// sky there): a fixed scatter (<see cref="StarDensity"/>), faded in above the horizon haze and left out of the moon's halo.
+        /// </summary>
+        static Color Star(int row, int column, float elevation, Vector3 moon) {
+            if (elevation < StarMinElevation || Hash01(column, row, StarPlaceSeed) >= StarDensity)
+                return Color.clear;
+            if (Vector3.Angle(LookOf(column, elevation), moon) < MoonHaloRadius)
+                return Color.clear;
+            float strength = Hash01(column, row, StarBrightnessSeed);
+            float brightness = Mathf.Lerp(StarMinBrightness, StarMaxBrightness, strength * strength);
+            float fade = Mathf.SmoothStep(0f, 1f, (elevation - StarMinElevation) / StarFadeDegrees);
+            Color star = StarColor.linear * (brightness * fade);
+            star.a = 0f;
+            return star;
+        }
+
+        /// <summary>A fixed pseudo-random number in 0..1 for a texel and a seed (an integer hash, so the sky is the same on every run).</summary>
+        static float Hash01(int x, int y, int seed) {
+            unchecked {
+                uint h = (uint)(x * 73856093) ^ (uint)(y * 19349663) ^ (uint)(seed * 83492791);
+                h ^= h >> 13;
+                h *= 0x5bd1e995u;
+                h ^= h >> 15;
+                return (h & 0xFFFFFF) / (float)0x1000000;
+            }
         }
 
         /// <summary>The world direction at <paramref name="azimuth"/> from north (+z) towards east (+x) and <paramref name="elevation"/> over the horizon (radians).</summary>
