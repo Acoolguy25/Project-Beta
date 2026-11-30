@@ -32,6 +32,7 @@ namespace RyanAssets.Shop.Editor {
         // Swatch, title, two-line description and the action row (Buy and Equip side by side), with
         // no dead band: the rank is a badge on the swatch.
         const float CardHeight = 248f;
+        const float DescriptionHeight = 34f;
         // The item's picture or glyph tile: large enough that a game's own picture (a brick, a trail) fills the card's top.
         const float SwatchSize = 96f;
         const float CardGap = 14f;
@@ -311,7 +312,8 @@ namespace RyanAssets.Shop.Editor {
             Stretch(rank.rectTransform);
             rank.overflowMode = TextOverflowModes.Overflow;
             TextMeshProUGUI description = Text(rect, "Description", "What it does", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Top);
-            Size(description, -1f, 30f, 1f);
+            // Two full lines of Small text (31.5 units): at 30 the second line was cut off.
+            Size(description, -1f, DescriptionHeight, 1f);
             description.textWrappingMode = TextWrappingModes.Normal;
             description.overflowMode = TextOverflowModes.Ellipsis;
 
