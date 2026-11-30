@@ -67,6 +67,7 @@ namespace RyanAssets.Shop.Client {
             (buyFont ??= new ThemedFont(buyLabel)).Apply();
             (equipFont ??= new ThemedFont(equipLabel)).Apply();
             title.text = item.title;
+            swatch.color = item.Tint;
             glyph.sprite = icons.Get(item.icon);
             glyph.enabled = glyph.sprite != null && !string.IsNullOrEmpty(item.icon);
             if (glyphSize == Vector2.zero) glyphSize = glyph.rectTransform.sizeDelta;
