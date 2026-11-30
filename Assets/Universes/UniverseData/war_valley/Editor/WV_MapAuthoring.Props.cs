@@ -217,7 +217,7 @@ namespace Universes.UniverseData.war_valley.Editor {
             }
             // Sprites/Default ships with every build, is unlit and alpha-blended: a burn needs no lighting.
             material = new Material(Shader.Find("Sprites/Default")) { name = "WV_Scorch", mainTexture = ScorchTexture() };
-            material.color = new Color(1f, 1f, 1f, 0.72f);
+            material.color = new Color(1f, 1f, 1f, 0.88f);
             AssetDatabase.CreateAsset(material, ScorchMaterialPath);
             return material;
         }
@@ -230,7 +230,7 @@ namespace Universes.UniverseData.war_valley.Editor {
             var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(ScorchTexturePath);
             if (existing != null && !rewrite)
                 return existing;
-            const int size = 128;
+            const int size = 256;
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             var pixels = new Color32[size * size];
             for (int y = 0; y < size; y++) {
@@ -238,22 +238,30 @@ namespace Universes.UniverseData.war_valley.Editor {
                     float u = (x + 0.5f) / size * 2f - 1f, v = (y + 0.5f) / size * 2f - 1f;
                     float angle = Mathf.Atan2(v, u);
                     // A ragged outline: two octaves of noise round the rim, so it reads as a burn, not a disc.
-                    float edge = 0.62f
-                        + 0.22f * Mathf.PerlinNoise(Mathf.Cos(angle) * 2.3f + 5f, Mathf.Sin(angle) * 2.3f + 5f)
-                        + 0.12f * Mathf.PerlinNoise(Mathf.Cos(angle) * 7f + 11f, Mathf.Sin(angle) * 7f + 11f);
+                    // Three octaves, the coarse one strong enough to throw tongues of burn out from the
+                    // centre, so no two rotations of the mark read as the same round blot.
+                    // Kept inside 0.9 of the texture's half-width, so the square's edge never clips it.
+                    float edge = 0.34f
+                        + 0.32f * Mathf.PerlinNoise(Mathf.Cos(angle) * 1.6f + 5f, Mathf.Sin(angle) * 1.6f + 5f)
+                        + 0.14f * Mathf.PerlinNoise(Mathf.Cos(angle) * 5f + 11f, Mathf.Sin(angle) * 5f + 11f)
+                        + 0.05f * Mathf.PerlinNoise(Mathf.Cos(angle) * 14f + 23f, Mathf.Sin(angle) * 14f + 23f);
                     float r = Mathf.Sqrt(u * u + v * v) / edge;
-                    float grain = Mathf.PerlinNoise(x * 0.09f, y * 0.09f);
+                    float grain = Mathf.PerlinNoise(x * 0.045f, y * 0.045f);
                     // Mathf.SmoothStep interpolates between its first two arguments, so the edge falloff
                     // is eased over 0..1 of the band between 0.6 and 1 of the radius: a solid core.
-                    float falloff = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 1f, r));
+                    float falloff = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.78f, 1f, r));
                     // Ash flecks scattered past the rim, thinning outwards.
-                    float fleck = Mathf.PerlinNoise(x * 0.45f + 3f, y * 0.45f + 7f);
-                    float flecks = r > 0.9f && fleck > 0.68f ? Mathf.Clamp01(1.6f - r) * 0.8f : 0f;
+                    float fleck = Mathf.PerlinNoise(x * 0.14f + 3f, y * 0.14f + 7f);
+                    float flecks = r > 0.9f && fleck > 0.68f && u * u + v * v < 0.92f ? Mathf.Clamp01(1.6f - r) * 0.8f : 0f;
                     float alpha = Mathf.Max((1f - falloff) * Mathf.Lerp(0.75f, 1f, grain), flecks);
                     // Charred black at the rim, a little lighter ash in the middle where it burned out.
-                    float ash = Mathf.Clamp01(1f - r * 1.6f);
-                    byte shade = (byte)Mathf.Lerp(Mathf.Lerp(8f, 20f, grain), 44f, ash * 0.6f);
-                    pixels[y * size + x] = new Color32(shade, (byte)(shade * 0.9f), (byte)(shade * 0.8f), (byte)(alpha * 255f));
+                    // A hard charred core: the inner half is solid soot, then grey ash streaks toward the rim.
+                    float core = r < 0.5f ? 1f : 0f;
+                    float streak = Mathf.PerlinNoise(Mathf.Cos(angle) * 9f + 31f, r * 6f) > 0.62f ? 1f : 0f;
+                    float shade = Mathf.Lerp(Mathf.Lerp(10f, 22f, grain), 46f, streak * (1f - core) * 0.7f);
+                    if (core > 0f)
+                        alpha = 1f;
+                    pixels[y * size + x] = new Color32((byte)shade, (byte)(shade * 0.9f), (byte)(shade * 0.8f), (byte)(alpha * 255f));
                 }
             }
             texture.SetPixels32(pixels);

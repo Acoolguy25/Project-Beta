@@ -86,10 +86,12 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             WV_TierChoicePanel tierChoice = BuildTierChoice(root, icons);
             tierChoice.transform.SetAsLastSibling();
 
-            // The wave arrows keep clear of the doctrine hand, which can be open while they show.
+            // The wave arrows ride just above the folded doctrine pill, near the true bottom edge, so an
+            // arrow pointing south reads as pinned to the screen's edge rather than floating mid-field.
+            // An open hand is one of the arrows' occluders: an arrow under it hides instead.
             if (hud.WaveDrama != null) {
                 var drama = new SerializedObject(hud.WaveDrama);
-                drama.FindProperty("bottomMargin").floatValue = doctrineBottom + DoctrinePanelHeight + ArrowClearance;
+                drama.FindProperty("bottomMargin").floatValue = doctrineBottom + PillHeight + ArrowClearance;
                 drama.ApplyModifiedPropertiesWithoutUndo();
                 Wire(hud.WaveDrama, ("icons", icons));
             }
@@ -170,10 +172,17 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             Button reroll = Button(hand, "Reroll", "Redraw", RerollFill, 15f, out TextMeshProUGUI rerollLabel);
             Anchor(reroll, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                 new Vector2(0f, PanelPad), new Vector2(RerollWidth, RerollHeight));
-            Stretch(rerollLabel, 30f, 8f, 0f, 0f);
-            Image rerollIcon = HudKit.Icon(reroll.transform, "refresh", 16f, Ink);
-            Anchor(rerollIcon, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(10f, 0f), new Vector2(16f, 16f));
+            // Icon and label centred together as one group, the way every other icon button reads.
+            Object.DestroyImmediate(rerollLabel.gameObject);
+            var rerollRow = new GameObject("Content", typeof(RectTransform)).GetComponent<RectTransform>();
+            rerollRow.SetParent(reroll.transform, false);
+            Anchor(rerollRow, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(0f, RerollHeight));
+            UIKit.Row(rerollRow.gameObject, 8f, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleCenter);
+            UIKit.FitContent(rerollRow.gameObject, true, false);
+            Image rerollIcon = HudKit.Icon(rerollRow, "refresh", 16f, Ink);
+            UIKit.Size(rerollIcon, 16f, 16f, 0f);
+            rerollLabel = Label(rerollRow, "Label", "Redraw", 15f, Ink, bold: true);
+            UIKit.Size(rerollLabel, -1f, -1f, 0f);
             Hover(reroll, "Redraw  ·  once a round");
 
             // The folded hand: one pill where the hand's bottom edge was.
@@ -219,9 +228,12 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             var background = button.GetComponent<Image>();
             PlaceTopLeft(button, x, y, CardWidth, CardHeight);
 
+            // The card's rounded body clips its children, so the family band runs edge to edge
+            // and follows the corner curve instead of stopping short of it.
+            button.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             Image accent = Panel(button.transform, "Accent", CardAccent, rounded: false);
             accent.raycastTarget = false;
-            TopBand(accent, 0f, 4f, 12f, 12f);
+            TopBand(accent, 0f, 4f, 0f, 0f);
 
             // Icon, name and the effect in numbers; the accent colour says the family, so the card
             // needs no category word. A rank badge appears only on an upgrade.

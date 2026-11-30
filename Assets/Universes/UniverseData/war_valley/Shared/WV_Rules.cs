@@ -192,8 +192,11 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// </summary>
         public const float CorrosionHealthFraction = 0.9f;
 
-        /// <summary>Rusted-through albedo a structure reaches at the instant it dies.</summary>
-        public static readonly Color CorrodedTint = new(0.36f, 0.21f, 0.1f);
+        /// <summary>
+        /// Scorched albedo a structure reaches at the instant it dies: soot over burnt umber, dark enough
+        /// that a dying building reads as charred, never as freshly painted red.
+        /// </summary>
+        public static readonly Color CorrodedTint = new(0.2f, 0.14f, 0.1f);
 
         /// <summary>
         /// 0 while a structure is above <see cref="CorrosionHealthFraction"/> of its health, rising
@@ -279,14 +282,13 @@ namespace Universes.UniverseData.war_valley.Shared {
         public const float HitFlashSeconds = 0.18f;
 
         /// <summary>
-        /// Share of a soldier's hit a building takes (see <see cref="WV_Combat.ScaleForTarget"/>). At 0.2
-        /// the first wave's three knifemen need about 14 s for a Barracks, time enough for the squad at
-        /// the flag to reach them; vehicles and the flag are unaffected.
+        /// Colour a structure flashes toward the instant it takes a hit: a pale spark, so a building
+        /// under steady fire flickers rather than turning a flat salmon block.
         /// </summary>
-        public const float InfantryStructureDamage = 0.2f;
+        public static readonly Color HitFlashTint = new(1f, 0.93f, 0.82f);
 
-        /// <summary>Colour a structure flashes toward the instant it takes a hit.</summary>
-        public static readonly Color HitFlashTint = new(1f, 0.55f, 0.35f);
+        /// <summary>How far toward <see cref="HitFlashTint"/> a hit pulls the body at its peak.</summary>
+        public const float HitFlashStrength = 0.35f;
 
         /// <summary>Spacing between units fanned out around a single group order.</summary>
         public const float GroupFormationSpacing = 3.2f;
@@ -499,17 +501,16 @@ namespace Universes.UniverseData.war_valley.Shared {
         }
 
         /// <summary>
-        /// Distance between neighbouring troops in a rally formation (m). At the commander's default zoom a
-        /// troop's marker ring is about 5 m across, so this keeps the rings apart instead of overlapping.
+        /// Widest marker ring under the commander's own troops and vehicles (m), whatever the zoom. Every
+        /// own unit wears this one size, so a squad reads as one even row of rings.
         /// </summary>
-        public const float FormationSpacing = 6f;
+        public const float OwnMarkerMaxDiameter = 5.6f;
 
         /// <summary>
-        /// A commander's trained troops fight on their own ground with this much more health than a
-        /// raider of the same kind. Both sides' knives kill in one hit at equal health, which made every
-        /// duel a coin flip and let three wave-1 raiders cut down a squad of twelve.
+        /// Distance between neighbouring troops in a rally formation (m): 1.25 of the widest own marker
+        /// ring, so a squad standing in its slots never shows two rings touching.
         /// </summary>
-        public const float DefenderHealthMultiplier = 1.5f;
+        public const float FormationSpacing = 7f;
 
         /// <summary>The lowest slot below <paramref name="count"/> that is not taken, or <paramref name="count"/> when all are.</summary>
         public static int FirstFreeSlot(int count, System.Func<int, bool> isTaken) {

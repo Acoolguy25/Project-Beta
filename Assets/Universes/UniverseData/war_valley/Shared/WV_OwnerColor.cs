@@ -104,10 +104,13 @@ namespace Universes.UniverseData.war_valley.Shared {
             Apply();
         }
 
-        /// <summary>1 at the instant of a hit, fading to 0 over <see cref="WV_Rules.HitFlashSeconds"/>.</summary>
+        /// <summary>
+        /// <see cref="WV_Rules.HitFlashStrength"/> at the instant of a hit, fading to 0 over
+        /// <see cref="WV_Rules.HitFlashSeconds"/>.
+        /// </summary>
         float Flash => flashUntil <= 0f
             ? 0f
-            : Mathf.Clamp01((flashUntil - Time.unscaledTime) / WV_Rules.HitFlashSeconds) * 0.6f;
+            : Mathf.Clamp01((flashUntil - Time.unscaledTime) / WV_Rules.HitFlashSeconds) * WV_Rules.HitFlashStrength;
 
         /// <summary>
         /// Structures - those without explicit Team Color body parts - are brought onto the shared
@@ -115,7 +118,7 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// </summary>
         bool UsesStructurePalette => bodyRenderers.Length == 0;
 
-        /// <summary>Rust pulls a colour toward brown and darkens it, as weathered steel does.</summary>
+        /// <summary>Damage pulls a colour toward soot and darkens it, as a burning building does.</summary>
         static Color Corrode(Color color, float corrosion) {
             if (corrosion <= 0f)
                 return color;

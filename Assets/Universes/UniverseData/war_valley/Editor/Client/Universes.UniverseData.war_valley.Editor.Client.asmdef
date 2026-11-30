@@ -4,6 +4,7 @@
     "references": [
         "Universes.UniverseData.war_valley.Client",
         "Universes.UniverseData.war_valley.Shared",
+        "Universes.UniverseData.war_valley.Editor",
         "RyanAssets.Client.ClientUI.Command",
         "RyanAssets.Client.ClientUI.Command.Editor",
         "RyanAssets.UI",

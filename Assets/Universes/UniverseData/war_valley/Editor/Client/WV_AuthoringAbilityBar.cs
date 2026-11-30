@@ -19,7 +19,6 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         const float SlotSize = 68f;
         const float Gap = 8f;
         const float IconSize = 38f;
-        const float KeyCapSize = 20f;
 
         /// <summary>Builds the bar under <paramref name="root"/>, pinned at <paramref name="anchor"/>.</summary>
         public static WV_AbilityBar Build(Transform root, ShopIcons icons, Vector2 anchor, Vector2 offset) {
@@ -83,23 +82,14 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             seconds.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             seconds.overflowMode = TextOverflowModes.Overflow;
 
-            RectTransform key = KeyHint(rect, index == 0 ? "Q" : "E", UIColorRole.TextPrimary);
-            key.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            // Outside a layout nothing sizes the cap, so it would keep a new rect's 100x100 and spill
-            // over the next slot as a grey square. The keys are single letters: a square cap fits them.
-            // The cap's own row layout would squeeze the letter out of so small a square, so the letter
-            // simply fills it, centred.
-            key.sizeDelta = new Vector2(KeyCapSize, KeyCapSize);
-            Object.DestroyImmediate(key.GetComponent<HorizontalLayoutGroup>());
-            Stretch((RectTransform)key.GetComponentInChildren<TMP_Text>().transform);
-            key.anchorMin = key.anchorMax = new Vector2(0f, 1f);
-            key.pivot = new Vector2(0f, 1f);
-            key.anchoredPosition = new Vector2(3f, -3f);
+            // The toolbar's own corner key cap, so every shortcut on the HUD wears one style in one place.
+            TextMeshProUGUI keyLabel = RyanAssets.Client.ClientUI.Command.Editor.UIAuthoringKit.KeyCap(rect, index == 0 ? "Q" : "E");
+            keyLabel.transform.parent.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
 
             Button button = Clickable(rect, 12f);
             return new WV_AbilityBar.Slot {
                 root = rect.gameObject, button = button, background = background, icon = icon, cooldownFill = fill,
-                cooldownLabel = seconds, keyLabel = key.GetComponentInChildren<TMP_Text>(),
+                cooldownLabel = seconds, keyLabel = keyLabel,
             };
         }
 

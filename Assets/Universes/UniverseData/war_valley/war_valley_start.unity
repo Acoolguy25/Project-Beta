@@ -381,8 +381,8 @@ MonoBehaviour:
     ruinScorch: {fileID: 2100000, guid: 7fdd7713c4a648e59af2f7b0e66f8f0c, type: 2}
     ruinScorchScale: 2
     ruinSeconds: 90
-    ruinRubblePieces: 6
-    ruinRubbleColor: {r: 0.2, g: 0.18, b: 0.16, a: 1}
+    ruinRubble: {fileID: 4630892862025523653, guid: e7a9d99b25cd1ae6386f85d023b63f78, type: 3}
+    ruinRubbleScale: 0.45
     maxRuins: 24
     shellShakeRadius: 35
     tankImpactScale: 2.5

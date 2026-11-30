@@ -229,13 +229,15 @@ namespace Universes.UniverseData.war_valley.Server
                     int raiders = GameCharacter.TeamCount(WV_Alliances.GetWaveSide());
                     if (raiders > 0)
                         current += raiders == 1 ? "  ·  1 raider left" : $"  ·  {raiders} raiders left";
+                    // The last wave has no next one, so it shows no countdown: a timer there read as the
+                    // round ending on its own.
                     SetTopMessage(!IsEndless && WaveNumber + 2 > WaveTuning.WaveCount
-                        ? $"{current}  ·  final in {durationLeft}s"
+                        ? $"{current}  ·  final wave"
                         : $"{current}  ·  next in {durationLeft}s");
                     break;
                 case WV_ActiveGameState.FinishEnemiesOff:
                     int npcs = GameCharacter.TeamCount(WV_Alliances.GetWaveSide());
-                    SetTopMessage($"{npcs} enemies left");
+                    SetTopMessage(npcs == 1 ? "Final wave  ·  1 raider left" : $"Final wave  ·  {npcs} raiders left");
                     return npcs > 0;
                 case WV_ActiveGameState.GameOver:
                     // Returning false ends whichever countdown is running, so the round stops the

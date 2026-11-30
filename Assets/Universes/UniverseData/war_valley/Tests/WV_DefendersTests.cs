@@ -21,6 +21,12 @@ namespace Universes.UniverseData.war_valley.Tests {
         }
 
         [Test]
+        public void FormationSpacing_KeepsOwnMarkerRingsApart() {
+            // Neighbouring slots stand FormationSpacing apart; the rings under them must not touch.
+            Assert.That(WV_Rules.FormationSpacing, Is.GreaterThanOrEqualTo(1.2f * WV_Rules.OwnMarkerMaxDiameter));
+        }
+
+        [Test]
         public void FormationSlot_OfAFallenTroop_IsReusedFirst() {
             bool[] taken = { true, false, true };
             Assert.That(WV_Rules.FirstFreeSlot(taken.Length, i => taken[i]), Is.EqualTo(1));

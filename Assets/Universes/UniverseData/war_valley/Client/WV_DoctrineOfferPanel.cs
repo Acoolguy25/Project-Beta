@@ -62,7 +62,7 @@ namespace Universes.UniverseData.war_valley.Client {
 
         [Header("Text")]
         [SerializeField] string titleFormat = "Pick a doctrine";
-        [SerializeField] string openingTitle = "Opening orders";
+        [SerializeField] string openingTitle = "Opening doctrine";
         [Tooltip("Appended to the title when the hand carries a note (a catch-up hand, the day's featured card).")]
         [SerializeField] string noteFormat = "  <color=#F2B851>({0})</color>";
         [SerializeField] string rerollFormat = "Redraw ({0})";

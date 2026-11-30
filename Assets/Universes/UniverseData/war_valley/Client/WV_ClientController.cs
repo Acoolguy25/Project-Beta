@@ -11,6 +11,7 @@ using RyanAssets.Shared.Component;
 using RyanAssets.DataService;
 using RyanAssets.Client.ClientUI.Command;
 using RyanAssets.Client.ClientUI.GameSettings;
+using RyanAssets.UI;
 using RyanAssets.UI.Hover;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -258,6 +259,8 @@ namespace Universes.UniverseData.war_valley.Client {
             WV_Research.Changed += MarkResearchDirty;
             WV_Unit.RosterChanged += HandleRosterChanged;
             WV_ProductionBuilding.QueueChanged += HandleQueueChanged;
+            PlayerData.OnPlayerAdded += FitPlayerList;
+            PlayerData.OnPlayerRemoved += FitPlayerList;
             selection.Enable();
             battle.Enable();
             // The commander camera only pans and zooms, and the commander is never steered directly.
@@ -274,6 +277,8 @@ namespace Universes.UniverseData.war_valley.Client {
             WV_Research.Changed -= MarkResearchDirty;
             WV_Unit.RosterChanged -= HandleRosterChanged;
             WV_ProductionBuilding.QueueChanged -= HandleQueueChanged;
+            PlayerData.OnPlayerAdded -= FitPlayerList;
+            PlayerData.OnPlayerRemoved -= FitPlayerList;
             selection?.Disable();
             battle?.Disable();
             GameSettingsClient.ShowAllSettings();
@@ -302,6 +307,25 @@ namespace Universes.UniverseData.war_valley.Client {
                 InstanceFinder.ClientManager.UnregisterBroadcast<WV_BattlefieldShown>(HandleBattlefieldShown);
             }
             broadcastsRegistered = false;
+        }
+
+        /// <summary>Whether the player list was last fitted for company (true) or a solo commander (false); null before the first fit.</summary>
+        bool? playerListForCompany;
+
+        /// <summary>
+        /// A solo commander has no one to list, so the players panel folds to its top-bar button; it
+        /// opens again when a second commander joins. Only a change between solo and company moves it,
+        /// so a commander who opens or closes it by hand keeps their choice.
+        /// </summary>
+        void FitPlayerList(PlayerData changed) {
+            bool company = (PlayerData.Players?.Count ?? 0) > 1;
+            if (playerListForCompany == company || !HudPanel.TryGet(HudPanelId.PlayerList, out _))
+                return;
+            playerListForCompany = company;
+            if (company)
+                HudPanel.Show(HudPanelId.PlayerList);
+            else
+                HudPanel.Hide(HudPanelId.PlayerList, instant: true);
         }
 
         void OnDestroy() {
@@ -433,6 +457,9 @@ namespace Universes.UniverseData.war_valley.Client {
 
         void Update() {
             RegisterBroadcasts();
+            // The panel registers after this controller wakes; fit it once it exists.
+            if (playerListForCompany == null)
+                FitPlayerList(null);
 
             // A troop dies where it stands rather than despawning, so death - not removal - is what
             // has to drop it from the selection and take its ring away.

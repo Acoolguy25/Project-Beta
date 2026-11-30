@@ -68,9 +68,7 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         const float ButtonSize = 52f;
         const float GroupWidth = 46f;
         /// <summary>The "+" in a group tile's corner that saves the current selection into it.</summary>
-        const float SetChipSize = 15f;
-        static readonly Color SetChipFill = new(0f, 0f, 0f, 0f);
-        static readonly Color SetChipInk = new(1f, 1f, 1f, 0.5f);
+        const float SetChipSize = 16f;
         const float Gap = 6f;
         const float Pad = 10f;
         const float SectionGap = 17f;
@@ -177,7 +175,8 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
 
                 WV_ClientController controller = Ensure<WV_ClientController>(host);
                 Wire(controller, ("hudPrefab", AssetDatabase.LoadAssetAtPath<WV_HUD>(HudPath)),
-                    ("battleFeedback.ruinScorch", AssetDatabase.LoadAssetAtPath<Material>(RuinScorchPath)));
+                    ("battleFeedback.ruinScorch", AssetDatabase.LoadAssetAtPath<Material>(RuinScorchPath)),
+                    ("battleFeedback.ruinRubble", war_valley.Editor.WV_MapAuthoring.RuinRubblePrefab()));
 
                 UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
                 UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
@@ -240,7 +239,8 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             // and long messages end in an ellipsis rather than wrapping over the battlefield.
             RectTransform hintPill = UIKit.Pinned(root.transform, "Hint", new Vector2(0.5f, 0f),
                 new Vector2(0f, HintBottom), new Vector2(400f, HintPillHeight));
-            HudKit.Glass(hintPill, 18f);
+            // Opaque, unlike the see-through HUD cards: an alert is read in a glance over a busy fight.
+            UIKit.Rounded(hintPill, UIColorRole.SurfaceRaised, 18f);
             UIKit.Row(hintPill.gameObject, 8f, new RectOffset(12, 16, 0, 0), TextAnchor.MiddleLeft);
             UIKit.FitContent(hintPill.gameObject, true, false);
             UIKit.Icon(hintPill, "campaign", 18f, UIColorRole.Warning);
@@ -255,6 +255,8 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             WV_AuthoringCampaignHUD.Build(root.transform, hud, Margin,
                 doctrineBottom: HintBottom + HintPillHeight + StackGap, levelChipBottom: LevelChipBottom,
                 abilityBarPosition: new Vector2(Margin + CardWidth + StackGap, Margin));
+            UnifyKeyCaps(root.transform);
+            DeepenGlass(root.transform);
 
             Wire(hud,
                 ("donatePanel", donatePanel), ("selectionBox", selectionBox),
@@ -265,6 +267,43 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             WireTroopIcons(hud);
             WireArrowOccluders(root.transform);
         });
+
+        static readonly Color KeyCapFill = new(0f, 0f, 0f, 0.55f);
+        static readonly Color KeyCapInk = new(1f, 1f, 1f, 0.92f);
+
+        /// <summary>
+        /// One shortcut style across the commander HUD: the shared kits each bring their own cap (a
+        /// light chip on the level row, a dark corner chip on the toolbar), so every cap is repainted
+        /// as the toolbar's dark chip with a white letter.
+        /// </summary>
+        static void UnifyKeyCaps(Transform root) {
+            foreach (Image cap in root.GetComponentsInChildren<Image>(true)) {
+                if (cap.name != "KeyCap")
+                    continue;
+                if (cap.TryGetComponent(out UIThemeColor capTheme))
+                    Object.DestroyImmediate(capTheme);
+                cap.color = KeyCapFill;
+                foreach (TMP_Text letter in cap.GetComponentsInChildren<TMP_Text>(true)) {
+                    if (letter.TryGetComponent(out UIThemeColor letterTheme))
+                        Object.DestroyImmediate(letterTheme);
+                    letter.color = KeyCapInk;
+                }
+            }
+        }
+
+        /// <summary>
+        /// The shared kit's see-through backing (45%) lets the battlefield's bright marker rings and
+        /// health bars show through the wallet and level cards, which read as markers drawn over the HUD.
+        /// The commander HUD sits over a busy top-down field, so its glass uses the denser Surface backing.
+        /// </summary>
+        static void DeepenGlass(Transform root) {
+            foreach (UIThemeColor paint in root.GetComponentsInChildren<UIThemeColor>(true)) {
+                if (paint.Role != UIColorRole.Overlay)
+                    continue;
+                paint.Role = UIColorRole.Surface;
+                paint.Apply();
+            }
+        }
 
         /// <summary>The panels the wave drama's approach arrows hide under rather than draw across.</summary>
         static readonly string[] ArrowOccluderPaths = { "DoctrinePanel/Hand", "StructurePanel", "BuildMenu", "CampaignCard" };
@@ -642,11 +681,12 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
                 recalls[i] = Button(bar.transform, $"Group{i + 1}", $"F{i + 1}", ButtonFill, 16f, out _);
                 PlaceTopLeft(recalls[i], x, y, GroupWidth, ButtonSize);
                 Hover(recalls[i], $"Group {i + 1}");
-                // A bare "+" glyph, no chip behind it: a dark disc in the corner read as a stain.
-                sets[i] = Button(bar.transform, $"SetGroup{i + 1}", "+", SetChipFill, 15f, out TextMeshProUGUI setLabel);
-                setLabel.color = SetChipInk;
+                // The "+" wears the key-cap chip in the same bottom-right corner as every toolbar key,
+                // so it reads as part of the tile's kit rather than a stray glyph.
+                sets[i] = Button(bar.transform, $"SetGroup{i + 1}", "+", KeyCapFill, 13f, out TextMeshProUGUI setLabel);
+                setLabel.color = KeyCapInk;
                 Stretch(setLabel, 0f);
-                PlaceTopLeft(sets[i], x + GroupWidth - SetChipSize - 3f, y + 3f, SetChipSize, SetChipSize);
+                PlaceTopLeft(sets[i], x + GroupWidth - SetChipSize - 3f, y + ButtonSize - SetChipSize - 3f, SetChipSize, SetChipSize);
                 Hover(sets[i], $"Save group {i + 1}  ·  Ctrl+F{i + 1}");
                 x += GroupWidth + Gap;
             }

@@ -57,10 +57,11 @@ namespace Universes.UniverseData.war_valley.Client {
         [Min(0.1f)] public float ruinScorchScale = 2f;
         [Tooltip("How long a burn mark stays (s). A rebuilt building simply covers it.")]
         [Min(1f)] public float ruinSeconds = 90f;
-        [Tooltip("Broken chunks left lying on the burn mark.")]
-        [Range(0, 12)] public int ruinRubblePieces = 6;
-        [Tooltip("Colour of the rubble: scorched concrete.")]
-        public Color ruinRubbleColor = new(0.2f, 0.18f, 0.16f, 1f);
+        [Tooltip("Charred rubble pile laid on the burn mark: a one-metre pile, scaled to the building. " +
+                 "Built by Ryan/War Valley/Rebuild Ruin Rubble.")]
+        public GameObject ruinRubble;
+        [Tooltip("Width of the rubble pile as a share of the burn mark's width.")]
+        [Range(0.1f, 1f)] public float ruinRubbleScale = 0.45f;
         [Tooltip("Most burn marks on the map at once; the oldest goes first.")]
         [Min(1)] public int maxRuins = 24;
 
@@ -273,39 +274,18 @@ namespace Universes.UniverseData.war_valley.Client {
             renderer.sharedMaterial = tuning.ruinScorch;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            ScatterRubble(ruin.transform, position, width);
+            PileRubble(ruin.transform, position, width);
             ruins.Enqueue(ruin);
             UnityEngine.Object.Destroy(ruin, tuning.ruinSeconds);
         }
 
-        Material rubbleMaterial;
-
-        /// <summary>Tilted, half-sunk chunks over the inner part of the burn, under its root so they go with it.</summary>
-        void ScatterRubble(Transform root, Vector3 centre, float width) {
-            if (tuning.ruinRubblePieces <= 0)
+        /// <summary>The charred pile on the inner part of the burn, under the ruin's root so it goes with it.</summary>
+        void PileRubble(Transform root, Vector3 centre, float width) {
+            if (tuning.ruinRubble == null)
                 return;
-            if (rubbleMaterial == null) {
-                Shader lit = Shader.Find("Universal Render Pipeline/Lit");
-                if (lit == null)
-                    return;
-                rubbleMaterial = new Material(lit) { name = "WV Ruin Rubble" };
-                rubbleMaterial.SetColor("_BaseColor", tuning.ruinRubbleColor);
-            }
-            for (int i = 0; i < tuning.ruinRubblePieces; i++) {
-                var chunk = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                chunk.name = "Rubble";
-                UnityEngine.Object.Destroy(chunk.GetComponent<Collider>());
-                Vector2 spot = UnityEngine.Random.insideUnitCircle * width * 0.3f;
-                float size = UnityEngine.Random.Range(0.04f, 0.09f) * width;
-                chunk.transform.SetParent(root, false);
-                chunk.transform.SetPositionAndRotation(
-                    centre + new Vector3(spot.x, size * 0.15f, spot.y),
-                    Quaternion.Euler(UnityEngine.Random.Range(-25f, 25f), UnityEngine.Random.Range(0f, 360f), UnityEngine.Random.Range(-25f, 25f)));
-                chunk.transform.localScale = new Vector3(
-                    size, size * UnityEngine.Random.Range(0.4f, 0.8f), size * UnityEngine.Random.Range(0.6f, 1.2f));
-                var renderer = chunk.GetComponent<MeshRenderer>();
-                renderer.sharedMaterial = rubbleMaterial;
-            }
+            GameObject pile = UnityEngine.Object.Instantiate(tuning.ruinRubble, centre,
+                Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f), root);
+            pile.transform.localScale = Vector3.one * (width * tuning.ruinRubbleScale);
         }
 
         void HandleShotShown(WV_UnitAnimation shooter, Vector3 muzzle, Vector3 impact) {

@@ -51,13 +51,13 @@ namespace Universes.UniverseData.war_valley.Shared {
         public static readonly WV_AbilityDefinition[] All = {
             new() {
                 Id = WV_AbilityId.AirStrike, ShopId = "ability_airstrike", Title = "Air Strike", Icon = "jet_fighter",
-                Description = "7 bombs on a 16 m circle you pick", Tint = new Color(0.9f, 0.35f, 0.25f), Targeted = true,
+                Description = "7 bombs on a 16 m circle", Tint = new Color(0.9f, 0.35f, 0.25f), Targeted = true,
                 Prices = new[] { 300, 600, 1000 }, Cooldowns = new[] { 80f, 68f, 56f },
                 Power = new[] { 320f, 480f, 700f }, Radius = new[] { 16f, 20f, 24f },
             },
             new() {
                 Id = WV_AbilityId.FieldRepair, ShopId = "ability_repair", Title = "Field Repair", Icon = "castle",
-                Description = "Repairs 35% in a 36 m circle", Tint = new Color(0.3f, 0.75f, 0.45f), Targeted = true,
+                Description = "Repairs 35% within 36 m", Tint = new Color(0.3f, 0.75f, 0.45f), Targeted = true,
                 Prices = new[] { 250, 500, 900 }, Cooldowns = new[] { 60f, 50f, 40f },
                 Power = new[] { 0.35f, 0.5f, 0.7f }, Radius = new[] { 36f, 44f, 54f },
             },
@@ -69,7 +69,7 @@ namespace Universes.UniverseData.war_valley.Shared {
             },
             new() {
                 Id = WV_AbilityId.SupplyDrop, ShopId = "ability_supply", Title = "Supply Drop", Icon = "coins",
-                Description = "Drops $300 of funds at once", Tint = new Color(0.35f, 0.6f, 0.95f), Targeted = false,
+                Description = "Drops 300 funds at once", Tint = new Color(0.35f, 0.6f, 0.95f), Targeted = false,
                 Prices = new[] { 300, 600, 1000 }, Cooldowns = new[] { 110f, 95f, 80f },
                 Power = new[] { 300f, 500f, 800f }, Radius = new[] { 0f, 0f, 0f },
             },

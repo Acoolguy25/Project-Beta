@@ -27,7 +27,7 @@ namespace Universes.UniverseData.war_valley.Tests {
         [Test]
         public void SupplyDrop_QuotesFundsPaid() {
             WV_AbilityDefinition ability = WV_Abilities.Get(WV_AbilityId.SupplyDrop);
-            StringAssert.Contains($"${ability.PowerAt(1):0}", ability.Description);
+            StringAssert.Contains($"{ability.PowerAt(1):0} funds", ability.Description);
         }
     }
 }
