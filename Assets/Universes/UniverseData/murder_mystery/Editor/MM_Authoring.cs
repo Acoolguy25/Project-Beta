@@ -25,6 +25,10 @@ namespace Universes.UniverseData.murder_mystery.Editor {
     public static class MM_Authoring {
         public const string Root = "Assets/Universes/UniverseData/murder_mystery";
         const string HudPath = Root + "/Prefabs/MM_HUD.prefab";
+        /// <summary>The role chip's divider: 2 units, so it survives the canvas scaling down to about 0.83 (1 unit rounded to no pixel).</summary>
+        const float RoleChipDividerWidth = 2f, RoleChipDividerHeight = 32f;
+        /// <summary>The smoke bomb's icon (a cloud: "visibility_off" already marks the Ninja perk).</summary>
+        internal const string SmokeIcon = "cloud";
         /// <summary>The caption before the odds chips (the theme's caption style sets its case).</summary>
         const string OddsCaption = "Next round";
         const string NameTagMaterialPath = Root + "/Materials/MM_NameTag.mat";
@@ -103,9 +107,17 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const float ThrowPromptHeight = 116f;
         /// <summary>
         /// The win confetti's size (GameFx scale). At 0.6 it rose as a narrow column; at 1.8 its pieces were cards 40-80 px
-        /// across on screen, a clump over the timer pill. At this it is paper-sized and still spreads past the winner.
+        /// across on screen, a clump over the timer pill; at 0.8 it was a narrow column over the winner. At this it is
+        /// paper-sized and spreads wider, from higher up (<see cref="WinConfettiHeight"/>), so it falls past the winner.
         /// </summary>
-        const float WinConfettiScale = 0.8f;
+        const float WinConfettiScale = 1f;
+        /// <summary>How high over the winner's feet it bursts (world units).</summary>
+        const float WinConfettiHeight = 5f;
+        /// <summary>
+        /// Multiplies the shared confetti's rainbow (GameFeelParticles in the game framework, which every game shares, so
+        /// its colours are not changed here): a warm gold pulls it towards the house's gold, ivory and green.
+        /// </summary>
+        static readonly Color WinConfettiTint = new(1f, 0.86f, 0.55f);
         /// <summary>The results card is one name column wide: the row icon carries the role.</summary>
         const float ResultsCardWidth = 540f;
         const string StartScene = Root + "/murder_mystery_start.unity";
@@ -158,10 +170,13 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         // #393E53. Now a dusky mauve from above (the hue of #2A2430), lamp-brown at the horizon (#3A3028) and a warm ground
         // term, which is what lights the ceilings (they face down), so they read as plaster, not a void. Under the HUD's ACES
         // grade the halls between lamps still read murky (lit plaster #23150D, ceilings #030000), so the level and ground
-        // terms (walls and ceilings) are lifted by about a third more; the lamp pools still stand out.
-        static readonly Color AmbientSky = new(0.42f, 0.36f, 0.46f);
-        static readonly Color AmbientEquator = new(0.56f, 0.46f, 0.37f);
-        static readonly Color AmbientGround = new(0.52f, 0.43f, 0.34f);
+        // terms (walls and ceilings) are lifted by about a third more; the lamp pools still stand out. Away from a lamp the
+        // ceilings still read #0D0300-#1A0801 and the walls #2E1607 (targets #2A1C14 and #5A4636), so every term is lifted
+        // about a quarter again and the sky term is warm too (its mauve tinted the ceilings' bounce); Light Mansion's up fills
+        // over each lamp group do the rest.
+        static readonly Color AmbientSky = new(0.5f, 0.42f, 0.38f);
+        static readonly Color AmbientEquator = new(0.7f, 0.57f, 0.45f);
+        static readonly Color AmbientGround = new(0.66f, 0.54f, 0.42f);
         static readonly Color TungstenLight = new(1f, 0.74f, 0.45f);
         // The fills are a bounce, not a source: almost white, so characters keep their own colours.
         static readonly Color FillLight = new(1f, 0.93f, 0.84f);
@@ -209,8 +224,9 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         // A thin pole and base: characters walk round the lamp, not through it (metres, after scaling).
         const float LampColliderRadius = 0.55f;
         // The shade glows: emission is the model's own palette texture tinted tungsten, so the light shade
-        // glows brightly and the dark pole barely at all.
-        const float LampGlowStrength = 3.5f;
+        // glows and the dark pole barely at all. At 3.5 the shades clipped to pure white under the grade (and with the
+        // bulb inside them); at this they hold a warm parchment, about #F5E6C8, and still read as the room's brightest thing.
+        const float LampGlowStrength = 1.2f;
         // Lamps stand this far from the wall they are put against, and look for one within this distance.
         const float LampWallGap = 2.5f;
         const float LampWallSearch = 60f;
@@ -1154,13 +1170,15 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             hud.spectatorIcon = HudKit.Icon("visibility");
             hud.diedIcon = HudKit.Icon("skull");
             hud.winConfettiScale = WinConfettiScale;
+            hud.winConfettiHeight = WinConfettiHeight;
+            hud.winConfettiTint = WinConfettiTint;
             hud.tagFont = UIThemeAssets.Theme.boldFont;
             hud.tagMaterial = BuildNameTagMaterial(hud.tagFont, hud.tagNameOutline, hud.tagOutlineColor);
             hud.gunIcon = HudKit.Icon("pistol");
             hud.survivorIcon = HudKit.Icon("person");
             hud.mistakeIcon = HudKit.Icon("warning");
             hud.endgameIcon = HudKit.Icon("hourglass_bottom");
-            hud.smokeIcon = HudKit.Icon("visibility_off");
+            hud.smokeIcon = HudKit.Icon(SmokeIcon);
             hud.innocentsWinIcon = HudKit.Icon("laurels_trophy");
             hud.murdererWinsIcon = HudKit.Icon("crowned_skull");
             hud.victoryIcon = HudKit.Icon("trophy");
@@ -1265,7 +1283,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             hud.roleChipName.richText = true;
 
             RectTransform divider = UIKit.Node(chip, "Divider");
-            UIKit.Size(divider, 1f, 36f);
+            UIKit.Size(divider, RoleChipDividerWidth, RoleChipDividerHeight);
             UIKit.Paint(divider.gameObject.AddComponent<Image>(), UIColorRole.Stroke).raycastTarget = false;
 
             hud.coinChip = HudKit.Chip(chip, "Coins", "coins", "0/40", Gold, 30f);

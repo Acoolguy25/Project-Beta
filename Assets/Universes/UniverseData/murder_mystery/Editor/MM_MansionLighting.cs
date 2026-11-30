@@ -30,9 +30,9 @@ namespace Universes.UniverseData.murder_mystery.Editor {
     /// hash of where it stands, never one of the same <see cref="SetFamily"/> as a group (or an Apply Atmosphere corner)
     /// within <see cref="SetRepeatDistance"/>, since two sets built round the same piece read as one; its lamp is a
     /// standing lamp, a table lamp on the set's table or cabinet, or a lantern sconce on the wall (<see cref="LampKind"/>);
-    /// its spacing varies, some slots are left empty on purpose, every piece is turned a few degrees off square, and
-    /// about half hang a painting from the hotel's (<see cref="MM_HotelPaintings"/>) flush on the wall behind them,
-    /// where that wall is flat and clear.
+    /// its spacing varies, some slots are left empty on purpose, every piece is turned a few degrees off square, each
+    /// hangs a painting from the hotel's (<see cref="MM_HotelPaintings"/>) flush on the wall behind it where that wall
+    /// is flat and clear, and a soft up fill over it lights the plaster up to the ceiling (<see cref="AddUpFill"/>).
     /// </para>
     /// <para>
     /// The middle of each big hall gets a centrepiece (a rug, a table with chairs and a chandelier with its own light,
@@ -88,6 +88,11 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const float MaxFillHeight = MM_HotelPlan.StoreyHeight - MM_HotelLighting.FillDrop;
         /// <summary>...nor lower than this, or a head would brush it.</summary>
         const float MinFillHeight = 2.2f;
+        /// <summary>
+        /// A fill's fixture keeps this clear (metres, past its rim) of a pillar, a beam or a wall: one that would cut
+        /// into a column's top is left out, light and all, so no pool of light is left without a source.
+        /// </summary>
+        const float FixtureClearance = MM_HotelLighting.FixtureColumnClearance;
 
         // ---- lamp groups (metres)
         /// <summary>No two standing lamps (ours or Apply Atmosphere's) on one storey closer than this.</summary>
@@ -125,6 +130,19 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// <summary>The footprint check only needs to know whether anything is there.</summary>
         static readonly Collider[] FootprintHits = new Collider[1];
 
+        // ---- up fill: a soft light over each lamp group that lifts the wall above it and the ceiling (see AddUpFill)
+        /// <summary>
+        /// The up fill's strength as a share of its group's lamp. Away from a lamp the halls' ceilings read #0D0300 and the
+        /// lit walls #2E1607; a quarter-strength fill over each group lights the plaster up to the ceiling without a pool of its own.
+        /// </summary>
+        const float UpFillShare = 0.28f;
+        /// <summary>Its reach as a multiple of its lamp's, so it spreads over the wall and the ceiling rather than pooling.</summary>
+        const float UpFillRangeScale = 1.8f;
+        /// <summary>It hangs this far under the ceiling (metres), and never higher than this over the floor (a fill at the top of a shaft lights nothing).</summary>
+        const float UpFillDrop = 1f, UpFillMaxHeight = 6f;
+        /// <summary>...and this far out from the wall (metres), so it washes the wall above the group instead of sitting in it.</summary>
+        const float UpFillOut = 1.2f;
+
         // ---- variety: no two groups alike (every choice is a hash of where a group stands, so a rerun places the same)
         /// <summary>Seeds every choice below.</summary>
         const int DressingSeed = 4271;
@@ -149,10 +167,19 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const int SaltPieceBase = 100;
 
         // ---- paintings over the groups (metres)
-        /// <summary>Share of groups that hang a painting over their furniture (where the wall allows).</summary>
-        const float PaintingShare = 0.55f;
-        /// <summary>The canvas's centre height over the floor.</summary>
-        const float PaintingHeight = 1.8f;
+        /// <summary>
+        /// Share of groups that hang a painting over their furniture (where the wall allows). Every group tries: at about
+        /// half, and with the frame held inside the group's width, no painting showed in any of the halls.
+        /// </summary>
+        const float PaintingShare = 1f;
+        /// <summary>The canvas's centre height over the floor: eye level, well under the picture rail (<see cref="PictureRailHeight"/>).</summary>
+        const float PaintingHeight = 1.65f;
+        /// <summary>
+        /// How far along the wall from the lamp a frame's outer edge may reach (metres). Past the group's own width
+        /// (<see cref="GroupHalfWidth"/>), since <see cref="FlushWall"/> and the overlap check vouch for the wall there;
+        /// held to the group's width a standing lamp's clearance left room for none but the smallest canvas.
+        /// </summary>
+        const float PaintingMaxReach = 2.8f;
         /// <summary>
         /// The canvases a painting may have (the last one upright), tried from a hashed start; one that clashes with the
         /// furniture, the lamp's clearance or the ceiling gives way to a smaller one.
@@ -261,13 +288,19 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         }
 
         // ---- hall centrepieces (metres; see PlaceCentrepieces)
-        /// <summary>A floor spot is the middle of a big hall when nothing stands within this of it in any direction.</summary>
-        const float HallClearance = 5f;
+        /// <summary>A floor spot is the middle of a big hall when nothing stands within this of it in any direction (at 5 m only the vote render's hall qualified).</summary>
+        const float HallClearance = 4f;
         /// <summary>How far round a spot the hall is measured (up to this), to take the biggest halls first.</summary>
         const float HallProbeReach = 15f;
         /// <summary>No two centrepieces on one storey closer than this, and at most this many in the house.</summary>
-        const float HallSpacing = 18f;
-        const int MaxCentrepieces = 6;
+        const float HallSpacing = 14f;
+        const int MaxCentrepieces = 8;
+        /// <summary>
+        /// A hall counts as played in when the NavMesh joins it to at least this share of the lamp groups (sampled, at most
+        /// <see cref="HallReachSamples"/>): a hall only the probes reach (a sealed shaft, a ledge) gets no centrepiece.
+        /// </summary>
+        const float HallReachShare = 0.5f;
+        const int HallReachSamples = 6;
         /// <summary>The centrepiece's rug (along the hall's nearest wall, and across), its border's width, and the border's and field's thickness (the field a little higher, so the two never flicker).</summary>
         static readonly Vector2 HallRugSize = new(4.6f, 3.4f);
         const float HallRugBorder = 0.25f, HallRugBorderThickness = 0.012f, HallRugFieldThickness = 0.02f;
@@ -298,8 +331,17 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const float TrimProbeOut = 0.3f, TrimPlaneTolerance = 0.03f, TrimWallSquare = 0.98f;
         /// <summary>Runs shorter than this are dropped; none is traced further than the longest.</summary>
         const float MinTrimRun = 0.5f, MaxTrimRun = 150f;
-        /// <summary>Two wall hits within this of one plane are the same wall (traced once).</summary>
+        /// <summary>Two wall hits within this of one plane are the same wall (traced once, and runs on it merged).</summary>
         const float TrimSameWall = 0.05f;
+        /// <summary>
+        /// The floor under a run may step by at most this (metres) from the floor it was snapped to: a stair or a ramp
+        /// ends it. At the lamp groups' 0.15 m the trim followed ramps in staggered stubs.
+        /// </summary>
+        const float TrimMaxFloorStep = 0.05f;
+        /// <summary>The floor under a run must be this level (its normal's y): a ramp gets no trim.</summary>
+        const float TrimFloorLevel = 0.998f;
+        /// <summary>Runs on one wall, at one floor, closer than this (metres) end to end are joined into one.</summary>
+        const float TrimMergeGap = 0.1f;
         /// <summary>The trim is the hotel's oak, as its skirting and dado rails are.</summary>
         const Finish TrimFinish = Finish.Wood;
 
@@ -375,16 +417,18 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             var reach = new LightReach(mansion);
             var placedGroups = new List<(Transform group, bool painted)>();
             GroupCounts groups = PlaceLampGroups(mansion, physics, spots, lampGroups, reach, materials, placedGroups);
-            List<Centrepiece> centrepieces = PlaceCentrepieces(physics, spots, halls, reach, materials);
-            int fillsAdded = PlaceFills(spots, fills, reach, materials, out int fillsBlocked);
+            List<Centrepiece> centrepieces = PlaceCentrepieces(physics, spots, halls, reach, materials, placedGroups);
+            int fillsAdded = PlaceFills(physics, spots, fills, reach, materials, out int fillsBlocked);
             int trimPieces = PlaceTrim(mansion, physics, spots, trim, reach, materials);
             string framed = FramePreview(mansion, physics, centrepieces, placedGroups);
 
             (int most, string where) = reach.Worst();
             string summary = $"at most {most} lights reach one surface ({where})";
+            string halledAt = string.Join(", ", centrepieces.Select(c => $"({c.floor.x:0}, {c.floor.y:0}, {c.floor.z:0})"));
             Debug.Log($"[MM] Mansion lighting: {tiled} surfaces cut into {tileCount} tiles, {spots.Count} floor spots, {groups.placed} lamp groups "
-                + $"({groups.painted} with a painting, {groups.skipped} slots left empty), {centrepieces.Count} hall centrepieces, {fillsAdded} ceiling fills "
-                + $"({groups.blocked + fillsBlocked} left out at the light limit), {trimPieces} pieces of skirting and picture rail, vote picture {framed}, {summary}.");
+                + $"({groups.painted} with a painting, {groups.upFills} with an up fill, {groups.skipped} slots left empty), {centrepieces.Count} hall centrepieces "
+                + $"at {halledAt}, {fillsAdded} ceiling fills "
+                + $"({groups.blocked + fillsBlocked} left out at the light limit or by a pillar), {trimPieces} pieces of skirting and picture rail, vote picture {framed}, {summary}.");
             if (most > MM_HotelLighting.MaxLightsPerObject)
                 Debug.LogWarning($"[MM] Mansion: {summary}, over URP's {MM_HotelLighting.MaxLightsPerObject} per object; lamp pools there will pop.");
         }
@@ -837,10 +881,12 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
         // ---------------------------------------------------------------- lamp groups
 
-        /// <summary>What <see cref="PlaceLampGroups"/> did: groups placed, of them with a painting, slots left empty, and groups left out at the light limit.</summary>
+        /// <summary>What <see cref="PlaceLampGroups"/> did: groups placed, of them with a painting and with an up fill, slots left empty, and groups left out at the light limit.</summary>
         readonly struct GroupCounts {
-            public readonly int placed, painted, skipped, blocked;
-            public GroupCounts(int placed, int painted, int skipped, int blocked) { this.placed = placed; this.painted = painted; this.skipped = skipped; this.blocked = blocked; }
+            public readonly int placed, painted, upFills, skipped, blocked;
+            public GroupCounts(int placed, int painted, int upFills, int skipped, int blocked) {
+                this.placed = placed; this.painted = painted; this.upFills = upFills; this.skipped = skipped; this.blocked = blocked;
+            }
         }
 
         /// <summary>
@@ -865,7 +911,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                     }
             var paintings = new List<(Vector3 at, MM_HotelPaintings.Scene scene)>();
             Material glow = AssetDatabase.LoadAssetAtPath<Material>(LampGlowMaterialPath);
-            int placed = 0, painted = 0, skipped = 0, blocked = 0;
+            int placed = 0, painted = 0, upFills = 0, skipped = 0, blocked = 0;
             foreach (FloorSpot spot in spots) {
                 float spacing = LampSpacing * Mathf.Lerp(SpacingMin, SpacingMax, Hash01(spot.floor, SaltSpacing)) * Scale;
                 if (taken.Any(l => Near(l, spot.floor, spacing)))
@@ -905,6 +951,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 }
                 Light light = MM_HotelLighting.NewPointLight("Lamp Light", group, group.InverseTransformPoint(bulbAt), bulb.color, range, bulb.intensity * Scale * Scale);
                 reach.Add(light);
+                if (AddUpFill(physics, group, bulb, reach))
+                    upFills++;
 
                 // A standing lamp or a sconce stands at the group's middle and the painting keeps clear of it sideways; a
                 // table lamp is on a piece, which the painting already keeps clear of.
@@ -919,7 +967,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 sets.Add(new PlacedSet(origin, set.family, setIndex));
                 placed++;
             }
-            return new GroupCounts(placed, painted, skipped, blocked);
+            return new GroupCounts(placed, painted, upFills, skipped, blocked);
         }
 
         /// <summary>A repeatable 0..1 value for a spot (to the centimetre, in plan metres) and a salt: moving one group never reshuffles the others.</summary>
@@ -1026,6 +1074,28 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             return lamp;
         }
 
+        /// <summary>
+        /// A soft warm light over <paramref name="group"/> (<see cref="UpFillShare"/> of its lamp <paramref name="bulb"/>),
+        /// <see cref="UpFillOut"/> out from the wall and <see cref="UpFillDrop"/> under the ceiling, so the plaster above the
+        /// group and the ceiling over it are lit, not only the floor round the lamp. Left out at the light limit, or where
+        /// no ceiling is over the group. Returns whether it was added.
+        /// </summary>
+        static bool AddUpFill(PhysicsScene physics, Transform group, PropLight bulb, LightReach reach) {
+            Vector3 foot = group.position + group.forward * (UpFillOut * Scale);
+            if (!physics.Raycast(foot + Vector3.up * (FootprintLift * Scale), Vector3.up, out RaycastHit ceiling, MaxCeilingHeight * Scale,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return false;
+            float height = Mathf.Min(ceiling.point.y - group.position.y - UpFillDrop * Scale, UpFillMaxHeight * Scale);
+            if (height < MinFillHeight * Scale)
+                return false;
+            Vector3 at = foot + Vector3.up * height;
+            float range = bulb.range * UpFillRangeScale * Scale;
+            if (!reach.Fits(at, range))
+                return false;
+            reach.Add(MM_HotelLighting.NewPointLight("Up Fill", group, group.InverseTransformPoint(at), bulb.color, range, bulb.intensity * UpFillShare * Scale * Scale));
+            return true;
+        }
+
         // ---------------------------------------------------------------- paintings
 
         /// <summary>
@@ -1049,12 +1119,14 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
             float centreY = PaintingHeight * Scale, gap = PaintingClearance * Scale;
             int first = Mathf.FloorToInt(Hash01(origin, SaltCanvas) * PaintingCanvases.Length);
-            for (int k = 0; k < PaintingCanvases.Length; k++) {
+            // The set's side of the lamp first, then the other, each with every canvas.
+            for (int k = 0; k < 2 * PaintingCanvases.Length; k++) {
                 Vector2 canvas = PaintingCanvases[(first + k) % PaintingCanvases.Length];
+                float side = k < PaintingCanvases.Length ? Mathf.Sign(set.paintingAlong) : -Mathf.Sign(set.paintingAlong);
                 float halfWidth = canvas.x * 0.5f + MM_HotelPaintings.FrameBorder, halfHeight = canvas.y * 0.5f + MM_HotelPaintings.FrameBorder;
-                // On the set's side of the lamp, moved further out if the frame would come within the clearance of the shade.
-                float alongMetres = Mathf.Sign(set.paintingAlong) * Mathf.Max(Mathf.Abs(set.paintingAlong), lampReach + PaintingLampClearance + halfWidth);
-                if (PaintingHeight + halfHeight + PaintingClearance > headroom || Mathf.Abs(alongMetres) + halfWidth > GroupHalfWidth)
+                // Moved further out if the frame would come within the clearance of the shade.
+                float alongMetres = side * Mathf.Max(Mathf.Abs(set.paintingAlong), lampReach + PaintingLampClearance + halfWidth);
+                if (PaintingHeight + halfHeight + PaintingClearance > headroom || Mathf.Abs(alongMetres) + halfWidth > PaintingMaxReach)
                     continue;
                 float along = alongMetres * Scale;
                 float left = along - halfWidth * Scale, right = along + halfWidth * Scale, bottom = centreY - halfHeight * Scale;
@@ -1206,10 +1278,12 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// with its own candlelight (left out at the light limit). A hall 30 m deep with a lamp group at each wall read as an
         /// empty box; this gives its middle something to look at and a warm light under its ceiling.
         /// </summary>
-        static List<Centrepiece> PlaceCentrepieces(PhysicsScene physics, List<FloorSpot> spots, Transform parent, LightReach reach, MM_HotelMaterials materials) {
+        static List<Centrepiece> PlaceCentrepieces(PhysicsScene physics, List<FloorSpot> spots, Transform parent, LightReach reach, MM_HotelMaterials materials,
+            List<(Transform group, bool painted)> groups) {
+            List<Vector3> played = ReachSamples(groups);
             var candidates = new List<(FloorSpot spot, float clearance, Quaternion facing)>();
             foreach (FloorSpot spot in spots)
-                if (HallMiddle(physics, spot.floor, out float clearance, out Quaternion facing))
+                if (HallMiddle(physics, spot.floor, out float clearance, out Quaternion facing) && IsPlayed(spot.floor, played))
                     candidates.Add((spot, clearance, facing));
             var placed = new List<Centrepiece>();
             // Biggest halls first; among equals, grid order, so a rerun places the same.
@@ -1224,6 +1298,32 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 placed.Add(new Centrepiece(spot.floor, facing, clearance));
             }
             return placed;
+        }
+
+        /// <summary>Up to <see cref="HallReachSamples"/> lamp groups' spots on the NavMesh, spread through the placed groups: the rooms people play in.</summary>
+        static List<Vector3> ReachSamples(List<(Transform group, bool painted)> groups) {
+            var samples = new List<Vector3>();
+            if (groups.Count == 0)
+                return samples;
+            int stride = Mathf.Max(1, groups.Count / HallReachSamples);
+            for (int i = 0; i < groups.Count && samples.Count < HallReachSamples; i += stride) {
+                Vector3 front = groups[i].group.position + groups[i].group.forward * (GroupDepth * Scale);
+                if (NavMesh.SamplePosition(front, out NavMeshHit hit, NavMeshSnap * Scale, NavMesh.AllAreas))
+                    samples.Add(hit.position);
+            }
+            return samples;
+        }
+
+        /// <summary>
+        /// Whether the NavMesh joins <paramref name="floor"/> to at least <see cref="HallReachShare"/> of the
+        /// <paramref name="played"/> spots (always, with no NavMesh or no samples to judge by).
+        /// </summary>
+        static bool IsPlayed(Vector3 floor, List<Vector3> played) {
+            if (played.Count == 0 || !NavMesh.SamplePosition(floor, out NavMeshHit start, NavMeshSnap * Scale, NavMesh.AllAreas))
+                return played.Count == 0;
+            var path = new NavMeshPath();
+            int joined = played.Count(target => NavMesh.CalculatePath(start.position, target, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete);
+            return joined >= played.Count * HallReachShare;
         }
 
         /// <summary>
@@ -1342,9 +1442,10 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// <summary>
         /// A skirting board along the foot of every wall and a picture rail near its top (<see cref="SkirtingHeight"/>,
         /// <see cref="PictureRailHeight"/>), as the hotel's rooms have: the bare plaster ran straight into the floor and the
-        /// ceiling. Each run is traced along its wall from where a floor spot's probe met it, and stops at a doorway, a
-        /// corner, a step in the floor or anything standing against the wall. Cut into pieces no longer than a surface tile,
-        /// for the per-object light limit, and counted with the lights already placed. Returns how many pieces.
+        /// ceiling. Each run is traced along its wall from where a floor spot's probe met it, on the floor at the wall's own
+        /// foot, and stops at a doorway, a corner, a step or a ramp in the floor or anything standing against the wall; runs
+        /// on one wall are then merged (<see cref="MergeRuns"/>), so a wall gets one straight board, not staggered stubs. Cut
+        /// into pieces no longer than a surface tile, for the per-object light limit, and counted with the lights already placed. Returns how many pieces.
         /// </summary>
         static int PlaceTrim(Transform mansion, PhysicsScene physics, List<FloorSpot> spots, Transform parent, LightReach reach, MM_HotelMaterials materials) {
             int pieces = 0;
@@ -1371,10 +1472,14 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             return pieces;
         }
 
-        /// <summary>Every run of wall at <paramref name="height"/> (metres over its floor) that a floor spot's probe meets, each traced once.</summary>
+        /// <summary>
+        /// Every run of wall at <paramref name="height"/> (metres over its floor) that a floor spot's probe meets, each
+        /// traced once from the floor at the wall's foot (<see cref="TrimFloor"/>; none where that floor is a stair or a
+        /// ramp), then merged.
+        /// </summary>
         static List<TrimRun> TraceTrim(Transform mansion, PhysicsScene physics, List<FloorSpot> spots, float height) {
             var runs = new List<TrimRun>();
-            float reachOut = ProbeSpacing * Scale, keyOffset = TrimSameWall * Scale, keyFloor = MaxFloorStep * Scale;
+            float reachOut = ProbeSpacing * Scale, keyOffset = TrimSameWall * Scale, keyFloor = TrimMaxFloorStep * Scale, probeOut = TrimProbeOut * Scale;
             foreach (FloorSpot spot in spots) {
                 Vector3 eye = spot.floor + Vector3.up * (height * Scale);
                 for (int i = 0; i < WallProbeDirections; i++) {
@@ -1382,19 +1487,58 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                     if (!physics.Raycast(eye, direction, out RaycastHit hit, reachOut, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || !IsTrimWall(hit, mansion))
                         continue;
                     Vector3 normal = Level(hit.normal);
+                    // The run stands on the floor at this wall's foot, not on the probing spot's (which may be a step away).
+                    if (!TrimFloor(physics, hit.point + normal * probeOut, spot.floor.y, out float floorY))
+                        continue;
                     float offset = Vector3.Dot(normal, hit.point);
-                    var start = new TrimRun(normal, offset, spot.floor.y, 0f, 0f);
+                    var start = new TrimRun(normal, offset, floorY, 0f, 0f);
                     float along = Vector3.Dot(start.Across, hit.point);
                     // A wall already traced from another spot.
-                    if (runs.Any(r => Vector3.Dot(r.normal, normal) >= TrimWallSquare && Mathf.Abs(r.offset - offset) <= keyOffset
-                            && Mathf.Abs(r.floorY - spot.floor.y) <= keyFloor && along >= r.from - keyOffset && along <= r.to + keyOffset))
+                    if (runs.Any(r => SameWall(r, normal, offset, floorY, keyOffset, keyFloor) && along >= r.from - keyOffset && along <= r.to + keyOffset))
                         continue;
                     float from = TraceEnd(mansion, physics, start, height, along, -1f), to = TraceEnd(mansion, physics, start, height, along, 1f);
                     if (to - from >= MinTrimRun * Scale)
-                        runs.Add(new TrimRun(normal, offset, spot.floor.y, from, to));
+                        runs.Add(new TrimRun(normal, offset, floorY, from, to));
                 }
             }
-            return runs;
+            return MergeRuns(runs);
+        }
+
+        /// <summary>Whether <paramref name="run"/> is on the wall with this normal and plane offset, at this floor (within the tolerances, world units).</summary>
+        static bool SameWall(TrimRun run, Vector3 normal, float offset, float floorY, float offsetTolerance, float floorTolerance) =>
+            Vector3.Dot(run.normal, normal) >= TrimWallSquare && Mathf.Abs(run.offset - offset) <= offsetTolerance && Mathf.Abs(run.floorY - floorY) <= floorTolerance;
+
+        /// <summary>
+        /// Joins runs on one wall (same normal and plane, same floor) that overlap or meet within <see cref="TrimMergeGap"/>,
+        /// so a wall traced from several spots gets one straight board at one height. The first run of each wall sets its plane.
+        /// </summary>
+        static List<TrimRun> MergeRuns(List<TrimRun> runs) {
+            float keyOffset = TrimSameWall * Scale, keyFloor = TrimMaxFloorStep * Scale, gap = TrimMergeGap * Scale;
+            var merged = new List<TrimRun>();
+            foreach (TrimRun run in runs.OrderBy(r => r.from)) {
+                int into = merged.FindIndex(m => SameWall(m, run.normal, run.offset, run.floorY, keyOffset, keyFloor) && run.from <= m.to + gap && run.to >= m.from - gap);
+                if (into < 0) {
+                    merged.Add(run);
+                    continue;
+                }
+                TrimRun joined = merged[into];
+                merged[into] = new TrimRun(joined.normal, joined.offset, joined.floorY, Mathf.Min(joined.from, run.from), Mathf.Max(joined.to, run.to));
+            }
+            return merged;
+        }
+
+        /// <summary>
+        /// The floor under <paramref name="at"/> near <paramref name="nearY"/> (within <see cref="MaxFloorStep"/>):
+        /// false when there is none, or it is not level enough for trim (<see cref="TrimFloorLevel"/>: a ramp or a stair's nosing).
+        /// </summary>
+        static bool TrimFloor(PhysicsScene physics, Vector3 at, float nearY, out float floorY) {
+            floorY = nearY;
+            float lift = MaxFloorStep * Scale;
+            if (!physics.Raycast(new Vector3(at.x, nearY + lift, at.z), Vector3.down, out RaycastHit ground, 2f * lift, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                || ground.normal.y < TrimFloorLevel)
+                return false;
+            floorY = ground.point.y;
+            return true;
         }
 
         /// <summary>
@@ -1434,11 +1578,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             if (!physics.Raycast(b, -wall.normal, out RaycastHit hit, probeOut + tolerance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                 || !IsTrimWall(hit, mansion) || Mathf.Abs(hit.distance - probeOut) > tolerance || Vector3.Dot(Level(hit.normal), wall.normal) < TrimWallSquare)
                 return false;
-            // The floor in front of it is the run's (no step or stair).
-            float step = MaxFloorStep * Scale;
-            Vector3 foot = new(b.x, wall.floorY + step, b.z);
-            return physics.Raycast(foot, Vector3.down, out RaycastHit ground, 2f * step, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                && ground.normal.y >= FloorNormalMin;
+            // The floor in front of it is the run's, level and within a hair of its height (no step, stair or ramp).
+            return TrimFloor(physics, b, wall.floorY, out float floorY) && Mathf.Abs(floorY - wall.floorY) <= TrimMaxFloorStep * Scale;
         }
 
         /// <summary>A hit on an upright face of the mansion's own walls (not its furniture: a collider drawn in no structural material).</summary>
@@ -1493,8 +1634,9 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// <summary>
         /// A warm fill over every probed spot still dark, at least <see cref="FillSpacing"/> apart, each under a flush
         /// fixture on the ceiling straight over it (in a tall hall the fill hangs lower, but its light still has a source).
+        /// A fill whose fixture would cut into a pillar or a wall (<see cref="FixtureClear"/>) is left out, light and all.
         /// </summary>
-        static int PlaceFills(List<FloorSpot> spots, Transform parent, LightReach reach, MM_HotelMaterials materials, out int blocked) {
+        static int PlaceFills(PhysicsScene physics, List<FloorSpot> spots, Transform parent, LightReach reach, MM_HotelMaterials materials, out int blocked) {
             var fills = new List<Vector3>();
             blocked = 0;
             float range = FillRange * Scale, intensity = FillIntensity * Scale * Scale;
@@ -1505,6 +1647,10 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 float hung = spot.ceiling - MM_HotelLighting.FillDrop * Scale;
                 float y = Mathf.Clamp(hung, spot.floor.y + MinFillHeight * Scale, spot.floor.y + MaxFillHeight * Scale);
                 Vector3 at = new(spot.floor.x, Mathf.Min(y, spot.ceiling - 0.1f * Scale), spot.floor.z);
+                if (!FixtureClear(physics, at, spot.ceiling)) {
+                    blocked++;
+                    continue;
+                }
                 if (!reach.Fits(at, range)) {
                     blocked++;
                     continue;
@@ -1515,6 +1661,17 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 Fixture(light.transform, spot.ceiling, materials);
             }
             return fills.Count;
+        }
+
+        /// <summary>
+        /// Whether a fixture on the ceiling (at <paramref name="ceiling"/>) straight over <paramref name="at"/> keeps
+        /// <see cref="FixtureClearance"/> past its rim clear of everything (a pillar or a wall meeting the ceiling): a
+        /// sphere that wide, its top just under the ceiling, must touch nothing.
+        /// </summary>
+        static bool FixtureClear(PhysicsScene physics, Vector3 at, float ceiling) {
+            float radius = (MM_HotelLighting.FixtureRimDiameter * 0.5f + FixtureClearance) * Scale;
+            Vector3 centre = new(at.x, ceiling - radius - MM_HotelLighting.FixtureRimDepth * Scale, at.z);
+            return physics.OverlapSphere(centre, radius, FootprintHits, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) == 0;
         }
 
         /// <summary>The hotel's flush ceiling fixture (glowing glass in an oak rim) over a fill, at the ceiling.</summary>

@@ -82,6 +82,17 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// KayKit's decorated wall shelf: that one hangs on a wall, and on the floor its blank picture frame read as litter.
         /// </summary>
         const float OfficeCabinetX = 42.2f;
+        /// <summary>A visitor's chair on the desk's west side (plan x), turned to face the manager across it, a little askew.</summary>
+        const float VisitorChairX = 44.35f, VisitorChairTurn = -8f;
+        /// <summary>The ledger: a single closed book lying on the desk near the chair (plan x, z), turned off square.</summary>
+        const float LedgerX = 46.1f, LedgerZ = 27.05f, LedgerTurn = 14f;
+        /// <summary>
+        /// The safe: the dungeon pack's iron-bound chest, this tall (it has no fixed scale), its back to the north wall
+        /// west of the door (plan x; the door spans about x 43.1-44.9).
+        /// </summary>
+        const float SafeX = 41.3f, SafeHeight = 0.7f;
+        /// <summary>A bookcase in the north-east corner (plan x), in place of the decorated cabinet, whose potted cactus read wrong.</summary>
+        const float OfficeBookcaseX = 47f;
         /// <summary>The painting on the east wall, over the desk: its canvas and its centre's height.</summary>
         static readonly Vector2 OfficeCanvas = new(1f, 0.7f);
         const float OfficePaintingHeight = 1.75f;
@@ -412,15 +423,18 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         }
 
         static void BackOfHouse(List<PropSpec> p) {
-            // The manager's office: a desk with a small lamp and the chair behind it, a cabinet on the south wall and a
-            // decorated one in the north-east corner (a painting over the desk: BuildPaintings). The desk stands east of
-            // the door (x 44 on the corridor wall), the office's only way in, so the doorway and the way round the desk
-            // stay clear. KayKit's chairs face +z: -90 turns this one west, to the desk.
+            // The manager's office: a desk with a small lamp, a ledger and the chair behind it, a visitor's chair across it,
+            // a cabinet on the south wall, a bookcase in the north-east corner and a safe west of the door (a painting over
+            // the desk: BuildPaintings). The desk stands east of the door (x 44 on the corridor wall), the office's only way
+            // in, so the doorway and the way round the desk stay clear. KayKit's chairs face +z: -90 turns one west, to the desk.
             p.Add(Solid("furniture/table_medium", DeskX, DeskZ));
             p.Add(Solid("furniture/chair_A_wood", DeskChairX, DeskChairZ, FacesWest + DeskChairTurn));
+            p.Add(Solid("furniture/chair_A_wood", VisitorChairX, DeskZ, FacesEast + VisitorChairTurn));
             p.Add(Lamp("furniture/lamp_table", DeskLampX, DeskLampZ, 0f, TableTop, DeskLampScale));
+            p.Add(OnTable("furniture/book_single", LedgerX, LedgerZ, LedgerTurn));
             p.Add(AgainstWall("furniture/cabinet_medium", OfficeCabinetX, 26f + InteriorFace, FacesNorth));
-            p.Add(AgainstWall("furniture/cabinet_medium_decorated", 47f, 30f - InteriorFace, FacesSouth));
+            p.Add(AgainstWall("furniture/shelf_A_big", OfficeBookcaseX, 30f - InteriorFace, FacesSouth));
+            p.Add(new PropSpec("dungeon/chest", P(SafeX, 30f - InteriorFace), FacesSouth, height: SafeHeight, backed: true));
             // The corridor: a console table with a lamp at the west end, and a low cabinet between each pair of guest room
             // doors, one under the corridor's painting (BuildPaintings); KayKit's only plants are cacti.
             // Plain, not KayKit's decorated one: that carries a potted cactus, under the lamp.

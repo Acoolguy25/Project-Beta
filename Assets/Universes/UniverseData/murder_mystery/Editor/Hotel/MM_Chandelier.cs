@@ -16,6 +16,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         const float RodDiameter = 0.05f;
         /// <summary>The candle ring: its diameter and depth.</summary>
         const float RingDiameter = 1.1f, RingDepth = 0.06f;
+        /// <summary>How far the chandelier reaches out from its rod (its ring's radius, plan metres): what must keep clear of it.</summary>
+        public const float Radius = RingDiameter * 0.5f;
         /// <summary>The glass bowl under the ring: its diameter and depth.</summary>
         const float BowlDiameter = 0.5f, BowlDepth = 0.14f;
         /// <summary>How many candles stand round the ring, how far out from its middle, and at what share of KayKit's size.</summary>

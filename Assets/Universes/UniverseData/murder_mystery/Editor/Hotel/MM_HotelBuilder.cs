@@ -83,6 +83,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// </summary>
         const float CourtSkin = 0.01f;
         const float DadoHeight = 1f, DadoRailHeight = 0.06f, DadoProud = 0.02f;
+        /// <summary>How many times a ceiling fixture is pushed off the columns (<see cref="ClearOfColumns"/>): one push can bring it near another.</summary>
+        const int ColumnPushPasses = 4;
         /// <summary>How far past a face the room it looks into is looked up, and the shortest trim worth a box.</summary>
         const float FaceProbe = 0.05f, MinTrim = 0.01f;
         /// <summary>A wall's two faces: +1 its outward (brick) side, -1 the other.</summary>
@@ -289,9 +291,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             int nx = Mathf.Max(1, Mathf.RoundToInt(a.width / MM_HotelLighting.FillSpacing));
             int nz = Mathf.Max(1, Mathf.RoundToInt(a.height / MM_HotelLighting.FillSpacing));
             float y = MM_HotelPlan.StoreyHeight - MM_HotelLighting.FillDrop;
+            float reach = room.chandeliers ? MM_Chandelier.Radius : MM_HotelLighting.FixtureRimDiameter * 0.5f;
             for (int ix = 0; ix < nx; ix++)
             for (int iz = 0; iz < nz; iz++) {
-                Vector3 at = new(a.xMin + a.width * (ix + 0.5f) / nx, y, a.yMin + a.height * (iz + 0.5f) / nz);
+                Vector2 spot = ClearOfColumns(new Vector2(a.xMin + a.width * (ix + 0.5f) / nx, a.yMin + a.height * (iz + 0.5f) / nz), reach);
+                Vector3 at = new(spot.x, y, spot.y);
                 PointLight($"{room.name} Fill", at, MM_HotelLighting.FillColor, MM_HotelLighting.FillRange, MM_HotelLighting.FillIntensity * room.fill);
                 // A chandelier's bowl hangs just over the fill (MM_Chandelier.DefaultDrop), so its light has a source too.
                 if (room.chandeliers)
@@ -299,6 +303,31 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 else
                     CeilingFixture(group, at.x, at.z);
             }
+        }
+
+        /// <summary>
+        /// <paramref name="at"/> (plan x, z), moved straight away from any column (<see cref="MM_HotelPlan.Columns"/>) until
+        /// a fixture <paramref name="reach"/> across its middle keeps <see cref="MM_HotelLighting.FixtureColumnClearance"/>
+        /// clear of the column's capital. Its fill light moves with it, so the light keeps its source.
+        /// </summary>
+        static Vector2 ClearOfColumns(Vector2 at, float reach) {
+            float need = reach + MM_HotelLighting.FixtureColumnClearance, half = MM_HotelPlan.ColumnHalfReach;
+            for (int pass = 0; pass < ColumnPushPasses; pass++) {
+                bool moved = false;
+                foreach (Vector2 column in MM_HotelPlan.Columns) {
+                    Vector2 off = at - column;
+                    // How far the point is from the column's square footprint.
+                    float gap = new Vector2(Mathf.Max(Mathf.Abs(off.x) - half, 0f), Mathf.Max(Mathf.Abs(off.y) - half, 0f)).magnitude;
+                    if (gap >= need)
+                        continue;
+                    Vector2 away = off.sqrMagnitude > 1e-6f ? off.normalized : Vector2.right;
+                    at += away * (need - gap);
+                    moved = true;
+                }
+                if (!moved)
+                    break;
+            }
+            return at;
         }
 
         /// <summary>A flush ceiling light: a glowing glass disc in a wooden rim, so a fill's light has a source.</summary>

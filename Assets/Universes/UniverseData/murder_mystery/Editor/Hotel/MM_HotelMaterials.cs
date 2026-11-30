@@ -74,11 +74,13 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// </summary>
         static readonly Color MansionPlasterTint = new(0.73f, 0.645f, 0.56f);
         /// <summary>
-        /// The pool court's walls: a warm sand plaster, about #8A7E70 (over the stucco). The court is open to the moon and
-        /// the sky, which turned the hotel's cream plaster a cold lavender (#635968) against its shaded beige side; this is
-        /// darker and warmer, and matte, so it holds its own colour under the moon.
+        /// The pool court's walls: a warm ochre plaster, about #94806A (over the stucco), matte. The court is open to the
+        /// moon and the sky, whose blue still turned #8A7E70 a mauve-grey (#322B33 on screen), so the colour leans further
+        /// to red and yellow to come out a warm sand once the moon and the sky's blue ambient have cooled it.
         /// </summary>
-        static readonly Color CourtPlasterTint = new(0.642f, 0.597f, 0.542f);
+        static readonly Color CourtPlasterTint = new(0.69f, 0.61f, 0.51f);
+        /// <summary>The court plaster's faint warm glow (the lamplight off the paving), so its shaded side reads as plaster, not #160D0C.</summary>
+        static readonly Color CourtPlasterGlow = new(0.045f, 0.028f, 0.014f);
         /// <summary>The roof's plant housings and skylight curbs: galvanised grey, about #6E7072 (over the stucco), with a dull sheen.</summary>
         static readonly Color RoofUnitTint = new(0.512f, 0.53f, 0.55f);
         const float RoofUnitSmoothness = 0.6f;
@@ -101,11 +103,18 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         static readonly Color NightGlassColor = new(0.05f, 0.065f, 0.09f);
         const float NightGlassSmoothness = 0.92f;
         /// <summary>
-        /// The pool's surface: a deep night teal (about #2A6F8F once it is over the tiles), see-through, with a soft glow from
-        /// its underwater lights. A brighter cyan read as flat, saturated paint at night.
+        /// The pool's surface: a deep, muted night teal (#1F5C74), more opaque than it was so the pale tiles under it no
+        /// longer set its colour, with a faint glow from its underwater lights. At #2A6F8F it still read a saturated #1C76A3.
         /// </summary>
-        static readonly Color WaterColor = new(0.12f, 0.4f, 0.52f, 0.62f), WaterGlow = new(0.02f, 0.12f, 0.2f);
-        const float WaterSmoothness = 0.98f;
+        static readonly Color WaterColor = new(0.122f, 0.361f, 0.455f, 0.78f), WaterGlow = new(0.01f, 0.06f, 0.09f);
+        const float WaterSmoothness = 0.95f;
+        /// <summary>The pool's tiles: a muted blue-grey under the water, not a bright cyan that glowed through it.</summary>
+        static readonly Color PoolTileTint = new(0.42f, 0.6f, 0.7f);
+        /// <summary>
+        /// Hotel carpet: deep wine red (about #7F2830 over the stucco's grain), matte, so it reads as pile, not paint. At
+        /// #5C1C21 the ballroom's and the office's carpet read black (#321002) under the night grade; this is about 40% lighter.
+        /// </summary>
+        static readonly Color CarpetTint = new(0.5f, 0.155f, 0.18f);
 
         static readonly Dictionary<Finish, Look> Looks = new() {
             [Finish.Lawn] = new("leafy_grass", 4f, new Color(0.78f, 0.86f, 0.72f)),
@@ -117,8 +126,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             [Finish.Planks] = new("brown_planks_05", 2.5f, new Color(0.9f, 0.76f, 0.6f)),
             [Finish.DarkPlanks] = new("dark_wooden_planks", 2.5f, new Color(1f, 0.9f, 0.8f)),
             [Finish.KitchenTiles] = new("interior_tiles", 1.6f, White),
-            // Hotel carpet: deep wine red (#5C1C21) over the stucco's grain, matte, so it reads as pile, not paint.
-            [Finish.Carpet] = new("white_stucco", 1.5f, new Color(0.36f, 0.11f, 0.13f), 0.15f),
+            [Finish.Carpet] = new("white_stucco", 1.5f, CarpetTint, 0.15f),
             // Warm cream plaster, a shade under white so the lamp pools still show on it.
             [Finish.Stucco] = new("white_stucco", 3f, new Color(0.93f, 0.89f, 0.82f)),
             [Finish.Brick] = new("large_red_bricks", 2.5f, new Color(0.92f, 0.86f, 0.82f)),
@@ -127,14 +135,14 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             // A flat roof's gravel: the cobbles at a small repeat read as loose stones, matte. (The clay tiles were too dark
             // a brown to show at all under the moon, and the stucco's grain read as one flat slab from above.)
             [Finish.Roof] = new("cobblestone_floor_01", RoofGravelMetres, RoofTint, 0.3f),
-            [Finish.PoolTile] = new("interior_tiles", 1f, new Color(0.55f, 0.8f, 0.95f)),
+            [Finish.PoolTile] = new("interior_tiles", 1f, PoolTileTint),
             // The meadow past the garden wall, darker than the lawn so the grounds still read as the lit place.
             [Finish.Field] = new("leafy_grass", 6f, FieldTint, 1f, FieldGlow),
             [Finish.DarkPlaster] = new("white_stucco", 3f, DarkPlasterTint, MansionPlasterSmoothness),
             // Stone flags at about 0.6 m: the patio tiles are low in contrast, so the floor reads calm, not as camouflage.
             [Finish.MansionFloor] = new("patio_tiles", 3f, MansionFloorTint, 0.6f),
             [Finish.MansionPlaster] = new("white_stucco", 3f, MansionPlasterTint, MansionPlasterSmoothness),
-            [Finish.CourtPlaster] = new("white_stucco", 3f, CourtPlasterTint, MansionPlasterSmoothness),
+            [Finish.CourtPlaster] = new("white_stucco", 3f, CourtPlasterTint, MansionPlasterSmoothness, CourtPlasterGlow),
             [Finish.RoofUnit] = new("white_stucco", 2f, RoofUnitTint, RoofUnitSmoothness),
             // The rugs' pile: the stucco's grain at a small repeat.
             [Finish.RugBorder] = new("white_stucco", 1f, RugBorderTint, RugSmoothness),

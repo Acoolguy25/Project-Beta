@@ -39,9 +39,16 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public static readonly Color AmbientSky = new(0.42f, 0.46f, 0.62f);
         public static readonly Color AmbientEquator = new(0.4f, 0.37f, 0.4f);
         public static readonly Color AmbientGround = new(0.25f, 0.22f, 0.24f);
-        public static readonly Color MoonColor = new(0.66f, 0.74f, 1f);
-        /// <summary>Strong enough that the roof and the garden read in moonlight from above; the sky and fog keep it night.</summary>
-        public const float MoonIntensity = 0.8f;
+        /// <summary>
+        /// A pale silver, not blue: at (0.66, 0.74, 1) it laid lavender rectangles on the floors through every window and
+        /// door, and turned the pool court's warm plaster mauve. The sky and the fog keep it night.
+        /// </summary>
+        public static readonly Color MoonColor = new(0.84f, 0.84f, 0.9f);
+        /// <summary>
+        /// Enough that the roof and the garden still read from above (the meadow glows a little of its own), and dim enough
+        /// that the patches it throws indoors stay faint (it was 0.8).
+        /// </summary>
+        public const float MoonIntensity = 0.55f;
 
         /// <summary>The URP asset's additional-lights-per-object limit.</summary>
         public const int MaxLightsPerObject = 8;
@@ -69,17 +76,19 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public const float FixtureGlow = 1.5f;
         /// <summary>
         /// The most <see cref="FixtureGlow"/> may be: past this the bloom flares into a hard star. The mansion's lamp
-        /// glass is 3.5, and it is meant to be the brightest thing in a room.
+        /// glass is 1.2 (MM_Authoring's lamp glow), and a lamp is meant to be the brightest thing in a room.
         /// </summary>
         public const float MaxFixtureGlow = 2f;
         /// <summary>The fixture's glowing disc and the wooden rim round it (plan metres, flush to the ceiling).</summary>
         public const float FixtureDiameter = 0.7f, FixtureDepth = 0.05f, FixtureRimDiameter = 0.8f, FixtureRimDepth = 0.03f;
+        /// <summary>A fixture or chandelier keeps this clear (plan metres, past its rim) of a column: in the ballroom one cut into a column's capital.</summary>
+        public const float FixtureColumnClearance = 0.6f;
 
         static readonly Color Lamp = new(1f, 0.76f, 0.48f);
         static readonly Color Flame = new(1f, 0.62f, 0.3f);
-        /// <summary>The pool's underwater glow.</summary>
-        public static readonly Color PoolGlow = new(0.3f, 0.75f, 1f);
-        public const float PoolGlowIntensity = 2.2f;
+        /// <summary>The pool's underwater glow: a softer teal, at half the strength that blew the tiles out to white spots (2.2).</summary>
+        public static readonly Color PoolGlow = new(0.3f, 0.7f, 0.85f);
+        public const float PoolGlowIntensity = 1.1f;
         public const float PoolGlowRange = 6f;
 
         /// <summary>The light a model gives off when it is placed with lit: true.</summary>
