@@ -71,9 +71,13 @@ namespace Universes.UniverseData.dot_invaders {
             return lines;
         }
 
-        /// <summary>The summary card's headline.</summary>
+        /// <summary>
+        /// The summary card's headline: the placement ("1st of 5"), since the banner before it already said
+        /// victory or defeat and the reward lines name the win.
+        /// </summary>
         public static string Title(in DI_MatchResult result, bool draw) =>
-            result.won ? "Victory!" : draw && result.placement == 1 ? "Draw" :
-            result.placement > 0 ? $"{DI_Rating.Ordinal(result.placement)} of {result.teamCount}" : "Match over";
+            draw && result.placement == 1 ? "Draw" :
+            result.placement > 0 ? $"{DI_Rating.Ordinal(result.placement)} of {result.teamCount}" :
+            result.won ? "Victory" : "Match over";
     }
 }

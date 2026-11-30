@@ -81,10 +81,13 @@ namespace Universes.UniverseData.dot_invaders {
     /// <summary>Tuning of the Rally Cry ability, exposed on the server runner.</summary>
     [Serializable]
     public sealed class DI_RallyTuning {
+        public const float DefaultGarrisonShare = 0.5f;
+        public const int DefaultMinimumTroops = 4;
+
         [Tooltip("Share of each base's garrison added by the cry.")]
-        [Range(0f, 2f)] public float garrisonShare = 0.5f;
+        [Range(0f, 2f)] public float garrisonShare = DefaultGarrisonShare;
         [Tooltip("Fewest troops a base gains, so an empty base still gets help.")]
-        [Min(0)] public int minimumTroops = 4;
+        [Min(0)] public int minimumTroops = DefaultMinimumTroops;
         [Tooltip("Seconds into the match before it can be used.")]
         [Range(0f, 120f)] public float lockedSeconds = 30f;
         [Tooltip("Seconds the cry's rings stay on the board; the troops arrive at once.")]
@@ -95,10 +98,12 @@ namespace Universes.UniverseData.dot_invaders {
     [Serializable]
     public sealed class DI_BulwarkTuning {
         public const float DefaultDefence = 2f;
+        public const float DefaultSeconds = 10f;
+
         [Tooltip("Attackers needed per defender in the team's bases while it runs (on top of perks and fortresses).")]
         [Range(1f, 5f)] public float defenceMultiplier = DefaultDefence;
         [Tooltip("How long the bulwark stands (seconds).")]
-        [Range(1f, 60f)] public float seconds = 10f;
+        [Range(1f, 60f)] public float seconds = DefaultSeconds;
         [Tooltip("Seconds into the match before it can be used.")]
         [Range(0f, 120f)] public float lockedSeconds = 45f;
     }
@@ -168,10 +173,10 @@ namespace Universes.UniverseData.dot_invaders {
                 With(e => { e.startTroops = HeadStartTroops; return e; })),
             new(QuickMarch, "Quick March", $"+{Percent(QuickMarchSpeed)} troop speed", "sprint", 3,
                 With(e => { e.moveSpeed = QuickMarchSpeed; return e; })),
-            new(SupplyLines, "Supply Lines", $"+{Percent(SupplyLinesProduction)} training", "barracks", 5,
+            new(SupplyLines, "Supply Lines", $"+{Percent(SupplyLinesProduction)} troop production", "barracks", 5,
                 With(e => { e.production = SupplyLinesProduction; return e; })),
             new(Overdrive, "Overdrive",
-                $"x{DI_OverdriveTuning.DefaultProductionMultiplier:0.#} training {DI_OverdriveTuning.DefaultSeconds:0}s (X)", "bolt", 7,
+                $"Bases make troops ×{DI_OverdriveTuning.DefaultProductionMultiplier:0.#} faster for {DI_OverdriveTuning.DefaultSeconds:0}s", "bolt", 7,
                 With(e => { e.ability = DI_AbilityKind.Overdrive; return e; })),
             new(IronWalls, "Iron Walls", $"+{Percent(IronWallsDefence)} defence", "templar_shield", 9,
                 With(e => { e.defence = IronWallsDefence; return e; })),
@@ -179,17 +184,19 @@ namespace Universes.UniverseData.dot_invaders {
                 With(e => { e.siege = SiegeBreakersDamage; return e; })),
             new(Vanguard, "Vanguard", $"+{Percent(VanguardClash)} road clash damage", "crossed_swords", 15,
                 With(e => { e.clash = VanguardClash; return e; })),
-            new(Reserves, "Reserves", $"+{ReservesTroops} starting troops", "barracks", 0,
+            new(Reserves, "Reserves", $"+{ReservesTroops} starting troops", "meeple_army", 0,
                 With(e => { e.startTroops = ReservesTroops; return e; }), 250),
-            new(ForcedMarch, "Forced March", $"+{Percent(ForcedMarchSpeed)} troop speed", "sprint", 0,
+            new(ForcedMarch, "Forced March", $"+{Percent(ForcedMarchSpeed)} troop speed", "run", 0,
                 With(e => { e.moveSpeed = ForcedMarchSpeed; return e; }), 400),
-            new(Citadel, "Citadel", $"+{Percent(CitadelDefence)} defence", "templar_shield", 0,
+            new(Citadel, "Citadel", $"+{Percent(CitadelDefence)} defence", "castle", 0,
                 With(e => { e.defence = CitadelDefence; return e; }), 600),
-            new(Berserker, "Berserker", $"+{Percent(BerserkerClash)} road clash damage", "crossed_swords", 0,
+            new(Berserker, "Berserker", $"+{Percent(BerserkerClash)} road clash damage", "dagger", 0,
                 With(e => { e.clash = BerserkerClash; return e; }), 700),
-            new(RallyCry, "Rally Cry", "Reinforce every base at once (X)", "rally_troops", 0,
+            new(RallyCry, "Rally Cry",
+                $"Every base gains +{Percent(1f + DI_RallyTuning.DefaultGarrisonShare)} troops at once, at least {DI_RallyTuning.DefaultMinimumTroops}. Replaces Overdrive.", "megaphone", 0,
                 With(e => { e.ability = DI_AbilityKind.RallyCry; return e; }), 450),
-            new(Bulwark, "Bulwark", "Double defence for 10s (X)", "templar_shield", 0,
+            new(Bulwark, "Bulwark",
+                $"Bases defend ×{DI_BulwarkTuning.DefaultDefence:0.#} for {DI_BulwarkTuning.DefaultSeconds:0}s. Replaces Overdrive.", "shield", 0,
                 With(e => { e.ability = DI_AbilityKind.Bulwark; return e; }), 500),
         };
 

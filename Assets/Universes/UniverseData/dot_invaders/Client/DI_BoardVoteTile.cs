@@ -13,9 +13,11 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] Button button;
         [SerializeField] RawImage preview;
         [SerializeField] TMP_Text title;
+        [Tooltip("The board's one-line tagline: how it plays.")]
+        [SerializeField] TMP_Text tagline;
         [SerializeField] TMP_Text stats;
         [SerializeField] TMP_Text votes;
-        [Tooltip("Outline shown round the board the local player voted for.")]
+        [Tooltip("Outline shown round the board the local player voted for (its children tint the inside).")]
         [SerializeField] Image selectedFrame;
         [Tooltip("Accent stripe on the leading board (most votes).")]
         [SerializeField] Image leaderMark;
@@ -42,6 +44,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
             clicked = onClick;
             gameObject.name = "Board " + optionTitle;
             title.text = layout != null ? layout.title : optionTitle;
+            if (tagline != null) tagline.text = layout != null ? layout.tagline : string.Empty;
             if (stats != null) stats.text = layout != null ? layout.Stats : string.Empty;
             if (preview != null) {
                 preview.texture = picture;
@@ -52,8 +55,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
         public void SetState(bool selected, bool leading, bool canVote, string voteText, Color accent) {
             if (votes != null) votes.text = voteText;
             if (selectedFrame != null) {
-                // The frame keeps its authored opacity: it tints the tile, it does not cover it.
-                selectedFrame.enabled = selected;
+                // The outline (with its tinted inside) shows on your vote only, in the vote's accent.
+                if (selectedFrame.gameObject.activeSelf != selected)
+                    selectedFrame.gameObject.SetActive(selected);
                 selectedFrame.color = new Color(accent.r, accent.g, accent.b, selectedFrame.color.a);
             }
             if (leaderMark != null) {

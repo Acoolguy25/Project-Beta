@@ -241,12 +241,14 @@ MonoBehaviour:
   linkPrefab: {fileID: 2865798720731803667, guid: 776eb25c2aabbff4c9381dc2b6528ca3, type: 3}
   boardFx: {fileID: 5617957021403870758}
   backdrop: {fileID: 853092653313331591}
+  labelClearRoom: 1
   minimumPickRadiusPixels: 24
   pickPaddingPixels: 8
   neighborSnapRadiusPixels: 38
   dragSelectMinimumPixels: 8
   roadColor: {r: 0.35, g: 0.45, b: 0.6, a: 1}
-  roadWidth: 0.3
+  roadTeamTint: 0.45
+  roadWidth: 0.42
   routePulseStrength: 3
   routeRoadColor: {r: 1, g: 1, b: 1, a: 1}
   queuedRoadColor: {r: 0.3, g: 0.85, b: 1, a: 1}
@@ -254,6 +256,9 @@ MonoBehaviour:
   routeRoadWidthFactor: 1.6
   dragRoadWidthFactor: 1.3
   warpLineAlpha: 0.05
+  warpLitLineAlpha: 0.3
+  warpLandingArrowLength: 24
+  warpLandingArrowWidthFactor: 1.4
   warpLineWidth: 0.45
   warpLinePulseStrength: 0.6
   warpDotSpacing: 5
@@ -330,7 +335,7 @@ MonoBehaviour:
   - {fileID: 2361754916912650440}
   - {fileID: 2292971112436496086}
   borderColor: {r: 0.1, g: 0.2, b: 0.35, a: 1}
-  borderGlow: {r: 0.25, g: 0.65, b: 1.4, a: 1}
+  borderGlow: {r: 0.15, g: 0.35, b: 0.8, a: 1}
 --- !u!114 &5617957021403870758
 MonoBehaviour:
   m_ObjectHideFlags: 0

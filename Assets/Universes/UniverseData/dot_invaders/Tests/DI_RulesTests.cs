@@ -88,6 +88,24 @@ namespace Universes.UniverseData.dot_invaders.Tests {
         }
 
         [Test]
+        public void TheMatchGoesToTheMostPowerAsTheBarShowsItThenTheMostBases() {
+            // One base with 80 troops (105) beats three empty bases (75), as on the power bar.
+            var tall = new DI_TeamPower { bases = 1, troops = 80 };
+            var wide = new DI_TeamPower { bases = 3, troops = 0 };
+            Assert.That(DI_Rules.MatchScore(tall), Is.GreaterThan(DI_Rules.MatchScore(wide)));
+            // The bar's own numbers decide it: the team with the larger share wins.
+            var state = new DI_StateBroadcast {
+                baseTeams = new[] { 0, 1, 1 }, baseTroops = new[] { 60, 10, 10 }, dotTeams = new[] { 1, 1, 1, 1, 1 },
+            };
+            var powers = DI_Rules.CalculatePower(state);
+            Assert.That(DI_Rules.MatchScore(powers[0]) > DI_Rules.MatchScore(powers[1]), Is.EqualTo(powers[0].Power > powers[1].Power));
+            // Equal power: more bases wins.
+            var a = new DI_TeamPower { bases = 2, troops = 25 };
+            var b = new DI_TeamPower { bases = 1, troops = 50 };
+            Assert.That(DI_Rules.MatchScore(a), Is.GreaterThan(DI_Rules.MatchScore(b)));
+        }
+
+        [Test]
         public void FactoriesDoubleTrainingAndFortressesDoubleDefence() {
             const float x2 = 2f, x3 = 3f;
             Assert.That(DI_Rules.BaseProductionRate(1.25f, false, x2), Is.EqualTo(1.25f));

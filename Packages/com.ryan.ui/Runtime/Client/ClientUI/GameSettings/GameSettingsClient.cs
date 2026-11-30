@@ -22,13 +22,13 @@ namespace RyanAssets.Client.ClientUI.GameSettings {
     public class GameSettingsClient : MonoBehaviour {
         public static readonly Dictionary<string, GameSettingsInstance> gameSettingsConfigUI = new(){
             ["InvertedMovementControls"] = new BoolGameSetting(){
-                title = "Inverted Movement Controls",
+                title = "Inverted movement controls",
                 category = GameSettingCategory.Controls,
                 start = false
             },
             ["ZoomSensitivity"] = new IntGameSetting(){
                 // name = "BidirectionalZoomSensitivity",
-                title = "Zoom Sensitivity",
+                title = "Zoom sensitivity",
                 category = GameSettingCategory.Camera,
                 min = 1, max = 250, start = 100
                 // on_update = (val) => {
@@ -36,48 +36,48 @@ namespace RyanAssets.Client.ClientUI.GameSettings {
                 // }
             },
             ["TurnSensitivity"] = new IntGameSetting(){
-                title = "Turn Sensitivity",
+                title = "Turn sensitivity",
                 category = GameSettingCategory.Camera,
                 min = 1, max = 250, start = 100
             },
             ["VerticalTurnSensitivity"] = new IntGameSetting(){
-                title = "Vertical Turn Sensitivity",
+                title = "Vertical turn sensitivity",
                 category = GameSettingCategory.Camera,
                 min = 1, max = 250, start = 100
             },
             ["HorizontalTurnSensitivity"] = new IntGameSetting(){
-                title = "Horizontal Turn Sensitivity",
+                title = "Horizontal turn sensitivity",
                 category = GameSettingCategory.Camera,
                 min = 1, max = 250, start = 100
             },
             [CameraShakeSetting] = new IntGameSetting(){
                 // Named here as well as in Awake: the game-feel kit loads it before the menu opens.
                 name = CameraShakeSetting,
-                title = "Camera Shake",
+                title = "Camera shake",
                 category = GameSettingCategory.Camera,
                 min = 0, max = 100, start = 100
             },
             ["MasterVolume"] = new IntGameSetting(){
                 name = "MasterVolume",
-                title = "Master Volume",
+                title = "Master volume",
                 category = GameSettingCategory.Audio,
                 min = 0, max = 200, start = 50
             },
             ["MenuMusic"] = new IntGameSetting(){
                 name = "MenuMusic",
-                title = "Menu Music",
+                title = "Menu music",
                 category = GameSettingCategory.Audio,
                 min = 0, max = 200, start = 50
             },
             ["GameMusic"] = new IntGameSetting(){
                 name = "GameMusic",
-                title = "Game Music",
+                title = "Game music",
                 category = GameSettingCategory.Audio,
                 min = 0, max = 200, start = 50
             },
             ["SFX"] = new IntGameSetting(){
                 name = "SFX",
-                title = "SFX Volume",
+                title = "SFX volume",
                 category = GameSettingCategory.Audio,
                 min = 0, max = 200, start = 50
             },
@@ -85,7 +85,7 @@ namespace RyanAssets.Client.ClientUI.GameSettings {
                 // Named here as well as in Awake: it is loaded at startup, before the settings
                 // screen has ever been opened to assign the names.
                 name = ShowGameHelpSetting,
-                title = "Game Help (control tips and tooltips)",
+                title = "Game help (control tips and tooltips)",
                 category = GameSettingCategory.Interface,
                 start = true
             },
@@ -134,6 +134,37 @@ namespace RyanAssets.Client.ClientUI.GameSettings {
         }
 
         static void PublishGameHelp(bool enabled) => GameHelp.Enabled = enabled;
+
+        // Settings and actions the running game mode has no use for (a top-down board has no turning
+        // camera and no character to reset). Kept across menu instances; the list rebuilds when they change.
+        static readonly HashSet<string> hiddenSettings = new();
+        static bool resetHidden;
+        static int hiddenVersion;
+
+        /// <summary>
+        /// Hides <paramref name="names"/> (keys of <see cref="gameSettingsConfigUI"/>) from the menu while a
+        /// game mode that ignores them runs; call <see cref="ShowAllSettings"/> when it ends.
+        /// </summary>
+        public static void HideSettings(params string[] names) {
+            foreach (string name in names)
+                hiddenSettings.Add(name);
+            hiddenVersion++;
+        }
+
+        /// <summary>Hides the menu's Reset action, for game modes without a character to reset.</summary>
+        public static void HideResetAction(bool hidden) {
+            resetHidden = hidden;
+            hiddenVersion++;
+        }
+
+        /// <summary>Puts every setting and action back (the game mode that hid some has ended).</summary>
+        public static void ShowAllSettings() {
+            hiddenSettings.Clear();
+            resetHidden = false;
+            hiddenVersion++;
+        }
+
+        int builtVersion = -1;
 
         public static T GetSetting<T>(string name) where T : GameSettingsInstance {
             if (gameSettingsConfigUI.TryGetValue(name, out GameSettingsInstance setting)){
@@ -201,8 +232,15 @@ namespace RyanAssets.Client.ClientUI.GameSettings {
         }
 
         void BuildSettingsList() {
+            builtVersion = hiddenVersion;
+            for (int i = listContent.childCount - 1; i >= 0; i--)
+                Destroy(listContent.GetChild(i).gameObject);
+            if (resetButton != null)
+                resetButton.gameObject.SetActive(!resetHidden);
             var createdCategories = new HashSet<GameSettingCategory>();
             foreach (GameSettingsInstance setting in gameSettingsConfigUI.Values) {
+                if (hiddenSettings.Contains(setting.name))
+                    continue;
                 if (createdCategories.Add(setting.category)) {
                     TMP_Text header = Instantiate(categoryHeaderPrefab, listContent, false);
                     header.name = setting.category.ToString();
@@ -246,12 +284,15 @@ namespace RyanAssets.Client.ClientUI.GameSettings {
         }
 
         void OnMenuToggled(bool open) {
+            if (open && builtVersion != hiddenVersion)
+                BuildSettingsList();
             InputService.SetInputScreenActive(InputScreen.GameSettings, open);
             GameSettingsControls.leaveToggledEvent -= OnLeaveGame_ButtonPressed;
             GameSettingsControls.resetToggledEvent -= OnReset_ButtonPressed;
             if (open && !hideGameActionButtons) {
                 GameSettingsControls.leaveToggledEvent += OnLeaveGame_ButtonPressed;
-                GameSettingsControls.resetToggledEvent += OnReset_ButtonPressed;
+                if (!resetHidden)
+                    GameSettingsControls.resetToggledEvent += OnReset_ButtonPressed;
             }
         }
 

@@ -115,19 +115,22 @@ namespace Universes.UniverseData.dot_invaders {
                 RecordEliminationCredit(capturer);
         }
 
-        /// <summary>A team's score on the board: bases dominate, then garrisons, then troops on the move.</summary>
+        /// <summary>
+        /// A team's score on the board: its power, counted the way the HUD's power bar counts it (troops in
+        /// bases and on the move, plus a bonus per base; see <see cref="DI_Rules.MatchScore"/>).
+        /// </summary>
         long TeamScore(int teamId) {
-            long score = 0;
+            var power = new DI_TeamPower();
             foreach (BaseState state in bases)
-                if (state.teamId == teamId)
-                    score += BaseScore + state.troops;
+                if (state.teamId == teamId) {
+                    power.bases++;
+                    power.troops += state.troops;
+                }
             foreach (DotState dot in dots)
                 if (dot.teamId == teamId)
-                    score++;
-            return score;
+                    power.troops++;
+            return DI_Rules.MatchScore(power);
         }
-
-        const int BaseScore = 10000;
 
         /// <summary>Every team that held a base this match, with its standing and the rating it counts as.</summary>
         List<DI_TeamResult> BuildResults(int winnerTeamId) {

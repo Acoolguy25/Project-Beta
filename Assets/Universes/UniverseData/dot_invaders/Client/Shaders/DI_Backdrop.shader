@@ -5,11 +5,11 @@
 Shader "Dot Invaders/Backdrop" {
     Properties {
         _BaseColor ("Space", Color) = (0.018, 0.026, 0.052, 1)
-        [HDR] _GridColor ("Grid", Color) = (0.13, 0.21, 0.38, 1)
+        [HDR] _GridColor ("Grid", Color) = (0.11, 0.15, 0.25, 1)
         _GridSize ("Grid Cell (board units)", Float) = 8
         _MajorEvery ("Major Line Every (cells)", Float) = 5
-        _GridStrength ("Grid Strength", Range(0, 1)) = 0.12
-        _MajorStrength ("Major Line Strength", Range(0, 1)) = 0.3
+        _GridStrength ("Grid Strength", Range(0, 1)) = 0.06
+        _MajorStrength ("Major Line Strength", Range(0, 1)) = 0.14
         [HDR] _StarColor ("Stars", Color) = (0.75, 0.85, 1, 1)
         _StarCell ("Star Cell (board units)", Float) = 5
         _StarDensity ("Star Density", Range(0, 1)) = 0.32

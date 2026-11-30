@@ -7,6 +7,7 @@ using FishNet.Transporting;
 using TMPro;
 using UnityEngine.InputSystem;
 using RyanAssets.Input;
+using RyanAssets.Client.ClientUI.GameSettings;
 #endif
 
 namespace Universes.UniverseData.dot_invaders.Client {
@@ -25,6 +26,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [Tooltip("Territory tint and border glow of the board surface (DI_Authoring).")]
         [SerializeField] DI_BoardBackdrop backdrop;
 
+        [Header("Board labels")]
+        [Tooltip("Board units a role label's box needs from every other base, label and the board edge to sit on its preferred side (above, then below, right, left).")]
+        [SerializeField, Min(0f)] float labelClearRoom = 1f;
+
         [Header("Pointer Assistance")]
         [SerializeField, Min(1f)] float minimumPickRadiusPixels = 24f;
         [SerializeField, Min(0f)] float pickPaddingPixels = 8f;
@@ -33,7 +38,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
 
         [Header("Road Visibility")]
         [SerializeField] Color roadColor = new Color(0.35f, 0.45f, 0.6f);
-        [SerializeField, Min(0.05f)] float roadWidth = 0.3f;
+        [Tooltip("How far a road between two bases of one team takes that team's colour, so territory and fronts read at a glance.")]
+        [SerializeField, Range(0f, 1f)] float roadTeamTint = 0.45f;
+        [SerializeField, Min(0.05f)] float roadWidth = 0.42f;
         [Tooltip("Brightness of the team-coloured streaks that run along roads troops are routed down. The streak sits on a thin road, so it needs more than 1 to read; it stays dimmer than a troop.")]
         [SerializeField, Min(0f)] float routePulseStrength = 3f;
         [Tooltip("Road colours while you drag an order: the previewed route, a base's queued route on hover, and roads out of the dragged base.")]
@@ -161,6 +168,21 @@ namespace Universes.UniverseData.dot_invaders.Client {
             TrackCamera();
             TryFrameBoard();
             HandlePointer();
+            UpdateBaseInfo();
+        }
+
+        /// <summary>The base card beside the pointer while it rests on a base and nothing else is going on.</summary>
+        void UpdateBaseInfo() {
+            DI_BaseInfoCard card = hud != null ? hud.BaseInfo : null;
+            if (card == null)
+                return;
+            Vector2 pointer = Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
+            bool show = Mouse.current != null && state.basePositions != null && !state.matchEnded &&
+                        dragSource < 0 && !marqueeActive && IsValidBase(hoveredBase) && !hud.ContainsPointer(pointer);
+            if (show)
+                card.Show(hoveredBase, pointer, state, RoleOf(hoveredBase), GetTeamColor, GetTeamName);
+            else
+                card.Hide();
         }
 
         /// <summary>Hands the main camera to the base views once per change, so they never look it up per frame.</summary>
@@ -255,6 +277,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 baseViews[i].SetBounty(state.bountyActive && state.bountyBaseId == i, state.bountyTroops, state.bountySeconds);
             }
 
+            // After the bases' SetState, so each label's text (and so its width) is known.
+            PlaceBaseLabels();
+
             int linkCount = state.linkSources == null || state.linkTargets == null
                 ? 0
                 : Mathf.Min(state.linkSources.Length, state.linkTargets.Length);
@@ -271,7 +296,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 linkViews[i].SetLine(
                     ToWorld(state.basePositions[source], 0.08f),
                     ToWorld(state.basePositions[target], 0.08f),
-                    roadColor,
+                    RoadColor(source, target),
                     roadWidth);
             }
             UpdateRoutePulses(linkCount);
@@ -281,6 +306,134 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 : Mathf.Min(state.dotIds.Length, Mathf.Min(state.dotPositions.Length, state.dotTeams.Length));
             SynchronizeDots(dotCount);
             RefreshInteraction();
+        }
+
+        // Bases never move during a board, so label sides are picked once per board.
+        Vector2[] labelSitePositions = System.Array.Empty<Vector2>();
+        static readonly Vector2[] LabelSides = { Vector2.up, Vector2.down, Vector2.right, Vector2.left };
+        readonly List<Rect> placedLabels = new();
+        readonly List<Rect> baseFootprints = new();
+        readonly List<(Vector2 from, Vector2 to)> labelRoads = new();
+
+        /// <summary>
+        /// Puts each base's role label (and its super meter, on the opposite side) on the first side of its count
+        /// (above, below, right, left) whose boxes stay <see cref="labelClearRoom"/> clear of every base's
+        /// footprint, every label placed before and the board's edge, preferring sides no road crosses. When
+        /// no side is that clear, on the roomiest one.
+        /// </summary>
+        void PlaceBaseLabels() {
+            Vector2[] positions = state.basePositions;
+            if (positions.Length == labelSitePositions.Length && System.Linq.Enumerable.SequenceEqual(positions, labelSitePositions))
+                return;
+            labelSitePositions = (Vector2[])positions.Clone();
+            placedLabels.Clear();
+            baseFootprints.Clear();
+            int bases = Mathf.Min(baseViews.Count, positions.Length);
+            for (int i = 0; i < bases; i++) {
+                Rect footprint = baseViews[i].Footprint;
+                footprint.position += positions[i];
+                baseFootprints.Add(footprint);
+            }
+            labelRoads.Clear();
+            int links = state.linkSources == null || state.linkTargets == null ? 0 : Mathf.Min(state.linkSources.Length, state.linkTargets.Length);
+            for (int i = 0; i < links; i++)
+                if (IsValidBase(state.linkSources[i]) && IsValidBase(state.linkTargets[i]))
+                    labelRoads.Add((positions[state.linkSources[i]], positions[state.linkTargets[i]]));
+
+            var board = new Rect(-DI_Arena.HalfWidth, -DI_Arena.HalfHeight, DI_Arena.HalfWidth * 2f, DI_Arena.HalfHeight * 2f);
+            for (int i = 0; i < bases; i++) {
+                DI_BaseView view = baseViews[i];
+                Vector2 half = view.LabelHalfSize;
+                Vector2 meterHalf = view.MeterHalfSize;
+                Rect bestLabel = default, bestMeter = default;
+                Vector2 bestOffset = Vector2.up;
+                (float clear, float roads, float room) best = (float.MinValue, float.MinValue, float.MinValue);
+                foreach (Vector2 side in LabelSides) {
+                    Vector2 offset = side * view.LabelReach(side, half);
+                    var label = new Rect(positions[i] + offset - half, half * 2f);
+                    // The meter goes under the count, or over it when the label took the bottom (DI_BaseView.LateUpdate).
+                    Vector2 meterAt = positions[i] + Vector2.up * (view.MeterReach * (offset.y < -0.01f ? 1f : -1f));
+                    var meter = view.HasMeter ? new Rect(meterAt - meterHalf, meterHalf * 2f) : Rect.zero;
+                    float room = LabelRoom(label, i, board);
+                    float roads = RoadGap(label);
+                    if (view.HasMeter) {
+                        room = Mathf.Min(room, LabelRoom(meter, i, board));
+                        roads = Mathf.Min(roads, RoadGap(meter));
+                    }
+                    // Clear of bases and labels first, then of roads, then the most room.
+                    var score = (Mathf.Min(room, labelClearRoom), Mathf.Min(roads, labelClearRoom), room);
+                    if (score.CompareTo(best) > 0) {
+                        best = score;
+                        bestLabel = label;
+                        bestMeter = meter;
+                        bestOffset = offset;
+                    }
+                    if (room >= labelClearRoom && roads >= labelClearRoom)
+                        break;
+                }
+                // A label (and meter) that would sit closer to something else than to its own base reads as
+                // belonging to the wrong base: it is hidden and takes no room. The hover card still explains it.
+                bool crowded = best.room < view.LabelGap;
+                if (!crowded) {
+                    placedLabels.Add(bestLabel);
+                    if (view.HasMeter)
+                        placedLabels.Add(bestMeter);
+                }
+                view.SetLabelOffset(bestOffset, crowded);
+            }
+        }
+
+        /// <summary>The smallest gap, in board units, between <paramref name="label"/> and anything it must not touch.</summary>
+        float LabelRoom(Rect label, int owner, Rect board) {
+            float room = Mathf.Min(Mathf.Min(label.xMin - board.xMin, board.xMax - label.xMax),
+                Mathf.Min(label.yMin - board.yMin, board.yMax - label.yMax));
+            for (int j = 0; j < baseFootprints.Count; j++)
+                if (j != owner)
+                    room = Mathf.Min(room, Gap(label, baseFootprints[j]));
+            foreach (Rect other in placedLabels)
+                room = Mathf.Min(room, Gap(label, other));
+            return room;
+        }
+
+        /// <summary>Distance between two boxes (negative when they overlap).</summary>
+        static float Gap(Rect a, Rect b) =>
+            Mathf.Max(Mathf.Max(b.xMin - a.xMax, a.xMin - b.xMax), Mathf.Max(b.yMin - a.yMax, a.yMin - b.yMax));
+
+        /// <summary>How far <paramref name="label"/> stays from the nearest road (0 when one crosses it).</summary>
+        float RoadGap(Rect label) {
+            float gap = float.MaxValue;
+            foreach ((Vector2 from, Vector2 to) in labelRoads)
+                gap = Mathf.Min(gap, SegmentGap(label, from, to));
+            return gap;
+        }
+
+        /// <summary>Distance from a box to a line segment: 0 when the segment crosses it.</summary>
+        static float SegmentGap(Rect box, Vector2 from, Vector2 to) {
+            if (box.Contains(from) || box.Contains(to))
+                return 0f;
+            Vector2 a = new(box.xMin, box.yMin), b = new(box.xMax, box.yMin), c = new(box.xMax, box.yMax), d = new(box.xMin, box.yMax);
+            if (Crosses(from, to, a, b) || Crosses(from, to, b, c) || Crosses(from, to, c, d) || Crosses(from, to, d, a))
+                return 0f;
+            float gap = Mathf.Min(Mathf.Min(PointGap(a, from, to), PointGap(b, from, to)), Mathf.Min(PointGap(c, from, to), PointGap(d, from, to)));
+            return Mathf.Min(gap, Mathf.Min(BoxPointGap(box, from), BoxPointGap(box, to)));
+        }
+
+        static bool Crosses(Vector2 p1, Vector2 p2, Vector2 q1, Vector2 q2) {
+            static float Cross(Vector2 o, Vector2 u, Vector2 v) => (u.x - o.x) * (v.y - o.y) - (u.y - o.y) * (v.x - o.x);
+            float d1 = Cross(q1, q2, p1), d2 = Cross(q1, q2, p2), d3 = Cross(p1, p2, q1), d4 = Cross(p1, p2, q2);
+            return d1 * d2 < 0f && d3 * d4 < 0f;
+        }
+
+        static float PointGap(Vector2 point, Vector2 from, Vector2 to) {
+            Vector2 road = to - from;
+            float t = road.sqrMagnitude > 0f ? Mathf.Clamp01(Vector2.Dot(point - from, road) / road.sqrMagnitude) : 0f;
+            return Vector2.Distance(point, from + road * t);
+        }
+
+        static float BoxPointGap(Rect box, Vector2 p) {
+            float dx = Mathf.Max(0f, Mathf.Max(box.xMin - p.x, p.x - box.xMax));
+            float dy = Mathf.Max(0f, Mathf.Max(box.yMin - p.y, p.y - box.yMax));
+            return Mathf.Sqrt(dx * dx + dy * dy);
         }
 
         DI_BaseRole RoleOf(int baseId) =>
@@ -395,12 +548,12 @@ namespace Universes.UniverseData.dot_invaders.Client {
             view.SetSkin(DI_Skins.Find(state.skinTrails[index], DI_SkinSlot.Trail), DI_Skins.Find(state.skinShapes[index], DI_SkinSlot.Shape));
         }
 
-        /// <summary>"Cyan team" for players; "Red (Veteran NPC)" for bots, with the tier they play at this match.</summary>
+        /// <summary>"Cyan team" for players; "Purple bot · Veteran" for bots, with the tier they play at this match.</summary>
         string GetTeamName(int teamId) {
-            string name = DI_Rules.GetTeamColor(teamId).ToString();
-            if (teamId < 100)
+            string name = DI_Rules.TeamColorName(teamId);
+            if (teamId < DI_Rules.NpcTeamIdStart)
                 return $"{name} team";
-            return string.IsNullOrEmpty(state.npcTierName) ? $"{name} (NPC)" : $"{name} ({state.npcTierName} NPC)";
+            return string.IsNullOrEmpty(state.npcTierName) ? $"{name} bot" : $"{name} bot  ·  {state.npcTierName}";
         }
 
         void ResizeViews<T>(List<T> views, int count, GameObject prefab) where T : Component {
@@ -803,11 +956,18 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 }
                 linkViews[i].ResetPulseShape();
                 linkViews[i].SetLine(start, end,
-                    onRoute ? routeRoadColor : queued ? queuedRoadColor : highlighted ? dragRoadColor : roadColor,
+                    onRoute ? routeRoadColor : queued ? queuedRoadColor : highlighted ? dragRoadColor : RoadColor(source, target),
                     roadWidth * (onRoute || queued ? routeRoadWidthFactor : highlighted ? dragRoadWidthFactor : 1f));
                 linkViews[i].SetPulse(pulsing ? linkPulseColors[i] : Color.white,
                     pulsing ? linkPulseDirections[i] : 1f, pulsing ? routePulseStrength : 0f);
             }
+        }
+
+        /// <summary>A road at rest: tinted toward its team when one team holds both ends.</summary>
+        Color RoadColor(int source, int target) {
+            int team = state.baseTeams[source];
+            return team >= 0 && team == state.baseTeams[target]
+                ? Color.Lerp(roadColor, GetTeamColor(team), roadTeamTint) : roadColor;
         }
 
         /// <summary>The colour an order being dragged is drawn in: its team's, whitened like the order arrow.</summary>
@@ -836,7 +996,20 @@ namespace Universes.UniverseData.dot_invaders.Client {
             return false;
         }
 
-        void OnDisable() => ClearSelection();
+        // A fixed top-down board: no turning camera, no character to reset.
+        static readonly string[] UnusedSettings = {
+            "InvertedMovementControls", "TurnSensitivity", "VerticalTurnSensitivity", "HorizontalTurnSensitivity",
+        };
+
+        void OnEnable() {
+            GameSettingsClient.HideSettings(UnusedSettings);
+            GameSettingsClient.HideResetAction(true);
+        }
+
+        void OnDisable() {
+            ClearSelection();
+            GameSettingsClient.ShowAllSettings();
+        }
 
         bool IsValidBase(int baseId) {
             return state.basePositions != null && baseId >= 0 && baseId < state.basePositions.Length;
@@ -847,7 +1020,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         }
 
         Color GetTeamColor(int teamId) {
-            return DI_Rules.Readable(TeamConfig.TeamToColor(DI_Rules.GetTeamColor(teamId)), minTeamLuminance);
+            return DI_Rules.Readable(DI_Rules.TeamDisplayColor(teamId), minTeamLuminance);
         }
 
         void OnDestroy() {

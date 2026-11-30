@@ -28,6 +28,32 @@ namespace Universes.UniverseData.dot_invaders {
                 ? NpcTeamOrder[(teamId - NpcTeamIdStart) % NpcTeamOrder.Length]
                 : TeamOrder[teamId % TeamOrder.Length];
 
+        /// <summary>
+        /// The colour a team is drawn with in Dot Invaders. The shared <see cref="TeamConfig.TeamToColor"/>
+        /// colours are raw primaries (blue is 0,0,255) and put purple and pink side by side; this board-game
+        /// palette keeps the hues apart at matched brightness on the dark board. Other games keep theirs.
+        /// </summary>
+        public static Color TeamDisplayColor(int teamId) => DisplayColor(GetTeamColor(teamId));
+
+        public static Color DisplayColor(TeamColor color) => color switch {
+            TeamColor.Blue => new Color32(0x4C, 0x7D, 0xFF, 0xFF),
+            TeamColor.Red => new Color32(0xE5, 0x39, 0x4F, 0xFF),
+            TeamColor.Green => new Color32(0x3D, 0xD6, 0x8C, 0xFF),
+            TeamColor.Orange => new Color32(0xFF, 0x9A, 0x3C, 0xFF),
+            TeamColor.Lime => new Color32(0xB4, 0xE0, 0x3C, 0xFF),
+            TeamColor.Purple => new Color32(0xA0, 0x66, 0xFF, 0xFF),
+            TeamColor.Cyan => new Color32(0x22, 0xD8, 0xD0, 0xFF),
+            TeamColor.Pink => new Color32(0xFF, 0x6F, 0x61, 0xFF),
+            TeamColor.Yellow => new Color32(0xFF, 0xD2, 0x3F, 0xFF),
+            _ => TeamConfig.TeamToColor(color),
+        };
+
+        /// <summary>The team's colour word ("Cyan"); pink is drawn coral here, so it is named that.</summary>
+        public static string TeamColorName(int teamId) => GetTeamColor(teamId) switch {
+            TeamColor.Pink => "Coral",
+            var color => color.ToString(),
+        };
+
         /// <summary>Lowest relative luminance a team colour is drawn with on the dark board (pure blue is about 0.07).</summary>
         public const float DefaultMinTeamLuminance = 0.3f;
 
@@ -58,6 +84,16 @@ namespace Universes.UniverseData.dot_invaders {
         public const float DefaultSuperProductionSpeed = 12.5f;
         public const float DefaultSuperSpeedupSeconds = 12f;
         public const int BasePower = 25;
+
+        /// <summary>
+        /// What decides a match that runs out of time: the most power, exactly as the power bar shows it
+        /// (<see cref="CalculatePower"/>: troops in bases and on the move, plus <see cref="BasePower"/> per base),
+        /// then the most bases.
+        /// </summary>
+        public static long MatchScore(DI_TeamPower power) =>
+            power.Power * MatchScoreTieBreak + Mathf.Clamp(power.bases, 0, (int)MatchScoreTieBreak - 1);
+
+        const long MatchScoreTieBreak = 1_000_000;
 
         // Special dots placed by the map generator, tuned live like every other rule
         // (FactoryMultiplier / FortressMultiplier commands). A factory trains this many times

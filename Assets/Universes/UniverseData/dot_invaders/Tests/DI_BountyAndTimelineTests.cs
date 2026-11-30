@@ -100,6 +100,18 @@ namespace Universes.UniverseData.dot_invaders.Tests {
         }
 
         [Test]
+        public void TheFinalSnapshotReplacesASampleFromTheSameSecond() {
+            // The match ends on the clock's last second: the history must end there too, not a second late.
+            var history = new DI_PowerHistory(2f);
+            history.Record(0f, Power((0, 10), (1, 10)));
+            history.Record(480f, Power((0, 20), (1, 10)));
+            Assert.That(history.Record(480f, Power((0, 30), (1, 10)), force: true), Is.True);
+            Assert.That(history.Count, Is.EqualTo(2));
+            Assert.That(history.Duration, Is.EqualTo(480f));
+            Assert.That(history.ShareAt(1, 0), Is.EqualTo(0.75f).Within(1e-5f));
+        }
+
+        [Test]
         public void HistoryThinsItselfButKeepsTheStartAndTheEnd() {
             var history = new DI_PowerHistory(1f, 8);
             for (int s = 0; s < 40; s++)
@@ -129,8 +141,17 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             var history = new DI_PowerHistory(1f);
             for (int s = 0; s < 20; s++)
                 history.Record(s, s % 2 == 0 ? Power((0, 101), (1, 100)) : Power((0, 100), (1, 101)));
-            Assert.That(history.LeadChanges(), Is.Zero);
+            // Only the end counts: team 1 is ahead (by a troop) at the final sample, so it took the lead once.
+            Assert.That(history.LeadChanges(), Is.EqualTo(1));
             Assert.That(history.LeadChanges(0f), Is.EqualTo(19));
+        }
+
+        [Test]
+        public void TheTeamAheadAtTheEndHoldsTheLeadEvenByLessThanTheMargin() {
+            var history = new DI_PowerHistory(1f);
+            history.Record(0f, Power((0, 30), (1, 20)));
+            history.Record(1f, Power((0, 50), (1, 51)));
+            Assert.That(history.LeadChanges(), Is.EqualTo(1));
         }
 
         [Test]

@@ -43,6 +43,7 @@ namespace RyanAssets.UI.Editor {
             ShadowMaterial(medium);
             ShadowMaterial(semiBold);
             ShadowMaterial(bold);
+            LinkWeights(medium, semiBold, bold);
 
             var theme = AssetDatabase.LoadAssetAtPath<UITheme>(ThemePath);
             if (theme == null) {
@@ -127,6 +128,35 @@ namespace RyanAssets.UI.Editor {
                 importer.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        /// <summary>
+        /// Points each Inter asset's weight table at the real Inter faces. TMP looks up a bold or
+        /// weighted character (bold style, &lt;b&gt;) only through this table: left empty, bold text
+        /// is drawn as faux bold and finds no ellipsis glyph, so every truncating bold label warns.
+        /// </summary>
+        static void LinkWeights(TMP_FontAsset medium, TMP_FontAsset semiBold, TMP_FontAsset bold) {
+            foreach (TMP_FontAsset asset in new[] { medium, semiBold, bold }) {
+                TMP_FontWeightPair[] weights = asset.fontWeightTable;
+                if (weights == null || weights.Length < 10)
+                    continue;
+                bool changed = false;
+                changed |= SetWeight(weights, 4, medium);
+                changed |= SetWeight(weights, 5, medium);
+                changed |= SetWeight(weights, 6, semiBold);
+                changed |= SetWeight(weights, 7, bold);
+                changed |= SetWeight(weights, 8, bold);
+                changed |= SetWeight(weights, 9, bold);
+                if (changed)
+                    EditorUtility.SetDirty(asset);
+            }
+        }
+
+        static bool SetWeight(TMP_FontWeightPair[] weights, int index, TMP_FontAsset face) {
+            if (weights[index].regularTypeface == face)
+                return false;
+            weights[index].regularTypeface = face;
+            return true;
         }
 
         /// <summary>A static SDF font asset for one of the bundled Inter weights (created once).</summary>

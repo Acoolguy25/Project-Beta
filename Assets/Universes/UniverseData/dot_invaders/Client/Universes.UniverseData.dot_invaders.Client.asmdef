@@ -20,7 +20,8 @@
         "RyanAssets.Client.ClientUI.Vote",
         "RyanAssets.Shared.Global",
         "RyanAssets.Shared.Requests",
-        "RyanAssets.Core"
+        "RyanAssets.Core",
+        "RyanAssets.Client.ClientUI.GameSettings"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

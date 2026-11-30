@@ -19,7 +19,7 @@ namespace RyanAssets.UI.Editor {
         const string HeaderPath = Folder + "/Prefabs/GameSettingsCategoryHeaderPrefab.prefab";
 
         public const int SortingOrder = 60;
-        static readonly Vector2 WindowSize = new(640f, 660f);
+        static readonly Vector2 WindowSize = new(640f, 760f);
         const float WindowRadius = 16f;
         const float RowHeight = 52f;
         const float ActionHeight = 44f;

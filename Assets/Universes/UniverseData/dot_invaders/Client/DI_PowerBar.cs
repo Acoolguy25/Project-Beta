@@ -1,6 +1,7 @@
 #if !UNITY_SERVER
 using System;
 using System.Collections.Generic;
+using RyanAssets.UI.GameHud;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -9,14 +10,16 @@ using UnityEngine.UI;
 namespace Universes.UniverseData.dot_invaders.Client {
     /// <summary>
     /// Snapshot-driven power shares: one rounded segment per team, sized by its share of all power,
-    /// with a details card on hover. The bar, segment template and card are authored in the DI_HUD
-    /// prefab (DI_Authoring); hover uses the same screen rectangles as the bar.
+    /// with a details card on hover, a marker under your own segment and, at the start of a match, the
+    /// rule the bar decides. The bar, segment template and card are authored in the DI_HUD prefab
+    /// (DI_Authoring); hover uses the same screen rectangles as the bar.
     /// </summary>
     public sealed class DI_PowerBar : MonoBehaviour {
         sealed class Segment {
             public RectTransform rect;
             public Image fill;
             public TextMeshProUGUI label;
+            public GameObject youMarker;
             public Color color;
             public string title, details;
         }
@@ -27,12 +30,30 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] Image segmentTemplate;
         [Tooltip("Gap between neighbouring segments, in canvas units.")]
         [SerializeField, Min(0f)] float segmentGap = 3f;
+        [Tooltip("Name of the child of the segment template shown only under your own team's segment.")]
+        [SerializeField] string youMarkerName = "You";
+        [Tooltip("Smallest share that gets a percentage label; the hover card covers the rest.")]
+        [SerializeField, Range(0f, 0.3f)] float labelMinShare = 0.06f;
+        [Tooltip("How far other teams' segments are dimmed toward the track, so yours stands out.")]
+        [SerializeField, Range(0f, 1f)] float othersDim = 0.3f;
+        [SerializeField] Color dimColor = new(0.1f, 0.12f, 0.16f);
+
+        [Header("Rule")]
+        [Tooltip("Caption under the bar at the start of a match: how the bar decides the match.")]
+        [SerializeField] HudPopup ruleHint;
+        [Tooltip("Seconds into a match the rule caption stays up.")]
+        [SerializeField, Min(0f)] float ruleSeconds = 8f;
 
         [Header("Details card")]
         [SerializeField] RectTransform tooltip;
         [SerializeField] Image tooltipSwatch;
         [SerializeField] TMP_Text tooltipTitle;
         [SerializeField] TMP_Text tooltipBody;
+        [SerializeField] Color labelColor = new(0.6f, 0.64f, 0.69f);
+        [SerializeField] Color noteColor = new(0.49f, 0.53f, 0.59f);
+        [SerializeField] string youSuffix = "you";
+        [Tooltip("Last line of the card. {0} power per base.")]
+        [SerializeField] string footerFormat = "Power = troops + {0} per base. Most power when time runs out wins.";
 
         readonly Dictionary<int, Segment> segments = new();
         readonly List<int> removed = new();
@@ -55,6 +76,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 segments.Remove(team);
             }
             bar.gameObject.SetActive(total > 0);
+            if (ruleHint != null)
+                ruleHint.SetVisible(total > 0 && !state.matchEnded && state.matchElapsed > 0f && state.matchElapsed < ruleSeconds);
+            string label = ColorUtility.ToHtmlStringRGB(labelColor), note = ColorUtility.ToHtmlStringRGB(noteColor);
             float start = 0f;
             foreach (var entry in powers) {
                 int team = entry.Key;
@@ -68,6 +92,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     segment = new Segment {
                         rect = fill.rectTransform, fill = fill, color = color,
                         label = fill.GetComponentInChildren<TextMeshProUGUI>(true),
+                        youMarker = fill.transform.Find(youMarkerName)?.gameObject,
                     };
                     segment.label.color = color.grayscale > 0.55f ? new Color(0.04f, 0.05f, 0.08f) : Color.white;
                     segments.Add(team, segment);
@@ -77,10 +102,12 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 segment.rect.anchorMax = new Vector2(start + share, 1f);
                 segment.rect.offsetMin = new Vector2(segmentGap * 0.5f, 0f);
                 segment.rect.offsetMax = new Vector2(-segmentGap * 0.5f, 0f);
+                bool yours = team == state.yourTeamId;
                 // Only label shares wide enough to read; the hover card covers the rest.
-                segment.label.text = share >= 0.06f ? $"{share * 100f:0}%" : string.Empty;
-                // Other teams are dimmed slightly so your own segment stands out.
-                segment.fill.color = team == state.yourTeamId ? segment.color : Color.Lerp(segment.color, new Color(0.1f, 0.12f, 0.16f), 0.18f);
+                segment.label.text = share >= labelMinShare ? $"{share * 100f:0}%" : string.Empty;
+                segment.fill.color = yours ? segment.color : Color.Lerp(segment.color, dimColor, othersDim);
+                if (segment.youMarker != null && segment.youMarker.activeSelf != yours)
+                    segment.youMarker.SetActive(yours);
                 int speedBases = 0;
                 if (state.baseTeams != null && state.baseSpeedBases != null) {
                     int count = Mathf.Min(state.baseTeams.Length, state.baseSpeedBases.Length);
@@ -88,13 +115,14 @@ namespace Universes.UniverseData.dot_invaders.Client {
                         if (state.baseTeams[i] == team && state.baseSpeedBases[i]) speedBases++;
                 }
                 float teamSpeed = DI_Rules.TeamMoveSpeed(state.moveSpeed, speedBases, state.speedBaseBonus);
-                segment.title = $"{teamName(team)}{(team == state.yourTeamId ? "  <color=#9AA3AF>(you)</color>" : "")}";
+                segment.title = yours ? $"{teamName(team)}  <color=#{label}>· {youSuffix}</color>" : teamName(team);
+                string speedNote = speedBases == 1 ? "1 speed base" : $"{speedBases} speed bases";
                 segment.details =
-                    $"<color=#9AA3AF>Troops</color><pos=46%>{power.troops:N0}\n" +
-                    $"<color=#9AA3AF>Bases</color><pos=46%>{power.bases}\n" +
-                    $"<color=#9AA3AF>Power</color><pos=46%>{power.Power:N0}  <color=#7D8796>({share * 100f:0.#}%)</color>\n" +
-                    $"<color=#9AA3AF>Move speed</color><pos=46%>{teamSpeed / Mathf.Max(0.01f, state.moveSpeed):0.##}x  <color=#7D8796>({speedBases} speed)</color>\n" +
-                    $"<size=85%><color=#7D8796>Power = troops + {DI_Rules.BasePower} per base</color></size>";
+                    $"<color=#{label}>Power</color><pos=46%>{power.Power:N0}  <color=#{note}>{share * 100f:0.#}%</color>\n" +
+                    $"<color=#{label}>Troops</color><pos=46%>{power.troops:N0}\n" +
+                    $"<color=#{label}>Bases</color><pos=46%>{power.bases}\n" +
+                    $"<color=#{label}>Move speed</color><pos=46%>×{teamSpeed / Mathf.Max(0.01f, state.moveSpeed):0.##}  <color=#{note}>{speedNote}</color>\n" +
+                    $"<size=85%><color=#{note}>{string.Format(footerFormat, DI_Rules.BasePower)}</color></size>";
                 start += share;
             }
             UpdateHover();
