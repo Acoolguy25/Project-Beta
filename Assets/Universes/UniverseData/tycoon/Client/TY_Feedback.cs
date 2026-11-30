@@ -100,6 +100,8 @@ namespace Universes.UniverseData.tycoon.Client {
         [Min(0f)] public float calloutBoardGap = 12f;
         [Tooltip("Highest (0-1 up the view) a callout may be moved to clear a gate board, under the top bar; lowest when it drops under the board instead.")]
         public Vector2 calloutBoardRange = new(0.62f, 0.9f);
+        [Tooltip("Metres from the camera within which a gate board moves a callout: the far boards on the skyline are small and dim under it anyway.")]
+        [Min(0f)] public float calloutBoardReach = 30f;
 
         readonly List<Renderer> boards = new();
 
@@ -468,6 +470,7 @@ namespace Universes.UniverseData.tycoon.Client {
                 bool moved = false;
                 foreach (Renderer board in boards) {
                     if (board == null || !board.isVisible || !ViewportRect(view, board.bounds, out Rect rect)) continue;
+                    if ((board.bounds.center - view.transform.position).sqrMagnitude > calloutBoardReach * calloutBoardReach) continue;
                     if (rect.xMax < spot.x - half.x || rect.xMin > spot.x + half.x) continue;
                     if (rect.yMax < y - half.y - gap || rect.yMin > y + half.y + gap) continue;
                     float above = rect.yMax + gap + half.y;

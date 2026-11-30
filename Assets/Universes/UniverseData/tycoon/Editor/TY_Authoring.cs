@@ -628,11 +628,12 @@ namespace Universes.UniverseData.tycoon.Editor {
             var spinner = spin.AddComponent<Spinner>();
             spinner.degreesPerSecond = new Vector3(0f, 150f, 0f);
             spinner.bobHeight = 0.35f;
-            // Leaned back a little, so the spin never shows a bare edge-on sliver.
+            // Leaned back a little, so the spin never shows a bare edge-on sliver; about knee-to-chest high on the
+            // avatar (at 1.8 m it filled the foreground whenever the camera passed it).
             var tilt = Empty("Tilt", spin.transform, Vector3.zero);
             tilt.transform.localRotation = Quaternion.Euler(15f, 0f, 0f);
             // Low emission and a soft light: brighter, the coin bloomed into a featureless yellow ball.
-            Kay(p, Pack.Proto, "Coin_A", tilt.transform, 1.8f, new Vector3(0f, -0.9f, 0f), 0f, Kit.Mat("CoinGold", new Color(1f, 0.78f, 0.2f), emission: 0.2f, smoothness: 0.85f, metallic: 0.95f));
+            Kay(p, Pack.Proto, "Coin_A", tilt.transform, 1.4f, new Vector3(0f, -0.7f, 0f), 0f, Kit.Mat("CoinGold", new Color(1f, 0.78f, 0.2f), emission: 0.2f, smoothness: 0.85f, metallic: 0.95f));
             var glow = new GameObject("Glow", typeof(Light));
             glow.transform.SetParent(root.transform, false);
             glow.transform.localPosition = new Vector3(0f, 1.4f, 0f);
