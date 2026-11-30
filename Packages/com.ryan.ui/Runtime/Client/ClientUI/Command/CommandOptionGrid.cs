@@ -28,6 +28,14 @@ namespace RyanAssets.Client.ClientUI.Command {
         [SerializeField] TextMeshProUGUI emptyLabel;
         [SerializeField] Button closeButton;
 
+        [Header("Sizing")]
+        [Tooltip("The panel's height around its cards: header, divider and padding (px).")]
+        [Min(0f)] [SerializeField] float chromeHeight = 82f;
+        [Tooltip("Rows shown before the cards scroll. The panel grows with its rows up to this many, so it never shows an empty slab under a short menu.")]
+        [Min(1)] [SerializeField] int maxVisibleRows = 3;
+        [Tooltip("Height when there is nothing to offer and only the empty message shows (px).")]
+        [Min(0f)] [SerializeField] float emptyHeight = 150f;
+
         UIPool<CommandOptionCard> cards;
 
         // Created on first use rather than in Awake: the panel is authored inactive, and a mode may
@@ -91,6 +99,21 @@ namespace RyanAssets.Client.ClientUI.Command {
                 emptyLabel.gameObject.SetActive(count == 0);
                 emptyLabel.text = emptyText ?? string.Empty;
             }
+            FitToRows(count);
+        }
+
+        /// <summary>Sizes the panel to its cards, so a three-option menu is one row tall, not a fixed slab.</summary>
+        void FitToRows(int count) {
+            if (cardRoot == null || !cardRoot.TryGetComponent(out GridLayoutGroup grid) || transform is not RectTransform panel)
+                return;
+            float height = emptyHeight;
+            if (count > 0) {
+                int columns = grid.constraint == GridLayoutGroup.Constraint.FixedColumnCount ? Mathf.Max(1, grid.constraintCount) : count;
+                int rows = Mathf.Min(maxVisibleRows, (count + columns - 1) / columns);
+                height = chromeHeight + grid.padding.vertical + rows * grid.cellSize.y + (rows - 1) * grid.spacing.y;
+            }
+            if (!Mathf.Approximately(panel.sizeDelta.y, height))
+                panel.sizeDelta = new Vector2(panel.sizeDelta.x, height);
         }
     }
 }

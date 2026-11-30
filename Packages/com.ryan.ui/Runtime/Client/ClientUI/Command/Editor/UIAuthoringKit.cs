@@ -34,6 +34,11 @@ namespace RyanAssets.Client.ClientUI.Command.Editor {
         public static Color Muted => Theme.textSecondary;
         public static Color Accent => Theme.accent;
         public static Color Gold => Theme.currency;
+        /// <summary>
+        /// A match's own money (an RTS's funds), kept apart from the gold of the persistent coin
+        /// currency, so build prices never read as coin prices or the reverse.
+        /// </summary>
+        public static Color Funds => new(0.45f, 0.87f, 0.58f, 1f);
         public static Color Danger => Color.Lerp(Theme.danger, Color.black, 0.3f);
         public static Color Warning => Theme.warning;
         public static Color Scrim => Theme.scrim;
@@ -195,11 +200,26 @@ namespace RyanAssets.Client.ClientUI.Command.Editor {
             rect.anchoredPosition = Vector2.zero;
             rect.sizeDelta = new Vector2(24f, 24f);
 
-            if (!string.IsNullOrEmpty(key)) {
-                TextMeshProUGUI badge = Label(button.transform, "Key", key, 10f, Muted, TextAlignmentOptions.TopRight);
-                Stretch(badge, 0f, 5f, 3f, 0f);
-            }
+            if (!string.IsNullOrEmpty(key))
+                KeyCap(button.transform, key);
             return button;
+        }
+
+        /// <summary>
+        /// A keyboard key drawn as a small cap tucked into the bottom-right corner of a button, the one
+        /// shortcut style every button shares, so the key reads as a key rather than a superscript.
+        /// </summary>
+        public static TextMeshProUGUI KeyCap(Transform button, string key) {
+            Image cap = Panel(button, "KeyCap", new Color(0f, 0f, 0f, 0.38f));
+            cap.raycastTarget = false;
+            cap.pixelsPerUnitMultiplier = UIThemeAssets.RoundedSpriteRadius / 4f;
+            RectTransform rect = Rect(cap);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 0f);
+            rect.anchoredPosition = new Vector2(-3f, 3f);
+            rect.sizeDelta = new Vector2(key.Length > 1 ? 22f : 17f, 16f);
+            TextMeshProUGUI label = Label(cap.transform, "Key", key, 10f, Muted, TextAlignmentOptions.Center, bold: true);
+            Stretch(label, 0f);
+            return label;
         }
 
         /// <summary>
@@ -352,6 +372,19 @@ namespace RyanAssets.Client.ClientUI.Command.Editor {
                     throw new InvalidOperationException(
                         $"UI authoring: {target.GetType().Name} has no serialized field '{field}'.");
                 property.objectReferenceValue = value;
+            }
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Writes colour fields, so a rebuild resets colours the component kept from an older build.</summary>
+        public static void SetColors(Object target, params (string field, Color value)[] colors) {
+            var serialized = new SerializedObject(target);
+            foreach ((string field, Color value) in colors) {
+                SerializedProperty property = serialized.FindProperty(field);
+                if (property == null)
+                    throw new InvalidOperationException(
+                        $"UI authoring: {target.GetType().Name} has no serialized colour '{field}'.");
+                property.colorValue = value;
             }
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }

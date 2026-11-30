@@ -487,9 +487,10 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
                 new Vector2(CardWidth, EconomyCardHeight));
             Round(panel, withShadow: true);
 
-            Image coin = Icon(panel.transform, "Coin", "paid", Gold);
+            // Funds are green; gold belongs to the persistent coins in the top bar and the shop.
+            Image coin = Icon(panel.transform, "Coin", "paid", Funds);
             PlaceTopLeft(coin, 14f, 14f, 26f, 26f);
-            TextMeshProUGUI funds = Label(panel.transform, "FundsLabel", "0", 28f, Gold, bold: true);
+            TextMeshProUGUI funds = Label(panel.transform, "FundsLabel", "0", 28f, Funds, bold: true);
             PlaceTopLeft(funds, 46f, 10f, 160f, 34f);
 
             Image trend = Icon(panel.transform, "IncomeIcon", "trending_up", Muted);
@@ -628,10 +629,9 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             var recalls = new Button[groupCount];
             var sets = new Button[groupCount];
             for (int i = 0; i < groupCount; i++) {
-                recalls[i] = Button(bar.transform, $"Group{i + 1}", (i + 1).ToString(), ButtonFill, 18f, out _);
+                // The tile is named by its key: one label, not a number with a key squeezed beside it.
+                recalls[i] = Button(bar.transform, $"Group{i + 1}", $"F{i + 1}", ButtonFill, 16f, out _);
                 PlaceTopLeft(recalls[i], x, y, GroupWidth, ButtonSize - 20f);
-                TextMeshProUGUI badge = Label(recalls[i].transform, "Key", $"F{i + 1}", 10f, Muted, TextAlignmentOptions.TopRight);
-                Stretch(badge, 0f, 4f, 2f, 0f);
                 Hover(recalls[i], $"Group {i + 1}");
                 sets[i] = Button(bar.transform, $"SetGroup{i + 1}", "+", ButtonFill, 14f, out TextMeshProUGUI setLabel);
                 setLabel.fontStyle = FontStyles.Normal;

@@ -99,7 +99,7 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// Leaderboard column the player list shows a commander's balance in. The shared leaderboard
         /// is keyed by header name, so the server and the column lookup must use this one constant.
         /// </summary>
-        public const string CoinsLeaderboard = "Coins";
+        public const string FundsLeaderboard = "Funds";
 
         /// <summary>Income buildings pay out on this cadence so the HUD can show a stable per-minute rate.</summary>
         public const float IncomeTickSeconds = 5f;
@@ -277,6 +277,13 @@ namespace Universes.UniverseData.war_valley.Shared {
 
         /// <summary>How long the hit flash on a damaged structure lasts.</summary>
         public const float HitFlashSeconds = 0.18f;
+
+        /// <summary>
+        /// Share of a soldier's hit a building takes (see <see cref="WV_Combat.ScaleForTarget"/>). At 0.2
+        /// the first wave's three knifemen need about 14 s for a Barracks, time enough for the squad at
+        /// the flag to reach them; vehicles and the flag are unaffected.
+        /// </summary>
+        public const float InfantryStructureDamage = 0.2f;
 
         /// <summary>Colour a structure flashes toward the instant it takes a hit.</summary>
         public static readonly Color HitFlashTint = new(1f, 0.55f, 0.35f);
@@ -489,6 +496,38 @@ namespace Universes.UniverseData.war_valley.Shared {
             if (toward.sqrMagnitude < 0.01f)
                 toward = Vector3.forward;
             return flag + toward.normalized * Mathf.Min(distance, toward.magnitude);
+        }
+
+        /// <summary>Distance between neighbouring troops in a rally formation (m): wider than a troop's marker ring.</summary>
+        public const float FormationSpacing = 4.5f;
+
+        /// <summary>The lowest slot below <paramref name="count"/> that is not taken, or <paramref name="count"/> when all are.</summary>
+        public static int FirstFreeSlot(int count, System.Func<int, bool> isTaken) {
+            for (int i = 0; i < count; i++) {
+                if (!isTaken(i))
+                    return i;
+            }
+            return count;
+        }
+
+        /// <summary>
+        /// Offset of formation slot <paramref name="index"/> from its centre, on the ground plane. Slot 0
+        /// is the centre; ring k holds 6k slots at radius k * <paramref name="spacing"/>, so no two slots
+        /// are ever closer than <paramref name="spacing"/>. Rings are staggered by half a slot, so the
+        /// formation reads as a hex-packed squad rather than spokes on a wheel.
+        /// </summary>
+        public static Vector3 FormationOffset(int index, float spacing) {
+            if (index <= 0)
+                return Vector3.zero;
+            int ring = 1, first = 1;
+            while (index >= first + 6 * ring) {
+                first += 6 * ring;
+                ring++;
+            }
+            int slotsInRing = 6 * ring;
+            float angle = ((index - first) + (ring % 2 == 0 ? 0.5f : 0f)) * (Mathf.PI * 2f / slotsInRing);
+            float radius = ring * spacing;
+            return new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
         }
 
         /// <summary>Aircraft ignore the NavMesh and hold this altitude above their ground target.</summary>

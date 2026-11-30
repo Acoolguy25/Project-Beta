@@ -63,8 +63,10 @@ namespace Universes.UniverseData.war_valley.Client {
         [Tooltip("Appended to the title when the hand carries a note (a catch-up hand, the day's featured card).")]
         [SerializeField] string noteFormat = "  <color=#F2B851>({0})</color>";
         [SerializeField] string rerollFormat = "Redraw ({0})";
-        [Tooltip("The folded pill: {0} is the key.")]
-        [SerializeField] string pillFormat = "Doctrine  ({0})";
+        [Tooltip("The folded pill's caption; {0}, if used, is the fold key, which also shows on the pill's own key cap.")]
+        [SerializeField] string pillFormat = "Doctrine ready";
+        [Tooltip("Key cap on the folded pill, showing the fold key.")]
+        [SerializeField] TextMeshProUGUI pillKey;
         [Tooltip("Space between the cards and the redraw button; the row folds away with the button.")]
         [SerializeField, Min(0f)] float rerollGap = 10f;
 
@@ -118,6 +120,8 @@ namespace Universes.UniverseData.war_valley.Client {
             ReadLayout();
             if (pillLabel != null)
                 pillLabel.text = string.Format(pillFormat, KeyName());
+            if (pillKey != null)
+                pillKey.text = KeyName();
         }
 
         void OnEnable() => foldInput?.Enable();

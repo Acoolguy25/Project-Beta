@@ -93,7 +93,7 @@ namespace Universes.UniverseData.war_valley.Editor {
     /// rebuilding never moves gameplay.
     /// </para>
     /// </summary>
-    public static class WV_MapAuthoring {
+    public static partial class WV_MapAuthoring {
         /// <summary>The ground textures every map shares; each map tints them in its own layers.</summary>
         const string TextureFolder = WV_Authoring.Root + "/start_map/Textures";
         const string ScenePath = WV_Authoring.Root + "/war_valley_start.unity";

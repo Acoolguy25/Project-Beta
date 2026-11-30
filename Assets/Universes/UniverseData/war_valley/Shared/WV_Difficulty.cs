@@ -175,7 +175,7 @@ namespace Universes.UniverseData.war_valley.Shared {
 
         /// <summary>
         /// The next goal, in a few words, for the campaign card and the vote: always names the tier to
-        /// play, as in "Win Veteran for Elite + Endless", "3-star Elite", or "Endless: beat wave 23".
+        /// play, as in "Beat Veteran to unlock Elite + Endless", "3-star Elite", or "Endless: beat wave 23".
         /// </summary>
         public static string DescribeNextGoal(IReadOnlyList<int> tierStars, int bestEndlessWave, WV_DifficultyTuning tuning) {
             WV_DifficultyTier target = NextTarget(tierStars);
@@ -186,10 +186,10 @@ namespace Universes.UniverseData.war_valley.Shared {
             if (stars > 0)
                 return $"3-star {name}";
             return target switch {
-                WV_DifficultyTier.Recruit => $"Win {name} for {tuning.Get(WV_DifficultyTier.Veteran).DisplayName}",
-                WV_DifficultyTier.Veteran => $"Win {name} for {tuning.Get(WV_DifficultyTier.Elite).DisplayName} + Endless",
-                WV_DifficultyTier.Elite => $"Win {name} for {tuning.Get(WV_DifficultyTier.Nightmare).DisplayName}",
-                _ => $"Win {name}"
+                WV_DifficultyTier.Recruit => $"Beat {name} to unlock {tuning.Get(WV_DifficultyTier.Veteran).DisplayName}",
+                WV_DifficultyTier.Veteran => $"Beat {name} to unlock {tuning.Get(WV_DifficultyTier.Elite).DisplayName} + Endless",
+                WV_DifficultyTier.Elite => $"Beat {name} to unlock {tuning.Get(WV_DifficultyTier.Nightmare).DisplayName}",
+                _ => $"Beat {name}"
             };
         }
 

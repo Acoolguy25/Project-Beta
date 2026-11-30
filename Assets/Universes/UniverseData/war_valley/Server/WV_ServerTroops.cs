@@ -30,8 +30,11 @@ namespace Universes.UniverseData.war_valley.Server {
     public sealed class WV_ServerTroops : MonoBehaviour {
         public static WV_ServerTroops Instance { get; private set; }
 
-        /// <summary>Radius of the spread a building's troops take round its rally point (m).</summary>
-        const float RallySpread = 6f;
+        /// <summary>
+        /// The troops standing in each building's rally formation, by slot. A slot whose troop has died
+        /// is free again, so a replacement fills the gap instead of stacking on a living troop.
+        /// </summary>
+        readonly Dictionary<WV_ProductionBuilding, List<WV_TroopBrain>> formations = new();
 
         GameObject troopPrefab;
 
@@ -105,12 +108,39 @@ namespace Universes.UniverseData.war_valley.Server {
             }
 
             // A trained troop walks to the same gather point a produced vehicle does, so one rally
-            // flag controls everything a building turns out. Each takes its own spot round it, so a
-            // squad stands as a squad rather than one stack of bodies on a single point.
-            Vector2 spot = UnityEngine.Random.insideUnitCircle * RallySpread;
-            brain.OrderMove(building.RallyPoint + new Vector3(spot.x, 0f, spot.y));
+            // flag controls everything a building turns out. Each takes the next formation slot round
+            // it, so a squad stands in ranks rather than one stack of bodies on a single point.
+            int slot = TakeFormationSlot(building, brain);
+            brain.OrderMove(building.RallyPoint + WV_Rules.FormationOffset(slot, WV_Rules.FormationSpacing));
             TroopDelivered?.Invoke(clientId, kind);
         }
+
+        readonly List<WV_ProductionBuilding> fallenBuildings = new();
+
+        int TakeFormationSlot(WV_ProductionBuilding building, WV_TroopBrain brain) {
+            // Forget the formations of buildings that have since been destroyed.
+            fallenBuildings.Clear();
+            foreach (WV_ProductionBuilding key in formations.Keys) {
+                if (key == null)
+                    fallenBuildings.Add(key);
+            }
+            foreach (WV_ProductionBuilding fallen in fallenBuildings)
+                formations.Remove(fallen);
+
+            if (!formations.TryGetValue(building, out List<WV_TroopBrain> slots)) {
+                slots = new List<WV_TroopBrain>();
+                formations[building] = slots;
+            }
+            int slot = WV_Rules.FirstFreeSlot(slots.Count, i => IsStanding(slots[i]));
+            if (slot == slots.Count)
+                slots.Add(brain);
+            else
+                slots[slot] = brain;
+            return slot;
+        }
+
+        static bool IsStanding(WV_TroopBrain brain) =>
+            brain != null && brain.Character != null && !brain.Character.IsDead;
 
         /// <summary>
         /// Gives a commander up to <paramref name="count"/> free troops of <paramref name="kind"/>

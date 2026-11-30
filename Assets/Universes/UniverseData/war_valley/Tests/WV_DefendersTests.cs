@@ -6,6 +6,35 @@ namespace Universes.UniverseData.war_valley.Tests {
     /// <summary>Where an unordered army gathers, and how a commander's buildings carry their colour.</summary>
     public sealed class WV_DefendersTests {
         [Test]
+        public void FormationSlots_NeverStandCloserThanTheSpacing() {
+            const float spacing = 3f;
+            var slots = new Vector3[40];
+            for (int i = 0; i < slots.Length; i++)
+                slots[i] = WV_Rules.FormationOffset(i, spacing);
+            Assert.That(slots[0], Is.EqualTo(Vector3.zero), "the first troop takes the rally point itself");
+            for (int a = 0; a < slots.Length; a++) {
+                Assert.That(slots[a].y, Is.EqualTo(0f), "slots lie on the ground plane");
+                for (int b = a + 1; b < slots.Length; b++)
+                    Assert.That(Vector3.Distance(slots[a], slots[b]), Is.GreaterThanOrEqualTo(spacing - 1e-3f),
+                        $"slots {a} and {b} overlap");
+            }
+        }
+
+        [Test]
+        public void FormationSlot_OfAFallenTroop_IsReusedFirst() {
+            bool[] taken = { true, false, true };
+            Assert.That(WV_Rules.FirstFreeSlot(taken.Length, i => taken[i]), Is.EqualTo(1));
+            Assert.That(WV_Rules.FirstFreeSlot(2, _ => true), Is.EqualTo(2), "a full formation grows outward");
+        }
+
+        [Test]
+        public void FormationSlots_FillTheInnerRingFirst() {
+            for (int i = 1; i <= 6; i++)
+                Assert.That(WV_Rules.FormationOffset(i, 2f).magnitude, Is.EqualTo(2f).Within(1e-3f));
+            Assert.That(WV_Rules.FormationOffset(7, 2f).magnitude, Is.EqualTo(4f).Within(1e-3f));
+        }
+
+        [Test]
         public void FreshTroops_GatherBesideTheFlag_OnTheBuildingsSide() {
             var flag = new Vector3(100f, 50f, 100f);
             var barracks = new Vector3(160f, 53f, 100f);

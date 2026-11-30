@@ -42,6 +42,15 @@ namespace Universes.UniverseData.war_valley.Server {
         const float GuardScanSeconds = 0.5f;
 
         /// <summary>
+        /// Most troops that go after one raider on their own, so a squad spreads over a raid instead of
+        /// all six chasing the same soldier while the rest of the wave works on the buildings.
+        /// </summary>
+        const int TroopsPerRaider = 2;
+
+        /// <summary>The raider this troop chose on its own guard scan, if any.</summary>
+        GameCharacter guardTarget;
+
+        /// <summary>
         /// Radii searched, nearest first, for walkable ground around an ordered point. A formation
         /// slot fanned out around a click can land inside a building, on a wall, or just off the
         /// mesh; the troop takes the nearest point it can reach there instead of ignoring the order.
@@ -288,6 +297,16 @@ namespace Universes.UniverseData.war_valley.Server {
             if (IsEngaged)
                 return;
 
+            // Look for raiders first, so a troop that has just won a fight goes on to the next raider
+            // near its post instead of walking all the way home before it looks again.
+            if (leash > 0f && Time.time >= nextGuardScan) {
+                nextGuardScan = Time.time + GuardScanSeconds;
+                GameCharacter raider = PickRaider();
+                guardTarget = raider;
+                if (raider != null && localNPC.TargetCharacter(raider))
+                    return;
+            }
+
             if (leash > 0f && (transform.position - holdOrigin).sqrMagnitude > leash * leash) {
                 // A fight pulled it off its post. Walk back rather than standing wherever the chase
                 // happened to end.
@@ -295,34 +314,48 @@ namespace Universes.UniverseData.war_valley.Server {
                 return;
             }
 
-            if (leash > 0f && Time.time >= nextGuardScan) {
-                nextGuardScan = Time.time + GuardScanSeconds;
-                GameCharacter raider = NearestRaider();
-                if (raider != null && localNPC.TargetCharacter(raider))
-                    return;
-            }
-
             if (localNPC.TargetingType != NPCTargetingType.None)
                 localNPC.SetTargetingType(NPCTargetingType.None);
         }
 
-        /// <summary>The wave soldier closest to this troop's post, within <see cref="GuardRadius"/> of it.</summary>
-        GameCharacter NearestRaider() {
+        /// <summary>
+        /// The raider this troop should go after: a wave soldier within <see cref="GuardRadius"/> of its
+        /// post, nearest to the troop itself, among those fewer than <see cref="TroopsPerRaider"/> other
+        /// troops have already gone after. When every raider is covered, the nearest one anyway.
+        /// </summary>
+        GameCharacter PickRaider() {
             if (!GameCharacter.TeamToCharacter.TryGetValue(WV_Alliances.GetWaveSide(), out List<GameCharacter> wave))
                 return null;
             TeamConfig team = gameCharacter.GetTeam();
-            GameCharacter nearest = null;
-            float best = GuardRadius * GuardRadius;
+            GameCharacter open = null, any = null;
+            float openBest = float.MaxValue, anyBest = float.MaxValue;
+            float reach = GuardRadius * GuardRadius;
+            Vector3 here = transform.position;
             foreach (GameCharacter enemy in wave) {
                 if (enemy == null || !WV_Combat.IsValidTarget(enemy, team))
                     continue;
-                float distance = (enemy.transform.position - holdOrigin).sqrMagnitude;
-                if (distance < best) {
-                    best = distance;
-                    nearest = enemy;
+                if ((enemy.transform.position - holdOrigin).sqrMagnitude > reach)
+                    continue;
+                float distance = (enemy.transform.position - here).sqrMagnitude;
+                if (distance < anyBest) {
+                    anyBest = distance;
+                    any = enemy;
+                }
+                if (distance < openBest && CountChasing(enemy) < TroopsPerRaider) {
+                    openBest = distance;
+                    open = enemy;
                 }
             }
-            return nearest;
+            return open != null ? open : any;
+        }
+
+        int CountChasing(GameCharacter raider) {
+            int chasing = 0;
+            foreach (WV_TroopBrain other in all) {
+                if (other != this && other.guardTarget == raider && other.IsEngaged)
+                    chasing++;
+            }
+            return chasing;
         }
 
         bool HasArrived(Vector3 destination) {

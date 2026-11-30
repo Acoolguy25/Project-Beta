@@ -403,7 +403,7 @@ namespace Universes.UniverseData.war_valley.Server
 
             // Enabled before the economy opens accounts so the column exists by the time balances
             // are first published, and so players joining later are given the matching row.
-            SetLeaderboardEnabled(WV_Rules.CoinsLeaderboard, true);
+            SetLeaderboardEnabled(WV_Rules.FundsLeaderboard, true);
 
             PrepareBattlefield();
             SpawnEconomy();
