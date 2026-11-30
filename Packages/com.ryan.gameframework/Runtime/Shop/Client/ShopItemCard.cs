@@ -16,6 +16,8 @@ namespace RyanAssets.Shop.Client {
         public Image glyph;
         public TMP_Text title;
         public TMP_Text rankLabel;
+        [Tooltip("Badge behind the rank, shown and hidden with it. Optional: without one the label alone is toggled.")]
+        public GameObject rankBadge;
         public Button buyButton;
         public Image buyBackground;
         public Image buyIcon;
@@ -56,7 +58,7 @@ namespace RyanAssets.Shop.Client {
                 descriptionLabel.gameObject.SetActive(!string.IsNullOrEmpty(item.description));
             }
 
-            rankLabel.gameObject.SetActive(item.Ranked && rank > 0);
+            (rankBadge != null ? rankBadge : rankLabel.gameObject).SetActive(item.Ranked && rank > 0);
             if (item.Ranked) rankLabel.text = $"{rank}/{item.MaxRank}";
 
             int price = item.NextPrice(rank);

@@ -19,7 +19,7 @@ namespace Universes.UniverseData.war_valley.Editor {
         const string MilitaryPrefabs = "Assets/CartoonMilitaryModelPack/Prefebs";
 
         /// <summary>A burnt hulk's colour: soot over the pack's grey shading, with a little rust in it.</summary>
-        static readonly Color WreckColor = new(0.36f, 0.31f, 0.27f, 1f);
+        static readonly Color WreckColor = new(0.46f, 0.4f, 0.35f, 1f);
 
         /// <summary>One kind of cluster: what it is made of and how big its pieces are.</summary>
         sealed class PropKind {
@@ -178,7 +178,7 @@ namespace Universes.UniverseData.war_valley.Editor {
         const string ScorchTexturePath = WV_Authoring.Root + "/Presentation/Textures/WV_Scorch.png";
         const string ScorchMaterialPath = WreckMaterialFolder + "/WV_Scorch.mat";
         /// <summary>A scorch mark's width as a multiple of its hulk's length.</summary>
-        const float ScorchScale = 1.7f;
+        const float ScorchScale = 1.4f;
 
         /// <summary>
         /// A soft, ragged black burn on the ground round a hulk, so it reads as burnt out where it stopped
@@ -217,7 +217,7 @@ namespace Universes.UniverseData.war_valley.Editor {
             }
             // Sprites/Default ships with every build, is unlit and alpha-blended: a burn needs no lighting.
             material = new Material(Shader.Find("Sprites/Default")) { name = "WV_Scorch", mainTexture = ScorchTexture() };
-            material.color = new Color(1f, 1f, 1f, 0.85f);
+            material.color = new Color(1f, 1f, 1f, 0.72f);
             AssetDatabase.CreateAsset(material, ScorchMaterialPath);
             return material;
         }
@@ -237,14 +237,22 @@ namespace Universes.UniverseData.war_valley.Editor {
                 for (int x = 0; x < size; x++) {
                     float u = (x + 0.5f) / size * 2f - 1f, v = (y + 0.5f) / size * 2f - 1f;
                     float angle = Mathf.Atan2(v, u);
-                    float edge = 0.72f + 0.18f * Mathf.PerlinNoise(Mathf.Cos(angle) * 2.3f + 5f, Mathf.Sin(angle) * 2.3f + 5f);
+                    // A ragged outline: two octaves of noise round the rim, so it reads as a burn, not a disc.
+                    float edge = 0.62f
+                        + 0.22f * Mathf.PerlinNoise(Mathf.Cos(angle) * 2.3f + 5f, Mathf.Sin(angle) * 2.3f + 5f)
+                        + 0.12f * Mathf.PerlinNoise(Mathf.Cos(angle) * 7f + 11f, Mathf.Sin(angle) * 7f + 11f);
                     float r = Mathf.Sqrt(u * u + v * v) / edge;
                     float grain = Mathf.PerlinNoise(x * 0.09f, y * 0.09f);
                     // Mathf.SmoothStep interpolates between its first two arguments, so the edge falloff
-                    // is eased over 0..1 of the band between 0.45 and 1 of the radius: a solid core.
-                    float falloff = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1f, r));
-                    float alpha = (1f - falloff) * Mathf.Lerp(0.8f, 1f, grain);
-                    byte shade = (byte)Mathf.Lerp(6f, 22f, grain);
+                    // is eased over 0..1 of the band between 0.6 and 1 of the radius: a solid core.
+                    float falloff = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 1f, r));
+                    // Ash flecks scattered past the rim, thinning outwards.
+                    float fleck = Mathf.PerlinNoise(x * 0.45f + 3f, y * 0.45f + 7f);
+                    float flecks = r > 0.9f && fleck > 0.68f ? Mathf.Clamp01(1.6f - r) * 0.8f : 0f;
+                    float alpha = Mathf.Max((1f - falloff) * Mathf.Lerp(0.75f, 1f, grain), flecks);
+                    // Charred black at the rim, a little lighter ash in the middle where it burned out.
+                    float ash = Mathf.Clamp01(1f - r * 1.6f);
+                    byte shade = (byte)Mathf.Lerp(Mathf.Lerp(8f, 20f, grain), 44f, ash * 0.6f);
                     pixels[y * size + x] = new Color32(shade, (byte)(shade * 0.9f), (byte)(shade * 0.8f), (byte)(alpha * 255f));
                 }
             }

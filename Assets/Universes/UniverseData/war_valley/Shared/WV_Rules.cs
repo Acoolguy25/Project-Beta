@@ -504,6 +504,13 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// </summary>
         public const float FormationSpacing = 6f;
 
+        /// <summary>
+        /// A commander's trained troops fight on their own ground with this much more health than a
+        /// raider of the same kind. Both sides' knives kill in one hit at equal health, which made every
+        /// duel a coin flip and let three wave-1 raiders cut down a squad of twelve.
+        /// </summary>
+        public const float DefenderHealthMultiplier = 1.5f;
+
         /// <summary>The lowest slot below <paramref name="count"/> that is not taken, or <paramref name="count"/> when all are.</summary>
         public static int FirstFreeSlot(int count, System.Func<int, bool> isTaken) {
             for (int i = 0; i < count; i++) {

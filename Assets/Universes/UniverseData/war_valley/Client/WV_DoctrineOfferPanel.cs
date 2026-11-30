@@ -54,6 +54,9 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField, Range(1f, 1.4f)] float liftScale = 1.12f;
         [Tooltip("Seconds the cards not picked take to fade.")]
         [SerializeField, Min(0.05f)] float fadeSeconds = 0.2f;
+        [Tooltip("An open hand nobody points at folds to its pill after this many seconds, so it never " +
+                 "sits over the base through a wave. 0 keeps it open until picked or folded.")]
+        [SerializeField, Min(0f)] float autoFoldSeconds = 12f;
         [Tooltip("Seconds between the folded pill's pulses.")]
         [SerializeField, Min(0.5f)] float pillPulseSeconds = 2.5f;
 
@@ -246,6 +249,7 @@ namespace Universes.UniverseData.war_valley.Client {
         }
 
         void ApplyFold() {
+            idleSince = Time.unscaledTime;
             if (hand != null)
                 hand.gameObject.SetActive(!folded);
             if (pill != null) {
@@ -291,6 +295,23 @@ namespace Universes.UniverseData.war_valley.Client {
             GameSfx.Play(SfxCue.Whoosh);
         }
 
+        /// <summary>Folds an open hand the commander has left alone for <see cref="autoFoldSeconds"/>.</summary>
+        void AutoFold(float now) {
+            bool open = hand != null && hand.gameObject.activeSelf;
+            if (!open || folded || flying != null || autoFoldSeconds <= 0f)
+                return;
+            // Reading the cards counts as attention: the timer waits while the pointer is on the hand.
+            if (Mouse.current != null && RectTransformUtility.RectangleContainsScreenPoint(
+                    (RectTransform)hand.transform, Mouse.current.position.ReadValue(), null)) {
+                idleSince = now;
+                return;
+            }
+            if (now - idleSince < autoFoldSeconds)
+                return;
+            folded = true;
+            ApplyFold();
+        }
+
         static Vector3 Center(RectTransform rect) => rect.TransformPoint(rect.rect.center);
 
         void Land(bool invoke) {
@@ -316,11 +337,14 @@ namespace Universes.UniverseData.war_valley.Client {
                 callback?.Invoke();
         }
 
+        float idleSince;
+
         void Update() {
             float now = Time.unscaledTime;
             if (foldInput != null && foldInput.WasPressedThisFrame() && Visible
                 && (InputService.Instance == null || InputService.GetActionMapActive(RyanAssetsActionMap.Character)))
                 SetFolded(!folded);
+            AutoFold(now);
 
             // Staggered pop: each card waits its turn, then springs from popFrom to full size.
             for (int i = 0; i < cards.Length && i < popAt.Length; i++) {

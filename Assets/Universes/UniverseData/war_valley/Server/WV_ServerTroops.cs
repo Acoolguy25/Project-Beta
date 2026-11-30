@@ -34,7 +34,12 @@ namespace Universes.UniverseData.war_valley.Server {
         /// The troops standing in each building's rally formation, by slot. A slot whose troop has died
         /// is free again, so a replacement fills the gap instead of stacking on a living troop.
         /// </summary>
-        readonly Dictionary<WV_ProductionBuilding, List<WV_TroopBrain>> formations = new();
+        /// <summary>
+        /// Formation slots per gather point (snapped to <see cref="RallySnap"/> m), not per building:
+        /// two barracks rallying to the same spot share one formation instead of filling the same slots.
+        /// </summary>
+        readonly Dictionary<Vector2Int, List<WV_TroopBrain>> formations = new();
+        const float RallySnap = 2f;
 
         GameObject troopPrefab;
 
@@ -115,21 +120,23 @@ namespace Universes.UniverseData.war_valley.Server {
             TroopDelivered?.Invoke(clientId, kind);
         }
 
-        readonly List<WV_ProductionBuilding> fallenBuildings = new();
+        readonly List<Vector2Int> emptyFormations = new();
 
         int TakeFormationSlot(WV_ProductionBuilding building, WV_TroopBrain brain) {
-            // Forget the formations of buildings that have since been destroyed.
-            fallenBuildings.Clear();
-            foreach (WV_ProductionBuilding key in formations.Keys) {
-                if (key == null)
-                    fallenBuildings.Add(key);
+            // Forget formations nobody stands in any more (their rally moved, or the squad fell).
+            emptyFormations.Clear();
+            foreach (KeyValuePair<Vector2Int, List<WV_TroopBrain>> pair in formations) {
+                if (!pair.Value.Exists(IsStanding))
+                    emptyFormations.Add(pair.Key);
             }
-            foreach (WV_ProductionBuilding fallen in fallenBuildings)
-                formations.Remove(fallen);
+            foreach (Vector2Int empty in emptyFormations)
+                formations.Remove(empty);
 
-            if (!formations.TryGetValue(building, out List<WV_TroopBrain> slots)) {
+            Vector3 rally = building.RallyPoint;
+            var key = new Vector2Int(Mathf.RoundToInt(rally.x / RallySnap), Mathf.RoundToInt(rally.z / RallySnap));
+            if (!formations.TryGetValue(key, out List<WV_TroopBrain> slots)) {
                 slots = new List<WV_TroopBrain>();
-                formations[building] = slots;
+                formations[key] = slots;
             }
             int slot = WV_Rules.FirstFreeSlot(slots.Count, i => IsStanding(slots[i]));
             if (slot == slots.Count)
@@ -246,7 +253,7 @@ namespace Universes.UniverseData.war_valley.Server {
             // sharpen every troop they field from the moment it is picked.
             WV_CommanderModifiers bonuses = WV_CommanderBonuses.For(clientId);
             CharacterBuild build = WV_TroopCatalog.Get(kind).Build.OrStandard;
-            build.HealthMultiplier *= bonuses.TroopHealthMultiplier;
+            build.HealthMultiplier *= bonuses.TroopHealthMultiplier * WV_Rules.DefenderHealthMultiplier;
             build.DamageMultiplier *= bonuses.TroopDamageMultiplier;
             character.ApplyBuild(build, WV_TroopCatalog.BaseHealth);
 

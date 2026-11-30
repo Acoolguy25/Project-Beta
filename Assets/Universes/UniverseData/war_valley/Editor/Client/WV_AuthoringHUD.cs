@@ -67,6 +67,10 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         const float BarHeight = 68f;
         const float ButtonSize = 52f;
         const float GroupWidth = 46f;
+        /// <summary>The "+" in a group tile's corner that saves the current selection into it.</summary>
+        const float SetChipSize = 15f;
+        static readonly Color SetChipFill = new(0f, 0f, 0f, 0f);
+        static readonly Color SetChipInk = new(1f, 1f, 1f, 0.5f);
         const float Gap = 6f;
         const float Pad = 10f;
         const float SectionGap = 17f;
@@ -629,19 +633,20 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             }
             x = SectionDivider(bar.transform, "Divider1", x - Gap);
 
-            // Each group is a recall tile with a thin Set strip under it.
+            // Each group is a full-height recall tile named by its key, with a small "+" chip in its
+            // top-right corner that saves the selection into it (an empty strip under the tile read as
+            // a rendering glitch).
             var recalls = new Button[groupCount];
             var sets = new Button[groupCount];
             for (int i = 0; i < groupCount; i++) {
-                // The tile is named by its key: one label, not a number with a key squeezed beside it.
                 recalls[i] = Button(bar.transform, $"Group{i + 1}", $"F{i + 1}", ButtonFill, 16f, out _);
-                PlaceTopLeft(recalls[i], x, y, GroupWidth, ButtonSize - 20f);
+                PlaceTopLeft(recalls[i], x, y, GroupWidth, ButtonSize);
                 Hover(recalls[i], $"Group {i + 1}");
-                sets[i] = Button(bar.transform, $"SetGroup{i + 1}", "+", ButtonFill, 14f, out TextMeshProUGUI setLabel);
-                setLabel.fontStyle = FontStyles.Normal;
-                setLabel.color = Muted;
+                // A bare "+" glyph, no chip behind it: a dark disc in the corner read as a stain.
+                sets[i] = Button(bar.transform, $"SetGroup{i + 1}", "+", SetChipFill, 15f, out TextMeshProUGUI setLabel);
+                setLabel.color = SetChipInk;
                 Stretch(setLabel, 0f);
-                PlaceTopLeft(sets[i], x, y + ButtonSize - 16f, GroupWidth, 16f);
+                PlaceTopLeft(sets[i], x + GroupWidth - SetChipSize - 3f, y + 3f, SetChipSize, SetChipSize);
                 Hover(sets[i], $"Save group {i + 1}  ·  Ctrl+F{i + 1}");
                 x += GroupWidth + Gap;
             }

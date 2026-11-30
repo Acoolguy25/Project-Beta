@@ -26,16 +26,15 @@ namespace RyanAssets.Shop.Editor {
         public const int SortingOrder = 35;
 
         const float WindowWidth = 900f;
-        const float WindowHeight = 700f;
+        const float WindowHeight = 620f;
         const float CardWidth = 190f;
-        // Tall enough for everything a card can show at once - swatch, title, rank, two-line description,
-        // and both Buy (an upgrade) and Equip - so an owned, upgradable item never spills its Equip button
-        // out of the card. Two full rows still fit the window's grid without scrolling.
-        const float CardHeight = 284f;
+        // Swatch, title, two-line description and the action row (Buy and Equip side by side), with
+        // no dead band: the rank is a badge on the swatch. Two full rows fit the window's grid.
+        const float CardHeight = 236f;
         const float ButtonHeight = 34f;
         const string OpenIcon = "coins";
         const string GoldIcon = "paid";
-        const string CloseIcon = "cancel";
+        const string CloseIcon = "close";
         const string LockIcon = "lock";
         const string CheckIcon = "check_circle";
 
@@ -108,7 +107,8 @@ namespace RyanAssets.Shop.Editor {
             Row(tabRoot.gameObject, 8f, Pad(0), TextAnchor.MiddleLeft, true, true, false);
             Button tabTemplate = Tab(tabRoot);
             HudChip goldChip = HudKit.Chip(header, "Gold", GoldIcon, "0", Theme.currency, 44f);
-            Button close = IconButton(header, "Close", CloseIcon, 44f, UIColorRole.SurfaceInset, 22f, out Image _, out Image _);
+            // The same rounded-square close button as the game menu, so every window closes the same way.
+            Button close = IconButton(header, "Close", CloseIcon, 36f, UIColorRole.SurfaceInset, 10f, out Image _, out Image _);
 
             // Grid inside a vertical scroll.
             RectTransform area = Node(card, "Grid");
@@ -250,8 +250,17 @@ namespace RyanAssets.Shop.Editor {
 
             TextMeshProUGUI title = Text(rect, "Title", "Item", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             Size(title, -1f, 24f, 1f);
-            TextMeshProUGUI rank = Text(rect, "Rank", "1/3", UIText.Small, UIColorRole.TextMuted, TextAlignmentOptions.Center);
-            Size(rank, -1f, 18f, 1f);
+            // The owned rank is a badge on the swatch's corner, so owning an item never moves the
+            // description or the price line of its card out of line with its neighbours.
+            RectTransform rankBadge = Node(swatch, "RankBadge");
+            rankBadge.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            rankBadge.anchorMin = rankBadge.anchorMax = rankBadge.pivot = new Vector2(1f, 1f);
+            rankBadge.sizeDelta = new Vector2(30f, 18f);
+            rankBadge.anchoredPosition = new Vector2(6f, 6f);
+            Rounded(rankBadge, UIColorRole.Surface, 9f, raycast: false);
+            TextMeshProUGUI rank = Text(rankBadge, "Rank", "1/3", UIText.Small, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            Stretch(rank.rectTransform);
+            rank.overflowMode = TextOverflowModes.Overflow;
             TextMeshProUGUI description = Text(rect, "Description", "What it does", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Top);
             Size(description, -1f, 34f, 1f);
             description.textWrappingMode = TextWrappingModes.Normal;
@@ -260,13 +269,19 @@ namespace RyanAssets.Shop.Editor {
             RectTransform spacer = Node(rect, "Spacer");
             Size(spacer, 1f, 1f, 0f).flexibleHeight = 1f;
 
-            Button buy = ActionButton(rect, "Buy", out Image buyBg, out Image buyIcon, out TextMeshProUGUI buyLabel);
-            Button equip = ActionButton(rect, "Equip", out Image equipBg, out Image equipIcon, out TextMeshProUGUI equipLabel);
+            // Price and Equip share one row at the card's foot, so every price sits on the same line
+            // whether or not the item is owned.
+            RectTransform actions = Node(rect, "Actions");
+            Size(actions, -1f, ButtonHeight, 1f);
+            Row(actions.gameObject, 6f, Pad(0), TextAnchor.MiddleCenter, true, true, false);
+            Button buy = ActionButton(actions, "Buy", out Image buyBg, out Image buyIcon, out TextMeshProUGUI buyLabel);
+            Button equip = ActionButton(actions, "Equip", out Image equipBg, out Image equipIcon, out TextMeshProUGUI equipLabel);
 
             SerializedFields.Set(card, "swatch", swatchImage);
             SerializedFields.Set(card, "glyph", glyph);
             SerializedFields.Set(card, "title", title);
             SerializedFields.Set(card, "rankLabel", rank);
+            SerializedFields.Set(card, "rankBadge", rankBadge.gameObject);
             SerializedFields.Set(card, "buyButton", buy);
             SerializedFields.Set(card, "buyBackground", buyBg);
             SerializedFields.Set(card, "buyIcon", buyIcon);

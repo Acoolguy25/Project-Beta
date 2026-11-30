@@ -261,7 +261,5 @@ namespace Universes.UniverseData.war_valley.Shared {
                 return damage;
             return System.Math.Max(1L, (long)System.Math.Round(damage * (double)WV_Rules.InfantryStructureDamage));
         }
-#if UNITY_SERVER
-#endif
     }
 }

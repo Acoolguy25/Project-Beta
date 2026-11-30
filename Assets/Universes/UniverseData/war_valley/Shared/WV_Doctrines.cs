@@ -124,7 +124,7 @@ namespace Universes.UniverseData.war_valley.Shared {
                 WV_DoctrineRarity.Common, 3, null, new WV_CommanderModifiers { VehicleHealthBonus = 0.25f }),
             new(WV_DoctrineId.Fortifications, "Fortifications", "+25% building health", "castle",
                 WV_DoctrineRarity.Common, 3, null, new WV_CommanderModifiers { StructureHealthBonus = 0.25f }),
-            new(WV_DoctrineId.Quartermaster, "Quartermaster", "15% refund on units", "backpack",
+            new(WV_DoctrineId.Quartermaster, "Quartermaster", "15% back on training", "backpack",
                 WV_DoctrineRarity.Common, 2, null, new WV_CommanderModifiers { DeliveryRebate = 0.15f }),
             new(WV_DoctrineId.WarChest, "War Chest", "+250 now, +50/wave", "coins",
                 WV_DoctrineRarity.Common, 3, null, default, instantFunds: 250, instantFundsPerWave: 50),

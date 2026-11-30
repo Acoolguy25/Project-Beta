@@ -224,6 +224,11 @@ namespace Universes.UniverseData.war_valley.Server
                 case WV_ActiveGameState.AdvanceWave:
                     // The wave being fought and when the next one lands, in one short pill.
                     string current = IsEndless ? $"Wave {WaveNumber + 1}" : $"Wave {WaveNumber + 1}/{WaveTuning.WaveCount}";
+                    // While raiders are still on the field the pill says so: a countdown alone read as
+                    // "nothing is happening" with a fight going on off screen.
+                    int raiders = GameCharacter.TeamCount(WV_Alliances.GetWaveSide());
+                    if (raiders > 0)
+                        current += raiders == 1 ? "  ·  1 raider left" : $"  ·  {raiders} raiders left";
                     SetTopMessage(!IsEndless && WaveNumber + 2 > WaveTuning.WaveCount
                         ? $"{current}  ·  final in {durationLeft}s"
                         : $"{current}  ·  next in {durationLeft}s");

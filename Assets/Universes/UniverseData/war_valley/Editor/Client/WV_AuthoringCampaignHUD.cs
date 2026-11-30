@@ -242,7 +242,7 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             Image ribbon = Panel(button.transform, "Featured", Warning);
             ribbon.raycastTarget = false;
             Anchor(ribbon, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(6f, 8f), new Vector2(RibbonWidth, 20f));
-            TextMeshProUGUI ribbonLabel = Label(ribbon.transform, "Label", "FRONT", 11f, new Color(0.1f, 0.08f, 0.04f, 1f),
+            TextMeshProUGUI ribbonLabel = Label(ribbon.transform, "Label", "DAILY", 11f, new Color(0.1f, 0.08f, 0.04f, 1f),
                 TextAlignmentOptions.Center, bold: true);
             Stretch(ribbonLabel, 2f, 2f, 0f, 0f);
             ribbon.gameObject.SetActive(false);

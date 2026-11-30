@@ -75,6 +75,8 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField, Min(0.5f)] float bossBarScale = 1.6f;
         [Tooltip("Gap between the top of a body and its bar (m).")]
         [SerializeField, Min(0f)] float headroom = 0.6f;
+        [Tooltip("Gap between the top of a building's on-screen outline and its bar, in canvas pixels.")]
+        [SerializeField, Min(0f)] float structureBarGap = 10f;
         [Tooltip("Height of the bar above an entity that has no collider to measure (m).")]
         [SerializeField, Min(0f)] float fallbackHeight = 2f;
         [Tooltip("Furthest a hover ray looks for a soldier under the pointer (m).")]
@@ -403,6 +405,10 @@ namespace Universes.UniverseData.war_valley.Client {
             Vector3 screen = camera.WorldToScreenPoint(new Vector3(position.x, top + headroom, position.z));
             if (screen.z <= 0f)
                 return false;
+            // From the commander's steep camera a building's roof centre lands inside its silhouette, so
+            // its bar cut across the model. Buildings hang their bar just above the top of their outline.
+            if (entry.Kind == Kind.Structure && entry.Body != null)
+                screen.y = Mathf.Max(screen.y, ScreenTop(camera, entry.Body.bounds) + structureBarGap * scaleFactor);
 
             Vector2 canvasPosition = new Vector2(screen.x, screen.y) / scaleFactor;
             // From the top-down camera the flag's cloth lies where its bar would be; lift the bar clear of it.
@@ -483,6 +489,17 @@ namespace Universes.UniverseData.war_valley.Client {
         }
 
         /// <summary>Whatever this layer draws a bar for under the pointer, unless the pointer is on the HUD.</summary>
+        /// <summary>The highest screen y of the eight corners of <paramref name="bounds"/>.</summary>
+        static float ScreenTop(Camera camera, Bounds bounds) {
+            Vector3 min = bounds.min, max = bounds.max;
+            float top = float.MinValue;
+            for (int i = 0; i < 8; i++) {
+                var corner = new Vector3((i & 1) == 0 ? min.x : max.x, (i & 2) == 0 ? min.y : max.y, (i & 4) == 0 ? min.z : max.z);
+                top = Mathf.Max(top, camera.WorldToScreenPoint(corner).y);
+            }
+            return top;
+        }
+
         EntityBase FindHovered(Camera camera) {
             Mouse mouse = Mouse.current;
             if (mouse == null || !Application.isFocused)

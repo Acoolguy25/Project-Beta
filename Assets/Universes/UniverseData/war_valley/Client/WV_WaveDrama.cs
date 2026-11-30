@@ -309,6 +309,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 subtitle = $"Wave {result.waveReached}  ·  {result.enemiesDefeated:N0} kills";
             SetKicker(result.victory && result.firstWin && !result.lateJoin ? $"FIRST {tierName.ToUpperInvariant()} WIN" : string.Empty,
                 result.victory ? victoryAccent : WV_TierStyle.Accent(tier));
+            resultBannerUntil = Time.unscaledTime + resultBannerSeconds;
             if (banner != null)
                 banner.Show(result.victory ? victoryIcon : defeatIcon,
                     result.victory ? (result.lateJoin ? lateJoinAccent : victoryAccent) : defeatAccent,
@@ -320,6 +321,17 @@ namespace Universes.UniverseData.war_valley.Client {
             GameSfx.Play(result.victory ? SfxCue.Win : SfxCue.Lose);
             if (result.victory && WV_Flag.Instance != null)
                 GameFx.Play(FxKind.Confetti, WV_Flag.Instance.transform.position, victoryConfettiScale);
+        }
+
+        float resultBannerUntil;
+
+        /// <summary>
+        /// Takes down a wave, map or front card that is showing, for when a window (the shop) opens over
+        /// the screen. The round's result card stays: it is the one thing the player must see.
+        /// </summary>
+        public void DismissWaveBanner() {
+            if (banner != null && banner.Visible && Time.unscaledTime >= resultBannerUntil)
+                banner.Hide();
         }
 
         void RevealStars(int stars) {

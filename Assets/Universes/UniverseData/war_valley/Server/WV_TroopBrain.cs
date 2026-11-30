@@ -221,7 +221,11 @@ namespace Universes.UniverseData.war_valley.Server {
                 return;
 
             if (HasArrived(orderPosition)) {
+                // Its post is the slot it was sent to, not wherever inside the arrival tolerance it
+                // stopped: after a chase it walks back to that slot and the formation keeps its shape.
+                Vector3 slot = orderPosition;
                 OrderStop();
+                holdOrigin = orderPosition = slot;
                 return;
             }
 

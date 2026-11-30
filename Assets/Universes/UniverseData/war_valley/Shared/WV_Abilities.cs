@@ -57,7 +57,7 @@ namespace Universes.UniverseData.war_valley.Shared {
             },
             new() {
                 Id = WV_AbilityId.FieldRepair, ShopId = "ability_repair", Title = "Field Repair", Icon = "castle",
-                Description = "Repairs 35% to buildings in range", Tint = new Color(0.3f, 0.75f, 0.45f), Targeted = true,
+                Description = "Repairs 35% in a 36 m circle", Tint = new Color(0.3f, 0.75f, 0.45f), Targeted = true,
                 Prices = new[] { 250, 500, 900 }, Cooldowns = new[] { 60f, 50f, 40f },
                 Power = new[] { 0.35f, 0.5f, 0.7f }, Radius = new[] { 36f, 44f, 54f },
             },

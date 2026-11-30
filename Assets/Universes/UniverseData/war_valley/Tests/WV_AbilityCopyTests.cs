@@ -12,9 +12,10 @@ namespace Universes.UniverseData.war_valley.Tests {
         }
 
         [Test]
-        public void FieldRepair_QuotesShareRestored() {
+        public void FieldRepair_QuotesShareRestoredAndRadius() {
             WV_AbilityDefinition ability = WV_Abilities.Get(WV_AbilityId.FieldRepair);
             StringAssert.Contains($"{ability.PowerAt(1) * 100f:0}%", ability.Description);
+            StringAssert.Contains($"{ability.RadiusAt(1):0} m", ability.Description);
         }
 
         [Test]
