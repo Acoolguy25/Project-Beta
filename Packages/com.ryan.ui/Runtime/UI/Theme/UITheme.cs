@@ -52,11 +52,12 @@ namespace RyanAssets.UI {
 
         [Header("Surfaces")]
         public Color surface = Hex(0x0F1218, 0.72f);
-        public Color surfaceRaised = Hex(0x151922, 0.97f);
+        public Color surfaceRaised = Hex(0x151922, 1f);  // opaque: HDR glow on the board leaks through even 3% transparency
         [Tooltip("Backing of always-on in-play HUD pieces; see through enough to read the game behind it.")]
         public Color overlay = Hex(0x0F1218, 0.45f);
-        public Color surfaceInset = Hex(0xFFFFFF, 0.06f);
-        public Color surfaceHover = Hex(0xFFFFFF, 0.12f);
+        // Cool-tinted rather than white, so rows and tiles on a navy card read navy, not grey.
+        public Color surfaceInset = Hex(0x9DB4FF, 0.08f);
+        public Color surfaceHover = Hex(0x9DB4FF, 0.15f);
         public Color stroke = Hex(0xFFFFFF, 0.09f);
         public Color scrim = Hex(0x05070A, 0.6f);
 

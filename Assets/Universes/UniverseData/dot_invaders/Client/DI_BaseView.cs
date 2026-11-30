@@ -73,6 +73,16 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] GameObject factoryMark;
         [Tooltip("Walls and towers around a fortress (children authored by DI_Authoring).")]
         [SerializeField] GameObject fortressMark;
+        [Tooltip("Chevrons round a speed base (children authored by DI_Authoring).")]
+        [SerializeField] GameObject speedMark;
+        [Tooltip("Charge meter of a super base: arc segments over the base, lit left to right (children authored by DI_Authoring).")]
+        [SerializeField] GameObject superMark;
+        [Tooltip("Degrees per second a held speed base's chevrons turn.")]
+        [SerializeField] float speedMarkSpin = 40f;
+        [Tooltip("Unlit segments of the super charge arc.")]
+        [SerializeField] Color superDimColor = new(0.16f, 0.32f, 0.28f);
+        [Tooltip("Brightness of lit super segments; above 1 blooms.")]
+        [SerializeField, Min(0f)] float superSegmentGlow = 1.4f;
         [Tooltip("Brightness multiplier of the role marks; above 1 blooms.")]
         [SerializeField, Min(0f)] float markGlow = 1.1f;
         [Tooltip("Degrees per second a held factory's gear turns; a neutral factory stands still.")]
@@ -124,6 +134,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] Color superPausedColor = new(0.55f, 0.58f, 0.64f);
         [Tooltip("Base units between the troop count and the role/meter labels above and below it; clears the role marks.")]
         [SerializeField, Min(0f)] float labelSpacing = 4.4f;
+        [Tooltip("Dark outline round role labels, so a road or glow behind one never cuts through the text.")]
+        [SerializeField] Color labelOutlineColor = new(0.02f, 0.03f, 0.05f, 1f);
+        [SerializeField, Range(0f, 0.5f)] float labelOutlineWidth = 0.3f;
         [Tooltip("Base units between the base's marks (or body) and a role label, on whichever side it is placed.")]
         [SerializeField, Min(0f)] float sideLabelGap = 0.9f;
         [Tooltip("Extra base units for a label below the count: the tilted camera draws the counts and labels above the board, which closes the gap below.")]
@@ -209,6 +222,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         MaterialPropertyBlock colorBlock;
         Renderer[] factoryMarkRenderers;
         Renderer[] fortressMarkRenderers;
+        Renderer[] speedMarkRenderers;
+        Renderer[] superSegments;
         Transform cameraTransform;
         Vector3[] edgePoints;
         float edgeRadius = -1f;
@@ -263,9 +278,15 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (roleLabel != null) {
                 roleLabel.fontSize = roleLabelFontSize;
                 roleLabel.rectTransform.sizeDelta = labelBoxSize;
+                if (labelOutlineWidth > 0f) {
+                    roleLabel.outlineColor = labelOutlineColor;
+                    roleLabel.outlineWidth = labelOutlineWidth;
+                }
             }
             factoryMarkRenderers = factoryMark != null ? factoryMark.GetComponentsInChildren<Renderer>(true) : null;
             fortressMarkRenderers = fortressMark != null ? fortressMark.GetComponentsInChildren<Renderer>(true) : null;
+            speedMarkRenderers = speedMark != null ? speedMark.GetComponentsInChildren<Renderer>(true) : null;
+            superSegments = superMark != null ? superMark.GetComponentsInChildren<Renderer>(true) : null;
             bountyMarkRenderers = bountyMark != null ? bountyMark.GetComponentsInChildren<Renderer>(true) : null;
             warpMarkRenderers = new Renderer[warpMarks.Length][];
             for (int i = 0; i < warpMarks.Length; i++)
@@ -322,6 +343,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 factoryMark.SetActive(baseRole == DI_BaseRole.Factory);
             if (fortressMark != null)
                 fortressMark.SetActive(baseRole == DI_BaseRole.Fortress);
+            if (speedMark != null)
+                speedMark.SetActive(baseRole == DI_BaseRole.Speed);
             ShowWarpMark();
 
             RefreshGlow();
@@ -343,6 +366,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         }
 
         GameObject ActiveWarpMark => warpShape >= 0 && warpShape < warpMarks.Length ? warpMarks[warpShape] : null;
+
 
         /// <summary>"2", "2.5": one decimal at most.</summary>
         static string FormatMultiplier(float value) => (Mathf.Round(value * 10f) / 10f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
@@ -426,7 +450,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                         Mathf.Min(footprint.xMin, bounds.min.x - centre.x), Mathf.Min(footprint.yMin, bounds.min.z - centre.z),
                         Mathf.Max(footprint.xMax, bounds.max.x - centre.x), Mathf.Max(footprint.yMax, bounds.max.z - centre.z));
                 }
-                foreach (Renderer[] parts in new[] { factoryMarkRenderers, fortressMarkRenderers, turretIconRenderers,
+                foreach (Renderer[] parts in new[] { factoryMarkRenderers, fortressMarkRenderers, speedMarkRenderers, superSegments, turretIconRenderers,
                              warpShape >= 0 && warpMarkRenderers != null && warpShape < warpMarkRenderers.Length ? warpMarkRenderers[warpShape] : null })
                     if (parts != null)
                         foreach (Renderer part in parts)
@@ -523,6 +547,11 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 shownRole = (DI_BaseRole)(-1); // the role label switches to or from "super" on the next SetState
             isSuperBase = isSuperProducer;
 
+            if (superMark != null) {
+                SetSuperArc(isSuperProducer, charge, rate, active, full);
+                return;
+            }
+            // Fallback for a prefab without the arc: a row of pips beside the count.
             if (isSuperProducer && productionLabel == null && troopLabel != null) {
                 productionLabel = Instantiate(troopLabel, transform);
                 productionLabel.name = "SuperProductionIndicator";
@@ -546,6 +575,25 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 productionLabel.SetText(meterText);
             }
             productionLabel.color = status == MeterPaused ? superPausedColor : Color.Lerp(superChargingColor, Color.white, charge);
+        }
+
+        /// <summary>Lights the arc's segments up to the charge; a paused meter dims its lit segments.</summary>
+        void SetSuperArc(bool isSuperProducer, float charge, float rate, bool active, bool full) {
+            if (superMark.activeSelf != isSuperProducer)
+                superMark.SetActive(isSuperProducer);
+            if (!isSuperProducer || superSegments == null)
+                return;
+            int filled = active ? Mathf.RoundToInt(Mathf.Clamp01(charge) * superSegments.Length) : 0;
+            int status = !active ? MeterIdle : full ? MeterFull : rate > 0f ? MeterCharging : MeterPaused;
+            if (filled == shownMeter && status == shownStatus)
+                return;
+            shownMeter = filled;
+            shownStatus = status;
+            Color lit = status == MeterPaused ? superPausedColor : Color.Lerp(superChargingColor, Color.white, Mathf.Clamp01(charge));
+            for (int i = 0; i < superSegments.Length; i++) {
+                Color color = i < filled ? lit : superDimColor;
+                SetRendererColor(superSegments[i], color, i < filled ? color * superSegmentGlow : superDimColor * 0.3f);
+            }
         }
 
         void BuildSuperText(int filled) {
@@ -667,7 +715,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
             float markPulse = style != null && style.pulseAmount > 0f
                 ? 1f - style.pulseAmount + Mathf.PingPong(Time.unscaledTime * style.pulseSpeed, style.pulseAmount) : 1f;
             Renderer[] marks = role == DI_BaseRole.Factory ? factoryMarkRenderers
-                : role == DI_BaseRole.Fortress ? fortressMarkRenderers : null;
+                : role == DI_BaseRole.Fortress ? fortressMarkRenderers
+                : role == DI_BaseRole.Speed ? speedMarkRenderers : null;
             if (marks != null && style != null)
                 foreach (Renderer mark in marks)
                     SetRendererColor(mark, style.markColor, style.markColor * (markPulse * markGlow));
@@ -737,6 +786,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 portal.transform.Rotate(0f, (neutral ? warpSpin : heldWarpSpin) * Time.unscaledDeltaTime, 0f, Space.Self);
             if (factoryMark != null && role == DI_BaseRole.Factory && !neutral)
                 factoryMark.transform.Rotate(0f, factoryGearSpin * Time.unscaledDeltaTime, 0f, Space.Self);
+            if (speedMark != null && role == DI_BaseRole.Speed && !neutral)
+                speedMark.transform.Rotate(0f, speedMarkSpin * Time.unscaledDeltaTime, 0f, Space.Self);
             if (shotLine != null && Time.unscaledTime >= shotUntil)
                 shotLine.gameObject.SetActive(false);
 

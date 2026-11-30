@@ -40,6 +40,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] DI_PowerBar powerBar;
         [Tooltip("What a base is and does, beside the pointer resting on it.")]
         [SerializeField] DI_BaseInfoCard baseInfo;
+        [Tooltip("Dims the board between matches, behind the banner, results and vote.")]
+        [SerializeField] HudPopup endScrim;
         [SerializeField] HudPopup controls;
 
         [Header("Commander (bottom right)")]
@@ -129,8 +131,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] Color drawColor = new(0.6f, 0.64f, 0.7f);
         [Tooltip("Why the match ended, when the clock ran out. {0} the winning team (coloured), {1} its share of the power.")]
         [SerializeField] string timeUpReasonFormat = "Time's up  ·  {0} had the most power ({1}%)";
-        [Tooltip("Added after the time's-up reason when you lost: {0} your team's share.")]
-        [SerializeField] string yourShareFormat = "  ·  you had {0}%";
+        [Tooltip("Second line of the time's-up reason when you lost: {0} your team's share.")]
+        [SerializeField] string yourShareFormat = "\n<size=90%>You had {0}%</size>";
         [Tooltip("Why the match ended, when one team was left. {0} the winning team (coloured).")]
         [SerializeField] string lastStandingReasonFormat = "{0} is the last team standing";
         [Tooltip("Why a draw. {0} the tied share.")]
@@ -278,8 +280,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
             long total = 0;
             foreach (DI_TeamPower team in power.Values)
                 total += team.Power;
-            int ShareOf(int teamId) =>
-                total > 0 && power.TryGetValue(teamId, out DI_TeamPower team) ? Mathf.RoundToInt(team.Power * 100f / total) : 0;
+            float ShareOf(int teamId) =>
+                total > 0 && power.TryGetValue(teamId, out DI_TeamPower team) ? team.Power * 100f / total : 0f;
 
             if (state.winningTeamId < 0) {
                 long best = 0;
@@ -290,10 +292,15 @@ namespace Universes.UniverseData.dot_invaders.Client {
             // Only the team's name: a bot's tier ("Purple bot  ·  Rookie") reads as clutter in one line.
             string winner = won ? yourTeamName : teamNameOf(state.winningTeamId).Split(NameDetailSeparator)[0];
             string named = $"<color=#{ColorUtility.ToHtmlStringRGB(teamColor(state.winningTeamId))}>{winner}</color>";
-            return state.secondsRemaining <= 0
-                ? string.Format(timeUpReasonFormat, named, ShareOf(state.winningTeamId)) +
-                  (won || state.yourTeamId < 0 ? string.Empty : string.Format(yourShareFormat, ShareOf(state.yourTeamId)))
-                : string.Format(lastStandingReasonFormat, named);
+            if (state.secondsRemaining > 0)
+                return string.Format(lastStandingReasonFormat, named);
+            float winnerShare = ShareOf(state.winningTeamId);
+            if (won || state.yourTeamId < 0)
+                return string.Format(timeUpReasonFormat, named, DI_Rules.FormatShare(winnerShare));
+            // A close loss shows a decimal, so the two numbers never read as equal.
+            float yours = ShareOf(state.yourTeamId);
+            return string.Format(timeUpReasonFormat, named, DI_Rules.FormatShare(winnerShare, yours)) +
+                   string.Format(yourShareFormat, DI_Rules.FormatShare(yours, winnerShare));
         }
 
         const string NameDetailSeparator = "  ·  ";
@@ -339,6 +346,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
             controls.SetVisible(!state.matchEnded);
             SetAbility(state.matchEnded ? DI_AbilityState.None : (DI_AbilityState)state.yourAbilityState, state.yourAbilitySeconds, (DI_AbilityKind)state.yourAbilityKind);
 
+            if (endScrim != null && endScrim.Visible != state.matchEnded)
+                endScrim.SetVisible(state.matchEnded);
             if (state.matchEnded && !matchEnded) {
                 bool draw = state.winningTeamId < 0;
                 bool won = !draw && state.winningTeamId == state.yourTeamId;

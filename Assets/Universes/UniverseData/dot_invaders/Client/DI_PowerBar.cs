@@ -79,6 +79,13 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (ruleHint != null)
                 ruleHint.SetVisible(total > 0 && !state.matchEnded && state.matchElapsed > 0f && state.matchElapsed < ruleSeconds);
             string label = ColorUtility.ToHtmlStringRGB(labelColor), note = ColorUtility.ToHtmlStringRGB(noteColor);
+            // The top two shares get a decimal when they round alike, so the bar never shows a tie the banner breaks.
+            float top = 0f, second = 0f;
+            if (total > 0)
+                foreach (var entry in powers) {
+                    float s = (float)((double)entry.Value.Power / total);
+                    if (s > top) { second = top; top = s; } else if (s > second) second = s;
+                }
             float start = 0f;
             foreach (var entry in powers) {
                 int team = entry.Key;
@@ -104,7 +111,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 segment.rect.offsetMax = new Vector2(-segmentGap * 0.5f, 0f);
                 bool yours = team == state.yourTeamId;
                 // Only label shares wide enough to read; the hover card covers the rest.
-                segment.label.text = share >= labelMinShare ? $"{share * 100f:0}%" : string.Empty;
+                segment.label.text = share >= labelMinShare
+                    ? DI_Rules.FormatShare(share * 100f, (share >= top ? second : top) * 100f) + "%" : string.Empty;
                 segment.fill.color = yours ? segment.color : Color.Lerp(segment.color, dimColor, othersDim);
                 if (segment.youMarker != null && segment.youMarker.activeSelf != yours)
                     segment.youMarker.SetActive(yours);

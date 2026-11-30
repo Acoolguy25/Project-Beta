@@ -95,6 +95,15 @@ namespace Universes.UniverseData.dot_invaders {
 
         const long MatchScoreTieBreak = 1_000_000;
 
+        /// <summary>
+        /// A power share in percent, whole ("22"), or with one decimal ("20.4") when it would round to the same
+        /// whole number as <paramref name="other"/>, so two different shares never read as equal.
+        /// </summary>
+        public static string FormatShare(float percent, float other = float.NaN) {
+            bool close = !float.IsNaN(other) && Mathf.RoundToInt(percent) == Mathf.RoundToInt(other) && !Mathf.Approximately(percent, other);
+            return percent.ToString(close ? "0.0" : "0", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         // Special dots placed by the map generator, tuned live like every other rule
         // (FactoryMultiplier / FortressMultiplier commands). A factory trains this many times
         // faster than a normal base; a fortress needs this many attackers per defender.

@@ -62,6 +62,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const float PowerShareFontSize = 17f;
         const float BaseInfoWidth = 300f;
         const float PowerBarWidth = 760f;
+        const float EndScrimOpacity = 1f;
 
         // Role marks, in DI_Base local units (the body's radius is 2.25, its ring's 2.7).
         const int GearTeeth = 8;
@@ -72,6 +73,16 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const float FortressWallHeight = 0.35f;
         const float FortressTowerSize = 1f;
         const float MarkHeight = 0.25f;
+        // Speed base: three chevrons round the rim, all pointing clockwise (the mark turns that way).
+        const int SpeedChevrons = 3;
+        const float SpeedChevronRadius = 3.4f;
+        static readonly Vector3 SpeedChevronBar = new(1.3f, 0.35f, 0.4f);
+        const float SpeedChevronSpread = 0.44f;
+        // Super base: a charge meter of segments on an arc over the top of the base.
+        const int SuperSegments = 8;
+        const float SuperArcRadius = 3.3f;
+        const float SuperArcDegrees = 240f;
+        static readonly Vector3 SuperSegmentSize = new(1.25f, 0.35f, 0.34f);
         // Bounty: gold diamonds circling outside the fortress walls' reach.
         // Warp gate portals, one shape per pair (DI_WarpStyle.MarkShape): dashes, long and short in turn so
         // the spin reads, or a ring of diamonds.
@@ -296,7 +307,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         // --- Base ---------------------------------------------------------------------------
 
         /// <summary>
-        /// Role marks (factory gear teeth, fortress walls and towers, warp gate portal), the turret range outline and the
+        /// Role marks (factory gear teeth, fortress walls and towers, speed chevrons, super charge arc, warp gate portal), the turret range outline and the
         /// outlined label material on DI_Base.prefab, wired into DI_BaseView. Rebuilt from scratch each run.
         /// </summary>
         static void ConfigureBase(Material road) {
@@ -339,6 +350,25 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                         Vector3.one * FortressTowerSize);
                 }
 
+                GameObject speed = Rebuild(root.transform, "SpeedMark");
+                for (int i = 0; i < SpeedChevrons; i++) {
+                    Quaternion turn = Quaternion.Euler(0f, 360f * i / SpeedChevrons, 0f);
+                    // A ">" along the rim: two bars meeting at their clockwise ends.
+                    Vector3 centre = new(0f, MarkHeight, SpeedChevronRadius);
+                    MarkPart(speed.transform, body, turn * (centre + Vector3.forward * SpeedChevronSpread),
+                        turn * Quaternion.Euler(0f, 45f, 0f), SpeedChevronBar);
+                    MarkPart(speed.transform, body, turn * (centre - Vector3.forward * SpeedChevronSpread),
+                        turn * Quaternion.Euler(0f, -45f, 0f), SpeedChevronBar);
+                }
+
+                // Segments ordered left to right as seen from the camera (board -x to +x), lit in that order.
+                GameObject super = Rebuild(root.transform, "SuperMark");
+                for (int i = 0; i < SuperSegments; i++) {
+                    float angle = -SuperArcDegrees * 0.5f + SuperArcDegrees * i / (SuperSegments - 1);
+                    Quaternion turn = Quaternion.Euler(0f, angle, 0f);
+                    MarkPart(super.transform, body, turn * new Vector3(0f, MarkHeight, SuperArcRadius), turn, SuperSegmentSize);
+                }
+
                 // The single-shape portal of the first warp build.
                 if (root.transform.Find("WarpMark") is { } oldWarp)
                     Object.DestroyImmediate(oldWarp.gameObject);
@@ -369,6 +399,8 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                 var view = new SerializedObject(root.GetComponent<DI_BaseView>());
                 view.FindProperty("factoryMark").objectReferenceValue = gear;
                 view.FindProperty("fortressMark").objectReferenceValue = fortress;
+                view.FindProperty("speedMark").objectReferenceValue = speed;
+                view.FindProperty("superMark").objectReferenceValue = super;
                 view.FindProperty("bountyMark").objectReferenceValue = bounty;
                 SerializedProperty warpMarks = view.FindProperty("warpMarks");
                 warpMarks.arraySize = DI_WarpStyle.MarkShapes;
@@ -575,6 +607,12 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             // Below the shared top bar (50); the board is the game, so the HUD stays thin.
             RectTransform root = HudKit.Canvas("DI_HUD", 15);
             DI_HUD hud = root.gameObject.AddComponent<DI_HUD>();
+
+            // Between matches the board dims behind the banner, results, vote and timeline (first child, so
+            // every HUD piece draws over it).
+            RectTransform scrim = UIKit.Fill(root, "EndScrim");
+            UIKit.Paint(scrim.gameObject.AddComponent<Image>(), UIColorRole.Scrim, EndScrimOpacity).raycastTarget = false;
+            Set(hud, "endScrim", HudKit.Popup(scrim, false));
 
             // Status strip under the top bar: team, clock, bases, troops.
             RectTransform strip = UIKit.Pinned(root, "Status", new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(560f, 44f));
@@ -831,7 +869,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             Image selected = frame.gameObject.AddComponent<Image>();
             selected.sprite = RingSprite();
             selected.type = Image.Type.Sliced;
-            selected.fillCenter = true;
+            selected.fillCenter = false;
             selected.pixelsPerUnitMultiplier = RingSpriteRadius / 12f;
             selected.raycastTarget = false;
             selected.color = PerkAccent;

@@ -106,6 +106,14 @@ namespace Universes.UniverseData.dot_invaders.Tests {
         }
 
         [Test]
+        public void SharesThatRoundAlikeShowADecimal() {
+            Assert.That(DI_Rules.FormatShare(22.3f), Is.EqualTo("22"));
+            Assert.That(DI_Rules.FormatShare(22.3f, 17f), Is.EqualTo("22"));
+            Assert.That(DI_Rules.FormatShare(20.4f, 19.8f), Is.EqualTo("20.4"));
+            Assert.That(DI_Rules.FormatShare(19.8f, 20.4f), Is.EqualTo("19.8"));
+        }
+
+        [Test]
         public void FactoriesDoubleTrainingAndFortressesDoubleDefence() {
             const float x2 = 2f, x3 = 3f;
             Assert.That(DI_Rules.BaseProductionRate(1.25f, false, x2), Is.EqualTo(1.25f));
