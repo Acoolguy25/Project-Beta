@@ -27,9 +27,9 @@ namespace Universes.UniverseData.classic_horror.Tests {
         [Test] public void TheContentsPageCountsWhatIsOpen() {
             string contents = CH_ChoirBook.Contents(0b10110, 1 << CH_Story.EndingTrue, 0b111);
             StringAssert.StartsWith(CH_ChoirBook.Title + " / ", contents);
-            StringAssert.Contains("Singers met: 3 of 5", contents);
-            StringAssert.Contains("Endings seen: 1 of 3", contents);
-            StringAssert.Contains("Sermon pages read: 3 of 8", contents);
+            StringAssert.Contains("met 3 of the 5 singers", contents);
+            StringAssert.Contains("seen 1 of the 3 ways", contents);
+            StringAssert.Contains("read 3 of the 8 pages", contents);
         }
 
         [Test] public void EveryPageIsAHeadingAndText() {

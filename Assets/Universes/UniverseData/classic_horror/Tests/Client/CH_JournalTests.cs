@@ -57,7 +57,7 @@ namespace Universes.UniverseData.classic_horror.Tests {
         [Test] public void TheLockReadsInWordsFromSilentToCatching() {
             Assert.AreEqual("SILENT", CH_PuzzlePanel.LockReadout(false, 0.1f, 0.7f, 0.35f));
             Assert.AreEqual("FAINT", CH_PuzzlePanel.LockReadout(false, 0.5f, 0.7f, 0.35f));
-            Assert.AreEqual("CLOSE", CH_PuzzlePanel.LockReadout(false, 0.9f, 0.7f, 0.35f));
+            Assert.AreEqual("NEAR", CH_PuzzlePanel.LockReadout(false, 0.9f, 0.7f, 0.35f));
             Assert.AreEqual("CATCHING", CH_PuzzlePanel.LockReadout(true, 0.2f, 0.7f, 0.35f), "Catching wins whatever the warmth.");
         }
     }

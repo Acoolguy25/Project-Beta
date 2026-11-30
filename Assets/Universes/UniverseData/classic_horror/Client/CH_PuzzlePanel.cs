@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace Universes.UniverseData.classic_horror.Client {
     /// <summary>
-    /// The screen for the three minigames: a gauge with a needle and a green zone (the engine), four lit keys played back
+    /// The screen for the three minigames: a gauge with a needle and a brass mark (the engine), four lit keys played back
     /// and sung (a hymn), a dial that warms as it nears its angle (the bell's locks). The server owns the rules
     /// (<see cref="CH_PuzzleRun"/>) and sends what to draw; this only draws it and sends the investigator's presses.
     /// Everything stays under the HUD canvas so the world is still visible around it: you can look up and see him coming.
@@ -17,7 +17,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         public TMP_Text title, status, readout;
         [Tooltip("The controls row for each minigame (indexed by CH_PuzzleKind): key caps and a word.")]
         public GameObject[] controlRows = new GameObject[3];
-        [Tooltip("Gauge: the needle and green zone of the engine, the dial marker of the locks.")]
+        [Tooltip("Gauge: the needle and brass mark of the engine, the dial marker of the locks.")]
         public GameObject gaugeRoot;
         public RectTransform gauge, zone, needle;
         [Tooltip("The lock's dial: a round face (turns a full circle without a jump) and the needle that turns on it.")]
@@ -46,10 +46,12 @@ namespace Universes.UniverseData.classic_horror.Client {
         [SerializeField] Color zoneColour = new(0.78f, 0.55f, 0.28f, 0.35f);
         [SerializeField, Range(0f, 1f)] float zoneLitBlend = 0.45f;
         [SerializeField] Color bad = new(0.9f, 0.25f, 0.2f);
-        [SerializeField] Color idle = new(0.18f, 0.16f, 0.15f, 0.95f);
+        [Tooltip("An unlit hymn key: a step lighter than the card, so the four keys read as keys.")]
+        [SerializeField] Color idle = new(0.24f, 0.21f, 0.18f, 0.97f);
         [SerializeField] Color lit = new(0.98f, 0.8f, 0.45f);
-        [SerializeField] Color coldDial = new(0.35f, 0.5f, 0.85f);
-        [SerializeField] Color hotDial = new(1f, 0.45f, 0.2f);
+        [Tooltip("The lock's heat, cold to hot: dull brass warming to the HUD's amber (one accent, not a second hue).")]
+        [SerializeField] Color coldDial = new(0.4f, 0.35f, 0.3f);
+        [SerializeField] Color hotDial = new(0.98f, 0.72f, 0.36f);
 
         [Header("Feel")]
         [Tooltip("Seconds a hymn note is lit and rings while the hymn is played to you.")]
@@ -74,7 +76,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         [SerializeField, Range(0f, 1f)] float volume = 0.8f;
         [Tooltip("Seconds the dial must have been still before the readout may say CATCHING: the heat arrives a round trip after the turn that earned it.")]
         [SerializeField, Min(0f)] float settleSeconds = 0.3f;
-        [Tooltip("Warmth at which the lock reads CLOSE and FAINT (CATCHING is exactly where the ring would open: CH_PuzzleRun.HotWarmth).")]
+        [Tooltip("Warmth at which the lock reads NEAR and FAINT (CATCHING is exactly where the ring would open: CH_PuzzleRun.HotWarmth).")]
         [SerializeField, Range(0f, 1f)] float warmAt = 0.7f, coolAt = 0.35f;
         [Tooltip("Seconds the panel waits for the server to open a station before it asks again.")]
         [SerializeField, Min(0.5f)] float pendingSeconds = 1.5f;
@@ -254,7 +256,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             if (kind < cardWidths.Length && transform is RectTransform card) card.sizeDelta = new Vector2(cardWidths[kind], card.sizeDelta.y);
             for (int i = 0; i < controlRows.Length; i++) if (controlRows[i] != null) controlRows[i].SetActive(i == (int)message.kind);
             // The card's column hugs what this game shows: no controls row for the hymn (its tiles carry their keys), and the
-            // readout only for the locks (the engine's needle in the green says "now" by itself).
+            // readout only for the locks (the engine's needle on the mark says "now" by itself).
             if (controlRows.Length > 0 && controlRows[0] != null) controlRows[0].transform.parent.gameObject.SetActive(CH_Story.StationControls(message.kind).Length > 0);
             readout.gameObject.SetActive(message.kind == CH_PuzzleKind.BellLock);
             gaugeRoot.SetActive(message.kind == CH_PuzzleKind.Engine);
@@ -384,11 +386,11 @@ namespace Universes.UniverseData.classic_horror.Client {
         }
 
         /// <summary>
-        /// What the lock's readout says, in a padlock's own terms: the tumbler is SILENT, FAINT, CLOSE, and CATCHING where
+        /// What the lock's readout says, in a padlock's own terms: the tumbler is SILENT, FAINT, NEAR, and CATCHING where
         /// setting it opens the ring (<see cref="ReadsHot"/>).
         /// </summary>
         internal static string LockReadout(bool catching, float warmth, float warmAt, float coolAt) =>
-            catching ? "CATCHING" : warmth > warmAt ? "CLOSE" : warmth > coolAt ? "FAINT" : "SILENT";
+            catching ? "CATCHING" : warmth > warmAt ? "NEAR" : warmth > coolAt ? "FAINT" : "SILENT";
 
         /// <summary>The lock readout says CATCHING: the answer to the last probe is the ring's open range and the dial has been still long enough for that answer to be about where it stopped.</summary>
         public bool ReadsHot => IsOpen && warmth >= CH_PuzzleRun.HotWarmth && Time.unscaledTime - lastTurnAt >= settleSeconds;

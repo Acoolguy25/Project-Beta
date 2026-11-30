@@ -47,8 +47,10 @@ namespace Universes.UniverseData.classic_horror {
             int singers = 0, endings = 0;
             for (int singer = 0; singer < CH_Story.SingerCount; singer++) if (IsMet(singersMet, singer)) singers++;
             for (int ending = CH_Story.EndingTrue; ending < CH_Story.EndingCount; ending++) if ((endingsSeen & (1 << ending)) != 0) endings++;
-            return $"{Title} / Singers met: {singers} of {CH_Story.SingerCount}\nEndings seen: {endings} of {CH_Story.EndingCount - 1}\n"
-                + $"Sermon pages read: {CH_SermonBook.CountFound(sermonPages)} of {CH_SermonBook.Count}";
+            // Written as the book's own front page, not a stat sheet: who you have met, how the nights have ended, what you have read.
+            return $"{Title} / You have met {singers} of the {CH_Story.SingerCount} singers.\n"
+                + $"You have seen {endings} of the {CH_Story.EndingCount - 1} ways a night can end.\n"
+                + $"You have read {CH_SermonBook.CountFound(sermonPages)} of the {CH_SermonBook.Count} pages of Crane's sermon book.";
         }
 
         public const string Title = "THE CHOIR BOOK";

@@ -482,7 +482,7 @@ namespace Universes.UniverseData.classic_horror.Client {
                 shownTotal = next.progressTotal;
                 progressChip.gameObject.SetActive(next.progressTotal > 0);
                 progressChip.SetIcon(ActIcon(next.phase));
-                progressChip.Text = $"{next.progress}/{next.progressTotal} {(Act(next.phase) == 1 ? "ready" : "freed")}";
+                progressChip.Text = $"{next.progress}/{next.progressTotal} {ProgressWord(next.phase)}";
             }
             // The clock counts the night up; the boarding card carries the countdown on its own.
             int seconds = next.nightSeconds;
@@ -498,7 +498,11 @@ namespace Universes.UniverseData.classic_horror.Client {
             }
         }
 
-        Sprite ActIcon(CH_Phase phase) => Act(phase) switch { 1 => boatIcon, 2 => choirIcon, _ => bellIcon };
+        // Boarding is about the boat again, whatever act it closes.
+        Sprite ActIcon(CH_Phase phase) => phase is CH_Phase.Boarding or CH_Phase.Departure ? boatIcon : Act(phase) switch { 1 => boatIcon, 2 => choirIcon, _ => bellIcon };
+
+        /// <summary>The word after the act's count: parts "ready", singers "freed", the bell's steps "done".</summary>
+        static string ProgressWord(CH_Phase phase) => Act(phase) switch { 1 => "ready", 2 => "freed", _ => "done" };
 
         static int Act(CH_Phase phase) => phase switch {
             CH_Phase.Choir or CH_Phase.ChapelOpens => 2,
@@ -734,12 +738,15 @@ namespace Universes.UniverseData.classic_horror.Client {
             }
         }
 
-        /// <summary>What E does at a slot with the item in hand: two or three words, naming the part for the boat.</summary>
+        /// <summary>What E does at a slot with the item in hand: two or three words, each place its own verb.</summary>
         static string SlotPrompt(CH_SlotView slot, CH_ItemKind? carried) => slot.kind switch {
+            CH_SlotKind.BoatFuel => "Fill the tank",
+            CH_SlotKind.BoatToolbox => "Stow the toolbox",
+            CH_SlotKind.BoatLantern => "Hang the lantern",
             CH_SlotKind.Grave => "Lay it here",
             CH_SlotKind.LilyMarker => "Leave it for Lily",
             CH_SlotKind.BoatBell => "Load the bell",
-            _ => carried.HasValue ? "Fit the " + CH_Story.ItemInPrompt(carried.Value) : "Fit"
+            _ => carried.HasValue ? "Put down the " + CH_Story.ItemInPrompt(carried.Value) : "Put it here"
         };
 
         void SetFocusedGlow(CH_ItemGlow glow) {
@@ -806,19 +813,27 @@ namespace Universes.UniverseData.classic_horror.Client {
         }
 
         const string TonightHeading = "TONIGHT";
+        /// <summary>The colour of a speaker's name in the log: the muted card text, so the words lead.</summary>
+        const string LogSpeakerHex = "9A97A6";
 
         /// <summary>One page of the night's log: up to <see cref="linesPerLogPage"/> lines from <paramref name="first"/>, each under its speaker.</summary>
         string LogPage(IReadOnlyList<string> lines, int first) {
             logPage.Clear();
             logPage.Append(TonightHeading).Append(CH_StoryText.Separator);
             int last = Mathf.Min(lines.Count, first + linesPerLogPage);
+            string previousSpeaker = null;
             for (int i = first; i < last; i++) {
+                if (i > first && lines[i] == lines[i - 1]) continue; // a line said twice is logged once
                 CH_StoryText.Split(lines[i], out string speaker, out string words);
-                if (i > first) logPage.Append("\n");
-                if (!string.IsNullOrEmpty(speaker)) logPage.Append("<b>").Append(speaker).Append("</b>  ");
-                logPage.Append(words);
+                // A speaker's name heads their run of lines, as in a script, not every line.
+                if (speaker != previousSpeaker) {
+                    if (i > first) logPage.Append("\n");
+                    if (!string.IsNullOrEmpty(speaker)) logPage.Append("<color=#").Append(LogSpeakerHex).Append("><size=85%>").Append(speaker).Append("</size></color>\n");
+                    previousSpeaker = speaker;
+                }
+                logPage.Append(words).Append("\n");
             }
-            return logPage.ToString();
+            return logPage.ToString().TrimEnd('\n');
         }
 
         readonly System.Text.StringBuilder logPage = new();

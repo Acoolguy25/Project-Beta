@@ -1,6 +1,7 @@
 using RyanAssets.UI;
 using RyanAssets.UI.Editor;
 using TMPro;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 using Universes.UniverseData.classic_horror.Client;
@@ -17,6 +18,47 @@ namespace Universes.UniverseData.classic_horror.Editor {
         // games and the world above it stays clear (you can look up and see him coming); the dial is round.
         static readonly Vector2 PuzzleCardAnchor = new(0.5f, 0.42f);
         const float PuzzleCardWidth = 700f, PuzzleLockCardWidth = 480f;
+        const float PuzzleDialHub = 12f, PuzzleInsetRadius = 10f, PuzzleBarRadius = 4f, DiscTextureSize = 256f;
+        static readonly Color PuzzleKeyIdle = new(0.24f, 0.21f, 0.18f, 0.97f);
+        const string DiscSpritePath = Root + "/Data/UiDisc.png";
+
+        /// <summary>The theme's rounded corners on a plain panel, <paramref name="radius"/> canvas units round.</summary>
+        static Image Round(Image image, float radius) {
+            image.sprite = UIKit.Theme.roundedSprite;
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = UIThemeAssets.RoundedSpriteRadius / Mathf.Max(0.5f, radius);
+            return image;
+        }
+
+        /// <summary>A true disc of <paramref name="diameter"/>: an anti-aliased circle sprite, generated once.</summary>
+        static void Disc(Image image, float diameter) {
+            image.sprite = DiscSprite();
+            image.type = Image.Type.Simple;
+            image.rectTransform.sizeDelta = new Vector2(diameter, diameter);
+        }
+
+        static Sprite DiscSprite() {
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(DiscSpritePath);
+            if (sprite != null) return sprite;
+            int size = (int)DiscTextureSize;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            float radius = size * 0.5f - 1f;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++) {
+                    float distance = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(size * 0.5f, size * 0.5f));
+                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(radius - distance + 0.5f)));
+                }
+            System.IO.File.WriteAllBytes(DiscSpritePath, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(DiscSpritePath);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(DiscSpritePath);
+            importer.textureType = TextureImporterType.Sprite;
+            importer.alphaIsTransparency = true;
+            importer.mipmapEnabled = false;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Sprite>(DiscSpritePath);
+        }
+
         const float PuzzleDialSize = 148f, PuzzleDialRim = 3f, PuzzleDialTickRadius = 63f, PuzzleDialNeedleLength = 60f;
         const int PuzzleDialTicks = 12;
         const float PuzzleKeyCapHeight = 30f, PuzzleControlSpacing = 8f, PuzzleControlGap = 10f, KeyCapLetter = 0.6f;
@@ -55,12 +97,12 @@ namespace Universes.UniverseData.classic_horror.Editor {
             panel.title = PuzzleText(card, "Title", PuzzleTitleHeight, UIText.Title, UIColorRole.TextPrimary);
             BuildPuzzleControls(card, panel);
 
-            // The gauge: the engine's needle over a green zone, and the lock's dial marker.
+            // The gauge: the engine's needle over its brass mark, and the lock's dial marker.
             RectTransform gauge = Row("Gauge", card, PuzzleStageHeight);
             panel.gaugeRoot = gauge.gameObject;
             panel.gauge = gauge;
-            Panel("Track", gauge, Vector2.zero, Vector2.one, PuzzleTrack);
-            panel.zoneImage = Panel("Zone", gauge, new Vector2(0.4f, 0f), new Vector2(0.6f, 1f), PuzzleZone);
+            Round(Panel("Track", gauge, Vector2.zero, Vector2.one, PuzzleTrack), PuzzleInsetRadius);
+            panel.zoneImage = Round(Panel("Zone", gauge, new Vector2(0.4f, 0f), new Vector2(0.6f, 1f), PuzzleZone), PuzzleBarRadius);
             panel.zone = panel.zoneImage.rectTransform;
             for (int tick = 1; tick < 10; tick++)
                 Panel($"Tick {tick}", gauge, new Vector2(tick / 10f, 0f), new Vector2(tick / 10f, PuzzleTickHeight), PuzzleTick).rectTransform.sizeDelta = new Vector2(PuzzleTickWidth, 0f);
@@ -74,11 +116,11 @@ namespace Universes.UniverseData.classic_horror.Editor {
             RectTransform dial = Row("Dial", card, PuzzleStageHeight);
             panel.dialRoot = dial.gameObject;
             // A brass rim and the dark face inside it, both the theme's round shape.
-            RectTransform rim = UIKit.Pinned(dial, "Rim", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(PuzzleDialSize + PuzzleDialRim * 2f, PuzzleDialSize + PuzzleDialRim * 2f));
-            Paint(UIKit.Rounded(rim, UIColorRole.SurfaceInset, PuzzleDialSize * 0.5f + PuzzleDialRim, raycast: false), Amber);
-            RectTransform faceRect = UIKit.Pinned(dial, "Face", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(PuzzleDialSize, PuzzleDialSize));
-            Image face = UIKit.Rounded(faceRect, UIColorRole.SurfaceInset, PuzzleDialSize * 0.5f, raycast: false);
-            Paint(face, PuzzleTrack);
+            // A brass rim and the dark face inside it: true discs (a rounded rectangle at half its size still has flats).
+            Image rim = Panel("Rim", dial, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Amber);
+            Disc(rim, PuzzleDialSize + PuzzleDialRim * 2f);
+            Image face = Panel("Face", dial, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), PuzzleTrack);
+            Disc(face, PuzzleDialSize);
             for (int tick = 0; tick < PuzzleDialTicks; tick++) {
                 RectTransform spoke = Rect($"Tick {tick}", face.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
                 spoke.localEulerAngles = new Vector3(0f, 0f, -tick * 360f / PuzzleDialTicks);
@@ -91,13 +133,13 @@ namespace Universes.UniverseData.classic_horror.Editor {
             panel.dialNeedle.pivot = new Vector2(0.5f, 0f);
             panel.dialNeedle.sizeDelta = new Vector2(6f, PuzzleDialNeedleLength);
             panel.dialNeedle.anchoredPosition = Vector2.zero;
-            Panel("Hub", face.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), PuzzleNeedle).rectTransform.sizeDelta = new Vector2(12f, 12f);
+            Disc(Panel("Hub", face.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), PuzzleNeedle), PuzzleDialHub);
 
             // The lock's heat bar.
             RectTransform heat = Row("Heat", card, PuzzleHeatHeight);
             panel.heatRoot = heat.gameObject;
-            Panel("Track", heat, Vector2.zero, Vector2.one, PuzzleTrack);
-            panel.heatImage = Panel("Fill", heat, Vector2.zero, new Vector2(0f, 1f), Amber);
+            Round(Panel("Track", heat, Vector2.zero, Vector2.one, PuzzleTrack), PuzzleHeatHeight * 0.5f);
+            panel.heatImage = Round(Panel("Fill", heat, Vector2.zero, new Vector2(0f, 1f), Amber), PuzzleHeatHeight * 0.5f);
             panel.heatFill = panel.heatImage.rectTransform;
 
             // The hymn's four keys.
@@ -107,14 +149,14 @@ namespace Universes.UniverseData.classic_horror.Editor {
             panel.tileKeys = new TMP_Text[PuzzleTiles];
             for (int i = 0; i < PuzzleTiles; i++) {
                 float left = i / (float)PuzzleTiles, right = (i + 1) / (float)PuzzleTiles;
-                Image tile = Panel($"Key {i + 1}", tiles, new Vector2(left + 0.01f, 0f), new Vector2(right - 0.01f, 1f), PuzzleTrack);
+                Image tile = Round(Panel($"Key {i + 1}", tiles, new Vector2(left + 0.01f, 0f), new Vector2(right - 0.01f, 1f), PuzzleKeyIdle), PuzzleInsetRadius);
                 panel.tiles[i] = tile;
                 TMP_Text label = UIKit.Text(tile.rectTransform, $"Label {i + 1}", (i + 1).ToString(), UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
                 label.rectTransform.anchorMin = Vector2.zero;
                 label.rectTransform.anchorMax = Vector2.one;
                 label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
                 label.fontSize = PuzzleKeyLetter;
-                Image pitch = Panel($"Pitch {i + 1}", tile.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Amber);
+                Image pitch = Round(Panel($"Pitch {i + 1}", tile.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Amber), PuzzleBarRadius);
                 pitch.rectTransform.pivot = new Vector2(0.5f, 0f);
                 pitch.rectTransform.sizeDelta = new Vector2(PuzzlePitchBarWidth, PuzzlePitchBarBase + i * PuzzlePitchBarStep);
                 pitch.rectTransform.anchoredPosition = new Vector2(0f, PuzzlePitchBarInset);

@@ -53,7 +53,13 @@ namespace Universes.UniverseData.classic_horror.Editor {
 
         /// <summary>The altar's dressing: its frontal, the waterline the flood left on it, a linen runner and two candlesticks.</summary>
         static class AltarDress {
-            public static readonly Color Frontal = new(0.22f, 0.06f, 0.07f), Tide = new(0.09f, 0.06f, 0.05f), Linen = new(0.5f, 0.47f, 0.4f);
+            public static readonly Color Frontal = new(0.22f, 0.06f, 0.07f), Orphrey = new(0.5f, 0.38f, 0.16f), Linen = new(0.33f, 0.3f, 0.25f);
+            public const float OrphreyWidth = 0.18f, SuperfrontalDepth = 0.12f;
+            /// <summary>The cloth texture: texels per side, the weave's period in texels, how far the weave and the mottling move the colour.</summary>
+            public const int TextureSize = 512, WeavePeriod = 4;
+            public const float Weave = 0.12f, Mottle = 0.18f, MottleScale = 9f;
+            /// <summary>Below the flood line the cloth is this much darker; the line itself wanders this far (of the height) and leaves a darker tide mark.</summary>
+            public const float Stained = 0.45f, TideWander = 0.05f, TideMark = 0.6f, TideMarkWidth = 0.012f;
             /// <summary>How far the flood came up the frontal (metres from the floor), and how thick the cloth is.</summary>
             public const float TideHeight = 0.35f, Cloth = 0.012f, RunnerOverhang = 0.18f, RunnerWidth = 0.42f;
             public const float CandlestickHeight = 0.34f, CandleHeight = 0.22f, CandlestickInset = 0.16f;
@@ -72,9 +78,16 @@ namespace Universes.UniverseData.classic_horror.Editor {
             dress.SetParent(parent, false);
             dress.SetPositionAndRotation(floor, Quaternion.LookRotation(nave));
             float front = depth * 0.5f + AltarDress.Cloth;
-            Material frontal = Material("AltarFrontal", AltarDress.Frontal), tide = Material("AltarFrontalTide", AltarDress.Tide), linen = Material("AltarLinen", AltarDress.Linen);
-            Shape("Frontal", PrimitiveType.Cube, dress, new Vector3(0f, (top + AltarDress.TideHeight) * 0.5f, front), new Vector3(width, top - AltarDress.TideHeight, AltarDress.Cloth), frontal);
-            Shape("Frontal (waterline)", PrimitiveType.Cube, dress, new Vector3(0f, AltarDress.TideHeight * 0.5f, front), new Vector3(width, AltarDress.TideHeight, AltarDress.Cloth), tide);
+            // One cloth from the floor to the top, the flood's stain woven into its texture (a ragged line, darker below);
+            // a gold orphrey down its middle and a superfrontal band along the top, as an altar frontal is made.
+            Material frontal = Cloth("AltarFrontal", AltarDress.Frontal, AltarDress.TideHeight / top);
+            Material orphrey = Cloth("AltarOrphrey", AltarDress.Orphrey, AltarDress.TideHeight / top);
+            Material linen = Cloth("AltarLinen", AltarDress.Linen, 0f);
+            Shape("Frontal", PrimitiveType.Cube, dress, new Vector3(0f, top * 0.5f, front), new Vector3(width, top, AltarDress.Cloth), frontal);
+            Shape("Orphrey", PrimitiveType.Cube, dress, new Vector3(0f, top * 0.5f, front + AltarDress.Cloth * 0.6f),
+                new Vector3(AltarDress.OrphreyWidth, top, AltarDress.Cloth * 0.4f), orphrey);
+            Shape("Superfrontal", PrimitiveType.Cube, dress, new Vector3(0f, top - AltarDress.SuperfrontalDepth * 0.5f, front + AltarDress.Cloth * 1.2f),
+                new Vector3(width + AltarDress.Cloth * 2f, AltarDress.SuperfrontalDepth, AltarDress.Cloth * 0.5f), orphrey);
             float runnerLength = width + AltarDress.RunnerOverhang * 2f;
             Shape("Runner", PrimitiveType.Cube, dress, new Vector3(0f, top + AltarDress.Cloth * 0.5f, 0f), new Vector3(runnerLength, AltarDress.Cloth, AltarDress.RunnerWidth), linen);
             foreach (float end in new[] { -1f, 1f })
@@ -85,6 +98,39 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Candlestick(dress, new Vector3(-x, top, 0f), Quaternion.identity, brass);
             // The other lies where it fell when the water came in.
             Candlestick(dress, new Vector3(x, top + 0.035f, -0.05f), Quaternion.Euler(0f, 30f, 90f), brass);
+        }
+
+        /// <summary>
+        /// A woven cloth of <paramref name="colour"/> as a lit material: a fine weave and soft mottling, and below
+        /// <paramref name="stainedTo"/> (a share of its height, 0 for none) the flood's stain with a ragged tide mark.
+        /// </summary>
+        static Material Cloth(string name, Color colour, float stainedTo) {
+            string texturePath = Root + "/Materials/" + name + ".png";
+            int size = AltarDress.TextureSize;
+            var texture = new Texture2D(size, size, TextureFormat.RGB24, false);
+            float seed = 0f;
+            foreach (char letter in name) seed = (seed * 31f + letter) % 997f; // stable across runs, unlike string hashes
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++) {
+                    float u = x / (float)size, v = y / (float)size;
+                    bool warp = ((x / AltarDress.WeavePeriod) + (y / AltarDress.WeavePeriod)) % 2 == 0;
+                    float shade = 1f + (warp ? AltarDress.Weave : -AltarDress.Weave) * 0.5f
+                        + (Mathf.PerlinNoise(seed + u * AltarDress.MottleScale, seed + v * AltarDress.MottleScale) - 0.5f) * AltarDress.Mottle;
+                    if (stainedTo > 0f) {
+                        float line = stainedTo + (Mathf.PerlinNoise(seed + u * 14f, seed) - 0.5f) * 2f * AltarDress.TideWander;
+                        if (v < line) shade *= 1f - AltarDress.Stained * Mathf.Lerp(0.7f, 1f, Mathf.InverseLerp(line, 0f, v));
+                        if (Mathf.Abs(v - line) < AltarDress.TideMarkWidth) shade *= AltarDress.TideMark;
+                    }
+                    texture.SetPixel(x, y, colour * shade);
+                }
+            System.IO.File.WriteAllBytes(texturePath, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(texturePath);
+            Material material = Material(name, Color.white);
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath));
+            material.SetFloat("_Smoothness", 0.08f);
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         static void Candlestick(Transform parent, Vector3 foot, Quaternion lie, Material brass) {

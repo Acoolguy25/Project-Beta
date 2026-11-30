@@ -149,16 +149,52 @@ namespace Universes.UniverseData.classic_horror.Editor {
             } finally { Object.DestroyImmediate(root); }
         }
 
+        // Blackened tin over the atlas's colours, a little sheen; the flame mask keeps hues from orange to yellow.
+        static readonly Color LanternTin = new(0.3f, 0.29f, 0.28f);
+        const float LanternTinSmoothness = 0.3f, FlameMinSaturation = 0.45f, FlameMinValue = 0.45f, FlameHueMin = 0.03f, FlameHueMax = 0.17f;
+        const string LanternFlameMaskPath = Root + "/Materials/SearchLanternFlameMask.png";
+
+        /// <summary>A copy of <paramref name="atlas"/> that is white where it is flame-coloured and black elsewhere.</summary>
+        static Texture2D FlameMask(Texture2D atlas) {
+            // Read back through the GPU: the atlas may be embedded in its model and not CPU-readable.
+            var target = RenderTexture.GetTemporary(atlas.width, atlas.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Graphics.Blit(atlas, target);
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = target;
+            var source = new Texture2D(atlas.width, atlas.height, TextureFormat.RGBA32, false);
+            source.ReadPixels(new Rect(0, 0, atlas.width, atlas.height), 0, 0);
+            RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(target);
+            var mask = new Texture2D(source.width, source.height, TextureFormat.RGB24, false);
+            Color[] texels = source.GetPixels();
+            for (int i = 0; i < texels.Length; i++) {
+                Color.RGBToHSV(texels[i], out float hue, out float saturation, out float value);
+                bool flame = hue >= FlameHueMin && hue <= FlameHueMax && saturation >= FlameMinSaturation && value >= FlameMinValue;
+                texels[i] = flame ? Color.white : Color.black;
+            }
+            mask.SetPixels(texels);
+            System.IO.File.WriteAllBytes(LanternFlameMaskPath, mask.EncodeToPNG());
+            Object.DestroyImmediate(source);
+            Object.DestroyImmediate(mask);
+            AssetDatabase.ImportAsset(LanternFlameMaskPath);
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(LanternFlameMaskPath);
+        }
+
         /// <summary>How bright the lantern at <paramref name="index"/> burns: steady per lantern, different between them.</summary>
         static float LanternBrightness(int index) => Mathf.Lerp(LanternDimmest, LanternBrightest, Mathf.Repeat(index * 0.618034f, 1f));
 
-        /// <summary>The KayKit atlas with itself as emission map: the flame and warm glass glow, the black tin does not.</summary>
+        /// <summary>
+        /// The KayKit atlas, its tin darkened to blackened metal, glowing only where the atlas is flame and warm glass (a
+        /// mask made from the atlas's saturated warm texels): the cream roof and base stay dark.
+        /// </summary>
         static Material LanternGlassMaterial(Material atlas) {
             string path = Root + "/Materials/SearchLanternGlass.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null) { material = new Material(atlas) { name = "SearchLanternGlass" }; AssetDatabase.CreateAsset(material, path); }
             else material.CopyPropertiesFromMaterial(atlas);
-            material.SetTexture("_EmissionMap", atlas.GetTexture("_BaseMap"));
+            material.SetColor("_BaseColor", LanternTin);
+            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", LanternTinSmoothness);
+            material.SetTexture("_EmissionMap", FlameMask((Texture2D)atlas.GetTexture("_BaseMap")));
             SetEmission(material, LanternGlow);
             EditorUtility.SetDirty(material);
             return material;
@@ -669,7 +705,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             UIKit.SavePrefab(root, Root + "/Prefabs/InvestigationHUD.prefab");
         }
 
-        const string BoatIcon = "boat_engine";
+        const string BoatIcon = "fishing_boat";
 
         /// <summary>Mara's shop in the HUD's palette: amber tabs and buttons, dark tiles, "Carried" on what you have on.</summary>
         static readonly ShopStyle ShopLook = new() {
@@ -777,6 +813,9 @@ namespace Universes.UniverseData.classic_horror.Editor {
         const float BoardingCardWidth = 280f, BoardingIconSize = 40f;
 
         /// <summary>The boarding countdown, "Boat leaves in 7": big, centred above the prompt, impossible to miss.</summary>
+        /// <summary>The countdown's number: read in a glance while running for the jetty.</summary>
+        const float BoardingNumberSize = 40f;
+
         static void BuildBoarding(RectTransform canvas, CH_ClientController client) {
             RectTransform card = HudKit.Card(canvas, "Boarding", new Vector2(0.5f, 0.5f), new Vector2(0f, 170f), new Vector2(BoardingCardWidth, 88f));
             HudKit.AccentStripe(card, Danger, 4f);
@@ -788,6 +827,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             TMP_Text caption = UIKit.Text(words, "Caption", "Boat leaves in", UIText.Small, UIColorRole.TextSecondary);
             caption.fontSize = HudSmallText;
             client.boardingLabel = UIKit.Text(words, "Countdown", "25", UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Left);
+            client.boardingLabel.fontSize = BoardingNumberSize;
             client.boardingPopup = card.GetComponent<RyanAssets.UI.GameHud.HudPopup>();
         }
 
@@ -1028,7 +1068,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>The smallest text on the HUD (chips, captions, page numbers): readable from a sofa.</summary>
-        const float HudSmallText = 15f, HudKickerText = 13f, HudKickerSpacing = 6f, HudChipHeight = 30f;
+        const float HudSmallText = 15f, HudKickerText = 13f, HudKickerSpacing = 6f, HudChipHeight = 30f, HudChipIcon = 20f;
 
         /// <summary>Top centre: the act, the objective, tonight's progress, the clock and the journal key.</summary>
         static void BuildObjectiveCard(RectTransform canvas, CH_ClientController client) {
@@ -1056,7 +1096,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             RectTransform chips = UIKit.Node(text, "Chips");
             UIKit.Row(chips.gameObject, 10f, new RectOffset(0, 0, 4, 0), TextAnchor.MiddleLeft);
             client.progressChip = SmallChip(chips, "Progress", BoatIcon, "0/4 ready");
-            client.timerChip = SmallChip(chips, "Clock", "pocket_watch", "00:00");
+            client.timerChip = SmallChip(chips, "Clock", "timer", "00:00");
             // What you carry sits just above the hotbar, where your hands are, not in the crowded objective row.
             client.carryChip = HudKit.Chip(canvas, "Carrying", "backpack", "Fuel", Amber, 34f, UIText.Strong);
             var carry = (RectTransform)client.carryChip.transform;
@@ -1079,6 +1119,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
         static RyanAssets.UI.GameHud.HudChip SmallChip(Transform parent, string name, string icon, string text) {
             RyanAssets.UI.GameHud.HudChip chip = HudKit.Chip(parent, name, icon, text, Amber, HudChipHeight, UIText.Small);
             chip.label.fontSize = HudSmallText;
+            // Glyphs are drawn inside their square with a margin: at the chip's default they read as blobs.
+            if (chip.icon != null) UIKit.Size(chip.icon.rectTransform, HudChipIcon, HudChipIcon);
             return chip;
         }
 
@@ -1129,17 +1171,22 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>The journal entry's height: a caption is one or two lines, so the card stays small.</summary>
-        const float JournalBodyHeight = 220f, JournalBodyText = 21f, JournalButtonSize = 42f;
+        const float JournalBodyHeight = 220f, JournalBodyText = 21f, JournalButtonSize = 42f, JournalWidth = 760f, JournalOpacity = 0.97f;
         /// <summary>A page button that cannot be pressed (first or last page) fades to this.</summary>
         static readonly Color JournalButtonDisabled = new(1f, 1f, 1f, 0.3f);
 
         /// <summary>The field journal: a readable card with page buttons; the world keeps running behind it.</summary>
         static void BuildJournal(RectTransform canvas, CH_Journal journal) {
-            RectTransform card = HudKit.Card(canvas, "FieldJournal", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760f, 360f));
+            RectTransform card = HudKit.Card(canvas, "FieldJournal", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(JournalWidth, 0f));
             journal.panel = card.gameObject;
-            card.GetComponentInChildren<UnityEngine.UI.Image>().raycastTarget = true;
+            var page = card.GetComponentInChildren<UnityEngine.UI.Image>();
+            page.raycastTarget = true;
+            // Nearly solid: a page is read, and the chapel's candles must not show through its words.
+            if (page.TryGetComponent(out UIThemeColor glass)) { glass.Opacity = JournalOpacity; glass.Apply(); }
             HudKit.AccentStripe(card, Amber, 5f);
             UIKit.Column(card.gameObject, 14f, new RectOffset(40, 40, 30, 30), TextAnchor.UpperLeft);
+            // The card is as tall as its page and its buttons, so nothing hangs off its edge.
+            UIKit.FitContent(card.gameObject, false, true);
 
             RectTransform header = UIKit.Node(card, "Header");
             UIKit.Row(header.gameObject, 14f, null, TextAnchor.MiddleLeft);

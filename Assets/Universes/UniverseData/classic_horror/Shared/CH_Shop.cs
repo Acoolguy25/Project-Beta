@@ -22,7 +22,7 @@ namespace Universes.UniverseData.classic_horror {
                 new ShopSlot(LanternSlot, "Torch glass", "flashlight")
             },
             new[] {
-                Perk(CH_PerkIds.KeenEye, "Field Glasses", "Anything worth taking catches your eye from further off.", "binoculars", 100),
+                Perk(CH_PerkIds.KeenEye, "Field Glasses", "Things worth taking catch your eye sooner.", "binoculars", 100),
                 Perk(CH_PerkIds.SecondWind, "Second Wind", "You can run longer before your chest gives out.", "lungs", 120),
                 Perk(CH_PerkIds.FleetFoot, "Plimsolls", "You run a little faster.", "running_shoe", 180),
                 Perk(CH_PerkIds.MuffledHands, "Felt Gloves", "He has to be closer to hear you work, or fumble.", "gloves", 200),

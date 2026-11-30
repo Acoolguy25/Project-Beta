@@ -1315,6 +1315,8 @@ namespace Universes.UniverseData.classic_horror.Server {
         /// The act card's objective: a few words, never a sentence. The progress chip, the compass and Mara's radio carry
         /// the rest, so <paramref name="detail"/> stays empty (the field is kept for the wire format).
         /// </summary>
+        const int SermonSteps = 3;
+
         void Objective(out string objective, out string detail, out int progress, out int total) {
             progress = total = 0;
             detail = "";
@@ -1325,6 +1327,10 @@ namespace Universes.UniverseData.classic_horror.Server {
                     break;
                 case CH_Phase.Choir:
                     progress = night.SingersFreed; total = CH_Story.SingersPerNight;
+                    break;
+                case CH_Phase.Sermon:
+                    // Unchain it, take it, carry it aboard: the act's three steps, as its objective names them.
+                    progress = (night.BellUnchained ? 1 : 0) + (BellTaken() ? 1 : 0); total = SermonSteps;
                     break;
             }
         }

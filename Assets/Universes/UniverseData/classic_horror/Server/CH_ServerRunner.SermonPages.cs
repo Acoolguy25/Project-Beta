@@ -52,8 +52,10 @@ namespace Universes.UniverseData.classic_horror.Server {
             Vector3 at = night.GetItem(itemId).Position;
             if (!night.TryRead(itemId, out int page)) { Reject(connection, CH_Target.Item, "Not now."); return; }
             Debug.Log($"[Drowned Choir] client {connection.ClientId} read sermon page {CH_SermonBook.Numeral(page)} at {NightSeconds}s");
-            foreach (var player in PlayerData.Players.Values) if (player != null) KeepSermonPage(player, page);
+            // The page first, then the records: a client files tonight's page as news before its save brings the same page
+            // into the Choir Book, which is a silent update that would otherwise count it read.
             InstanceFinder.ServerManager.Broadcast(new CH_PageBroadcast { seed = night.Seed, page = page, position = at, readerId = reader.ObjectId });
+            foreach (var player in PlayerData.Players.Values) if (player != null) KeepSermonPage(player, page);
             // His own words, read out in his village: he answers in the reader's ear.
             Whisper(connection, "whisper_join");
             Accept(connection, CH_Target.Item);

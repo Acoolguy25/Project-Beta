@@ -27,6 +27,8 @@ namespace Universes.UniverseData.classic_horror.Tests {
                     Assert.AreEqual(1f, item.Tint.a, $"{item.id}: an invisible tile (the catalog read its colours before they were set).");
                     Assert.IsTrue(item.GlyphTint.HasValue && item.GlyphTint.Value.a > 0f, $"{item.id}: an invisible icon.");
                     Assert.IsFalse(string.IsNullOrEmpty(item.icon), item.id);
+                    // The card prints two lines of description (about 25 characters each) and cuts the rest.
+                    Assert.LessOrEqual(item.description.Length, 50, $"{item.id}: \"{item.description}\" is cut off on its card.");
                 }
         }
 
