@@ -1,4 +1,5 @@
 using RyanAssets.Characters.Client;
+using RyanAssets.Cameras;
 using RyanAssets.Characters.Shared;
 using RyanAssets.GameFeel;
 using RyanAssets.Platformer;
@@ -26,6 +27,15 @@ namespace Universes.UniverseData.obby.Client {
         [Tooltip("Pitch (degrees above the horizon) the follow camera starts at when the player's robot appears. The shared camera starts almost straight down, which hides the jumps ahead; an obby reads best from behind and a little above. Applied only while the camera is steeper than startPitchAbove, so a player's own choice is kept.")]
         [Range(-10f, 85f)] public float startPitch = 24f;
         [Range(0f, 90f)] public float startPitchAbove = 60f;
+
+        [Tooltip("After a respawn on a checkpoint pad, turn the racer and the camera to face the way on (a fall otherwise " +
+                 "leaves you looking back at the gap you fell through).")]
+        public bool faceCourseOnRespawn = true;
+        [Tooltip("Camera pitch (degrees above the racer) after such a respawn: low, so the stage ahead and the pad's \"?\" block " +
+                 "sit mid-screen rather than up under the top HUD, as they do from the start pitch.")]
+        [Range(-10f, 60f)] public float respawnPitch = 6f;
+        [Tooltip("Seconds a newly spawned robot keeps trying to face the course while the course or the camera is not ready yet.")]
+        [Min(0f)] public float faceRetrySeconds = 3f;
 
         [Header("Speed")]
         [Tooltip("Speeds (m/s) where the speed effects start and reach full strength. Start above the dash's top speed (walk x 1.9, 19 m/s): the dash brings its own FOV kick and speed lines, so only launches and long falls add these.")]
@@ -55,6 +65,12 @@ namespace Universes.UniverseData.obby.Client {
         public float KillHeight { get; set; } = float.NegativeInfinity;
 
         CharacterMovement player;
+        OB_Course course;
+        // Course facing at each stage's respawn point, for the layout with this seed.
+        float[] facings;
+        int facingsSeed;
+        ThirdPersonController view;
+        float faceUntil;
         bool fallWarned;
         float intensity, shownLines;
 
@@ -92,9 +108,20 @@ namespace Universes.UniverseData.obby.Client {
             if (local != player) {
                 player = local;
                 fallWarned = false;
-                if (player != null) FramePlayer();
+                if (player != null) {
+                    FramePlayer();
+                    // A new race spawns a new robot rather than teleporting the old one: it faces the course too, or the
+                    // camera keeps the yaw it had at the last finish line. The course or the camera may not be ready on the
+                    // robot's first frame, so this retries for a moment.
+                    FaceCourseSoon();
+                }
             }
             if (player == null || player.Body == null) return;
+            if (faceUntil > 0f) {
+                // Off any pad by the end of the window, the camera at least goes behind the racer.
+                bool last = Time.unscaledTime > faceUntil;
+                if (FaceCourse(player.transform, float.NaN, last) || last) faceUntil = 0f;
+            }
             if (player.Grounded) {
                 fallWarned = false;
             } else if (!fallWarned && player.Body.linearVelocity.y < -fallWarningSpeed && player.Body.position.y < KillHeight + fallWarningHeight) {
@@ -102,6 +129,13 @@ namespace Universes.UniverseData.obby.Client {
                 fallSound.Play();
             }
         }
+
+        /// <summary>
+        /// Turns the local racer and the camera to the course over the next moments (as soon as both are ready). The client
+        /// calls it when a new race's countdown starts: a pooled robot can come back as the same object, which
+        /// <see cref="TrackPlayer"/> would not see as new.
+        /// </summary>
+        public void FaceCourseSoon() => faceUntil = faceCourseOnRespawn ? Time.unscaledTime + faceRetrySeconds : 0f;
 
         /// <summary>Tilts the follow camera from the shared top-down start to a view of the course ahead.</summary>
         void FramePlayer() {
@@ -118,6 +152,54 @@ namespace Universes.UniverseData.obby.Client {
             if (character == null || LocalPlayer.Character != character) return;
             fallWarned = false;
             CharacterFeel.NotifyTeleported(character);
+            if (faceCourseOnRespawn) FaceCourse(character.transform, respawnPitch);
+        }
+
+        /// <summary>
+        /// Turns a racer standing on a checkpoint or lobby pad, and the camera behind it, to face the way on; <paramref name="pitch"/>
+        /// also sets the camera's height (NaN keeps it). Off a pad (or before the course is built) a freshly spawned racer,
+        /// <paramref name="orOwnYaw"/>, keeps the facing the server spawned it with and only the camera turns. False while
+        /// the camera is not ready, or off a pad otherwise.
+        /// </summary>
+        bool FaceCourse(Transform racer, float pitch, bool orOwnYaw = false) {
+            if (view == null || !view.isActiveAndEnabled) view = ActiveView();
+            if (view == null) return false;
+            if (!TryCourseHeading(racer.position, out float yaw)) {
+                if (!orOwnYaw) return false;
+                yaw = racer.eulerAngles.y;
+            }
+            racer.rotation = Quaternion.Euler(0f, yaw, 0f);
+            if (racer.TryGetComponent(out Rigidbody body)) body.rotation = racer.rotation;
+            view.FaceHeading(yaw, pitch);
+            return true;
+        }
+
+        /// <summary>The follow camera in use (other camera rigs in the scene may be disabled).</summary>
+        static ThirdPersonController ActiveView() {
+            foreach (var candidate in FindObjectsByType<ThirdPersonController>(FindObjectsSortMode.None))
+                if (candidate.isActiveAndEnabled) return candidate;
+            return null;
+        }
+
+        /// <summary>The course's facing at the respawn point <paramref name="position"/> stands on, if it is on one.</summary>
+        bool TryCourseHeading(Vector3 position, out float yaw) {
+            yaw = 0f;
+            if (course == null) course = FindAnyObjectByType<OB_Course>();
+            var layout = course != null ? course.Layout : null;
+            if (layout == null || layout.StageCount == 0) return false;
+            if (facings == null || facingsSeed != layout.seed || facings.Length != layout.StageCount) {
+                facings = OB_SpawnSlots.Facings(layout, course.courseStart.eulerAngles.y);
+                facingsSeed = layout.seed;
+            }
+            int nearest = -1;
+            float best = OB_CourseGenerator.PadSize * OB_CourseGenerator.PadSize;
+            for (int s = 0; s < layout.StageCount; s++) {
+                float d = Vector3.ProjectOnPlane(layout.stages[s].spawn - position, Vector3.up).sqrMagnitude;
+                if (d < best && Mathf.Abs(layout.stages[s].spawn.y - position.y) < 4f) { best = d; nearest = s; }
+            }
+            if (nearest < 0) return false;
+            yaw = facings[nearest];
+            return true;
         }
 
         void OnLaunched(LaunchPad pad, CharacterMovement movement) {

@@ -25,22 +25,31 @@ namespace RyanAssets.Shop.Editor {
         /// <summary>Above the retention HUD (30), below the shared top bar (50).</summary>
         public const int SortingOrder = 35;
 
-        const float WindowWidth = 900f;
-        const float WindowHeight = 636f;
         const int GridColumns = 4;
-        // Four cards and their gaps fill the window's inner width (900 - 2 x 20 padding - 2 x 2 grid padding), so the
-        // grid's left edge lines up with the tabs above it.
+        // Four cards and their gaps fill the window's inner width, so the tabs line up with the first card and the
+        // close button with the last.
         const float CardWidth = 203f;
         // Swatch, title, two-line description and the action row (Buy and Equip side by side), with
-        // no dead band: the rank is a badge on the swatch. Two full rows fit the window's grid.
+        // no dead band: the rank is a badge on the swatch.
         const float CardHeight = 248f;
         // The item's picture or glyph tile: large enough that a game's own picture (a brick, a trail) fills the card's top.
         const float SwatchSize = 96f;
-        const float ButtonHeight = 34f;
+        const float CardGap = 14f;
+        const int GridSidePad = 2, GridTopPad = 4, GridBottomPad = 12;
+        const int WindowSidePad = 20, WindowEndPad = 18;
         const float HeaderHeight = 48f;
         const float SectionGap = 12f;
-        static RectOffset WindowPadding => Pad(20, 18);
-        const string OpenIcon = "coins";
+        static RectOffset WindowPadding => Pad(WindowSidePad, WindowEndPad);
+        // The window is exactly as wide as the grid; its height follows the open tab at runtime (ShopPanel.FitWindow),
+        // from this tallest size: two rows and a slice of a third.
+        const float WindowWidth = GridColumns * CardWidth + (GridColumns - 1) * CardGap + 2 * GridSidePad + 2 * WindowSidePad;
+        const float WindowChrome = 2 * WindowEndPad + HeaderHeight + SectionGap;
+        const float WindowHeight = WindowChrome + GridTopPad + GridBottomPad + 2.4f * CardHeight + 2 * CardGap;
+        const float ButtonHeight = 34f;
+        // A bag, not coins: games use coin glyphs for their own pickups, and the open button must not read as a counter.
+        const string OpenIcon = "shopping_bag";
+        const string FadeSprite = "Packages/com.ryan.ui/Runtime/UI/Theme/Sprites/ui_fade.png";
+        const float BottomFadeHeight = 64f;
         const string GoldIcon = "paid";
         const string CloseIcon = "close";
         const string LockIcon = "lock";
@@ -76,7 +85,9 @@ namespace RyanAssets.Shop.Editor {
             RectTransform openRect = (RectTransform)open.transform;
             openRect.anchorMin = openRect.anchorMax = openRect.pivot = Vector2.zero;
             openRect.anchoredPosition = new Vector2(16f, 124f);
-            RectTransform keyHint = KeyHint(openRect, "B", UIColorRole.TextPrimary);
+            RectTransform keyHint = KeyHint(openRect, "P", UIColorRole.TextPrimary);
+            // A solid cap: the kit's see-through one read as a grey bar across the button over bright scenes.
+            Paint(keyHint.GetComponent<Image>(), UIColorRole.SurfaceRaised);
             keyHint.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             // Out of the button's layout nothing sizes the cap, and a fitted cap stretched into a wide
             // translucent bar over bright terrain. A fixed, opaque chip reads as a key at any backdrop.
@@ -104,6 +115,9 @@ namespace RyanAssets.Shop.Editor {
             NoNavigation(scrimButton);
 
             RectTransform card = HudKit.Card(windowRect, "Card", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(WindowWidth, WindowHeight), popup: false);
+            // Pinned by its top edge, so the header stays put when the height follows a tab's rows.
+            card.pivot = new Vector2(0.5f, 1f);
+            card.anchoredPosition = new Vector2(0f, WindowHeight * 0.5f);
             Column(card.gameObject, SectionGap, WindowPadding, TextAnchor.UpperLeft);
 
             // Header: tabs on the left, gold and close on the right.
@@ -126,12 +140,27 @@ namespace RyanAssets.Shop.Editor {
             DestroyImmediate(content.GetComponent<VerticalLayoutGroup>());
             var grid = content.gameObject.AddComponent<GridLayoutGroup>();
             grid.cellSize = new Vector2(CardWidth, CardHeight);
-            grid.spacing = new Vector2(14f, 14f);
-            grid.padding = new RectOffset(2, 2, 4, 12);
-            // Centred: a tab with fewer cards than a row reads as a set, not as a row that ran out.
+            grid.spacing = new Vector2(CardGap, CardGap);
+            grid.padding = new RectOffset(GridSidePad, GridSidePad, GridTopPad, GridBottomPad);
+            // Centred, so a short row (or a tab with few items) sits in the middle rather than against the left edge.
             grid.childAlignment = TextAnchor.UpperCenter;
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = GridColumns;
+
+            // A fade over the bottom edge of the grid, shown when the open tab has more rows than fit: the row cut by the
+            // window's edge then reads as "scroll for more", not as a clipping bug.
+            RectTransform fade = Node(area, "BottomFade");
+            fade.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            fade.anchorMin = Vector2.zero;
+            fade.anchorMax = new Vector2(1f, 0f);
+            fade.pivot = new Vector2(0.5f, 0f);
+            fade.offsetMin = new Vector2(0f, -1f);
+            fade.offsetMax = new Vector2(0f, BottomFadeHeight);
+            var fadeImage = fade.gameObject.AddComponent<Image>();
+            fadeImage.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(FadeSprite);
+            fadeImage.raycastTarget = false;
+            Paint(fadeImage, UIColorRole.SurfaceRaised);
+            fade.gameObject.SetActive(false);
 
             // Templates stay inactive under the root; the panel copies them.
             RectTransform templates = Node(root, "Templates");
@@ -151,10 +180,13 @@ namespace RyanAssets.Shop.Editor {
             SerializedFields.Set(panel, "cardTemplate", cardTemplate);
             SerializedFields.Set(panel, "scroll", scroll);
             SerializedFields.Set(panel, "icons", icons);
-            SerializedFields.Set(panel, "windowCard", card);
-            SerializedFields.Set(panel, "grid", grid);
             SetColor(panel, "tabOn", Theme.accent);
             SetColor(panel, "tabOff", Theme.surfaceHover);
+            SetColor(panel, "tabTextOn", Theme.onAccent);
+            SetColor(panel, "tabTextOff", Theme.textPrimary);
+            SerializedFields.Set(panel, "windowCard", card);
+            SerializedFields.Set(panel, "bottomFade", fade.gameObject);
+            SerializedFields.Set(panel, "windowChrome", WindowChrome);
 
             windowRect.gameObject.SetActive(false);
             root.localScale = Vector3.one;
@@ -233,8 +265,11 @@ namespace RyanAssets.Shop.Editor {
             Free(bg);
             Row(rect.gameObject, 8f, Pad(14, 0), TextAnchor.MiddleCenter);
             FitContent(rect.gameObject, true, false);
-            Icon(rect, "star", 20f, UIColorRole.TextPrimary);
-            Text(rect, "Label", "Tab", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.Center).overflowMode = TextOverflowModes.Overflow;
+            // The panel colours the label and icon by selection (on the accent or not), so both come off the theme.
+            Free(Icon(rect, "star", 20f, UIColorRole.TextPrimary));
+            TextMeshProUGUI label = Text(rect, "Label", "Tab", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            label.overflowMode = TextOverflowModes.Overflow;
+            Free(label);
             rect.gameObject.SetActive(false);
             return Clickable(rect, 12f);
         }
@@ -245,6 +280,8 @@ namespace RyanAssets.Shop.Editor {
             Rounded(rect, UIColorRole.SurfaceInset, 14f);
             Column(rect.gameObject, 6f, Pad(12, 12), TextAnchor.UpperCenter);
             var card = rect.gameObject.AddComponent<ShopItemCard>();
+            // Lets the panel lift a part-filled last row out of the grid to centre it (ShopPanel.CentreLastRow).
+            rect.gameObject.AddComponent<LayoutElement>();
             HoverItem hover = rect.gameObject.AddComponent<HoverItem>();
 
             RectTransform swatch = Node(rect, "Swatch");
@@ -303,6 +340,7 @@ namespace RyanAssets.Shop.Editor {
             SetColor(card, "affordableColor", Theme.currency);
             SetColor(card, "brokeColor", Theme.surfaceHover);
             SetColor(card, "equipColor", Theme.accent);
+            SetColor(card, "equipTextColor", Theme.onAccent);
             SetColor(card, "wornColor", Theme.success);
             SetColor(card, "mutedText", Theme.textMuted);
             return card;

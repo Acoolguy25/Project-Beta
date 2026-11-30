@@ -26,58 +26,66 @@ namespace Universes.UniverseData.obby {
 
         const string SkinPrefix = "skin_";
 
-        /// <summary>One robot colour skin: its item id, shop name, price and the colour the robot gets.</summary>
+        /// <summary>One robot colour skin: its item id, shop name, card line, price and the colour the robot gets.</summary>
         readonly struct Colour {
-            public readonly string id, title;
+            public readonly string id, title, line;
             public readonly int price;
             public readonly TeamColor team;
             public readonly Color tint;
-            public Colour(string id, string title, int price, TeamColor team, Color tint) {
-                this.id = id; this.title = title; this.price = price; this.team = team; this.tint = tint;
+            public Colour(string id, string title, string line, int price, TeamColor team, Color tint) {
+                this.id = id; this.title = title; this.line = line; this.price = price; this.team = team; this.tint = tint;
             }
         }
 
         // Cheap colours first; the rarer the colour, the more it costs. Green is left out on purpose: it is the
-        // innocent colour in other games and the random pick skips it too.
+        // innocent colour in other games and the random pick skips it too. Teal is left out too: its robot paint is
+        // the same as Cyan's, so it would sell the same look twice (an owned "skin_teal" is simply no longer worn).
         static readonly Colour[] Colours = {
-            new("skin_blue", "Blue", 120, TeamColor.Blue, new Color(0.25f, 0.5f, 1f)),
-            new("skin_red", "Red", 120, TeamColor.Red, new Color(0.95f, 0.25f, 0.25f)),
-            new("skin_orange", "Orange", 120, TeamColor.Orange, new Color(1f, 0.6f, 0.15f)),
-            new("skin_yellow", "Yellow", 120, TeamColor.Yellow, new Color(1f, 0.85f, 0.2f)),
-            new("skin_lime", "Lime", 200, TeamColor.Lime, new Color(0.6f, 0.95f, 0.2f)),
-            new("skin_teal", "Teal", 200, TeamColor.Teal, new Color(0.1f, 0.7f, 0.65f)),
-            new("skin_cyan", "Cyan", 200, TeamColor.Cyan, new Color(0.3f, 0.9f, 1f)),
-            new("skin_purple", "Purple", 200, TeamColor.Purple, new Color(0.65f, 0.35f, 0.95f)),
-            new("skin_pink", "Pink", 300, TeamColor.Pink, new Color(1f, 0.5f, 0.75f)),
-            new("skin_white", "White", 300, TeamColor.White, new Color(0.95f, 0.95f, 0.95f)),
-            new("skin_grey", "Steel", 300, TeamColor.Grey, new Color(0.6f, 0.65f, 0.7f)),
-            new("skin_black", "Midnight", 450, TeamColor.Black, new Color(0.15f, 0.15f, 0.2f)),
+            new("skin_blue", "Blue", "Clear sky blue.", 120, TeamColor.Blue, new Color(0.25f, 0.5f, 1f)),
+            new("skin_red", "Red", "Easy to spot mid-jump.", 120, TeamColor.Red, new Color(0.95f, 0.25f, 0.25f)),
+            new("skin_orange", "Orange", "Desert sunset orange.", 120, TeamColor.Orange, new Color(1f, 0.6f, 0.15f)),
+            new("skin_yellow", "Yellow", "Bright against the clouds.", 120, TeamColor.Yellow, new Color(1f, 0.85f, 0.2f)),
+            new("skin_lime", "Lime", "Glows on the neon tier.", 200, TeamColor.Lime, new Color(0.6f, 0.95f, 0.2f)),
+            new("skin_cyan", "Cyan", "Aurora blue from the ice.", 200, TeamColor.Cyan, new Color(0.3f, 0.9f, 1f)),
+            new("skin_purple", "Purple", "Deep violet.", 200, TeamColor.Purple, new Color(0.65f, 0.35f, 0.95f)),
+            new("skin_pink", "Pink", "Candy floss pink.", 300, TeamColor.Pink, new Color(1f, 0.5f, 0.75f)),
+            new("skin_white", "White", "Spotless gloss white.", 300, TeamColor.White, new Color(0.95f, 0.95f, 0.95f)),
+            new("skin_grey", "Steel", "Brushed metal plates.", 300, TeamColor.Grey, new Color(0.6f, 0.65f, 0.7f)),
+            new("skin_black", "Midnight", "As dark as the neon sky.", 450, TeamColor.Black, new Color(0.15f, 0.15f, 0.2f)),
         };
+
+        /// <summary>Icon name of a colour's preview picture (Textures/Skins/robot_&lt;colour&gt;.png, given to the shop by OB_Authoring).</summary>
+        public static string SkinPicture(TeamColor team) => "robot_" + team.ToString().ToLowerInvariant();
 
         public static readonly ShopCatalog Catalog = Build();
 
         static ShopCatalog Build() {
             var slots = new[] {
-                new ShopSlot(SkinSlot, "Skins", "person"),
-                new ShopSlot(TrailSlot, "Trails", "favorite"),
+                new ShopSlot(SkinSlot, "Skins", "smart_toy"),
+                new ShopSlot(TrailSlot, "Trails", "gesture"),
                 new ShopSlot(AbilitySlot, "Abilities", "bolt", 4),
             };
             var items = new System.Collections.Generic.List<ShopItem> {
-                new(RandomSkin, SkinSlot, "Surprise", "A new colour every race.", "help", 0) { Tint = OB_Palette.Paper, EquippedByDefault = true },
+                new(RandomSkin, SkinSlot, "Surprise", "A new colour every race.", "help", 0) { Tint = OB_Palette.Ink, EquippedByDefault = true },
             };
-            foreach (Colour c in Colours) items.Add(new ShopItem(c.id, SkinSlot, c.title, $"{c.title} paint for your robot.", "person", c.price) { Tint = c.tint });
+            // Each colour shows the robot itself in that colour (rendered pictures, see SkinPicture).
+            // The picture sits on a dark tile washed with the colour, so the robot itself carries it.
+            foreach (Colour c in Colours)
+                items.Add(new ShopItem(c.id, SkinSlot, c.title, c.line, SkinPicture(c.team), c.price) {
+                    Tint = Color.Lerp(Color.Lerp(OB_Palette.Ink, Color.black, 0.18f), c.tint, 0.22f), IconIsPicture = true
+                });
 
-            items.Add(new ShopItem(LevelTrail, TrailSlot, "Best unlocked", "Your highest level trail.", "military_tech", 0) { Tint = OB_Palette.Gold, EquippedByDefault = true });
-            items.Add(new ShopItem(BubbleTrail, TrailSlot, "Bubbles", "Bubbles drift behind you.", "hub", 250) { Tint = new Color(0.6f, 0.9f, 1f) });
-            items.Add(new ShopItem(LeafTrail, TrailSlot, "Leaves", "A swirl of leaves on the run.", "nature_people", 250) { Tint = new Color(0.45f, 0.85f, 0.35f) });
-            items.Add(new ShopItem(EmberTrail, TrailSlot, "Embers", "Sparks fly off your heels.", "local_fire_department", 400) { Tint = new Color(1f, 0.45f, 0.15f), MinLevel = 5 });
+            items.Add(new ShopItem(LevelTrail, TrailSlot, "Level Trail", "Wears the best trail your level unlocked.", "military_tech", 0) { Tint = OB_Palette.Gold, EquippedByDefault = true });
+            items.Add(new ShopItem(BubbleTrail, TrailSlot, "Bubbles", "Floating soap bubbles.", "hub", 250) { Tint = new Color(0.6f, 0.9f, 1f) });
+            items.Add(new ShopItem(LeafTrail, TrailSlot, "Leaves", "Leaves swirl as you run.", "eco", 250) { Tint = new Color(0.45f, 0.85f, 0.35f) });
+            items.Add(new ShopItem(EmberTrail, TrailSlot, "Embers", "Sparks off your heels.", "local_fire_department", 400) { Tint = new Color(1f, 0.45f, 0.15f), MinLevel = 5 });
             items.Add(new ShopItem(NeonTrail, TrailSlot, "Neon", "A bright neon streak.", "bolt", 400) { Tint = new Color(1f, 0.3f, 0.85f), MinLevel = 5 });
-            items.Add(new ShopItem(StarTrail, TrailSlot, "Stardust", "Glittering stars behind you.", "star", 600) { Tint = new Color(1f, 0.95f, 0.6f), MinLevel = 10 });
+            items.Add(new ShopItem(StarTrail, TrailSlot, "Stardust", "Glittering star dust.", "auto_awesome", 600) { Tint = new Color(1f, 0.95f, 0.6f), MinLevel = 10 });
 
-            items.Add(new ShopItem(OB_AbilityIds.HeadStart, AbilitySlot, "Head Start", "Start every race with a bubble.", "shield", 150) { Tint = OB_Palette.Gravity });
-            items.Add(new ShopItem(OB_AbilityIds.LongBoots, AbilitySlot, "Long Boots", "Cloud Boots last longer.", "directions_run", 200, 400, 700) { Tint = OB_Palette.Cloud });
-            items.Add(new ShopItem(OB_AbilityIds.CoinMagnet, AbilitySlot, "Coin Magnet", "Coins come from further away.", "paid", 200, 400, 700) { Tint = OB_Palette.Gold });
-            items.Add(new ShopItem(OB_AbilityIds.LuckyBlocks, AbilitySlot, "Lucky Blocks", "? blocks sometimes add a bubble.", "help", 250, 500, 800) { Tint = OB_Palette.MushroomCap });
+            items.Add(new ShopItem(OB_AbilityIds.HeadStart, AbilitySlot, "Head Start", "Every race starts with a shield bubble.", "shield", 150) { Tint = OB_Palette.Gravity });
+            items.Add(new ShopItem(OB_AbilityIds.LongBoots, AbilitySlot, "Long Boots", "Cloud Boots last longer.", "directions_run", 200, 400, 700) { Tint = OB_Palette.Lift });
+            items.Add(new ShopItem(OB_AbilityIds.CoinMagnet, AbilitySlot, "Coin Magnet", "Pulls in coins from further away.", "paid", 200, 400, 700) { Tint = OB_Palette.Gold });
+            items.Add(new ShopItem(OB_AbilityIds.LuckyBlocks, AbilitySlot, "Lucky Blocks", "Power-up blocks may also give a shield.", "help", 250, 500, 800) { Tint = OB_Palette.MushroomCap });
             return new ShopCatalog(slots, items);
         }
 

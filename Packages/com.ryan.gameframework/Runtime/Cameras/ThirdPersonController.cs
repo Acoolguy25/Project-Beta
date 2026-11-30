@@ -123,6 +123,23 @@ namespace RyanAssets.Cameras {
             SnapGravityFrame();
         }
 
+        /// <summary>
+        /// Swings the orbit round to sit behind the target looking along <paramref name="worldYaw"/> (degrees), and cuts
+        /// there instead of panning: for a respawn that should face the way on. <paramref name="elevation"/> (degrees above
+        /// the target, NaN to keep the current one) also sets how high the camera sits, for a respawn that should show
+        /// what is ahead rather than the ground. Ignored while gravity is turned, where a world heading means nothing to the player.
+        /// </summary>
+        public void FaceHeading(float worldYaw, float elevation = float.NaN) {
+            Initialize();
+            if (Vector3.Angle(TargetUp, Vector3.up) > 1f)
+                return;
+            float frameYaw = alignToGravity && gravityFrame != null ? gravityFrame.eulerAngles.y : 0f;
+            orbitalFollow.HorizontalAxis.Value = Mathf.DeltaAngle(0f, worldYaw - frameYaw);
+            if (!float.IsNaN(elevation))
+                orbitalFollow.VerticalAxis.Value = orbitalFollow.VerticalAxis.ClampValue(elevation);
+            cinemachineCamera.PreviousStateIsValid = false;
+        }
+
         private void LateUpdate() {
             UpdateGravityFrame(Time.deltaTime);
             UpdateCameraZoom();

@@ -21,14 +21,14 @@ namespace Universes.UniverseData.obby {
         public const string ChampionTrailUnlock = "champion_trail";
 
         public static readonly UnlockDefinition[] Unlocks = {
-            new(2, CloudTrailUnlock, "Cloud Trail", "A cloud trail.", "directions_run"),
+            new(2, CloudTrailUnlock, "Cloud Trail", "Puffs of cloud follow your steps.", "cloud"),
             new(4, StarRadarUnlock, "Star Radar", "Missing stars glow.", "star"),
-            new(6, GoldFlagsUnlock, "Gold Flags", "Gold checkpoint flags.", "flying_flag"),
-            new(8, SparkTrailUnlock, "Spark Trail", "A sparking trail.", "bolt"),
-            new(10, ConfettiFinishUnlock, "Finish Fireworks", "Finish confetti.", "emoji_events"),
-            new(13, RainbowTrailUnlock, "Rainbow Trail", "A rainbow trail.", "favorite"),
-            new(17, CometTrailUnlock, "Comet Trail", "A comet trail.", "local_fire_department"),
-            new(22, ChampionTrailUnlock, "Champion's Gold", "A gold trail.", "laurels_trophy"),
+            new(6, GoldFlagsUnlock, "Gold Flags", "Your checkpoint flags fly gold.", "flying_flag"),
+            new(8, SparkTrailUnlock, "Spark Trail", "Electric sparks crackle behind you.", "bolt"),
+            new(10, ConfettiFinishUnlock, "Finish Fireworks", "Fireworks burst as you cross the line.", "celebration"),
+            new(13, RainbowTrailUnlock, "Rainbow Trail", "A full rainbow streams behind you.", "auto_awesome"),
+            new(17, CometTrailUnlock, "Comet Trail", "A blazing comet tail follows you.", "local_fire_department"),
+            new(22, ChampionTrailUnlock, "Champion's Gold", "Molten gold streams behind you.", "laurels_trophy"),
         };
 
         // ---------------------------------------------------------------- stat keys (free-form, reported by the server)

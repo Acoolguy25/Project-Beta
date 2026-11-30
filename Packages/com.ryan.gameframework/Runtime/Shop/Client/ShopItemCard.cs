@@ -2,6 +2,7 @@ using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using RyanAssets.UI;
 using RyanAssets.UI.Hover;
 
 namespace RyanAssets.Shop.Client {
@@ -34,6 +35,8 @@ namespace RyanAssets.Shop.Client {
         public Color affordableColor = new(0.96f, 0.72f, 0.18f);
         public Color brokeColor = new(0.28f, 0.3f, 0.36f);
         public Color equipColor = new(0.25f, 0.5f, 0.95f);
+        [Tooltip("Text on the Equip button.")]
+        public Color equipTextColor = Color.white;
         public Color wornColor = new(0.2f, 0.65f, 0.4f);
         public Color mutedText = new(0.49f, 0.53f, 0.59f);
         [Tooltip("The word beside the tick on an equipped item's button (empty: the tick alone).")]
@@ -46,14 +49,24 @@ namespace RyanAssets.Shop.Client {
         Vector2 glyphSize;
 
         public string ItemId { get; private set; }
+
+        // The button labels are coloured by code (no UIThemeColor), so they follow the theme's font here.
+        ThemedFont buyFont, equipFont;
+
+        /// <summary>The Equip button's fill and text, for a game's own accent.</summary>
+        public void SetEquipColours(Color fill, Color text) {
+            equipColor = fill;
+            equipTextColor = text;
+        }
         public RectTransform Rect => (RectTransform)transform;
 
         /// <summary>Fills the card; the callbacks run when a button is pressed.</summary>
         public void Bind(ShopItem item, ShopIcons icons, int rank, bool equipped, ulong gold, int level, Sprite goldIcon, Sprite lockIcon, Sprite checkIcon,
             Action<ShopItem> buy, Action<ShopItem> equip) {
             ItemId = item.id;
+            (buyFont ??= new ThemedFont(buyLabel)).Apply();
+            (equipFont ??= new ThemedFont(equipLabel)).Apply();
             title.text = item.title;
-            swatch.color = item.Tint;
             glyph.sprite = icons.Get(item.icon);
             glyph.enabled = glyph.sprite != null && !string.IsNullOrEmpty(item.icon);
             if (glyphSize == Vector2.zero) glyphSize = glyph.rectTransform.sizeDelta;
@@ -89,15 +102,18 @@ namespace RyanAssets.Shop.Client {
             // Three looks: buyable (gold), level-locked (lock + level) and short of gold (lock + what is missing),
             // so a price the player cannot pay never looks like one they can.
             buyButton.interactable = !locked && affordable;
-            buyBackground.color = buyButton.interactable ? affordableColor : brokeColor;
+            // A game's scoped theme (UITheme.SetScoped) also repaints the buttons it cannot buy: a dark well and muted text.
+            bool scoped = UITheme.Active != UITheme.Shared;
+            Color muted = scoped ? UITheme.Active.textMuted : mutedText;
+            buyBackground.color = buyButton.interactable ? affordableColor : scoped ? UITheme.Active.surfaceRaised : brokeColor;
             buyIcon.sprite = buyButton.interactable ? goldIcon : lockIcon;
-            buyIcon.color = buyButton.interactable ? onGoldText : mutedText;
+            buyIcon.color = buyButton.interactable ? onGoldText : muted;
             // An owned item's next purchase is a rank-up, not a second copy: the button says so.
             buyLabel.text = locked ? $"Lv {item.MinLevel}"
                 : !affordable ? $"Need {(ulong)price - gold:N0}"
                 : rank > 0 ? $"Upgrade  {price:N0}"
                 : price.ToString("N0");
-            buyLabel.color = buyButton.interactable ? onGoldText : mutedText;
+            buyLabel.color = buyButton.interactable ? onGoldText : muted;
             buyButton.onClick.RemoveAllListeners();
             buyButton.onClick.AddListener(() => buy(item));
 
@@ -106,7 +122,9 @@ namespace RyanAssets.Shop.Client {
             equipBackground.color = equipped ? wornColor : equipColor;
             equipIcon.sprite = equipped ? checkIcon : null;
             equipIcon.enabled = equipped;
+            equipIcon.color = Color.white;
             equipLabel.text = equipped ? wornLabel : "Equip";
+            equipLabel.color = equipped ? Color.white : equipTextColor;
             equipButton.onClick.RemoveAllListeners();
             equipButton.onClick.AddListener(() => equip(item));
         }

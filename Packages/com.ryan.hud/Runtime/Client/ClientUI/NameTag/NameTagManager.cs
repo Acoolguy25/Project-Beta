@@ -80,6 +80,13 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             public float ScreenEdgeMargin = 0.02f;
             /// <summary>With <see cref="DeclutterNames"/>: the clear space (pixels) a kept name needs round it; names that only touch still read as one.</summary>
             public float NameGap = 6f;
+            /// <summary>A game's own face for character names (null keeps the prefab's font).</summary>
+            public TMP_FontAsset NameFont;
+            /// <summary>
+            /// A ready-styled material for <see cref="NameFont"/> (its outline and shadow). With a <see cref="NameFont"/>,
+            /// <see cref="NameOutlineWidth"/> is not used: null draws the font's own plain material.
+            /// </summary>
+            public Material NameMaterial;
 
             internal ViewOverride() { }
 
@@ -96,22 +103,27 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         readonly struct NameStyle : IEquatable<NameStyle> {
             public readonly float OutlineWidth, ColorLift;
             public readonly Color32 OutlineColor;
+            public readonly TMP_FontAsset Font;
+            public readonly Material Material;
 
-            public NameStyle(float outlineWidth, Color outlineColor, float colorLift) {
+            public NameStyle(float outlineWidth, Color outlineColor, float colorLift, TMP_FontAsset font, Material material) {
                 OutlineWidth = Mathf.Clamp(outlineWidth, 0f, 1f);
                 OutlineColor = outlineColor;
                 ColorLift = Mathf.Clamp01(colorLift);
+                Font = font;
+                Material = material;
             }
 
             public bool Equals(NameStyle other) =>
-                OutlineWidth == other.OutlineWidth && ColorLift == other.ColorLift && OutlineColor.Equals(other.OutlineColor);
+                OutlineWidth == other.OutlineWidth && ColorLift == other.ColorLift && OutlineColor.Equals(other.OutlineColor)
+                && Font == other.Font && Material == other.Material;
         }
 
         static NameStyle CurrentNameStyle {
             get {
                 if (ViewOverrides.Count == 0) return default;
                 ViewOverride view = ViewOverrides[^1];
-                return new NameStyle(view.NameOutlineWidth, view.NameOutlineColor, view.NameColorLift);
+                return new NameStyle(view.NameOutlineWidth, view.NameOutlineColor, view.NameColorLift, view.NameFont, view.NameMaterial);
             }
         }
 
@@ -338,6 +350,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         /// </summary>
         Material outlinedNameMaterial;
         Material plainNameMaterial;
+        TMP_FontAsset plainNameFont;
         NameStyle outlinedNameStyle;
 
         /// <summary>Applies the current <see cref="NameStyle"/> to a tag's name when it changed (cheap to call every frame).</summary>
@@ -346,9 +359,18 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             NameStyle style = CurrentNameStyle;
             if (tag.Style.HasValue && tag.Style.Value.Equals(style)) return;
             tag.Style = style;
-            if (plainNameMaterial == null) plainNameMaterial = tag.Name.fontSharedMaterial;
+            if (plainNameMaterial == null) {
+                plainNameMaterial = tag.Name.fontSharedMaterial;
+                plainNameFont = tag.Name.font;
+            }
             tag.Name.color = Color.Lerp(tag.TeamColor, Color.white, style.ColorLift);
-            tag.Name.fontSharedMaterial = style.OutlineWidth > 0f ? OutlinedNameMaterial(style) : plainNameMaterial;
+            // The font goes first: setting it resets the material to the font's own.
+            TMP_FontAsset font = style.Font != null ? style.Font : plainNameFont;
+            if (tag.Name.font != font) tag.Name.font = font;
+            if (style.Font != null)
+                tag.Name.fontSharedMaterial = style.Material != null ? style.Material : style.Font.material;
+            else
+                tag.Name.fontSharedMaterial = style.OutlineWidth > 0f ? OutlinedNameMaterial(style) : plainNameMaterial;
             // Glyph quads are padded for the material they were built with; an outline outside that
             // padding is clipped to nothing, so the mesh is rebuilt for the new one.
             tag.Name.UpdateMeshPadding();

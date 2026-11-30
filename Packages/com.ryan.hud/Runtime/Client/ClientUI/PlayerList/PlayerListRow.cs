@@ -17,6 +17,7 @@ namespace RyanAssets.Client.ClientUI.PlayerList {
         [SerializeField] Image background;
 
         PlayerData player;
+        ThemedFont nameFont;
 
         public PlayerData Player => player;
 
@@ -37,6 +38,7 @@ namespace RyanAssets.Client.ClientUI.PlayerList {
             player.leaderboard.OnChange += OnLeaderboardChanged;
             player.username.OnChange += OnUsernameChanged;
             player.team.OnChange += OnTeamChanged;
+            UITheme.Changed += OnThemeChanged;
             RefreshIdentity();
             RefreshStats();
         }
@@ -47,7 +49,11 @@ namespace RyanAssets.Client.ClientUI.PlayerList {
             player.leaderboard.OnChange -= OnLeaderboardChanged;
             player.username.OnChange -= OnUsernameChanged;
             player.team.OnChange -= OnTeamChanged;
+            UITheme.Changed -= OnThemeChanged;
         }
+
+        // A game restyling the shared panels (UITheme.SetScoped) recolours and refonts the rows already shown.
+        void OnThemeChanged(UITheme _) => RefreshIdentity();
 
         void OnLeaderboardChanged(SyncListOperation op, int index, int oldItem, int newItem, bool asServer) {
             if (op == SyncListOperation.Set && index < stats.Count)
@@ -69,8 +75,13 @@ namespace RyanAssets.Client.ClientUI.PlayerList {
         void RefreshIdentity() {
             UITheme theme = UITheme.Active;
             nameText.text = player.username.Value;
+            // Your own row stands out by its brighter text and row tint, not bold: a bold name no longer fit the
+            // column and was cut mid-word. A name too long for the column ends in an ellipsis.
             nameText.color = player.IsOwner ? theme.textPrimary : theme.textSecondary;
-            nameText.fontStyle = player.IsOwner ? FontStyles.Bold : FontStyles.Normal;
+            nameText.fontStyle = FontStyles.Normal;
+            (nameFont ??= new ThemedFont(nameText)).Apply();
+            nameText.textWrappingMode = TextWrappingModes.NoWrap;
+            nameText.overflowMode = TextOverflowModes.Ellipsis;
 
             // Players see their own real team; everyone else's is what the game chooses to show.
             TeamColor team = player.IsOwner ? player.team.Value.realTeam : player.team.Value.displayTeam;

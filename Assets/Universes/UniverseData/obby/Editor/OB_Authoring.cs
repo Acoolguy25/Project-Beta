@@ -45,9 +45,15 @@ namespace Universes.UniverseData.obby.Editor {
         const float ResultsWidth = 680f;
         const string ThumbnailPath = Root + "/Resources/UniverseDataPub/obby/thumbnail.png";
         const string ThemeIcons = "Packages/com.ryan.ui/Runtime/UI/Theme/Icons/";
-        /// <summary>HUD layout (1920x1080 canvas units): the star pill right of the coin pill, the results board right of centre,
-        /// and the challenges panel's height above the bottom edge (over the level chip).</summary>
-        const float StarPillX = 235f, ClockShiftX = -30f, ResultsOffsetX = 0f;
+        /// <summary>Horizontal offset of the results board from the centre (1920x1080 canvas units).</summary>
+        const float ResultsOffsetX = 0f;
+        // The race row (clock, coins, stars) is one group centred on the screen like the top bar and the toast, with one gap
+        // between pills. The clock pill fits "0:00.0" and no more, so no dead space trails the time.
+        const float ClockPillWidth = 190f, CoinPillWidth = 150f, StarPillWidth = 160f, PillGap = 10f;
+        const float RaceRowLeft = -(ClockPillWidth + CoinPillWidth + StarPillWidth + 2f * PillGap) * 0.5f;
+        const float ClockPillX = RaceRowLeft + ClockPillWidth * 0.5f;
+        const float CoinPillX = RaceRowLeft + ClockPillWidth + PillGap + CoinPillWidth * 0.5f;
+        const float StarPillX = RaceRowLeft + ClockPillWidth + CoinPillWidth + 2f * PillGap + StarPillWidth * 0.5f;
         // HUD placement (1080-high reference, the canvas scales with the window). The race row
         // hugs the top edge just under the shared topbar; the bottom elements clear the bottom edge by 136 px (12.6% of the screen).
         const float HudTopInset = 100f, HudSideMargin = 24f;
@@ -55,10 +61,15 @@ namespace Universes.UniverseData.obby.Editor {
         const float CountdownDisc = 150f;
         /// <summary>Screen height (0 bottom, 1 top) of the countdown digit: above the start pad's sign, under the top pills.</summary>
         const float CountdownHeight = 0.76f;
+        /// <summary>
+        /// Screen height of the toast pill: just under the countdown disc (a join toast can come mid-count), clear of the racer's
+        /// head and of the FINISH sign the camera frames at the finish.
+        /// </summary>
+        const float ToastHeight = 0.69f;
         // Everything that used to sit along the bottom now hangs from the top (1080 reference units from the top edge): the stage card
         // under the chat line, the level chip under the shared PLAYERS panel, the hint under the race-time row, the results board
         // under the split line. Only the dash meter stays low, raised to about a fifth of the height (action feedback near the character).
-        const float StageCardTop = 130f, LevelChipTop = 200f, ChallengesTop = 285f, HintTop = 215f, ResultsTop = 230f;
+        const float StageCardTop = 130f, LevelChipTop = 200f, ChallengesTop = 285f, HintTop = 215f, ResultsTop = 196f;
         // The dash meter's anchor as a share of the screen height (about a fifth up, whatever the aspect ratio).
         const float DashMeterHeight = 0.21f, DashMeterOffsetX = -260f; // beside the character, not under it, so the bar and its caption never cover it
         const float LobbyTop = 100f;
@@ -899,6 +910,59 @@ namespace Universes.UniverseData.obby.Editor {
             };
         }
 
+        /// <summary>
+        /// Sets the shared kits' text (reward card, level chip, challenges, shop) in the obby's display face, so the screen
+        /// has one typeface: bold text takes Fredoka Bold, the rest Fredoka SemiBold, each on its plain material.
+        /// </summary>
+        static void UseHudFonts(Transform root, FontSet bold, FontSet semi) {
+            foreach (TMP_Text text in root.GetComponentsInChildren<TMP_Text>(true)) {
+                if (text.font == null || text.font == bold.asset || text.font == semi.asset) continue;
+                FontSet face = text.font.name.Contains("Bold") ? bold : semi;
+                text.font = face.asset;
+                text.fontSharedMaterial = face.asset.material;
+                EditorUtility.SetDirty(text);
+            }
+        }
+
+        /// <summary>A colour skin's preview picture (the robot rendered in that colour, Textures/Skins), by its icon name; null for theme icons.</summary>
+        static Sprite SkinPicture(string iconName) =>
+            iconName.StartsWith("robot_") ? AssetDatabase.LoadAssetAtPath<Sprite>($"{Root}/Textures/Skins/{iconName}.png") : null;
+
+
+        /// <summary>Repaints the graphics under <paramref name="root"/> that carry <paramref name="from"/> (alpha kept) in <paramref name="to"/>.</summary>
+        static void RecolourBaked(Transform root, Color from, Color to) {
+            foreach (Graphic graphic in root.GetComponentsInChildren<Graphic>(true)) {
+                Color c = graphic.color;
+                if (Mathf.Abs(c.r - from.r) + Mathf.Abs(c.g - from.g) + Mathf.Abs(c.b - from.b) > 0.02f) continue;
+                graphic.color = new Color(to.r, to.g, to.b, c.a);
+                EditorUtility.SetDirty(graphic);
+            }
+        }
+
+        /// <summary>
+        /// Name tags float in the world, so the obby's ACES tonemapping greys their white face and lifts their ink outline
+        /// (the HUD canvas is not tonemapped). This copy of the outline preset keeps the face at white (above 1 the bloom
+        /// haloes it into pale skies), with a darker, thicker outline and a soft dark underlay, so a tag reads on any sky.
+        /// </summary>
+        static Material NameTagMaterial(FontSet font) {
+            var mat = MaterialAsset(Root + "/Fonts/" + font.asset.name.Replace(" SDF", "") + " NameTag.mat", font.outline.shader);
+            mat.CopyPropertiesFromMaterial(font.outline);
+            mat.shaderKeywords = font.outline.shaderKeywords;
+            mat.SetColor("_FaceColor", Color.white);
+            mat.SetFloat("_OutlineWidth", 0.32f);
+            mat.SetColor("_OutlineColor", Color.Lerp(OB_Palette.Ink, Color.black, 0.6f));
+            mat.EnableKeyword("UNDERLAY_ON");
+            mat.SetColor("_UnderlayColor", Color.black.WithAlpha(0.55f));
+            mat.SetFloat("_UnderlayOffsetX", 0f);
+            mat.SetFloat("_UnderlayOffsetY", 0f);
+            mat.SetFloat("_UnderlayDilate", 0.85f);
+            mat.SetFloat("_UnderlaySoftness", 0.6f);
+            // After the transparent world (shield bubbles, ghosted blocks), so a bubble's rim never draws over a name.
+            mat.renderQueue = 3100;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
         static Material FontPreset(TMP_FontAsset font, string name, float outline, float shadow) {
             var mat = MaterialAsset(Root + "/Fonts/" + name + ".mat", FindShader("TextMeshPro/Distance Field"));
             mat.SetTexture("_MainTex", font.atlasTexture);
@@ -1015,6 +1079,9 @@ namespace Universes.UniverseData.obby.Editor {
             var semi = Font("Fredoka-SemiBold");
             var root = new GameObject("ObbyClient");
             var client = root.AddComponent<OB_ClientController>();
+            client.tagFont = bold.asset;
+            client.hudFont = semi.asset;
+            client.tagMaterial = NameTagMaterial(bold);
 
             // Post-processing for the whole obby. The shared camera renders without post effects, so
             // OB_PlayerFeel turns them on for it while the obby is shown.
@@ -1054,7 +1121,7 @@ namespace Universes.UniverseData.obby.Editor {
             var hud = canvasGo.transform;
             // Slim and out of the way: small type, and nothing near the middle of the screen except brief toasts and
             // the countdown. Panels are nearly opaque so bright neon worlds never show through the digits.
-            Color panel = OB_Palette.Ink.WithAlpha(0.85f), muted = OB_Palette.Hex(0xC3CEEE);
+            Color panel = OB_Palette.Ink.WithAlpha(OB_UITheme.PanelAlpha), muted = OB_Palette.Hex(0xC3CEEE);
             Vector2 topLeft = new(0f, 1f), topRight = Vector2.one, top = new(0.5f, 1f), bottomLeft = Vector2.zero, centre = new(0.5f, 0.5f);
             const float shadow = 0.22f;
             // The shared HUD owns the top corners (chat, player list) and the top strip (round topbar),
@@ -1128,15 +1195,19 @@ namespace Universes.UniverseData.obby.Editor {
                 client.hintLabel.lineSpacing = -6f;
             }
             {   // Race clock, top centre, with its status underneath.
-                var pill = Card("TimerPill", hud, top, top, new Vector2(-85f + ClockShiftX, clockTop), new Vector2(210f, 56f), panel, 28f, shadow);
+                var pill = Card("TimerPill", hud, top, top, new Vector2(ClockPillX, clockTop), new Vector2(ClockPillWidth, 56f), panel, 28f, shadow);
                 var body = pill.Find("Body");
                 Icon("Clock", body, "icon_schedule", new Vector2(0f, 0.5f), new Vector2(32f, 0f), 30f, OB_Palette.Gold);
                 client.timerLabel = Label(Stretch("Timer", body, Vector2.zero, Vector2.one, new Vector2(56f, 0f), new Vector2(-14f, 0f)), bold, bold.shadow, 34, OB_Palette.Paper, TextAlignmentOptions.MidlineLeft);
                 client.timerLabel.textWrappingMode = TextWrappingModes.NoWrap;
+                // Past ten minutes ("12:04.5") the time shrinks a little rather than outgrowing the pill.
+                client.timerLabel.enableAutoSizing = true;
+                client.timerLabel.fontSizeMin = 26f;
+                client.timerLabel.fontSizeMax = 34f;
                 // The line under the clock. A split against the gold pace ("1:23.4  -4.8 vs gold") gets a dark
                 // pill like the clock's, so its colour reads over a pale sky, the desert and the gate stripes;
                 // the controller fits the pill to the text and hides it for the plain status words.
-                var status = Box("Status", hud, top, top, new Vector2(-85f + ClockShiftX, clockTop - 62f), new Vector2(380f, 34f));
+                var status = Box("Status", hud, top, top, new Vector2(ClockPillX, clockTop - 62f), new Vector2(380f, 34f));
                 var backing = Box("Backing", status, centre, centre, Vector2.zero, new Vector2(300f, 34f));
                 Panel(backing, panel, 17f);
                 client.statusBacking = backing;
@@ -1146,7 +1217,7 @@ namespace Universes.UniverseData.obby.Editor {
                 client.leaderLabel = Label(Box("Leader", hud, top, top, new Vector2(0f, clockTop - 86f), new Vector2(900f, 30f)), bold, bold.outline, 20, OB_Palette.Paper, TextAlignmentOptions.Center);
             }
             {   // Coins, beside the clock.
-                var pill = Card("CoinPill", hud, top, top, new Vector2(105f + ClockShiftX, clockTop), new Vector2(150f, 56f), panel, 28f, shadow);
+                var pill = Card("CoinPill", hud, top, top, new Vector2(CoinPillX, clockTop), new Vector2(CoinPillWidth, 56f), panel, 28f, shadow);
                 client.coinPill = pill;
                 var body = pill.Find("Body");
                 // A stack of coins, not the wallet's "$" coin: these are this course's pickups, not money.
@@ -1155,7 +1226,7 @@ namespace Universes.UniverseData.obby.Editor {
                 client.coinsLabel.textWrappingMode = TextWrappingModes.NoWrap;
             }
             {   // Stars in this tier, beside the coins; hidden on tiers without stars.
-                var pill = Card("StarPill", hud, top, top, new Vector2(StarPillX, clockTop), new Vector2(160f, 56f), panel, 28f, shadow);
+                var pill = Card("StarPill", hud, top, top, new Vector2(StarPillX, clockTop), new Vector2(StarPillWidth, 56f), panel, 28f, shadow);
                 client.starPill = pill;
                 var body = pill.Find("Body");
                 var icon = Box("Star", body, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(30f, 0f), Vector2.one * 32f).gameObject.AddComponent<Image>();
@@ -1167,7 +1238,7 @@ namespace Universes.UniverseData.obby.Editor {
                 client.starsLabel.textWrappingMode = TextWrappingModes.NoWrap;
             }
             {   // Toast: a small coloured pill, high above the player so it never hides the next jump.
-                var toast = Box("Toast", hud, new Vector2(0.5f, 0.7f), centre, Vector2.zero, new Vector2(500f, 50f));
+                var toast = Box("Toast", hud, new Vector2(0.5f, ToastHeight), centre, Vector2.zero, new Vector2(500f, 50f));
                 client.toast = toast;
                 client.toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
                 client.toastGroup.interactable = client.toastGroup.blocksRaycasts = false;
@@ -1184,8 +1255,11 @@ namespace Universes.UniverseData.obby.Editor {
             {   // Countdown and GO!, in the free sky between the clock/toast rows and the character's head, on a dark
                 // disc so a digit stays readable over the lobby sign or a bright sky.
                 var backing = Box("CenterBacking", hud, new Vector2(0.5f, CountdownHeight), centre, Vector2.zero, new Vector2(CountdownDisc, CountdownDisc));
-                Shadow(backing, CountdownDisc * 0.5f, shadow);
-                Panel(Stretch("Disc", backing, Vector2.zero, Vector2.one), new Color(OB_Palette.Ink.r, OB_Palette.Ink.g, OB_Palette.Ink.b, 0.85f), CountdownDisc * 0.5f);
+                // A true circle (the sliced panel sprite cannot round a square this small into one).
+                var disc = Stretch("Disc", backing, Vector2.zero, Vector2.one).gameObject.AddComponent<Image>();
+                disc.sprite = SpriteAt(Root + "/Textures/Disc.png");
+                disc.color = OB_Palette.Ink.WithAlpha(OB_UITheme.PanelAlpha);
+                disc.raycastTarget = false;
                 client.centerBacking = backing;
                 backing.gameObject.SetActive(false);
                 client.centerLabel = Label(Box("Center", hud, new Vector2(0.5f, CountdownHeight), centre, Vector2.zero, new Vector2(600f, 150f)), bold, bold.outline, 112, OB_Palette.Paper, TextAlignmentOptions.Center);
@@ -1199,19 +1273,29 @@ namespace Universes.UniverseData.obby.Editor {
                 var results = Card("Results", hud, top, top, new Vector2(ResultsOffsetX, -ResultsTop), new Vector2(ResultsWidth, 600f), OB_Palette.Ink, 36f);
                 client.resultsPanel = results.gameObject;
                 var body = results.Find("Body");
-                // A slim gold band with the ribbon: the board needs no title word.
-                var header = Stretch("Header", body, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -64f), Vector2.zero);
-                Panel(header, OB_Palette.Gold, 32f);
-                Icon("Medal", header, "icon_military_tech", new Vector2(0.5f, 0.5f), Vector2.zero, 48f, OB_Palette.Ink);
-                // Rows sit between the header (rowsTop from the top) and the footer (rowsBottom from the bottom).
-                const float rowsTop = 90f, rowsBottom = 84f, rowsSlack = 22f;
-                client.resultsBody = Label(Stretch("Rows", body, Vector2.zero, Vector2.one, new Vector2(56f, rowsBottom), new Vector2(-48f, -rowsTop)), semi, semi.shadow, 30, OB_Palette.Paper, TextAlignmentOptions.TopLeft);
+                // A gold title band: its top corners follow the board's, its bottom edge is square where it meets the rows.
+                const float bandHeight = 64f, rowsLeft = 56f, rowsRight = 48f, gap = 24f, footerHeight = 40f;
+                var header = Stretch("Header", body, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -bandHeight), Vector2.zero);
+                Panel(header, OB_Palette.Gold, 36f);
+                var squareBase = Stretch("SquareBase", header, Vector2.zero, new Vector2(1f, 0.5f));
+                squareBase.gameObject.AddComponent<Image>().color = OB_Palette.Gold;
+                squareBase.GetComponent<Image>().raycastTarget = false;
+                Icon("Medal", header, "icon_military_tech", new Vector2(0f, 0.5f), new Vector2(rowsLeft + 16f, 0f), 40f, OB_Palette.Ink);
+                var title = Label(Stretch("Title", header, Vector2.zero, Vector2.one, new Vector2(rowsLeft + 44f, 0f), new Vector2(-rowsRight, 0f)),
+                    bold, bold.asset.material, 28, OB_Palette.Ink, TextAlignmentOptions.MidlineLeft);
+                title.text = "RACE RESULTS";
+                title.characterSpacing = 4f;
+                // Rows sit one gap under the band and one gap over the footer; without a footer the rows take its
+                // room (resultsFooterHeight), so the gap under the last row matches the one above the first.
+                const float rowsTop = bandHeight + gap, rowsBottom = gap + footerHeight + 16f;
+                client.resultsBody = Label(Stretch("Rows", body, Vector2.zero, Vector2.one, new Vector2(rowsLeft, rowsBottom), new Vector2(-rowsRight, -rowsTop)), semi, semi.shadow, 30, OB_Palette.Paper, TextAlignmentOptions.TopLeft);
                 client.resultsBody.lineSpacing = 16f;
                 client.resultsBody.overflowMode = TextOverflowModes.Truncate;
-                client.resultsFrameHeight = rowsTop + rowsBottom + rowsSlack;
+                client.resultsFrameHeight = rowsTop + rowsBottom;
+                client.resultsFooterHeight = rowsBottom - gap;
                 client.resultsBody.textWrappingMode = TextWrappingModes.NoWrap;
                 // Medal targets for this course and the coin bonus, along the bottom.
-                client.resultsFooter = Label(Stretch("Footer", body, Vector2.zero, new Vector2(1f, 0f), new Vector2(56f, 24f), new Vector2(-48f, 64f)), semi, semi.shadow, 22, muted, TextAlignmentOptions.MidlineLeft);
+                client.resultsFooter = Label(Stretch("Footer", body, Vector2.zero, new Vector2(1f, 0f), new Vector2(rowsLeft, gap), new Vector2(-rowsRight, gap + footerHeight)), semi, semi.shadow, 22, muted, TextAlignmentOptions.MidlineLeft);
                 client.resultsFooter.textWrappingMode = TextWrappingModes.NoWrap;
             }
 
@@ -1221,10 +1305,21 @@ namespace Universes.UniverseData.obby.Editor {
                 client.cosmetics.retentionHud = client.retentionHud;
                 client.retentionHud.SetPlacement(RetentionHudPart.LevelChip, new RetentionPlacement(new Vector2(1f, 1f), new Vector2(-HudSideMargin, -LevelChipTop)));
                 client.retentionHud.SetPlacement(RetentionHudPart.ChallengesPanel, new RetentionPlacement(new Vector2(1f, 1f), new Vector2(-HudSideMargin, -ChallengesTop)));
+                // XP in the obby's own cyan instead of the shared kit's blue, so the level chip and the reward card match the HUD.
+                var retention = new SerializedObject(client.retentionHud);
+                SerializedProperty xp = retention.FindProperty("style.xp");
+                Color kitXp = xp.colorValue;
+                xp.colorValue = OB_Palette.Gravity;
+                retention.ApplyModifiedPropertiesWithoutUndo();
+                // The kit bakes the XP colour into a few graphics when it builds (the card's top stripe, the total), so those follow too.
+                RecolourBaked(client.retentionHud.transform, kitXp, OB_Palette.Gravity);
+                RecolourBaked(client.retentionHud.transform, Color.Lerp(kitXp, Color.white, 0.25f), Color.Lerp(OB_Palette.Gravity, Color.white, 0.25f));
+                UseHudFonts(client.retentionHud.transform, bold, semi);
             }
 
-            // The shared shop window (key B) and its open button.
-            client.shopPanel = ShopPanelAuthoring.AddTo(hud, OB_Shop.Catalog);
+            // The shared shop window (key P) and its open button.
+            client.shopPanel = ShopPanelAuthoring.AddTo(hud, OB_Shop.Catalog, new ShopStyle { wornLabel = "Equipped", centreGrid = true }, SkinPicture);
+            UseHudFonts(client.shopPanel.transform, bold, semi);
 
             // Copied onto the existing prefab when its shape is unchanged, so a rebuild keeps its fileIDs.
             return OB_StablePrefab.Save(root, ClientPrefab);

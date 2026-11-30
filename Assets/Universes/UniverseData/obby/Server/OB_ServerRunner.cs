@@ -30,14 +30,17 @@ namespace Universes.UniverseData.obby.Server {
         [Header("Race")]
         [SerializeField, Range(1, OB_CourseGenerator.MaxStages)] int stageCount = OB_CourseGenerator.DefaultStageCount;
         [SerializeField, Min(30)] int raceSeconds = 1500;
+        [Tooltip("The top bar counts the race's time limit down only for this long before it ends: a long cap over a short run " +
+                 "is a second clock that means nothing, next to the race clock that does.")]
+        [SerializeField, Min(0)] int capWarningSeconds = 60;
         [Tooltip("Once the first player finishes, everyone else has at least this long to finish too.")]
         [SerializeField, Min(5)] int closingSeconds = 45;
         [Tooltip("The closing window stretches to give the nearest racer behind time to finish at gold pace, up to this long.")]
         [SerializeField, Min(5)] int maxClosingSeconds = 150;
-        [Tooltip("Side-by-side gap (metres) between racers' spawn slots at a checkpoint, across the way on to the next one.")]
+        [Tooltip("Side-by-side gap (metres) between racers' spawn slots, across the course.")]
         [SerializeField, Min(0f)] float spawnSpacing = 1.6f;
-        [Tooltip("Spawn slots per checkpoint, alternating either side of the respawn point; racers take them by connection id.")]
-        [SerializeField, Min(1)] int spawnSlots = 4;
+        [Tooltip("How far (metres) behind a checkpoint pad's centre the spawn row stands, so the stage and the \"?\" block are ahead of the camera.")]
+        [SerializeField, Min(0f)] float spawnBack = 2.2f;
         [SerializeField, Min(1)] int countdownSeconds = 5;
         [SerializeField, Min(3)] int resultsSeconds = 10;
         [Tooltip("Zero makes a fresh course each race. Nonzero reproduces one course for testing.")]
@@ -112,8 +115,12 @@ namespace Universes.UniverseData.obby.Server {
         const float CoinRadius = 1.7f;
         const float StarRadius = 1.9f;
         const float HazardSkin = 0.05f;
+        /// <summary>Height above the pad top a racer is placed at, so it drops onto the pad rather than into it.</summary>
+        const float SpawnLift = 1.2f;
 
         sealed class Runner {
+            /// <summary>Spawn slot at every checkpoint, kept for the racer's whole stay (see <see cref="OB_SpawnSlots"/>).</summary>
+            public int slot;
             public int checkpoint;
             public ulong coins;
             public ulong stars;
@@ -163,11 +170,16 @@ namespace Universes.UniverseData.obby.Server {
         RetentionService<OB_SaveData> retention;
         OB_Course course;
         OB_CourseLayout layout;
+        /// <summary>Course facing at each stage's respawn point, for the spawn row (rebuilt with the layout).</summary>
+        float[] stageFacings;
         OB_StageEnvelope envelope;
         OB_Phase phase;
         int round, finishCount, lastSeed, secondsLeft, builtRulesHash;
         float raceStart, raceDeadline;
         string headline = "";
+        // The racer the headline is about, and the same line in their own words ("You win!"): the top bar is shared.
+        NetworkConnection headlineSubject;
+        string subjectHeadline = "", subjectTopMessage = "";
         float previousRespawnTime;
         bool standingsDirty;
         float nextStandings;
@@ -180,6 +192,7 @@ namespace Universes.UniverseData.obby.Server {
             previousRespawnTime = ServerPlayerCharacter.RespawnTime;
             ServerPlayerCharacter.RespawnTime = respawnSeconds;
             ServerPlayerCharacter.SpawnLocationFunction = SpawnPosition;
+            ServerPlayerCharacter.SpawnRotationFunction = SpawnRotation;
             PlayerData.OnPlayerRemoved += OnPlayerLeft;
             // The HUD's level chip and the summary card already show a racer their new level, so their own
             // chat stays clear of it; everyone else still sees the line.
@@ -193,7 +206,8 @@ namespace Universes.UniverseData.obby.Server {
 
         // ---------------------------------------------------------------- players
         Runner RunnerFor(NetworkConnection connection) {
-            if (!runners.TryGetValue(connection, out Runner runner)) runners[connection] = runner = new Runner();
+            if (!runners.TryGetValue(connection, out Runner runner))
+                runners[connection] = runner = new Runner { slot = OB_SpawnSlots.FirstFree(runners.Values.Select(r => r.slot)) };
             return runner;
         }
 
@@ -249,6 +263,8 @@ namespace Universes.UniverseData.obby.Server {
             runner.sampleTime = 0f;
             runner.graceUntil = Time.time + teleportGrace;
             runner.power.ForgetHead();
+            // A racer who joined meanwhile may hold the old slot: then the returning one takes the lowest free slot.
+            if (runners.Values.Any(r => r.slot == runner.slot)) runner.slot = OB_SpawnSlots.FirstFree(runners.Values.Select(r => r.slot));
             runners[connection] = runner;
             return true;
         }
@@ -282,26 +298,24 @@ namespace Universes.UniverseData.obby.Server {
             standingsDirty = true;
         }
 
+        /// <summary>A new robot faces the way on from the pad it spawns on (the client turns its camera to match).</summary>
+        Quaternion SpawnRotation(NetworkConnection connection) {
+            float yaw = course != null ? course.courseStart.eulerAngles.y : 0f;
+            if (layout != null && stageFacings != null && runners.TryGetValue(connection, out Runner runner))
+                yaw = runner.finished ? stageFacings[^1] : stageFacings[Mathf.Clamp(runner.checkpoint, 0, layout.StageCount - 1)];
+            return Quaternion.Euler(0f, yaw, 0f);
+        }
+
         Vector3 SpawnPosition(NetworkConnection connection) {
             Vector3 top = course != null ? course.LobbySpawn : Vector3.up * 101f;
-            Vector3 ahead = Vector3.forward;
-            if (layout != null) {
-                int stage = 0;
-                bool finished = false;
-                if (runners.TryGetValue(connection, out Runner runner)) {
-                    stage = Mathf.Clamp(runner.checkpoint, 0, layout.StageCount - 1);
-                    finished = runner.finished;
-                    top = finished ? layout.finishTop : layout.stages[stage].spawn;
-                }
-                Vector3 next = !finished && stage + 1 < layout.StageCount ? layout.stages[stage + 1].spawn : layout.finishTop;
-                ahead = Vector3.ProjectOnPlane(next - top, Vector3.up);
-                if (ahead.sqrMagnitude < 0.01f) ahead = Vector3.forward;
-            }
-            // Each racer has its own slot across the way on (left, right, further left, ...), so racers never land inside
-            // each other and the chase camera, looking along the course, sees them side by side.
-            int slot = connection.ClientId % spawnSlots;
-            float side = (slot % 2 == 0 ? -1f : 1f) * (slot / 2 + 0.5f) * spawnSpacing;
-            return top + Vector3.up * 1.2f + Vector3.Cross(Vector3.up, ahead.normalized) * side;
+            if (!runners.TryGetValue(connection, out Runner runner)) return top + Vector3.up * SpawnLift;
+            if (layout == null || stageFacings == null) return top + Vector3.up * SpawnLift + OB_SpawnSlots.Offset(runner.slot, 0f, spawnSpacing, 0f);
+            if (runner.finished)
+                return layout.finishTop + Vector3.up * SpawnLift + OB_SpawnSlots.Offset(runner.slot, stageFacings[^1], spawnSpacing, 0f);
+            int stage = Mathf.Clamp(runner.checkpoint, 0, layout.StageCount - 1);
+            // The lobby is wide open, so only checkpoint pads move the row back.
+            float back = stage == 0 ? 0f : spawnBack;
+            return layout.stages[stage].spawn + Vector3.up * SpawnLift + OB_SpawnSlots.Offset(runner.slot, stageFacings[stage], spawnSpacing, back);
         }
 
         // ---------------------------------------------------------------- round
@@ -324,12 +338,13 @@ namespace Universes.UniverseData.obby.Server {
             lastSeed = seed;
             round++;
             layout = course.Build(seed, stageCount);
+            stageFacings = OB_SpawnSlots.Facings(layout, course.courseStart.eulerAngles.y);
             builtRulesHash = (course.rules ?? OB_CourseRules.Default).Hash();
             envelope = new OB_StageEnvelope(layout, envelopeRules);
             IndexCourse();
             course.SetGateClosed(true);
             finishCount = 0;
-            headline = "";
+            SetHeadline("");
             foreach (var runner in runners.Values) ResetRunner(runner);
             departed.Clear();
             foreach (var player in PlayerData.Players.Values) {
@@ -345,7 +360,7 @@ namespace Universes.UniverseData.obby.Server {
             phase = OB_Phase.Countdown;
             for (int i = countdownSeconds; i > 0; i--) {
                 secondsLeft = i;
-                SetTopMessage($"Course #{round}");
+                SetTopLine(layout != null ? $"Race {round}  ·  {layout.StageCount} stages" : $"Race {round}");
                 BroadcastRound();
                 await AwaitTime(1000, token);
             }
@@ -354,13 +369,14 @@ namespace Universes.UniverseData.obby.Server {
             course.SetGateClosed(false);
             raceStart = Time.time;
             raceDeadline = raceStart + raceSeconds;
-            headline = "GO!";
+            SetHeadline("GO!");
             while (phase is OB_Phase.Racing or OB_Phase.Closing) {
                 token.ThrowIfCancellationRequested();
                 secondsLeft = Mathf.Max(0, Mathf.CeilToInt(raceDeadline - Time.time));
                 if (secondsLeft == 0 || AllActiveFinished()) break;
                 // While closing, the red count under each racer's clock says how long is left: the bar keeps the headline.
-                SetTopMessage(phase == OB_Phase.Closing ? headline : $"{OB_Scoring.Clock(secondsLeft)} left");
+                if (phase == OB_Phase.Closing) SetTopLine("{0}");
+                else SetTopLine(secondsLeft <= capWarningSeconds ? $"{OB_Scoring.Clock(secondsLeft)} left" : "");
                 BroadcastRound();
                 await AwaitTime(1000, token);
             }
@@ -374,12 +390,12 @@ namespace Universes.UniverseData.obby.Server {
             FinishMatches(final);
             var winner = final.Count > 0 && final[0].Value.finished ? final[0] : default;
             // Times are on every client's results board, so the top bar only names the winner.
-            headline = winner.Key == null ? "Nobody finished!"
-                : final.Count < 2 ? "" // alone, the racer's own card already says they finished
-                : $"{NameOf(winner.Key)} wins!";
+            if (winner.Key == null) SetHeadline("Nobody finished!");
+            else if (final.Count < 2) SetHeadline(""); // alone, the racer's own card already says they finished
+            else SetHeadline($"{NameOf(winner.Key)} wins!", winner.Key, "You win!");
             for (int i = resultsSeconds; i > 0; i--) {
                 secondsLeft = i;
-                SetTopMessage(headline.Length > 0 ? $"{headline}  Next in {i}" : $"Next in {i}");
+                SetTopLine($"{{0}}  Next in {i}");
                 BroadcastRound();
                 await AwaitTime(1000, token);
             }
@@ -524,8 +540,8 @@ namespace Universes.UniverseData.obby.Server {
             bool personalBest = false;
             PlayerProgress.Modify<OB_SaveData>(connection, save => personalBest = save.RecordFinish(finishTime, scoredTime, medal, stages));
             runner.personalBest = personalBest;
-            string name = NameOf(connection);
-            headline = $"{name}: {OB_Scoring.Clock(runner.scoredTime, true)}";
+            string time = OB_Scoring.Clock(runner.scoredTime, true);
+            SetHeadline($"{NameOf(connection)} finished in {time}", connection, $"You finished in {time}");
             standingsDirty = true;
             if (firstFinisher && phase == OB_Phase.Racing) {
                 phase = OB_Phase.Closing;
@@ -655,8 +671,28 @@ namespace Universes.UniverseData.obby.Server {
                 seed = layout.seed, phase = phase, secondsLeft = secondsLeft, raceTime = RaceTime,
                 leaderName = leader.Key != null ? NameOf(leader.Key) : "",
                 leaderStage = leader.Value?.checkpoint ?? 0, finishedCount = finishCount,
-                playerCount = PlayerData.Players.Count, headline = headline
+                playerCount = PlayerData.Players.Count, headline = headline,
+                headlineSubject = headlineSubject != null ? headlineSubject.ClientId : -1,
+                subjectTopMessage = subjectTopMessage
             });
+        }
+
+        /// <summary>Sets the round's headline; <paramref name="subject"/> reads <paramref name="subjectLine"/> in its place.</summary>
+        void SetHeadline(string line, NetworkConnection subject = null, string subjectLine = "") {
+            headline = line;
+            headlineSubject = subject;
+            subjectHeadline = subject != null ? subjectLine : line;
+        }
+
+        /// <summary>
+        /// Puts <paramref name="format"/> in the shared top bar, with {0} standing for the headline. The headline's subject
+        /// gets the same line with their own headline through the round broadcast (sent next), so nobody reads their name.
+        /// </summary>
+        void SetTopLine(string format) {
+            SetTopMessage(Line(headline));
+            subjectTopMessage = headlineSubject != null ? Line(subjectHeadline) : "";
+
+            string Line(string head) => string.Format(format, head).Trim();
         }
 
         OB_ResultsBroadcast MakeResults(List<KeyValuePair<NetworkConnection, Runner>> final) => new() {
@@ -707,6 +743,7 @@ namespace Universes.UniverseData.obby.Server {
             shop?.Dispose();
             ServerPlayerCharacter.RespawnTime = previousRespawnTime;
             if (ServerPlayerCharacter.SpawnLocationFunction == SpawnPosition) ServerPlayerCharacter.SpawnLocationFunction = null;
+            if (ServerPlayerCharacter.SpawnRotationFunction == SpawnRotation) ServerPlayerCharacter.SpawnRotationFunction = null;
             if (InstanceFinder.ServerManager != null) {
                 InstanceFinder.ServerManager.UnregisterBroadcast<OB_CourseRequest>(OnCourseRequest);
                 InstanceFinder.ServerManager.UnregisterBroadcast<OB_ViewClock>(OnViewClock);

@@ -4,11 +4,15 @@ using FishNet;
 using FishNet.Managing.Client;
 using FishNet.Transporting;
 using RyanAssets.Characters.Client;
+using RyanAssets.Characters.Shared;
+using RyanAssets.Client.ClientUI.NameTag;
 using RyanAssets.Client.ClientUI.Chat;
+using RyanAssets.Client.ClientUI.Topbar;
 using RyanAssets.GameFeel;
 using RyanAssets.Platformer;
 using RyanAssets.Retention.Client;
 using RyanAssets.Shop.Client;
+using RyanAssets.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -127,6 +131,21 @@ namespace Universes.UniverseData.obby.Client {
         [Tooltip("Dark disc behind the countdown digits (hidden for GO! and when nothing is counting).")]
         public RectTransform centerBacking;
 
+        [Header("Name tags")]
+        [Tooltip("Height of a name tag above a racer's feet (the shared tag's offset, times the body scale).")]
+        public float nameTagHeight = 5.5f;
+        [Tooltip("Tags fade out between these distances, and never cover more than this share of the screen.")]
+        [Min(0f)] public float tagFadeStart = 22f;
+        [Min(0f)] public float tagFadeEnd = 38f;
+        [Range(0.01f, 0.2f)] public float tagMaxScreen = 0.04f;
+        [Tooltip("Names use the HUD's display face, with its ink outline and shadow material, so tags match the rest of the obby.")]
+        public TMP_FontAsset tagFont;
+        public Material tagMaterial;
+        [Tooltip("The display face's lighter weight: with tagFont (bold), the shared panels' text takes these while the obby is loaded.")]
+        public TMP_FontAsset hudFont;
+        [Tooltip("Margin (pixels) round the toast and the results board inside which tags hide, so text never prints over text.")]
+        [Min(0f)] public float tagClearance = 24f;
+
         [Header("Chat")]
         [Tooltip("How visible chat lines stay once the chat goes idle during the obby (0: they fade out until a hover, \"/\" or a new message).")]
         [Range(0f, 1f)] public float idleChatAlpha = 0f;
@@ -140,6 +159,9 @@ namespace Universes.UniverseData.obby.Client {
         float wantedCoinBonus, wantedGoldPerStage, wantedStarBonus, wantedGoldFactor;
         OB_ProgressBroadcast progress;
         bool hasProgress;
+
+        /// <summary>True once the local racer has crossed this race's finish line.</summary>
+        public bool LocalFinished => hasProgress && progress.finished;
         OB_RoundBroadcast round;
         float roundReceivedAt, toastShownAt, toastUntil, resultsUntil, nextRequest, splitUntil, nextViewClock;
         /// <summary>Seconds between view-clock samples (the server judges lasers and crushers at the moment this client saw).</summary>
@@ -198,14 +220,56 @@ namespace Universes.UniverseData.obby.Client {
 
         void OnEnable() {
             RisingLava.ChaseStarted += OnLavaChase;
-            if (shopPanel != null) shopPanel.Bind(OB_Shop.Catalog, () => retentionHud != null ? retentionHud.Level : 1);
+            NameTagManager.CharacterTagFilter = ShowTag;
+            tagView = NameTagManager.OverrideView(tagFadeStart, Mathf.Max(tagFadeStart, tagFadeEnd), tagMaxScreen);
+            tagView.NameFont = tagFont;
+            tagView.NameMaterial = tagMaterial;
+            tagView.NameColorLift = 1f;
+            // The shared panels (players, chat, reward card, shop) take the obby's ink and gold while it runs.
+            if (theme == null) theme = OB_UITheme.Create(UITheme.Shared, tagFont, hudFont);
+            UITheme.SetScoped(theme);
+            if (shopPanel != null) {
+                shopPanel.SetAccent(OB_Palette.Gold, OB_Palette.Ink);
+                shopPanel.Bind(OB_Shop.Catalog, () => retentionHud != null ? retentionHud.Level : 1);
+            }
             if (dash != null) dash.SetEnabled(true);
         }
 
         void OnDisable() {
             RisingLava.ChaseStarted -= OnLavaChase;
+            if (NameTagManager.CharacterTagFilter == (System.Func<GameCharacter, bool>)ShowTag) NameTagManager.CharacterTagFilter = null;
+            tagView?.Dispose();
+            tagView = null;
+            UITheme.ClearScoped(theme);
+            ClientTopbar.SetStatusOverride(null);
             if (dash != null) dash.SetEnabled(false);
             RestoreChat();
+        }
+
+        NameTagManager.ViewOverride tagView;
+        UITheme theme;
+        static readonly Vector3[] corners = new Vector3[4];
+
+        /// <summary>
+        /// Racers' name tags stay off the HUD's own text: a tag under the toast (a power-up, a split) or the results board
+        /// hides until they part, so a name never prints across a message.
+        /// </summary>
+        bool ShowTag(GameCharacter character) {
+            Camera cam = Camera.main;
+            if (cam == null) return true;
+            Vector3 screen = cam.WorldToScreenPoint(character.transform.position + Vector3.up * (nameTagHeight * character.BodyScale.y));
+            if (screen.z <= 0f) return true;
+            if (toastGroup != null && toastGroup.alpha > 0.05f && Covers(toast, screen)) return false;
+            return !(resultsPanel != null && resultsPanel.activeInHierarchy && Covers((RectTransform)resultsPanel.transform, screen));
+        }
+
+        bool Covers(RectTransform rect, Vector2 screen) {
+            if (rect == null) return false;
+            rect.GetWorldCorners(corners);
+            // The HUD canvas is screen-space overlay, so its world corners are screen pixels.
+            var area = Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+            area.xMin -= tagClearance; area.yMin -= tagClearance; area.xMax += tagClearance; area.yMax += tagClearance;
+            return area.Contains(screen);
         }
 
         // The chat shares the top-left corner with the stage card: in the obby its lines fade out once the chat
@@ -244,6 +308,7 @@ namespace Universes.UniverseData.obby.Client {
                 manager.UnregisterBroadcast<OB_ResultsBroadcast>(OnResults);
                 manager.UnregisterBroadcast<OB_StandingsBroadcast>(OnStandings);
             }
+            if (theme != null) Destroy(theme);
         }
 
         void Update() {
@@ -405,12 +470,11 @@ namespace Universes.UniverseData.obby.Client {
         }
 
         /// <summary>
-        /// The finish toast: the medal and the time. The stage card already says "FINISHED" or "NEW BEST!", so a
-        /// finish without a medal shows only the time, and a new best is not repeated here.
+        /// The finish toast: the medal won ("GOLD!"), or "FINISHED!" without one. A new best stays on the stage card.
         /// </summary>
         static string FinishToast(in OB_ProgressBroadcast message) {
-            string time = OB_Scoring.Clock(message.scoredTime, true);
-            return message.medal != OB_Medal.None ? $"{message.medal.ToString().ToUpperInvariant()}  {time}" : time;
+            // The time is already on the clock, the top bar and the board: the toast only names what it earned.
+            return message.medal != OB_Medal.None ? $"{message.medal.ToString().ToUpperInvariant()}!" : "FINISHED!";
         }
 
         /// <summary>
@@ -425,8 +489,8 @@ namespace Universes.UniverseData.obby.Client {
                     OB_Scoring.CountCoins(message.stars), wantedStarBonus);
                 float delta = OB_Scoring.GoldPaceDelta(scored, wantedGoldFactor * course.Layout.ParBefore(message.checkpoint));
                 Color color = delta <= 0f ? OB_Palette.Go : OB_Palette.Behind;
-                // A gold dot says what the delta is measured against, without the words.
-                splitText = $"{clock}  {Dot(OB_Palette.Gold, 170)}<color=#{ColorUtility.ToHtmlStringRGB(color)}>{(delta <= 0f ? "-" : "+")}{Mathf.Abs(delta):0.0}</color>";
+                // The delta names what it is measured against: the gold pace.
+                splitText = $"{clock}  <color=#{ColorUtility.ToHtmlStringRGB(color)}>{(delta <= 0f ? "-" : "+")}{Mathf.Abs(delta):0.0}</color>{Versus("GOLD")}";
             } else {
                 splitText = clock;
             }
@@ -441,8 +505,8 @@ namespace Universes.UniverseData.obby.Client {
             // Against the saved best for the tier, signed like the gold split: green ahead, red behind.
             float delta = message.tierTime - message.tierBest;
             string best = message.tierBest <= 0f ? ""
-                : delta < 0f ? $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Go)}>-{-delta:0.0} BEST!</color>"
-                : $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Behind)}>+{delta:0.0}</color>";
+                : delta < 0f ? $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Go)}>-{-delta:0.0} NEW BEST</color>"
+                : $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Behind)}>+{delta:0.0}</color>{Versus("BEST")}";
             splitText = $"{time}  {best}";
             splitUntil = Time.unscaledTime + splitSeconds * 1.5f;
             shownStatusKey = null;
@@ -457,6 +521,7 @@ namespace Universes.UniverseData.obby.Client {
             if (message.phase == OB_Phase.Countdown && previousPhase != OB_Phase.Countdown) {
                 if (retentionHud != null) retentionHud.DismissSummary();
                 resultsPanel.SetActive(false);
+                if (feel != null) feel.FaceCourseSoon();
             }
             if (stageCard != null) stageCard.gameObject.SetActive(message.phase != OB_Phase.Results);
             roundReceivedAt = Time.unscaledTime;
@@ -484,6 +549,9 @@ namespace Universes.UniverseData.obby.Client {
                     }
                 }
             }
+            // The shared top bar names the headline's racer; that racer reads it in their own words instead ("You win!").
+            ClientTopbar.SetStatusOverride(message.headlineSubject >= 0 && message.headlineSubject == LocalClientId
+                ? message.subjectTopMessage : null);
             // The top bar already carries the headline and the results board the field, so this line stays empty.
             leaderLabel.text = "";
             if (raceStrip != null) raceStrip.Refresh(LocalClientId, StageCount, Racing || message.phase == OB_Phase.Results);
@@ -563,7 +631,8 @@ namespace Universes.UniverseData.obby.Client {
             }
             // The medal, one small word in its colour at the row's end (colour alone is lost on a silver time).
             // Every row names its medal, so all racers read the same board (the stage card is hidden during results).
-            if (entry.medal != OB_Medal.None) rows.Append("<pos=84%><size=70%>").Append(MedalWord(entry.medal)).Append("</size>");
+            if (entry.medal != OB_Medal.None)
+                rows.Append("<pos=82%>").Append(Dot(OB_Palette.Medal(entry.medal), 110)).Append("<size=70%>").Append(MedalWord(entry.medal)).Append("</size>");
             rows.Append('\n');
         }
 
@@ -576,7 +645,13 @@ namespace Universes.UniverseData.obby.Client {
         }
 
         /// <summary>The medal's name in capitals and its colour.</summary>
+        /// <summary>A countdown under a minute in seconds ("45s"), longer ones as a clock ("2:27").</summary>
+        static string Seconds(int seconds) => seconds >= 60 ? OB_Scoring.Clock(seconds) : seconds + "s";
+
         static string MedalWord(OB_Medal medal) => $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Medal(medal))}>{medal.ToString().ToUpperInvariant()}</color>";
+
+        /// <summary>A small muted "vs GOLD" after a split delta, naming what it is measured against.</summary>
+        static string Versus(string reference) => $"<size=70%><alpha=#AA> vs {reference}</size><alpha=#FF>";
 
         /// <summary>A coloured dot that stands in for a word (the gold pace on the split).</summary>
         static string Dot(Color color, int sizePercent = 130) => $"<size={sizePercent}%><color=#{ColorUtility.ToHtmlStringRGB(color)}>•</color></size> ";
@@ -673,9 +748,8 @@ namespace Universes.UniverseData.obby.Client {
             if (finished) {
                 // The finish toast gives way to the results board, so a new best also stays on the card.
                 stageLabel.text = progress.personalBest ? $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Go)}>NEW BEST!</color>" : "FINISHED";
-                // The medal's dot and the time it was judged on (the same time the clock now shows).
-                // The clock and the board show the time; the card only names the medal, in its colour.
-                stageNameLabel.text = progress.medal != OB_Medal.None && headline != Headline.Medal ? MedalWord(progress.medal) : "";
+                // The clock, the top bar and the board show the time; the card only names the medal, in its colour.
+                stageNameLabel.text = progress.medal != OB_Medal.None ? MedalWord(progress.medal) : OB_Scoring.Clock(progress.scoredTime, true);
                 hintLabel.text = "";
                 progressTarget = 1f;
             } else {
@@ -805,23 +879,25 @@ namespace Universes.UniverseData.obby.Client {
             }
             bool split = Racing && Time.unscaledTime < splitUntil;
             // The clock speaks for itself: the line only shows a split, the closing count, or the wait for racers.
+            // A racer who has finished is not short of time: they only wait for the results.
             string key = split ? "split" : round.phase switch {
-                OB_Phase.Closing => "closing",
+                OB_Phase.Closing => final ? "results" : "closing",
                 OB_Phase.Waiting => "waiting",
                 _ => ""
             };
-            int closesIn = key == "closing" ? Mathf.Max(0, round.secondsLeft - (int)elapsed) : -1;
+            int closesIn = key is "closing" or "results" ? Mathf.Max(0, round.secondsLeft - (int)elapsed) : -1;
             // The keys are literals, so a reference check is enough (a new split clears the key).
             if (ReferenceEquals(key, shownStatusKey) && closesIn == shownStatusSeconds) return;
             shownStatusKey = key;
             shownStatusSeconds = closesIn;
             statusLabel.text = key switch {
                 "split" => splitText,
-                "closing" => $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Lava)}>{(closesIn >= 60 ? OB_Scoring.Clock(closesIn) : closesIn + "s")} left</color>",
+                "closing" => $"<color=#{ColorUtility.ToHtmlStringRGB(OB_Palette.Lava)}>{Seconds(closesIn)} left</color>",
+                "results" => $"Results in {Seconds(closesIn)}",
                 _ => key
             };
             // The split and the closing count sit on a pill: they are the lines read at a glance while running.
-            bool pill = split || key == "closing";
+            bool pill = split || key is "closing" or "results";
             statusBacking.gameObject.SetActive(pill);
             if (pill) {
                 float width = statusLabel.GetPreferredValues(statusLabel.text).x + statusBackingPadding;
