@@ -26,10 +26,12 @@ namespace RyanAssets.Shop.Editor {
         public const int SortingOrder = 35;
 
         const float WindowWidth = 900f;
-        const float WindowHeight = 620f;
+        const float WindowHeight = 700f;
         const float CardWidth = 190f;
-        // Two full rows of cards fit the window's grid without scrolling (the third row scrolls in).
-        const float CardHeight = 240f;
+        // Tall enough for everything a card can show at once - swatch, title, rank, two-line description,
+        // and both Buy (an upgrade) and Equip - so an owned, upgradable item never spills its Equip button
+        // out of the card. Two full rows still fit the window's grid without scrolling.
+        const float CardHeight = 284f;
         const float ButtonHeight = 34f;
         const string OpenIcon = "coins";
         const string GoldIcon = "paid";
@@ -69,15 +71,19 @@ namespace RyanAssets.Shop.Editor {
             openRect.anchoredPosition = new Vector2(16f, 124f);
             RectTransform keyHint = KeyHint(openRect, "B", UIColorRole.TextPrimary);
             keyHint.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            // Out of the button's layout, nothing sizes the cap: it kept a new RectTransform's 100x100 and
-            // covered the HUD beside the button as a blank grey square. Fit it to its key instead.
-            var fit = keyHint.gameObject.AddComponent<ContentSizeFitter>();
-            fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            // Centred on the button's bottom edge: a corner cap stuck out sideways and was cut off when a
-            // game put the button against the screen's right edge.
+            // Out of the button's layout nothing sizes the cap, and a fitted cap stretched into a wide
+            // translucent bar over bright terrain. A fixed, opaque chip reads as a key at any backdrop.
+            // It is centred on the bottom edge: a corner cap was cut off when a game put the button
+            // against the screen's right edge.
+            Paint(keyHint.GetComponent<Image>(), UIColorRole.Surface);
+            // The cap's own row padding would squeeze the letter out of so small a chip: the letter
+            // fills it, centred.
+            Object.DestroyImmediate(keyHint.GetComponent<HorizontalLayoutGroup>());
+            Stretch((RectTransform)keyHint.GetComponentInChildren<TMP_Text>().transform);
             keyHint.anchorMin = keyHint.anchorMax = new Vector2(0.5f, 0f);
             keyHint.pivot = new Vector2(0.5f, 0.5f);
-            keyHint.anchoredPosition = new Vector2(0f, 2f);
+            keyHint.sizeDelta = new Vector2(22f, 18f);
+            keyHint.anchoredPosition = new Vector2(0f, 3f);
 
             // Window: scrim + card.
             RectTransform windowRect = Fill(root, "Window");

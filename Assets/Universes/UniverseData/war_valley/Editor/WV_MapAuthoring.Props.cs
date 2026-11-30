@@ -204,6 +204,9 @@ namespace Universes.UniverseData.war_valley.Editor {
             scorch.transform.localScale = new Vector3(width, width * 0.8f, 1f);
         }
 
+        [MenuItem("Ryan/War Valley/Rewrite Scorch Texture")]
+        static void RewriteScorchTexture() => ScorchTexture(rewrite: true);
+
         static Material ScorchMaterial() {
             var material = AssetDatabase.LoadAssetAtPath<Material>(ScorchMaterialPath);
             if (material != null)
@@ -219,10 +222,13 @@ namespace Universes.UniverseData.war_valley.Editor {
             return material;
         }
 
-        /// <summary>A black blot with a noisy, feathered edge, written once as a PNG asset.</summary>
-        static Texture2D ScorchTexture() {
+        /// <summary>
+        /// A black blot with a noisy, feathered edge, written once as a PNG asset; <paramref name="rewrite"/>
+        /// writes it again in place (same asset, so materials keep it).
+        /// </summary>
+        static Texture2D ScorchTexture(bool rewrite = false) {
             var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(ScorchTexturePath);
-            if (existing != null)
+            if (existing != null && !rewrite)
                 return existing;
             const int size = 128;
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
@@ -234,7 +240,10 @@ namespace Universes.UniverseData.war_valley.Editor {
                     float edge = 0.72f + 0.18f * Mathf.PerlinNoise(Mathf.Cos(angle) * 2.3f + 5f, Mathf.Sin(angle) * 2.3f + 5f);
                     float r = Mathf.Sqrt(u * u + v * v) / edge;
                     float grain = Mathf.PerlinNoise(x * 0.09f, y * 0.09f);
-                    float alpha = Mathf.Clamp01(1f - Mathf.SmoothStep(0.45f, 1f, r)) * Mathf.Lerp(0.65f, 1f, grain);
+                    // Mathf.SmoothStep interpolates between its first two arguments, so the edge falloff
+                    // is eased over 0..1 of the band between 0.45 and 1 of the radius: a solid core.
+                    float falloff = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1f, r));
+                    float alpha = (1f - falloff) * Mathf.Lerp(0.8f, 1f, grain);
                     byte shade = (byte)Mathf.Lerp(6f, 22f, grain);
                     pixels[y * size + x] = new Color32(shade, (byte)(shade * 0.9f), (byte)(shade * 0.8f), (byte)(alpha * 255f));
                 }

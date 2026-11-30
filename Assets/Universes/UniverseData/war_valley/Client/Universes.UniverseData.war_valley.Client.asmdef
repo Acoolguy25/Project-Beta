@@ -10,6 +10,7 @@
         "RyanAssets.Client.ClientUI.Build",
         "RyanAssets.Client.ClientUI.Command",
         "RyanAssets.Client.ClientUI.Topbar",
+        "RyanAssets.Client.ClientUI.GameSettings",
         "RyanAssets.DataService",
         "RyanAssets.Shared.Component",
         "RyanAssets.Shared.Declarations",

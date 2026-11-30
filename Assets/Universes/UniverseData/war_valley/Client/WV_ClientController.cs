@@ -10,6 +10,7 @@ using RyanAssets.Shared.Declarations;
 using RyanAssets.Shared.Component;
 using RyanAssets.DataService;
 using RyanAssets.Client.ClientUI.Command;
+using RyanAssets.Client.ClientUI.GameSettings;
 using RyanAssets.UI.Hover;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -247,6 +248,11 @@ namespace Universes.UniverseData.war_valley.Client {
             menu.GroupBound -= BindControlGroup;
         }
 
+        /// <summary>Menu settings that do nothing in War Valley, hidden while it runs.</summary>
+        static readonly string[] UnusedSettings = {
+            "InvertedMovementControls", "TurnSensitivity", "VerticalTurnSensitivity", "HorizontalTurnSensitivity",
+        };
+
         void OnEnable() {
             WV_Economy.LedgerChanged += MarkEconomyDirty;
             WV_Research.Changed += MarkResearchDirty;
@@ -254,6 +260,8 @@ namespace Universes.UniverseData.war_valley.Client {
             WV_ProductionBuilding.QueueChanged += HandleQueueChanged;
             selection.Enable();
             battle.Enable();
+            // The commander camera only pans and zooms, and the commander is never steered directly.
+            GameSettingsClient.HideSettings(UnusedSettings);
 
             // The shared build menu knows nothing about research or funds; War Valley answers for it.
             StructureMenu.AvailabilityProvider = GetStructureAvailability;
@@ -268,6 +276,7 @@ namespace Universes.UniverseData.war_valley.Client {
             WV_ProductionBuilding.QueueChanged -= HandleQueueChanged;
             selection?.Disable();
             battle?.Disable();
+            GameSettingsClient.ShowAllSettings();
             postProcessing.Release();
             cameraRange?.Release();
             inspector?.Clear();

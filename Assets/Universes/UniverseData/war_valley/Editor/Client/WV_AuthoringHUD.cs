@@ -172,7 +172,8 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
                 }
 
                 WV_ClientController controller = Ensure<WV_ClientController>(host);
-                Wire(controller, ("hudPrefab", AssetDatabase.LoadAssetAtPath<WV_HUD>(HudPath)));
+                Wire(controller, ("hudPrefab", AssetDatabase.LoadAssetAtPath<WV_HUD>(HudPath)),
+                    ("battleFeedback.ruinScorch", AssetDatabase.LoadAssetAtPath<Material>(RuinScorchPath)));
 
                 UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
                 UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
@@ -181,6 +182,9 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
                 UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
             }
         }
+
+        /// <summary>The burn mark the battlefield's wrecks sit on, reused under fallen buildings.</summary>
+        const string RuinScorchPath = Root + "/Presentation/Materials/Wrecks/WV_Scorch.mat";
 
         static void BuildHud() => RebuildPrefab(HudPath, "WV_HUD", root => {
             var canvas = Ensure<Canvas>(root);

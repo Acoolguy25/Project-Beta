@@ -49,6 +49,17 @@ namespace Universes.UniverseData.war_valley.Client {
         [Tooltip("Size of the smoke left over a destroyed building, per grid cell of its footprint.")]
         [Min(0.1f)] public float structureSmokeScale = 3f;
 
+        [Header("Ruins")]
+        [Tooltip("Burn mark left on the ground where a building falls, so a lost building leaves a scar " +
+                 "rather than a clean patch of grass. The same mark the battlefield's wrecks sit on.")]
+        public Material ruinScorch;
+        [Tooltip("Width of the burn mark as a multiple of the building's footprint.")]
+        [Min(0.1f)] public float ruinScorchScale = 2f;
+        [Tooltip("How long a burn mark stays (s). A rebuilt building simply covers it.")]
+        [Min(1f)] public float ruinSeconds = 90f;
+        [Tooltip("Most burn marks on the map at once; the oldest goes first.")]
+        [Min(1)] public int maxRuins = 24;
+
         [Header("Shells")]
         [Tooltip("Camera-shake radius of an artillery shell or a tank round (m).")]
         [Min(1f)] public float shellShakeRadius = 35f;
@@ -103,6 +114,7 @@ namespace Universes.UniverseData.war_valley.Client {
         readonly WV_BattleFeedbackTuning tuning;
         readonly WV_CommanderSelection selection;
         readonly Dictionary<EntityBase, Tracked> tracked = new();
+        readonly Queue<GameObject> ruins = new();
         bool enabled;
 
         public WV_BattleFeedback(WV_BattleFeedbackTuning tuning, WV_CommanderSelection selection) {
@@ -142,6 +154,11 @@ namespace Universes.UniverseData.war_valley.Client {
             foreach (Tracked entry in tracked.Values)
                 entry.Unbind?.Invoke();
             tracked.Clear();
+            foreach (GameObject ruin in ruins) {
+                if (ruin != null)
+                    UnityEngine.Object.Destroy(ruin);
+            }
+            ruins.Clear();
         }
 
         // --- Tracking -----------------------------------------------------------
@@ -222,8 +239,34 @@ namespace Universes.UniverseData.war_valley.Client {
                     // blast its boom and camera shake; this only adds smoke that hangs over the ruin.
                     float cells = entity.TryGetComponent(out WV_Constructable site) ? Mathf.Sqrt(site.FootprintCells) : 1f;
                     GameFx.Play(FxKind.Smoke, position, tuning.structureSmokeScale * cells);
+                    LeaveRuin(position, cells * WV_Rules.GridSize * tuning.ruinScorchScale);
                     break;
             }
+        }
+
+        /// <summary>A flat burn mark on the ground where a building fell, removed after a while.</summary>
+        void LeaveRuin(Vector3 position, float width) {
+            if (tuning.ruinScorch == null)
+                return;
+            while (ruins.Count >= tuning.maxRuins) {
+                GameObject oldest = ruins.Dequeue();
+                if (oldest != null)
+                    UnityEngine.Object.Destroy(oldest);
+            }
+            // A building's origin sits on its levelled pad; Terrain.activeTerrain can be another
+            // map's terrain, so the origin is the ground height to trust.
+            var mark = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            mark.name = "Ruin Scorch";
+            UnityEngine.Object.Destroy(mark.GetComponent<Collider>());
+            mark.transform.SetPositionAndRotation(position + Vector3.up * 0.08f,
+                Quaternion.Euler(90f, UnityEngine.Random.Range(0f, 360f), 0f));
+            mark.transform.localScale = new Vector3(width, width, 1f);
+            var renderer = mark.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = tuning.ruinScorch;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            ruins.Enqueue(mark);
+            UnityEngine.Object.Destroy(mark, tuning.ruinSeconds);
         }
 
         void HandleShotShown(WV_UnitAnimation shooter, Vector3 muzzle, Vector3 impact) {

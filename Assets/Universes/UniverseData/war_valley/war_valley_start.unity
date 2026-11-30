@@ -347,6 +347,10 @@ MonoBehaviour:
     defenderDeathTint: {r: 0.6, g: 0.9, b: 1, a: 1}
     vehicleExplosionRadius: 50
     structureSmokeScale: 3
+    ruinScorch: {fileID: 2100000, guid: 7fdd7713c4a648e59af2f7b0e66f8f0c, type: 2}
+    ruinScorchScale: 2
+    ruinSeconds: 90
+    maxRuins: 24
     shellShakeRadius: 35
     tankImpactScale: 2.5
     tankShakeStrength: 0.35

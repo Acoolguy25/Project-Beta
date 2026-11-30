@@ -162,7 +162,7 @@ namespace Universes.UniverseData.war_valley.Client {
             nextGlobalAttackAlert = now + GlobalAttackCooldown;
             long max = entry.Entity.MaxHealth.Value;
             int percent = max > 0 ? Mathf.CeilToInt(100f * health / max) : 0;
-            show($"<color={AttackColor}>{entry.Name} under attack  {percent}%</color>");
+            show($"<color={AttackColor}>{entry.Name} under attack  ·  {percent}% health</color>");
         }
     }
 }

@@ -498,8 +498,11 @@ namespace Universes.UniverseData.war_valley.Shared {
             return flag + toward.normalized * Mathf.Min(distance, toward.magnitude);
         }
 
-        /// <summary>Distance between neighbouring troops in a rally formation (m): wider than a troop's marker ring.</summary>
-        public const float FormationSpacing = 4.5f;
+        /// <summary>
+        /// Distance between neighbouring troops in a rally formation (m). At the commander's default zoom a
+        /// troop's marker ring is about 5 m across, so this keeps the rings apart instead of overlapping.
+        /// </summary>
+        public const float FormationSpacing = 6f;
 
         /// <summary>The lowest slot below <paramref name="count"/> that is not taken, or <paramref name="count"/> when all are.</summary>
         public static int FirstFreeSlot(int count, System.Func<int, bool> isTaken) {
