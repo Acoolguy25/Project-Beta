@@ -56,7 +56,7 @@ namespace Universes.UniverseData.capture_the_flag {
         public static string Name(CTF_Team team) => team == CTF_Team.Red ? "RED" : "BLUE";
         /// <summary>
         /// The team colour for names and numbers in text: a lighter tint than <see cref="Color"/>, so it reads on
-        /// the see-through HUD glass (round-4 review: blue names on the feed's chips were under 3:1).
+        /// the see-through HUD glass (blue names on the feed's chips were under 3:1).
         /// </summary>
         public static string Hex(CTF_Team team) => team == CTF_Team.Red ? "#FF7A70" : "#74BAFF";
         public static Color Color(CTF_Team team) => team == CTF_Team.Red ? new Color(1f, 0.32f, 0.27f) : new Color(0.28f, 0.6f, 1f);
@@ -157,7 +157,7 @@ namespace Universes.UniverseData.capture_the_flag {
         /// <summary>
         /// An edge warning that settles: full <paramref name="strength"/> when it starts, easing over
         /// <paramref name="settleSeconds"/> to <paramref name="restingShare"/> of it, so a lasting state (one hit
-        /// left, your flag carried) is a beat when it happens and a faint reminder after (round-4 review: a
+        /// left, your flag carried) is a beat when it happens and a faint reminder after (a
         /// constant tint sat on 40% of the match).
         /// </summary>
         public static float SettledEdge(float strength, float secondsOn, float settleSeconds, float restingShare) {

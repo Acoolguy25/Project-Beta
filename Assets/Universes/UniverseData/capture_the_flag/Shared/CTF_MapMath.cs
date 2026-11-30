@@ -22,6 +22,13 @@ namespace Universes.UniverseData.capture_the_flag {
             from = (redWon ? blueStand : redStand) - focus;
         }
 
+        /// <summary>A rotation whose forward points flat from <paramref name="stand"/> across the field to <paramref name="otherStand"/> (identity when they share a spot).</summary>
+        public static Quaternion FacingField(Vector3 stand, Vector3 otherStand) {
+            Vector3 across = otherStand - stand;
+            across.y = 0f;
+            return across.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(across, Vector3.up) : Quaternion.identity;
+        }
+
         /// <summary>Whether <paramref name="team"/> sees the map turned half a circle (its base is on the world's right).</summary>
         public static bool Flipped(CTF_Team team) => team == CTF_Team.Blue;
 

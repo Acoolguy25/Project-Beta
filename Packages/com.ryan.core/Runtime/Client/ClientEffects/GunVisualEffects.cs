@@ -34,8 +34,16 @@ namespace RyanAssets.Clients.ClientEffects {
         /// cannot be sent over the wire, so a remote observer receives the two ends of the trace and
         /// draws exactly what the shooter drew.
         /// </para>
+        /// <paramref name="drawTracer"/> false leaves only the impact spark, for a game that draws its own tracer.
         /// </summary>
-        public static void VisualizeBullet(Vector3 origin, Vector3 end, Vector3 normal, bool hasImpact) {
+        public static void VisualizeBullet(Vector3 origin, Vector3 end, Vector3 normal, bool hasImpact, bool drawTracer = true) {
+            if (hasImpact)
+                SpawnImpactEffect(end, normal);
+            if (drawTracer)
+                DrawTracer(origin, end);
+        }
+
+        static void DrawTracer(Vector3 origin, Vector3 end) {
             GameObject lineObj = new GameObject("BulletTrail");
             LineRenderer lr = lineObj.AddComponent<LineRenderer>();
 
@@ -49,9 +57,6 @@ namespace RyanAssets.Clients.ClientEffects {
             lr.numCapVertices = 4;
             lr.SetPosition(0, origin);
             lr.SetPosition(1, end);
-
-            if (hasImpact)
-                SpawnImpactEffect(end, normal);
 
             lineObj.layer = LayerMask.NameToLayer("Ignore Raycast");
             // Instant shot: hold for a single short duration then destroy, no fading

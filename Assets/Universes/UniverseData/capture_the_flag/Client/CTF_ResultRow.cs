@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Universes.UniverseData.capture_the_flag.Client {
     /// <summary>
     /// At the result, the shared XP summary card's top lines up with the result banner's, so the two read as one
-    /// row instead of the summary floating at the shared kit's default height (round-4 review).
+    /// row instead of the summary floating at the shared kit's default height.
     /// </summary>
     public sealed class CTF_ResultRow : MonoBehaviour {
         [Tooltip("The result banner whose top the summary card lines up with.")]

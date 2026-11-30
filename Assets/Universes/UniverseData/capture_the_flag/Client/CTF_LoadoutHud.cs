@@ -123,7 +123,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             string what = weaponSlot ? gun.title : perk.title;
             string does = weaponSlot ? gun.description : perk.description;
             if (quietWhileShown != null && quietWhileShown.Visible) return;
-            // The name, then what it does, smaller, so a pick is never blind (try-1 review).
+            // The name, then what it does, smaller, so a pick is never blind.
             ScreenFx.ShowText(CTF_Loadouts.PickNotice(what, does, pending, descriptionSize), Color.white, noticeSeconds + descriptionExtraSeconds, noticeSize);
         }
 

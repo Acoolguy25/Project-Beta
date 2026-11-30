@@ -86,7 +86,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
 
         /// <summary>
         /// A flag was picked up. <paramref name="pays"/> is false for a pickup of a dropped flag that was
-        /// already paid for since it left its stand (try 1: 56 paid grabs in one match).
+        /// already paid for since it left its stand (56 paid grabs in one match).
         /// </summary>
         void FlagTaken(CTF_Actor actor, bool pays) {
             if (phase != CTF_Phase.Playing) return;

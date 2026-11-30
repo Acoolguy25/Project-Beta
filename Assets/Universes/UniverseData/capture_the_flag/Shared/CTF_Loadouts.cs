@@ -131,7 +131,7 @@ namespace Universes.UniverseData.capture_the_flag {
             new(CTF_Weapon.Scattergun, "scattergun", "Scattergun", "Deadly up close", "scattergun", CTF_Retention.UnlockScattergun,
                 new CTF_GunStats { damage = 36, clipShots = 2, reloadSeconds = 1.4f, fireInterval = 0.6f, roundsPerShot = 6, roundInterval = 0f,
                     worstAccuracy = 160, bestAccuracy = 230, range = 26f }),
-            // Two rounds a clip (try 1 had one and a 2.3 s reload, so its two-shot kill was slower than the
+            // Two rounds a clip (with one and a 2.3 s reload, so its two-shot kill was slower than the
             // sidearm's everywhere the sidearm reaches; see the time-to-kill table in the tests).
             new(CTF_Weapon.Marksman, "marksman", "Marksman Rifle", "Two shots, any range", "marksman_rifle", CTF_Retention.UnlockMarksman,
                 new CTF_GunStats { damage = 150, clipShots = 2, reloadSeconds = 2.3f, fireInterval = 0.85f, roundsPerShot = 1, roundInterval = 0.1f,

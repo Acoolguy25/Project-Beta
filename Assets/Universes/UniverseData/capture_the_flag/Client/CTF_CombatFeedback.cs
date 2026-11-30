@@ -41,12 +41,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Header("Respawn")]
         public HudPopup respawnCard;
         public TMP_Text respawnCount;
+        [Tooltip("Who eliminated you, and the Payback nudge after their name: \"Bolt · Payback +15\".")]
         public TMP_Text respawnBy;
-        [Tooltip("The fight that killed you, as two icon-and-number pairs: damage taken (heart) and dealt (crosshair).")]
-        public GameObject respawnFight;
-        public TMP_Text respawnTaken, respawnDealt;
-        [Tooltip("The Payback nudge under it.")]
-        public TMP_Text respawnPayback;
+        [Tooltip("Colour of the Payback nudge on the respawn card.")]
+        public Color paybackColor = new(1f, 0.8f, 0.25f);
         [Tooltip("You had them nearly beaten when you dealt at least this share of their health (\"So close!\").")]
         [Range(0f, 1f)] public float nearlyShare = 0.5f;
         [Tooltip("For the killer's marker and their body; the controller knows bots' bodies.")]
@@ -82,7 +80,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Share of max health at or below which the low-health warning beats. Hits deal half of max health, so 0.5 = one hit left.")]
         [Range(0.05f, 1f)] public float lowHealthAt = 0.5f;
         [Tooltip("The warning is the shared edge-only vignette (the centre of the view, where the enemy and the crosshair are, " +
-                 "stays clear; try 1's heartbeat tinted the whole screen): its strength at lowHealthAt (rising toward 1 at 0).")]
+                 "stays clear; a full-screen heartbeat tinted everything): its strength at lowHealthAt (rising toward 1 at 0).")]
         [Range(0.05f, 1f)] public float lowHealthStrength = 0.55f;
         public Color lowHealthColor = new(0.9f, 0.08f, 0.08f);
         [Range(0.05f, 1f)] public float lowHealthMaxAlpha = 0.24f;
@@ -244,7 +242,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (hasKiller && message.killerMastered && message.cause == CTF_KillCause.Gun) verb = $"<color={masteryHex}>{CTF_Goals.MasteryMark}</color>{verb}";
             string line = hasKiller
                 ? $"{Name(message.killerName, message.killerTeam, message.killerId == me)}  <color={verbHex}>{verb}</color>  {victim}"
-                : victim;
+                // No killer (a fall, or the server's own kill): the row still says what happened.
+                : $"{victim}  <color={verbHex}>{(message.cause == CTF_KillCause.Fall ? "fell" : "is down")}</color>";
             killFeed.Push(KillIcon(message), CTF_Rules.Color(hasKiller ? message.killerTeam : message.victimTeam), line, killFeedSeconds);
 
             if (hasKiller && message.killerId == me) {
@@ -254,36 +253,24 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (message.victimId != me) return;
             SetLowHealth(1f);
             ScreenFx.Flash(new Color(killColor.r, killColor.g, killColor.b, deathFlashAlpha));
-            respawnBy.text = hasKiller
+            string by = hasKiller
                 ? Name(message.killerName, message.killerTeam, false)
                 : message.cause == CTF_KillCause.Fall ? "Fell" : "Eliminated";
-            ShowRecap(message, hasKiller);
+            respawnBy.text = by + PaybackNudge(message, hasKiller);
             respawnAt = Time.time + message.respawnSeconds;
             shownSeconds = -1;
             respawnCard.Show();
         }
 
-        /// <summary>The fight line and the Payback nudge, under the killer's name.</summary>
-        void ShowRecap(in CTF_KillBroadcast message, bool hasKiller) {
+        /// <summary>"  ·  Payback +15" after an enemy killer's name (empty otherwise); also marks the killer for the skull marker.</summary>
+        string PaybackNudge(in CTF_KillBroadcast message, bool hasKiller) {
             bool enemy = hasKiller && message.killerId >= 0 && message.killerId != MyId && !IsMyTeam(message.killerTeam);
             killerId = enemy ? message.killerId : -1;
             killerTeam = message.killerTeam;
-            if (respawnFight != null) {
-                CTF_Duel duel = enemy ? recap.Get(message.killerId) : default;
-                respawnFight.SetActive(duel.Any);
-                if (duel.Any) {
-                    respawnTaken.SetText("-{0}", duel.damageTaken);
-                    respawnDealt.SetText("+{0}", duel.damageDealt);
-                    // "+0" said nothing: the crosshair half shows only when you landed a hit.
-                    respawnDealt.transform.parent.gameObject.SetActive(duel.damageDealt > 0);
-                }
-            }
-            if (respawnPayback != null) {
-                // Everyone spawns with the same health, so your own max stands in for theirs.
-                string line = enemy ? CTF_DeathRecap.PaybackLine(recap.Get(message.killerId), knownMaxHealth, nearlyShare, CTF_MedalTracker.Get(CTF_Medal.Payback).xp) : "";
-                respawnPayback.text = line;
-                respawnPayback.gameObject.SetActive(line.Length > 0);
-            }
+            if (!enemy) return "";
+            // Everyone spawns with the same health, so your own max stands in for theirs.
+            string line = CTF_DeathRecap.PaybackLine(recap.Get(message.killerId), knownMaxHealth, nearlyShare, CTF_MedalTracker.Get(CTF_Medal.Payback).xp);
+            return $"  <color={verbHex}>·</color>  <color=#{ColorUtility.ToHtmlStringRGB(paybackColor)}>{line}</color>";
         }
 
         static string Name(string name, CTF_Team team, bool isMe) =>

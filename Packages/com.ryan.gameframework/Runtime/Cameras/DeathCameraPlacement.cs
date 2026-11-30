@@ -25,7 +25,7 @@ namespace RyanAssets.Cameras {
         /// <summary>
         /// <paramref name="body"/>, raised to at least <see cref="Settings.minHeight"/> over the ground below it. A
         /// body lying on (or sunk into) the floor otherwise started every cast inside the floor, and the camera
-        /// ended up at floor level staring across the planks (round-4 review).
+        /// ended up at floor level staring across the planks.
         /// </summary>
         public static Vector3 Lifted(Vector3 body, Transform ignoreRoot, in Settings settings) {
             if (settings.minHeight <= 0f) return body;

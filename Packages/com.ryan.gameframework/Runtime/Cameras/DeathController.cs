@@ -61,6 +61,7 @@ namespace RyanAssets.Cameras {
         public override void SetTarget(GameCharacter target) {
             if (!holdStill) {
                 anchor = null;
+                character = null;
                 base.SetTarget(target);
                 return;
             }
@@ -85,7 +86,8 @@ namespace RyanAssets.Cameras {
                 spot = DeathCameraPlacement.ClearSpotAlong(body, side, anchor.root, settings, out _);
             }
             fellAt = anchor.position;
-            // The character's own meshes only: its root may be a container shared with other players.
+            // The character's own meshes only: its root may be a container shared with other players. Without a
+            // character transform (a target set before this field existed) the anchor's children are the best guess.
             Transform own = character != null ? character : anchor;
             own.GetComponentsInChildren(skins);
             own.GetComponentsInChildren(bodyRenderers);
@@ -103,11 +105,12 @@ namespace RyanAssets.Cameras {
         /// <summary>
         /// The middle of the body: the skeleton's root bone (the hips) when it is skinned, since a ragdoll's
         /// skinned bounds stay sized for the standing pose and sit metres above a body lying on the floor
-        /// (try-5 review: the view aimed over the body and left it at the bottom edge). Otherwise the middle
+        /// (the view aimed over the body and left it at the bottom edge). Otherwise the middle
         /// of its visible meshes, or a point under the anchor (head height) when none is drawn.
         /// </summary>
         Vector3 BodyCentre() {
-            // The largest skinned mesh is the body; a first-person arms or held-item mesh is smaller.
+            // The largest skinned mesh is the body; a first-person arms or held-item mesh is smaller. Local bounds,
+            // not world ones: a ragdoll's world bounds stay sized for the standing pose, but both rank the same.
             SkinnedMeshRenderer body = null;
             float bodySize = 0f;
             foreach (SkinnedMeshRenderer skin in skins) {

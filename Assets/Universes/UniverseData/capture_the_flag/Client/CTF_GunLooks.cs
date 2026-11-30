@@ -62,6 +62,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Range(0.05f, 1f)] public float tracerStartWidthShare = 0.25f;
         [Tooltip("Tracer opacity where it starts, as a share of its colour's: a streak that fades in from the near end reads as light, not as a solid bar.")]
         [Range(0f, 1f)] public float tracerStartAlphaShare = 0.3f;
+        [Tooltip("Every tracer's opacity is scaled by this: a streak of light, not a painted line.")]
+        [Range(0.1f, 1f)] public float tracerOpacity = 0.65f;
         [Tooltip("A worn tracer skin (Gold Tracers at level 27, or one bought in the shop): the colour every shot of that player draws, on every client.")]
         public Color goldTracerColor = new(1f, 0.78f, 0.18f, 1f);
         [Tooltip("Gold Tracers: width multiplier over the gun's own tracer.")]
@@ -110,12 +112,15 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             ToolBaseShared.createStaticEvent += OnToolCreated;
             ToolBaseShared.destroyStaticEvent += OnToolDestroyed;
             WeaponFireEffects.ShotShown += OnShotShown;
+            // These tracers replace the kit's plain one (an opaque, round-capped streak from the real muzzle).
+            WeaponFireEffects.DrawDefaultTracer = false;
         }
 
         void OnDisable() {
             ToolBaseShared.createStaticEvent -= OnToolCreated;
             ToolBaseShared.destroyStaticEvent -= OnToolDestroyed;
             WeaponFireEffects.ShotShown -= OnShotShown;
+            WeaponFireEffects.DrawDefaultTracer = true;
         }
 
         void OnDestroy() {
@@ -324,7 +329,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 line.sharedMaterial = tracerMaterial;
                 line.positionCount = 2;
                 line.useWorldSpace = true;
-                line.numCapVertices = 2;
+                line.numCapVertices = 0; // square ends: round caps read as blobs at this width
                 line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 line.receiveShadows = false;
             }
@@ -338,9 +343,15 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             // perspective made a full-width start read as a thick bar across the screen.
             line.startWidth = width * tracerStartWidthShare;
             line.endWidth = width;
-            line.startColor = new Color(color.r, color.g, color.b, color.a * tracerStartAlphaShare);
-            line.endColor = color;
+            Tint(line, color);
             tracers.Add((line, Time.time, Time.time + look.tracerSeconds * (skinned ? goldTracerLife : 1f), color));
+        }
+
+        /// <summary>The tracer's colour shape: faint at the near end, full at the far end.</summary>
+        void Tint(LineRenderer line, Color color) {
+            float alpha = color.a * tracerOpacity;
+            line.startColor = new Color(color.r, color.g, color.b, alpha * tracerStartAlphaShare);
+            line.endColor = new Color(color.r, color.g, color.b, alpha);
         }
 
         void FadeTracers() {
@@ -358,10 +369,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                     continue;
                 }
                 float k = 1f - Mathf.InverseLerp(start, end, now);
-                var c = new Color(color.r, color.g, color.b, color.a * k);
-                // Same shape as when fired: faint at the near end, full at the far end, all fading together.
-                line.startColor = new Color(c.r, c.g, c.b, c.a * tracerStartAlphaShare);
-                line.endColor = c;
+                Tint(line, new Color(color.r, color.g, color.b, color.a * k));
             }
         }
 

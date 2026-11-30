@@ -71,7 +71,7 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
         // ---------------------------------------------------------------- bots
         [Test]
         public void BotsWithAFlagToPlayForShootOnTheMoveAndHoldersStopToFight() {
-            Assert.That(CTF_BotRules.ShootsOnTheMove(CTF_BotGoal.TakeFlag), Is.True, "attackers push past a fight (try-1 shakedown: a stand-off in the middle, no grab in 3 minutes)");
+            Assert.That(CTF_BotRules.ShootsOnTheMove(CTF_BotGoal.TakeFlag), Is.True, "attackers push past a fight (a stand-off in the middle, no grab in 3 minutes)");
             Assert.That(CTF_BotRules.ShootsOnTheMove(CTF_BotGoal.CarryHome), Is.True);
             Assert.That(CTF_BotRules.ShootsOnTheMove(CTF_BotGoal.ReturnFlag), Is.True);
             Assert.That(CTF_BotRules.ShootsOnTheMove(CTF_BotGoal.ChaseCarrier), Is.True);
@@ -115,7 +115,7 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
 
         // ---------------------------------------------------------------- pacing
         /// <summary>
-        /// Match XP measured live in try 1 (the summary cards of seven fresh-save and early-level matches,
+        /// Match XP measured live (the summary cards of seven fresh-save and early-level matches,
         /// try1/captures-index.txt): 210 to 435, mean 308. Try 1's model assumed about 200, so the whole
         /// track landed on day 3. The model now runs on the measured numbers.
         /// </summary>

@@ -115,7 +115,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             while (SlotTaken(slot)) slot++;
             var tier = squad.Tier(SkillOf(team));
             // The gun cycles by the bot's place in its own team, not its global slot: with global slots Red
-            // (slots 0-2, 6) and Blue (3-5, 7) carried different gun mixes from Regular up (try-2 baseline).
+            // (slots 0-2, 6) and Blue (3-5, 7) carried different gun mixes from Regular up.
             var bot = CTF_Actor.Bot(slot, team, CTF_BotRules.NameFor(slot, squad.nameFormat), CTF_BotRules.WeaponFor(tier, Count(team)));
             bots.Add(bot);
             if (spawn) Spawn(bot);

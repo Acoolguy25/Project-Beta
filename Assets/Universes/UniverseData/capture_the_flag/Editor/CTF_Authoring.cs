@@ -110,7 +110,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
 
         /// <summary>
         /// World text in the HUD's typeface (Inter Bold) with a thin dark edge, instead of the kit's default
-        /// TMP font with a heavy outline, which read as placeholder text (round-4 review).
+        /// TMP font with a heavy outline, which read as placeholder text.
         /// </summary>
         internal static TextMeshPro ThemedWorldText(string name, Transform parent, Vector3 position, string text, float size, Color color, Vector2 box, float yaw = 0f) {
             TextMeshPro label = WorldText(name, parent, position, text, size, color, box, yaw);
@@ -126,7 +126,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// <summary>
         /// The soft ground glow under flags, power-ups and pads: a bright feathered rim over a faint fill that
         /// fades towards the middle and to nothing outside the circle. The flat-alpha cylinders it replaces read
-        /// as hard neon pucks and octagons (try-5 review).
+        /// as hard neon pucks and octagons.
         /// </summary>
         static void BuildGlowDisc() {
             // Radii are in texture units (the disc's edge is at 0.5); the outer feather keeps the rim off the quad's edge.
@@ -138,7 +138,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
                 float body = fill * Mathf.SmoothStep(0f, 1f, d / rim);
                 float fade = Mathf.Clamp01((0.5f - d) / outerFeather);
                 // Colour carries the mask too: the texture doubles as the emission map, which ignores alpha,
-                // so a white square here glowed as a hard slab round the disc (try-6 review).
+                // so a white square here glowed as a hard slab round the disc.
                 float a = Mathf.Clamp01(ring + body) * fade;
                 return new Color(a, a, a, a);
             }, 256);
@@ -152,24 +152,39 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// <summary>
         /// A glow material over <see cref="BuildGlowDisc"/>'s texture: unlit and alpha-blended, so only the disc
         /// shows. A Lit transparent material kept its specular and emission over the whole quad, which drew a hard
-        /// pale square or octagon round every glow (try-6 review). <paramref name="brightness"/> lifts the colour
+        /// pale square or octagon round every glow. <paramref name="brightness"/> lifts the colour
         /// over 1 so bloom catches the rim.
         /// </summary>
         static Material GlowMat(string name, Color color, float brightness, float alpha) {
             if (glowDisc == null) glowDisc = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Root}/Textures/{GlowDiscTexture}.png");
+            Shader unlit = Shader.Find(GlowShader);
+            if (unlit == null) {
+                Debug.LogWarning($"[FlagWars] Shader '{GlowShader}' missing: {name} falls back to the kit's Lit material.");
+                return Kit.Mat(name, color, glowDisc, alpha: alpha);
+            }
             string path = $"{Root}/Materials/{name}.mat";
-            Shader unlit = Shader.Find("Universal Render Pipeline/Particles/Unlit");
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat == null) {
                 mat = new Material(unlit);
                 AssetDatabase.CreateAsset(mat, path);
             }
-            mat.shader = unlit;
-            mat.shaderKeywords = new string[0];
+            // Start from a blank unlit material every build (same asset, so references hold): switching the shader
+            // alone kept the old Lit material's emission map and keywords in the file.
+            var blank = new Material(unlit);
+            EditorUtility.CopySerialized(blank, mat);
+            Object.DestroyImmediate(blank);
+            mat.name = name;
             mat.SetTexture("_BaseMap", glowDisc);
             Color tint = color * Mathf.Max(1f, brightness);
             tint.a = alpha;
             mat.SetColor("_BaseColor", tint);
+            AlphaBlended(mat);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>URP's transparent, alpha-blended setup for a particle-family material (what its inspector writes).</summary>
+        static void AlphaBlended(Material mat) {
             mat.SetFloat("_Surface", 1f);
             mat.SetFloat("_Blend", 0f);
             mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
@@ -180,11 +195,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mat.SetOverrideTag("RenderType", "Transparent");
             mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
-            EditorUtility.SetDirty(mat);
-            return mat;
         }
-
-        static Texture2D glowDisc;
 
         /// <summary>A flat soft glow on the ground, <paramref name="diameter"/> metres across.</summary>
         static GameObject GlowDisc(string name, Transform parent, Vector3 position, float diameter, Material glow) {
@@ -195,6 +206,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         }
 
         const string GlowDiscTexture = "GlowDisc";
+        const string GlowShader = "Universal Render Pipeline/Particles/Unlit";
+        static Texture2D glowDisc;
         /// <summary>Overall strength of the ground glows; the texture shapes them.</summary>
         const float GlowDiscAlpha = 0.85f;
 
@@ -207,7 +220,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const float HomeGlowBrightness = 1.4f;
 
         /// <summary>
-        /// The cloth: strips set on a frozen wave (a flat slab read as a placeholder, try-3 review), a darker
+        /// The cloth: strips set on a frozen wave (a flat slab read as a placeholder), a darker
         /// hem along the pole, and the flag icon on both faces.
         /// </summary>
         static void BuildCloth(CTF_Team team, Transform hinge, Material cloth) {
@@ -257,7 +270,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// <summary>
         /// The pick-up itself, in metres (the robot is about 5.6 m tall): a lit canister in the power-up's
         /// colour with dark metal caps and its icon on two faces, hovering at chest height. It replaced a
-        /// 3.4 m flat, unlit icon that filled the screen up close and read as clip-art (round-4 review).
+        /// 3.4 m flat, unlit icon that filled the screen up close and read as clip-art.
         /// </summary>
         const float CanisterHeight = 1.5f, CanisterWidth = 1.05f, CapHeight = 0.2f, CapWidth = 1.3f, CanisterLift = 2.3f;
         const float EmblemSize = 0.56f, EmblemStandOff = 0.04f, CoreEmission = 0.3f;
@@ -279,6 +292,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         internal static readonly Color LaunchPadColor = new(0.58f, 0.32f, 1f);
         /// <summary>Pad size in metres: wide enough for the robot (about 2.4 m across) to hit while running.</summary>
         const float LaunchPadRadius = 1.9f, LaunchPadTriggerHeight = 2f;
+        /// <summary>How far the pad's plate is tinted from the plinth's dark metal toward <see cref="LaunchPadColor"/>.</summary>
+        const float LaunchPadPlateTint = 0.4f;
 
         /// <summary>
         /// A jump pad: a dark plinth, a glowing ring around it, a glowing plate that squashes when it fires and two chevrons pointing
@@ -288,9 +303,11 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// </summary>
         static GameObject BuildLaunchPad() {
             var root = new GameObject("LaunchPad");
-            var plinth = Kit.Mat("LaunchPadPlinth", new Color(0.2f, 0.21f, 0.25f), smoothness: 0.5f, metallic: 0.5f);
-            // Low emission: at 1.2 bloom turned the plate white and hid the white chevrons (first live look).
-            var plate = Kit.Mat("LaunchPadPlate", LaunchPadColor, emission: 0.35f);
+            Color plinthColor = new(0.2f, 0.21f, 0.25f);
+            var plinth = Kit.Mat("LaunchPadPlinth", plinthColor, smoothness: 0.5f, metallic: 0.5f);
+            // A dark violet-tinted metal plate, so the bright chevrons and ring carry the colour; a plate of
+            // solid violet read as a flat placeholder slab.
+            var plate = Kit.Mat("LaunchPadPlate", Color.Lerp(plinthColor, LaunchPadColor, LaunchPadPlateTint), emission: 0.12f, smoothness: 0.45f, metallic: 0.4f);
             var glow = GlowMat("GlowLaunchPad", LaunchPadColor, PowerUpRingBrightness, GlowDiscAlpha);
             float d = LaunchPadRadius * 2f;
             Primitive(PrimitiveType.Cylinder, "Plinth", root.transform, new Vector3(0f, 0.08f, 0f), new Vector3(d, 0.08f, d), plinth, false);
@@ -304,7 +321,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
                 chevron.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 chevron.transform.localScale = Vector3.one * 1.6f;
                 var sprite = chevron.GetComponent<SpriteRenderer>();
-                sprite.color = Color.white;
+                sprite.color = Color.Lerp(LaunchPadColor, Color.white, 0.55f);
                 sprite.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 #if !UNITY_SERVER
                 sprite.sprite = UIThemeAssets.Icon("keyboard_arrow_up");

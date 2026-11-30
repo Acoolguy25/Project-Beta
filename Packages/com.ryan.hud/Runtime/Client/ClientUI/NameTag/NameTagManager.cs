@@ -93,6 +93,15 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             /// names drawn through the world as before.
             /// </summary>
             public LayerMask NameOccluders;
+            /// <summary>
+            /// Draws each character name on a dark chip sized to the name, so it reads as a label rather
+            /// than loose text over a busy scene. Null draws no chip.
+            /// </summary>
+            public Sprite NameChipSprite;
+            /// <summary>Colour of the <see cref="NameChipSprite"/> chip.</summary>
+            public Color NameChipColor = new(0.05f, 0.06f, 0.08f, 0.7f);
+            /// <summary>Space round the name inside its chip, as a share of the name's height (x: each side, y: top and bottom).</summary>
+            public Vector2 NameChipPadding = new(0.45f, 0.18f);
 
             internal ViewOverride() { }
 
@@ -189,6 +198,8 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             public Color TeamColor = Color.white;
             /// <summary>The style last applied to <see cref="Name"/>; null until the first.</summary>
             public NameStyle? Style;
+            /// <summary>The backing chip behind <see cref="Name"/>, made on first use.</summary>
+            public UnityEngine.UI.Image Chip;
         }
 
         /// <summary>One world entity's tag, and how far above the entity's root it floats.</summary>
@@ -407,6 +418,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         /// </summary>
         void PlaceCharacterTag(CharacterTag tag, Camera mainCamera) {
             StyleName(tag);
+            FitChip(tag);
             Transform body = tag.Character.transform;
             Vector3 offset = Vector3.Scale(nameTagOffset, tag.Character.BodyScale);
             Transform tagTransform = tag.Canvas.transform;
@@ -414,6 +426,43 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             if (mainCamera != null)
                 tagTransform.forward = mainCamera.transform.forward;
             FitToView(tag.Canvas, tag.Group, tag.BaseScale, nameTagSize.y, mainCamera);
+        }
+
+        /// <summary>
+        /// Sizes the name's backing chip to the rendered name (names differ in length), or hides it when
+        /// no override asks for one. The chip is the name's sibling just behind it, so it shares its scale.
+        /// </summary>
+        void FitChip(CharacterTag tag) {
+            if (tag.Name == null) return;
+            ViewOverride view = ViewOverrides.Count > 0 ? ViewOverrides[^1] : null;
+            bool want = view != null && view.NameChipSprite != null && tag.Name.text.Length > 0;
+            if (!want) {
+                if (tag.Chip != null && tag.Chip.enabled) tag.Chip.enabled = false;
+                return;
+            }
+            if (tag.Chip == null) {
+                var holder = new GameObject("NameChip", typeof(RectTransform));
+                holder.transform.SetParent(tag.Name.transform.parent, false);
+                holder.transform.SetSiblingIndex(tag.Name.transform.GetSiblingIndex());
+                tag.Chip = holder.AddComponent<UnityEngine.UI.Image>();
+                tag.Chip.raycastTarget = false;
+                tag.Chip.type = UnityEngine.UI.Image.Type.Sliced;
+            }
+            UnityEngine.UI.Image chip = tag.Chip;
+            chip.enabled = true;
+            chip.sprite = view.NameChipSprite;
+            chip.color = view.NameChipColor;
+            Bounds glyphs = tag.Name.textBounds;
+            RectTransform rect = chip.rectTransform, name = tag.Name.rectTransform;
+            float pad = glyphs.size.y;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.localScale = name.localScale;
+            rect.localRotation = name.localRotation;
+            rect.sizeDelta = new Vector2(glyphs.size.x + pad * view.NameChipPadding.x * 2f, glyphs.size.y + pad * view.NameChipPadding.y * 2f);
+            rect.position = name.TransformPoint(glyphs.center);
+            // Sliced corners are authored in sprite pixels; scaled to the chip's height they stay round, not squashed.
+            float cornerPixels = view.NameChipSprite.border.y > 0f ? view.NameChipSprite.border.y : view.NameChipSprite.rect.height * 0.5f;
+            chip.pixelsPerUnitMultiplier = cornerPixels / Mathf.Max(0.01f, rect.sizeDelta.y * 0.5f);
         }
 
         /// <summary>
@@ -684,6 +733,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                     keptNameRects.Add(rect);
                 else
                     tag.Group.alpha = 0f;
+                // The chip is part of the name's footprint, so a hidden name takes its chip with it (same group).
             }
         }
 

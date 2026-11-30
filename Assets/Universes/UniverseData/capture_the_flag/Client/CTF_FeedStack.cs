@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace Universes.UniverseData.capture_the_flag.Client {
     /// <summary>
     /// Keeps the kill feed straight under the flag toasts' last line, so the right-hand feeds read as one
-    /// column with even spacing (round-4 review: the two fixed anchors left a 60 to 95 px hole between them
+    /// column with even spacing (the two fixed anchors left a 60 to 95 px hole between them
     /// whenever the flag feed was not full). With no flag toasts up, the kill feed rises to the flag feed's top.
     /// </summary>
     public sealed class CTF_FeedStack : MonoBehaviour {
@@ -54,7 +54,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             float top = parent.InverseTransformPoint(corners[1]).y;
             // Measured from the layout's numbers, not the rows' drawn corners: a row popping in is scaled
             // down and a new row is not laid out until the canvas rebuilds, and both let the kill feed ride
-            // up over the flag toasts' last line (try-3 review).
+            // up over the flag toasts' last line.
             float stacked = StackedHeight();
             if (stacked > 0f) top -= stacked + gap;
             float anchorY = Mathf.Lerp(parent.rect.yMin, parent.rect.yMax, lower.anchorMin.y);
