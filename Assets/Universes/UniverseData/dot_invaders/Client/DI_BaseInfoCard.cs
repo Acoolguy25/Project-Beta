@@ -61,7 +61,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         /// <param name="basesOnScreen">Screen positions of the board's bases: the card takes the corner
         /// of the pointer that covers fewest of them.</param>
         public void Show(int baseId, Vector2 pointer, in DI_StateBroadcast state, DI_BaseRole role,
-            System.Func<int, Color> teamColor, System.Func<int, string> teamName, System.Collections.Generic.IReadOnlyList<Vector2> basesOnScreen = null) {
+            System.Func<int, Color> teamColor, System.Func<int, string> teamName, System.Collections.Generic.IReadOnlyList<Vector2> basesOnScreen = null,
+            Rect? keepClear = null) {
             if (baseId != shownBase) {
                 shownBase = baseId;
                 restingSince = Time.unscaledTime;
@@ -85,7 +86,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
             }
             if (!card.gameObject.activeSelf)
                 card.gameObject.SetActive(true);
-            Place(pointer, basesOnScreen);
+            Place(pointer, basesOnScreen, keepClear);
         }
 
         void Build(in DI_StateBroadcast state, int baseId, DI_BaseRole role, bool turret, bool super, bool bounty,
@@ -127,7 +128,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         /// In one of the pointer's four corners: the first that fits on screen and covers fewest other bases
         /// (an opaque card over a base hides the very thing being read), right and below first.
         /// </summary>
-        void Place(Vector2 pointer, System.Collections.Generic.IReadOnlyList<Vector2> basesOnScreen) {
+        void Place(Vector2 pointer, System.Collections.Generic.IReadOnlyList<Vector2> basesOnScreen, Rect? keepClear) {
             var parent = (RectTransform)card.parent;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, pointer, null, out Vector2 local))
                 return;
@@ -138,7 +139,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 bool flipX = (corner & 1) != 0, flipY = (corner & 2) != 0;
                 Rect rect = CornerRect(local, size, flipX, flipY);
                 bool fits = rect.xMin >= bounds.xMin && rect.xMax <= bounds.xMax && rect.yMin >= bounds.yMin && rect.yMax <= bounds.yMax;
-                int cost = (fits ? 0 : 1000) + Covered(parent, rect, basesOnScreen) * 10 + corner;
+                int cost = (fits ? 0 : 1000) + (Overlaps(parent, rect, keepClear) ? 500 : 0) + Covered(parent, rect, basesOnScreen) * 100 + corner;
                 if (cost < bestCost) {
                     bestCost = cost;
                     bestCorner = corner;
@@ -154,6 +155,15 @@ namespace Universes.UniverseData.dot_invaders.Client {
             float left = flipX ? local.x - pointerOffset.x - size.x : local.x + pointerOffset.x;
             float top = flipY ? local.y - pointerOffset.y + size.y : local.y + pointerOffset.y;
             return new Rect(left, top - size.y, size.x, size.y);
+        }
+
+        /// <summary>Whether the card's rect (parent space) overlaps <paramref name="screen"/> (screen space).</summary>
+        static bool Overlaps(RectTransform parent, Rect rect, Rect? screen) {
+            if (screen == null) return false;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen.Value.min, null, out Vector2 min) ||
+                !RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen.Value.max, null, out Vector2 max))
+                return false;
+            return rect.Overlaps(Rect.MinMaxRect(min.x, min.y, max.x, max.y));
         }
 
         int Covered(RectTransform parent, Rect rect, System.Collections.Generic.IReadOnlyList<Vector2> basesOnScreen) {

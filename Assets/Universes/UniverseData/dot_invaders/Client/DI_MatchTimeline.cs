@@ -66,6 +66,14 @@ namespace Universes.UniverseData.dot_invaders.Client {
             }
         }
 
+        /// <summary>The precision the bar, standings and banner used for the final shares, so the peak matches them.</summary>
+        int FinalShareDecimals() {
+            var shares = new System.Collections.Generic.List<float>(history.Teams.Count);
+            for (int team = 0; team < history.Teams.Count; team++)
+                shares.Add(history.ShareAt(history.Count - 1, team) * 100f);
+            return DI_Rules.ShareDecimals(shares);
+        }
+
         void Show() {
             if (graph != null)
                 graph.SetData(history, yourTeam, teamColor);
@@ -77,7 +85,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     : string.Format(changes == 1 ? leadChangeFormat : leadChangesFormat, changes);
                 // A spectator (your team never held power) sees only the lead changes.
                 summary.text = yourTeam >= 0 && history.TryPeak(yourTeam, out float share, out float time) && share > 0f
-                    ? string.Format(summaryFormat, $"{Mathf.RoundToInt(share * 100f)}%", DI_Rules.FormatClock(time), leadChanges)
+                    ? string.Format(summaryFormat, $"{DI_Rules.FormatShare(share * 100f, FinalShareDecimals())}%", DI_Rules.FormatClock(time), leadChanges)
                     : leadChanges;
             }
             popup?.Show();
