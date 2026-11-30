@@ -54,7 +54,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
         const float GoldTrimRadius = 0.46f;
 
         /// <summary>How far each level's paint leans toward the tower's colour (index 0 = level 1; 0 = the model's own colours).</summary>
-        static readonly float[] LevelPaint = { 0f, 0.38f, 0.6f };
+        static readonly float[] LevelPaint = { 0f, 0.08f, 0.12f }; // a hint of the tower colour: the plinth, trim and stars carry the rest
         /// <summary>Frost towers keep their textures but are always cooled toward frost blue, from level 1.</summary>
         const float FrostBasePaint = 0.3f;
         /// <summary>Faint glow of a frost tower's paint (an HDR multiple of its colour).</summary>
@@ -91,7 +91,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             ("Tank_Prefebs/Tank_03_Prefeb.prefab", 5.6f), ("APC_Prefebs/APC_02_Prefeb.prefab", 4.8f),
             ("HoverCraft_Prefeb/HoverCraft_Prefeb.prefab", 6.8f), ("UAV_Prefebs/UAV_01_Prefeb.prefab", 2.8f),
             ("MLRS_Prefebs/MLRS_01_Prefeb.prefab", 5f), ("Tank_Prefebs/Tank_04_Prefeb.prefab", 7.2f), ("Chopper_Prefebs/Chopper_02_Prefeb.prefab", 6.6f),
-            ("Bomber_Prefebs/Bomber_03_Prefeb.prefab", 16f), // Sky Fortress: the flying-wing bomber, the biggest thing on the field
+            ("Bomber_Prefebs/Bomber_03_Prefeb.prefab", 21f), // Sky Fortress: the flying-wing bomber, the biggest thing on the field
         };
 
         /// <summary>
@@ -100,8 +100,43 @@ namespace Universes.UniverseData.tower_defense.Editor {
         /// </summary>
         /// <remarks>Every material slot of the model gets the one hull material, so only use it on models without glass or glowing parts.</remarks>
         static readonly Dictionary<TD_EnemyKind, (string texture, Color tint)> HullPaint = new() {
-            [TD_EnemyKind.SkyFortress] = ("Assets/CartoonMilitaryModelPack/Textures/Bomber_Texture/Bomber_03_Texture.png", new Color(0.62f, 0.27f, 0.32f)),
+            [TD_EnemyKind.SkyFortress] = ("Assets/CartoonMilitaryModelPack/Textures/Bomber_Texture/Bomber_03_Texture.png", new Color(0.62f, 0.3f, 0.26f)),
         };
+
+        /// <summary>
+        /// Hostile paint over the pack's own textures for the enemy army (flyers too), so vehicles read against the tan road and the grass:
+        /// light units rust red, armour dark oxide, the medic field white. Each slot is painted over a greyscale copy of its texture.
+        /// </summary>
+        static readonly Dictionary<TD_EnemyKind, Color> GroundPaint = new() {
+            [TD_EnemyKind.Scout] = new Color(0.72f, 0.4f, 0.32f), [TD_EnemyKind.Apc] = new Color(0.72f, 0.4f, 0.32f),
+            [TD_EnemyKind.Raider] = new Color(0.72f, 0.4f, 0.32f), [TD_EnemyKind.Tank] = new Color(0.5f, 0.37f, 0.34f),
+            [TD_EnemyKind.Shield] = new Color(0.5f, 0.37f, 0.34f), [TD_EnemyKind.Juggernaut] = new Color(0.5f, 0.37f, 0.34f),
+            [TD_EnemyKind.Medic] = new Color(1f, 1f, 0.96f), [TD_EnemyKind.Boss] = new Color(0.62f, 0.3f, 0.27f),
+            [TD_EnemyKind.Chopper] = new Color(0.72f, 0.4f, 0.32f), [TD_EnemyKind.Gunship] = new Color(0.5f, 0.37f, 0.34f),
+            [TD_EnemyKind.Carrier] = new Color(0.62f, 0.3f, 0.27f), [TD_EnemyKind.Drone] = new Color(0.72f, 0.4f, 0.32f),
+        };
+
+        /// <summary>
+        /// A greyscale copy of a pack texture (Textures/Grey_*.png): the pack's olive greens can't be turned red by a
+        /// multiply tint, so ground paint goes over the copy and the tint alone sets the hue. Lifted so a tint of 1 stays light.
+        /// </summary>
+        static string Greyscale(string sourcePath) {
+            string path = $"{Root}/Textures/Grey_{System.IO.Path.GetFileNameWithoutExtension(sourcePath)}.png";
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>(path) != null) return path;
+            var source = new Texture2D(2, 2);
+            source.LoadImage(System.IO.File.ReadAllBytes(sourcePath)); // the import may not be readable: decode the file itself
+            var pixels = source.GetPixels32();
+            for (int i = 0; i < pixels.Length; i++) {
+                var c = pixels[i];
+                byte v = (byte)Mathf.Min(255f, (0.3f * c.r + 0.59f * c.g + 0.11f * c.b) * 1.3f);
+                pixels[i] = new Color32(v, v, v, c.a);
+            }
+            source.SetPixels32(pixels);
+            System.IO.File.WriteAllBytes(path, source.EncodeToPNG());
+            Object.DestroyImmediate(source);
+            AssetDatabase.ImportAsset(path);
+            return path;
+        }
 
         /// <summary>Largest boss ring radius (m): about the road's width, so a big model's ring stays a marker, not a crater.</summary>
         const float BossRingMaxRadius = 5.5f;
@@ -118,6 +153,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
         const float PadSize = 3.6f;
         /// <summary>Models (towers, enemies, the jet) are drawn at this share of their design size so they fit the smaller battlefield and its cells.</summary>
         const float Visual = 0.7f;
+        /// <summary>Enemies are drawn a little larger than towers so they read against the road at the play camera's distance.</summary>
+        const float EnemyVisual = 0.85f;
 
         [MenuItem("Ryan/Tower Defense/Build Client Assets")]
         public static void BuildClientAssets() {
@@ -165,14 +202,28 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 float rut = 1f - 0.16f * (1f - Mathf.SmoothStep(0.02f, 0.07f, rutDistance));
                 float shoulder = Mathf.SmoothStep(0.72f, 1f, Mathf.Abs(u - 0.5f) * 2f);
                 float c = (0.84f + 0.16f * blotch + 0.05f * (grain - 0.5f)) * rut * (1f - 0.22f * shoulder);
-                var dirt = new Color(0.84f * c, 0.68f * c, 0.49f * c);
+                var dirt = new Color(0.76f * c, 0.61f * c, 0.44f * c); // a shade darker than the vehicles' tan paint
                 float pebble = Pebble(u, v, 14);
                 return pebble > 0f ? Color.Lerp(dirt, new Color(0.62f, 0.56f, 0.48f) * (0.85f + 0.25f * pebble), Mathf.Clamp01(pebble * 2.5f) * 0.8f) : dirt;
             }, Size);
             Kit.SaveTexture("Blob", (u, v) => {
                 float d = Vector2.Distance(new Vector2(u, v), new Vector2(0.5f, 0.5f)) * 2f;
-                return new Color(0f, 0f, 0f, Mathf.Clamp01(1f - d) * 0.55f);
+                return new Color(0f, 0f, 0f, Mathf.Clamp01(1f - d) * 0.7f);
             });
+            // Masonry for the enemy tunnel: staggered blocks with dark mortar joints and a little per-block
+            // variation, so the bunker reads as built stone instead of a flat grey box.
+            Kit.SaveTexture("Masonry", (u, v) => {
+                const int Rows = 4, Columns = 3;
+                float row = Mathf.Floor(v * Rows);
+                float x = u * Columns + (row % 2f) * 0.5f;
+                float column = Mathf.Floor(x);
+                float fx = x - column, fy = v * Rows - row;
+                float joint = Mathf.Min(Mathf.Min(fx, 1f - fx) * 1.6f, Mathf.Min(fy, 1f - fy));
+                float block = 0.86f + 0.14f * Hash(Mathf.Repeat(column, Columns) + 0.5f, row + 0.5f);
+                float grain = 0.94f + 0.06f * TileNoise(u, v, 32);
+                float shade = joint < 0.05f ? 0.55f : block * grain * (joint < 0.1f ? 0.9f : 1f);
+                return new Color(shade, shade, shade);
+            }, Size);
             Kit.SaveTexture("Hazard", (u, v) => Mathf.Repeat(u + v, 0.5f) < 0.25f ? new Color(1f, 0.8f, 0.15f) : new Color(0.12f, 0.12f, 0.14f));
             foreach (string name in new[] { "Blob" }) {
                 var importer = (TextureImporter)AssetImporter.GetAtPath($"{Root}/Textures/{name}.png");
@@ -266,7 +317,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 tracer = Unlit("Tracer", Color.white, additive: true),
                 projectile = Kit.Mat("Projectile", Color.white, emission: 2f),
                 ghost = Unlit("Ghost", new Color(1f, 1f, 1f, 0.45f), transparent: true),
-                shield = Kit.Mat("ShieldBubble", TD_Palette.Shield, emission: 0.5f, alpha: 0.22f, smoothness: 0.95f),
+                shield = Kit.Mat("ShieldBubble", TD_Palette.Shield, emission: 0.25f, alpha: 0.12f, smoothness: 0.95f),
                 shieldFill = Unlit("ShieldFill", TD_Palette.Shield),
                 healRing = Unlit("HealRing", new Color(TD_Palette.Heal.r, TD_Palette.Heal.g, TD_Palette.Heal.b, 0.45f), transparent: true),
                 gold = Kit.Mat("GoldTrim", TD_Palette.Star, emission: 0.8f, smoothness: 0.7f),
@@ -592,18 +643,25 @@ namespace Universes.UniverseData.tower_defense.Editor {
         static GameObject Enemy(TD_EnemyKind kind, Materials m) {
             var stats = TD_Rules.Enemy(kind);
             var (model, size) = EnemyModels[(int)kind];
-            size *= Visual;
+            size *= EnemyVisual;
             var root = new GameObject(stats.name);
             var view = root.AddComponent<TD_EnemyView>();
             var body = Empty("Body", root.transform);
             view.body = body.transform;
+            view.boss = TD_Rules.IsBoss(kind);
             if (Model(Military + model, body.transform, size) == null)
                 Cube("Hull", body.transform, new Vector3(0f, size * 0.25f, 0f), new Vector3(size * 0.5f, size * 0.4f, size), m.barFill, false);
             else if (HullPaint.TryGetValue(kind, out var paint)) {
                 var hull = Tinted($"{stats.name.Replace(" ", "")}Hull", paint.texture, paint.tint);
                 foreach (var r in body.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(_ => hull).ToArray();
             }
-            NoShadows(body);
+            else if (GroundPaint.TryGetValue(kind, out var tint)) {
+                foreach (var r in body.GetComponentsInChildren<Renderer>())
+                    r.sharedMaterials = r.sharedMaterials.Select(source => source == null || source.mainTexture == null ? source
+                        : Tinted($"{stats.name.Replace(" ", "")}_{source.name}", Greyscale(AssetDatabase.GetAssetPath(source.mainTexture)), tint)).ToArray();
+            }
+            // Ground vehicles cast real shadows (they ground them on the road); flyers keep only their blob below.
+            if (TD_Rules.Altitude(kind) > 0f) NoShadows(body);
             view.bodyRenderers = body.GetComponentsInChildren<Renderer>();
             var animator = root.AddComponent<TD_EnemyAnimator>();
             animator.body = body.transform;
@@ -614,7 +672,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             view.animator = animator;
 
             // Soft contact shadow (on the ground even for flying enemies).
-            var blob = Primitive(PrimitiveType.Quad, "Shadow", root.transform, new Vector3(0f, (stats.flying ? -TD_Rules.FlyHeight : 0f) + 0.06f, 0f), new Vector3(size * 0.8f, size * 0.8f, 1f), m.blob, false);
+            var blob = Primitive(PrimitiveType.Quad, "Shadow", root.transform, new Vector3(0f, -TD_Rules.Altitude(kind) + 0.06f, 0f), new Vector3(size * 0.8f, size * 0.8f, 1f), m.blob, false);
             blob.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             NoShadows(blob);
 
@@ -636,7 +694,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
 
             if (stats.shield > 0f) {
                 // Shield: a translucent bubble around the hull and a thin cyan bar above the health bar.
-                var bubble = Primitive(PrimitiveType.Sphere, "ShieldBubble", root.transform, new Vector3(0f, size * 0.28f, 0f), Vector3.one * size * 1.05f, m.shield, false);
+                var bubble = Primitive(PrimitiveType.Sphere, "ShieldBubble", root.transform, new Vector3(0f, size * 0.15f, 0f), new Vector3(size * 1.05f, size * 0.65f, size * 1.05f), m.shield, false); // a low dome over the hull
                 NoShadows(bubble);
                 view.shieldBubble = bubble;
                 var shieldBar = Empty("ShieldBar", bar.transform, new Vector3(-barWidth * 0.5f, 0.32f, -0.03f));
@@ -653,7 +711,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             if (TD_Rules.IsBoss(kind)) {
                 // Boss marker: a red ring on the ground around the boss, readable from above. A flyer's ring lies on the
                 // ground under it like its shadow (not around it in the air), and no ring outgrows a road's width.
-                float ground = (stats.flying ? -TD_Rules.FlyHeight : 0f) + 0.2f;
+                float ground = -TD_Rules.Altitude(kind) + 0.2f;
                 var ring = FlatRing("BossRing", root.transform, Mathf.Min(size * 0.62f, BossRingMaxRadius), ground, m.bossRing, 64);
                 ring.widthMultiplier = 0.45f;
             }

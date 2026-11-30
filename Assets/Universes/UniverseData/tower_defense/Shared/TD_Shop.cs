@@ -38,13 +38,22 @@ namespace Universes.UniverseData.tower_defense {
 
         static readonly int[] SkinPrices = { 0, 150, 150, 300, 300, 500 };
         static readonly string[] SkinTitles = { "Standard", "Arctic", "Crimson", "Neon", "Royal", "Ember" };
+        /// <summary>One line per skin on its shop card: what the ring under the builder's towers looks like.</summary>
+        static readonly string[] SkinBlurbs = {
+            "Plain steel ring under your towers",
+            "Ice-blue ring under your towers",
+            "Blood-red ring under your towers",
+            "Glowing green ring under your towers",
+            "Violet ring fit for a commander",
+            "Molten orange ring under your towers",
+        };
 
         public static readonly ShopCatalog Catalog = Build();
 
         static ShopCatalog Build() {
             var items = new System.Collections.Generic.List<ShopItem>();
             for (int i = 0; i < Skins.Length; i++)
-                items.Add(new ShopItem(Skins[i].id, SkinSlot, SkinTitles[i], "Ring at the foot of your towers", "", SkinPrices[i]) {
+                items.Add(new ShopItem(Skins[i].id, SkinSlot, SkinTitles[i], SkinBlurbs[i], "", SkinPrices[i]) {
                     Tint = i == 0 ? new Color(0.8f, 0.8f, 0.85f) : Skins[i].color,
                     EquippedByDefault = i == 0,
                 });

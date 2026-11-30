@@ -20,7 +20,11 @@
         "RyanAssets.Retention",
         "RyanAssets.Retention.Client",
         "RyanAssets.Client.ClientUI.Vote",
-        "RyanAssets.UI.ListGrid"
+        "RyanAssets.UI.ListGrid",
+        "RyanAssets.Shared.Declarations",
+        "RyanAssets.Shared.Global",
+        "RyanAssets.Shared.Requests",
+        "RyanAssets.Cameras"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

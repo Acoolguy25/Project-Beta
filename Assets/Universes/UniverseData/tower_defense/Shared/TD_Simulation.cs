@@ -342,7 +342,7 @@ namespace Universes.UniverseData.tower_defense {
             else if (stats.chain > 0) Chain(tower, target, raw, shot);
             else {
                 bool flying = target.Flying;
-                Vector3 at = TD_Rules.EnemyPosition(target.kind, target.distance);
+                Vector3 at = TD_Rules.CombatPosition(target.kind, target.distance);
                 MarkBlocked(shot, HitAndStun(tower, target, flying ? raw * elite.airDamageScale : raw, TD_Rules.Pierces(tower.kind)));
                 if (flying && elite.airBurst > 0f) AirBurst(tower, target, at, raw * elite.airDamageScale, elite.airBurst);
             }
@@ -363,7 +363,7 @@ namespace Universes.UniverseData.tower_defense {
                 if (i >= Enemies.Count) continue;
                 var e = Enemies[i];
                 if (e == target || !e.Flying) continue;
-                if ((TD_Rules.EnemyPosition(e.kind, e.distance) - at).sqrMagnitude <= radius * radius)
+                if ((TD_Rules.CombatPosition(e.kind, e.distance) - at).sqrMagnitude <= radius * radius)
                     Hit(tower.slot, tower.owner, e, raw * TD_Rules.SplashFalloff, false);
             }
         }
@@ -393,7 +393,7 @@ namespace Universes.UniverseData.tower_defense {
             var current = first;
             for (int jump = 0; jump < targets && current != null; jump++) {
                 chainHits.Add(current);
-                Vector3 at = TD_Rules.EnemyPosition(current.kind, current.distance);
+                Vector3 at = TD_Rules.CombatPosition(current.kind, current.distance);
                 MarkBlocked(shot, HitAndStun(tower, current, raw, false));
                 raw *= TD_Rules.ChainFalloff;
                 if (jump + 1 >= targets) break;
@@ -401,7 +401,7 @@ namespace Universes.UniverseData.tower_defense {
                 float best = TD_Rules.ChainRange * TD_Rules.ChainRange;
                 foreach (var e in Enemies) {
                     if (chainHits.Contains(e)) continue;
-                    float d2 = (TD_Rules.EnemyPosition(e.kind, e.distance) - at).sqrMagnitude;
+                    float d2 = (TD_Rules.CombatPosition(e.kind, e.distance) - at).sqrMagnitude;
                     if (d2 <= best) { best = d2; next = e; }
                 }
                 shot = -1;

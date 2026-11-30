@@ -12,5 +12,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         public TMP_Text count;
         [Tooltip("\"NEW · Shielded\": shown only on the wave that introduces this enemy.")]
         public TMP_Text trait;
+        [Tooltip("The trait label's filled tag (shown and hidden with it).")]
+        public GameObject tag;
     }
 }
