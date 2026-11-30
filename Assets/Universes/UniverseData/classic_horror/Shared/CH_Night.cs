@@ -237,6 +237,23 @@ namespace Universes.UniverseData.classic_horror {
             return takenByAnother ? "Taken." : null;
         }
 
+        /// <summary>
+        /// The act card's counter, as (done, out of); (0, 0) for none. Act I counts the ferry's parts and its engine, Act II
+        /// tonight's singers freed, and Act III the padlocks opened while the bell is chained (the same count as the lock
+        /// card's pips, out of <paramref name="lockRings"/>); once the bell is free the objective needs no counter.
+        /// </summary>
+        public (int done, int total) ActProgress(int lockRings) {
+            switch (Phase) {
+                case CH_Phase.Stranded: return (PartsFixed + (EngineStarted ? 1 : 0), CH_Story.BoatParts.Length + 1);
+                case CH_Phase.Choir: return (SingersFreed, CH_Story.SingersPerNight);
+                case CH_Phase.Sermon:
+                    if (BellUnchained) return (0, 0);
+                    Station locks = Stations.Find(station => station.Kind == CH_PuzzleKind.BellLock);
+                    return (locks?.Progress ?? 0, lockRings);
+                default: return (0, 0);
+            }
+        }
+
         /// <summary>The act card's objective: two to four words, never a sentence (the progress chip and radio say the rest).</summary>
         public string ObjectiveText(bool bellTaken) => Phase switch {
             CH_Phase.Stranded => PartsFixed == CH_Story.BoatParts.Length ? "Start the outboard" : "Ready the ferry",

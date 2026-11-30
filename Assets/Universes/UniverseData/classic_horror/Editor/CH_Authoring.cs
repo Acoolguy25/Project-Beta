@@ -116,7 +116,14 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         const string KayKitHalloween = "Assets/ThirdParty/KayKit/HalloweenBits/Models/";
-        const string SearchLanternPath = Root + "/Prefabs/SearchLantern.prefab";
+        const string SearchLanternPath = Root + "/Prefabs/SearchLantern.prefab", CrateLanternPath = Root + "/Prefabs/SearchLanternOnCrate.prefab";
+        const string LanternCrateName = "Crate";
+        /// <summary>
+        /// The search spots' lanterns stand on a crate this tall (above the long grass), darkened to this tint;
+        /// the collider's footprint (metres) for a lantern alone and on its crate, and the lantern's own height.
+        /// </summary>
+        const float LanternCrateHeight = 0.42f, LanternFootprint = 0.3f, LanternCrateFootprint = 0.5f, LanternHeight = 0.42f;
+        static readonly Color LanternCrateWeathering = new(0.55f, 0.5f, 0.45f);
         const string LanternPostName = "Lantern post", LanternName = "Storm lantern";
         // Where the lantern is set down next to its search spot, and how much room it needs.
         const float LanternOffset = 1.4f, LanternClearance = 0.3f, LanternProbeHeight = 6f, LanternRange = 11f;
@@ -126,28 +133,48 @@ namespace Universes.UniverseData.classic_horror.Editor {
         static readonly Color LanternGlow = new Color(1f, 0.58f, 0.24f) * 1.9f;
 
         /// <summary>
-        /// A blackened-tin storm lantern set on the ground (KayKit Halloween Bits, CC0), its flame emissive, so each search
-        /// spot's warm light has a visible source that flickers with it (CH_Atmosphere). No post: a gallows in a churchyard
-        /// is the wrong silhouette, and a low light lights faces and stones from below.
+        /// Builds both lantern prefabs. A blackened-tin storm lantern (KayKit Halloween Bits, CC0) with an emissive flame, so
+        /// each warm light has a visible source that flickers with it (CH_Atmosphere): on its own for the singers' graves,
+        /// set in the grass at the stone's foot to light it from below, and stood on an old crate (KayKit Dungeon, CC0) for
+        /// the village's search spots, where a lantern in the long grass was hidden by it and lit nothing but stalks.
+        /// No post: a gallows in a churchyard is the wrong silhouette. Returns the crate one.
         /// </summary>
         static GameObject BuildSearchLantern() {
+            BuildLantern(SearchLanternPath, 0f);
+            return BuildLantern(CrateLanternPath, LanternCrateHeight);
+        }
+
+        /// <summary>The lantern prefab at <paramref name="path"/>, raised on a crate <paramref name="raise"/> tall (none at 0).</summary>
+        static GameObject BuildLantern(string path, float raise) {
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(KayKitHalloween + "lantern_standing.fbx");
             if (model == null) throw new System.InvalidOperationException("KayKit lantern_standing.fbx is missing.");
-            var root = new GameObject("SearchLantern");
+            var root = new GameObject(System.IO.Path.GetFileNameWithoutExtension(path));
             try {
+                if (raise > 0f) {
+                    // The pack's bright crate, darkened to wet old wood.
+                    GameObject crate = Model(KayKitDungeon + "box_small.fbx", root.transform, "LanternCrate", LanternCrateWeathering);
+                    crate.name = LanternCrateName;
+                    FitHeight(crate, raise);
+                }
                 var visual = (GameObject)PrefabUtility.InstantiatePrefab(model);
                 visual.name = LanternName;
                 visual.transform.SetParent(root.transform, false);
+                visual.transform.localPosition = Vector3.up * raise;
                 visual.transform.localScale = Vector3.one * LanternScale;
                 Renderer glass = visual.GetComponentInChildren<Renderer>();
                 if (glass == null) throw new System.InvalidOperationException("lantern_standing.fbx has no mesh.");
                 glass.sharedMaterial = LanternGlassMaterial(glass.sharedMaterial);
                 glass.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 var body = root.AddComponent<BoxCollider>();
-                body.size = new Vector3(0.3f, 0.42f, 0.3f); body.center = new Vector3(0f, 0.21f, 0f);
-                return PrefabUtility.SaveAsPrefabAsset(root, SearchLanternPath);
+                float tall = raise + LanternHeight;
+                body.size = new Vector3(raise > 0f ? LanternCrateFootprint : LanternFootprint, tall, raise > 0f ? LanternCrateFootprint : LanternFootprint);
+                body.center = new Vector3(0f, tall * 0.5f, 0f);
+                return PrefabUtility.SaveAsPrefabAsset(root, path);
             } finally { Object.DestroyImmediate(root); }
         }
+
+        /// <summary>The lantern's flame and glass, the part that glows (not the crate under it).</summary>
+        static Renderer LanternGlass(Transform post) => post.Find(LanternName)?.GetComponentInChildren<Renderer>();
 
         // Blackened tin over the atlas's colours, a little sheen; the flame mask keeps hues from orange to yellow, and the glass.
         static readonly Color LanternTin = new(0.3f, 0.29f, 0.28f);
@@ -207,7 +234,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>
-        /// Stands a lantern post beside every practical light's search spot, on the ground and clear of
+        /// Stands a lantern on its crate beside every practical light's search spot, on the ground and clear of
         /// walls, hangs the light inside its glass and records the glass in CH_Map.practicalGlows.
         /// Re-running moves the existing posts instead of adding more.
         /// </summary>
@@ -223,6 +250,11 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 if (lamp == null) continue;
                 Transform spot = lamp.transform.parent;
                 Transform post = spot.Find(LanternPostName);
+                // A post from the old lantern-only prefab is replaced by the crate one.
+                if (post != null && PrefabUtility.GetCorrespondingObjectFromSource(post.gameObject) != prefab) {
+                    Object.DestroyImmediate(post.gameObject);
+                    post = null;
+                }
                 if (post == null) {
                     post = ((GameObject)PrefabUtility.InstantiatePrefab(prefab, spot)).transform;
                     post.name = LanternPostName;
@@ -232,7 +264,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 post.gameObject.SetActive(true);
                 // Set down at a slant to the spot, each a little differently, as someone left it.
                 post.SetPositionAndRotation(ground, Quaternion.Euler(0f, Mathf.Repeat(i * 137.5f, 360f), 0f));
-                Renderer glass = post.GetComponentInChildren<Renderer>();
+                Renderer glass = LanternGlass(post);
                 glows[i] = glass;
                 if (glass != null) lamp.transform.position = glass.bounds.center;
                 lamp.range = LanternRange;
@@ -259,7 +291,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             var post = ((GameObject)PrefabUtility.InstantiatePrefab(prefab, parent)).transform;
             post.name = name;
             post.SetPositionAndRotation(ground, Quaternion.LookRotation(facing));
-            Renderer body = post.GetComponentInChildren<Renderer>();
+            Renderer body = LanternGlass(post);
             Vector3 glass = body != null ? body.bounds.center : ground + Vector3.up * LanternGlassHeight;
             var lamp = new GameObject("Light").AddComponent<Light>();
             lamp.transform.SetParent(post, false);
@@ -1205,7 +1237,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>The journal entry's height: a caption is one or two lines, so the card stays small.</summary>
-        const float JournalBodyHeight = 220f, JournalBodyText = 21f, JournalButtonSize = 42f, JournalWidth = 760f;
+        const float JournalBodyHeight = 170f, JournalBodyText = 21f, JournalButtonSize = 42f, JournalWidth = 760f;
         static readonly Color JournalArrow = new(0.12f, 0.08f, 0.04f);
 
         /// <summary>The field journal: a readable card with page buttons; the world keeps running behind it.</summary>
@@ -1257,6 +1289,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 UnityEngine.UI.ColorBlock colours = button.colors;
                 colours.disabledColor = Color.clear;
                 button.colors = colours;
+                button.gameObject.AddComponent<CanvasGroup>();
             }
             card.gameObject.SetActive(false);
             // The journal opens and closes by script, not through HudPopup.
@@ -1266,10 +1299,11 @@ namespace Universes.UniverseData.classic_horror.Editor {
 
         /// <summary>The night's ending: which one, the epilogue, the night in numbers and when the next night starts.</summary>
 
-        const float EndingStatValueText = 22f, EndingStatWidth = 108f;
+        /// <summary>The ending card is as wide as its row of five numbers needs, and as tall as its content.</summary>
+        const float EndingStatValueText = 22f, EndingStatWidth = 108f, EndingCardWidth = 680f;
 
         static void BuildEnding(RectTransform canvas, CH_ClientController client) {
-            RectTransform card = HudKit.Card(canvas, "EndingCard", new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(860f, 420f));
+            RectTransform card = HudKit.Card(canvas, "EndingCard", new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(EndingCardWidth, 0f));
             client.endingStripe = HudKit.AccentStripe(card, Amber, 5f);
             UIKit.Column(card.gameObject, 10f, new RectOffset(48, 48, 32, 30), TextAnchor.UpperCenter);
             UIKit.FitContent(card.gameObject, false, true);
@@ -1293,7 +1327,6 @@ namespace Universes.UniverseData.classic_horror.Editor {
             client.endingPopup = card.GetComponent<RyanAssets.UI.GameHud.HudPopup>();
         }
 
-        /// <summary>Takes a graphic off the theme and gives it <paramref name="colour"/>.</summary>
         /// <summary>
         /// Makes a theme card's body (its first child is the shadow) opaque. The theme's raised surface is glass, but a card
         /// that is read or played must not let the chapel's HDR candles and outlines show through its words.
@@ -1305,6 +1338,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             return body;
         }
 
+        /// <summary>Takes a graphic off the theme and gives it <paramref name="colour"/>.</summary>
         static void Paint(UnityEngine.UI.Graphic graphic, Color colour) {
             if (graphic.TryGetComponent(out UIThemeColor themed)) Object.DestroyImmediate(themed);
             graphic.color = colour;

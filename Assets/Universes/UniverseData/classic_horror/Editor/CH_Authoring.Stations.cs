@@ -53,8 +53,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
 
         /// <summary>The altar's dressing: its frontal, the waterline the flood left on it, a linen runner and two candlesticks.</summary>
         static class AltarDress {
-            public static readonly Color Frontal = new(0.22f, 0.06f, 0.07f), Orphrey = new(0.36f, 0.27f, 0.12f), Linen = new(0.33f, 0.3f, 0.25f);
-            public const float OrphreyWidth = 0.07f, OrphreyAt = 0.36f, SuperfrontalDepth = 0.12f, FringeStep = 0.025f, FringeWidth = 0.008f, FringeLength = 0.045f;
+            public static readonly Color Frontal = new(0.22f, 0.06f, 0.07f), Orphrey = new(0.36f, 0.27f, 0.12f), Linen = new(0.55f, 0.51f, 0.43f);
+            public const float OrphreyWidth = 0.07f, OrphreyAt = 0.36f, SuperfrontalDepth = 0.12f, FringeStep = 0.025f, FringeLength = 0.045f;
             /// <summary>
             /// The flood line is one line across the whole frontal: every piece samples it in the frontal's own metres, with
             /// this seed and these noise frequencies (cycles per metre), so it runs on unbroken over the gold bands.
@@ -67,7 +67,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             /// </summary>
             public const float TexelsPerMetre = 480f;
             public const int MaxTexels = 1024, MinTexels = 16, WeavePeriod = 4;
-            public const float Weave = 0.12f, Mottle = 0.18f, MottleScale = 6f;
+            public const float Weave = 0.06f, Mottle = 0.18f, MottleScale = 6f;
             /// <summary>
             /// Below the flood line the cloth is this much darker, fading in over <c>StainSoftness</c> metres; the line wanders
             /// this far (metres) and leaves a soft darker tide mark of about this width.
@@ -75,9 +75,17 @@ namespace Universes.UniverseData.classic_horror.Editor {
             public const float Stained = 0.45f, StainSoftness = 0.03f, TideWander = 0.035f, TideMark = 0.35f, TideMarkWidth = 0.008f;
             /// <summary>The frontal hangs in soft vertical folds this far apart (metres), shading the cloth by up to this much.</summary>
             public const float FoldSpacing = 0.19f, FoldShade = 0.09f;
+            /// <summary>How far the folds wander from even spacing (a share of a fold) and how quickly (cycles per metre).</summary>
+            public const float FoldWander = 0.45f, FoldWanderScale = 2.3f;
             /// <summary>How far the flood came up the frontal (metres from the floor), and how thick the cloth is.</summary>
             public const float TideHeight = 0.35f, Cloth = 0.012f, RunnerOverhang = 0.18f, RunnerWidth = 0.42f;
             public const float CandlestickHeight = 0.34f, CandleHeight = 0.22f, CandlestickInset = 0.16f, CandlestickMetallic = 0.75f, CandlestickSmoothness = 0.3f;
+            /// <summary>Old, darkened brass: the padlocks' bright brass on a stick's end caps read as glowing orange discs.</summary>
+            public static readonly Color CandlestickBrass = new(0.34f, 0.26f, 0.14f);
+            /// <summary>The fallen candlestick lies on its side this high (its base's radius), this far back and turned this far (degrees).</summary>
+            public const float FallenLift = 0.035f, FallenBack = 0.05f, FallenTurn = 30f;
+            /// <summary>The fringe's threads: how much of each step is thread, how much shorter the shortest is, and the noise seed of their lengths.</summary>
+            public const float ThreadFill = 0.45f, ThreadRagged = 0.3f, ThreadSeed = 40f, ThreadNoise = 0.37f;
         }
 
         /// <summary>How thick the altar's cloths are (the story set lays the bell on top of them).</summary>
@@ -106,16 +114,15 @@ namespace Universes.UniverseData.classic_horror.Editor {
             // fringe under the superfrontal.
             foreach (float side in new[] { -1f, 1f }) {
                 float centre = side * width * AltarDress.OrphreyAt;
-                var band = new Rect(width * 0.5f + centre - AltarDress.OrphreyWidth * 0.5f, 0f, AltarDress.OrphreyWidth, top);
+                // A cube's +Z face runs its texture from +X: the cloth's left foot, as seen from the nave, is the +X end.
+                var band = new Rect(width * 0.5f - centre - AltarDress.OrphreyWidth * 0.5f, 0f, AltarDress.OrphreyWidth, top);
                 Material orphrey = Cloth(side < 0f ? "AltarOrphreyLeft" : "AltarOrphreyRight", AltarDress.Orphrey, band, tide, folds: true);
                 Shape("Orphrey", PrimitiveType.Cube, dress, new Vector3(centre, top * 0.5f, front + AltarDress.Cloth * 0.6f),
                     new Vector3(AltarDress.OrphreyWidth, top, AltarDress.Cloth * 0.4f), orphrey);
             }
-            int tassels = Mathf.FloorToInt(width / AltarDress.FringeStep);
-            for (int i = 0; i <= tassels; i++)
-                Shape("Fringe", PrimitiveType.Cube, dress,
-                    new Vector3(-width * 0.5f + i * width / tassels, top - AltarDress.SuperfrontalDepth - AltarDress.FringeLength * 0.5f, front + AltarDress.Cloth * 1.2f),
-                    new Vector3(AltarDress.FringeWidth, AltarDress.FringeLength, AltarDress.Cloth * 0.3f), trim);
+            // One strip of thread, cut out of a texture (threads of uneven length), not a row of separate boxes.
+            Shape("Fringe", PrimitiveType.Quad, dress, new Vector3(0f, top - AltarDress.SuperfrontalDepth - AltarDress.FringeLength * 0.5f, front + AltarDress.Cloth * 1.3f),
+                new Vector3(width, AltarDress.FringeLength, 1f), Fringe(width), new Vector3(0f, 180f, 0f));
             Shape("Superfrontal", PrimitiveType.Cube, dress, new Vector3(0f, top - AltarDress.SuperfrontalDepth * 0.5f, front + AltarDress.Cloth * 1.2f),
                 new Vector3(width + AltarDress.Cloth * 2f, AltarDress.SuperfrontalDepth, AltarDress.Cloth * 0.5f), trim);
             float runnerLength = width + AltarDress.RunnerOverhang * 2f;
@@ -124,11 +131,11 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 Shape("Runner end", PrimitiveType.Cube, dress, new Vector3(end * (width * 0.5f + AltarDress.Cloth), top - AltarDress.RunnerOverhang * 0.5f, 0f),
                     new Vector3(AltarDress.Cloth, AltarDress.RunnerOverhang, AltarDress.RunnerWidth), linen);
             // Duller than the padlocks' brass: polished caps on a lying stick mirrored the chapel's green sky as lime spots.
-            Material brass = Metal("CandlestickBrass", LockBrass, AltarDress.CandlestickMetallic, AltarDress.CandlestickSmoothness);
+            Material brass = Metal("CandlestickBrass", AltarDress.CandlestickBrass, AltarDress.CandlestickMetallic, AltarDress.CandlestickSmoothness);
             float x = width * 0.5f - AltarDress.CandlestickInset;
             Candlestick(dress, new Vector3(-x, top, 0f), Quaternion.identity, brass, withCandle: true);
             // The other lies where it fell when the water came in.
-            Candlestick(dress, new Vector3(x, top + 0.035f, -0.05f), Quaternion.Euler(0f, 30f, 90f), brass, withCandle: false);
+            Candlestick(dress, new Vector3(x, top + AltarDress.FallenLift, -AltarDress.FallenBack), Quaternion.Euler(0f, AltarDress.FallenTurn, 90f), brass, withCandle: false);
         }
 
         /// <summary>
@@ -150,7 +157,12 @@ namespace Universes.UniverseData.classic_horror.Editor {
                     bool warp = ((x / AltarDress.WeavePeriod) + (y / AltarDress.WeavePeriod)) % 2 == 0;
                     float shade = 1f + (warp ? AltarDress.Weave : -AltarDress.Weave) * 0.5f
                         + (Mathf.PerlinNoise(seed + across * AltarDress.MottleScale, seed + up * AltarDress.MottleScale) - 0.5f) * AltarDress.Mottle;
-                    if (folds) shade *= 1f + AltarDress.FoldShade * Mathf.Cos(across / AltarDress.FoldSpacing * 2f * Mathf.PI);
+                    if (folds) {
+                        // Cloth does not fall in even pleats: the phase drifts along the width, so folds bunch and spread.
+                        float drift = (Mathf.PerlinNoise(across * AltarDress.FoldWanderScale, seed) - 0.5f) * 2f * AltarDress.FoldWander;
+                        float depth = Mathf.Lerp(0.5f, 1f, Mathf.PerlinNoise(seed, across * AltarDress.FoldWanderScale));
+                        shade *= 1f + AltarDress.FoldShade * depth * Mathf.Cos((across / AltarDress.FoldSpacing + drift) * 2f * Mathf.PI);
+                    }
                     if (tide > 0f) {
                         // Two octaves from the shared flood seed: the line wanders irregularly, the same on every piece.
                         float wander = (Mathf.PerlinNoise(AltarDress.FloodSeed + across * AltarDress.FloodBroad, AltarDress.FloodSeed) - 0.5f) * 2f
@@ -169,6 +181,45 @@ namespace Universes.UniverseData.classic_horror.Editor {
             AssetDatabase.ImportAsset(texturePath);
             Material material = Material(name, Color.white);
             material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath));
+            material.SetFloat("_Smoothness", 0.08f);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>
+        /// The fringe under the superfrontal, <paramref name="width"/> metres long: gold threads of uneven length on a
+        /// cut-out texture (alpha-clipped), so it is one quad, not a box per thread.
+        /// </summary>
+        static Material Fringe(float width) {
+            string texturePath = Root + "/Materials/AltarFringe.png";
+            int wide = Mathf.Clamp(Mathf.RoundToInt(width * AltarDress.TexelsPerMetre), AltarDress.MinTexels, AltarDress.MaxTexels);
+            int high = Mathf.Max(AltarDress.MinTexels, Mathf.RoundToInt(AltarDress.FringeLength * AltarDress.TexelsPerMetre));
+            int step = Mathf.Max(2, Mathf.RoundToInt(AltarDress.FringeStep * AltarDress.TexelsPerMetre));
+            var texture = new Texture2D(wide, high, TextureFormat.RGBA32, false);
+            var clear = new Color(0f, 0f, 0f, 0f);
+            for (int x = 0; x < wide; x++) {
+                int thread = x / step;
+                bool onThread = x % step < step * AltarDress.ThreadFill;
+                // Each thread hangs from the top (v = 1) down to its own length.
+                float length = 1f - AltarDress.ThreadRagged * Mathf.PerlinNoise(thread * AltarDress.ThreadNoise, AltarDress.ThreadSeed);
+                for (int y = 0; y < high; y++) {
+                    float v = y / (float)(high - 1);
+                    bool lit = onThread && v >= 1f - length;
+                    float shade = 0.85f + 0.15f * v; // darker towards the frayed ends
+                    texture.SetPixel(x, y, lit ? new Color(AltarDress.Orphrey.r * shade, AltarDress.Orphrey.g * shade, AltarDress.Orphrey.b * shade, 1f) : clear);
+                }
+            }
+            System.IO.File.WriteAllBytes(texturePath, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(texturePath);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(texturePath);
+            if (!importer.alphaIsTransparency) { importer.alphaIsTransparency = true; importer.SaveAndReimport(); }
+            Material material = Material("AltarFringe", Color.white);
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath));
+            material.SetFloat("_AlphaClip", 1f);
+            material.SetFloat("_Cutoff", 0.5f);
+            material.EnableKeyword("_ALPHATEST_ON");
+            material.SetFloat("_Cull", 0f); // seen from either side
             material.SetFloat("_Smoothness", 0.08f);
             EditorUtility.SetDirty(material);
             return material;

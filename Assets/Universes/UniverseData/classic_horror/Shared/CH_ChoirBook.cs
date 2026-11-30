@@ -49,12 +49,19 @@ namespace Universes.UniverseData.classic_horror {
             for (int ending = CH_Story.EndingTrue; ending < CH_Story.EndingCount; ending++) if ((endingsSeen & (1 << ending)) != 0) endings++;
             // Written as the book's own front page, in the island's voice, not as a stat sheet. It counts across every night
             // (the objective card counts tonight's singers), so it says so.
-            return $"{Title} / {CH_Story.SingerCount} sang in Crane's choir. Over your nights you have met {singers} of them.\n"
-                + $"A night here ends one of {CH_Story.EndingCount - 1} ways. You have seen {endings}.\n"
-                + $"Crane wrote {CH_SermonBook.Count} pages of sermons. You have found {CH_SermonBook.CountFound(sermonPages)}.";
+            int found = CH_SermonBook.CountFound(sermonPages);
+            return $"{Title} / Crane's choir was {Number(CH_Story.SingerCount)} voices. Over your nights you have met "
+                + $"{(singers == 0 ? "none" : Number(singers))} of them.\n"
+                + $"There are {Number(CH_Story.EndingCount - 1)} ways a night here can end, and you have seen {(endings == 0 ? "none" : Number(endings))}.\n"
+                + $"Of the {Number(CH_SermonBook.Count)} pages he wrote, {(found == 0 ? "none have" : found == 1 ? "one has" : Number(found) + " have")} come back to you.";
         }
 
         public const string Title = "THE CHOIR BOOK";
+
+        static readonly string[] Numbers = { "no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve" };
+
+        /// <summary>A small count as a word, as a book is written; larger ones as digits.</summary>
+        public static string Number(int count) => count >= 0 && count < Numbers.Length ? Numbers[count] : count.ToString();
 
         /// <summary>How many of the book's pages are open (singers and endings; the sermon pages count on their own).</summary>
         public static int PagesRead(int singersMet, int endingsSeen) {

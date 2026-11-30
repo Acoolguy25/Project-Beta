@@ -20,7 +20,6 @@ namespace Universes.UniverseData.classic_horror.Editor {
         const float PuzzleCardWidth = 700f, PuzzleLockCardWidth = 480f;
         const float PuzzleZoneInset = 0.22f, PuzzleDialHub = 12f, PuzzleInsetRadius = 10f, PuzzleBarRadius = 4f;
         const int DiscTextureSize = 256;
-        static readonly Color PuzzleKeyIdle = new(0.24f, 0.21f, 0.18f, 0.97f);
         const string DiscSpritePath = Root + "/Data/UiDisc.png";
 
         /// <summary>The theme's rounded corners on a plain panel, <paramref name="radius"/> canvas units round.</summary>
@@ -73,10 +72,13 @@ namespace Universes.UniverseData.classic_horror.Editor {
         // The gauge's well is the card's own inset colour (not a warm brown against a cool card); its mark is brass, as on
         // an old outboard's dial, not a UI green.
         // The wells are clearly darker than the card (a card is about 0.09), so the gauge and heat bar read as slots.
-        static readonly Color PuzzleTrack = new(0.035f, 0.035f, 0.045f, 1f), PuzzleZone = new(0.78f, 0.55f, 0.28f, 0.07f), PuzzleZoneEdge = new(0.86f, 0.62f, 0.32f), PuzzleNeedle = new(0.98f, 0.8f, 0.45f);
+        static readonly Color PuzzleTrack = new(0.035f, 0.035f, 0.045f, 1f), PuzzleZone = new(0.78f, 0.55f, 0.28f, 0.03f), PuzzleZoneEdge = new(0.86f, 0.62f, 0.32f), PuzzleNeedle = new(0.98f, 0.8f, 0.45f);
         static readonly Color PuzzleTick = new(1f, 1f, 1f, 0.14f), PuzzleDialTick = new(1f, 1f, 1f, 0.3f);
-        // The hymn's keys rise in pitch from G to K: a short bar per key, taller for each higher note.
-        const float PuzzlePitchBarWidth = 34f, PuzzlePitchBarStep = 8f, PuzzlePitchBarBase = 8f, PuzzlePitchBarInset = 18f, PuzzleKeyLetter = 40f;
+        // The hymn's stave: five lines this far apart above the key letters, inset from the well's ends; oval note-heads.
+        const int StaveLines = 5;
+        const float StaveGap = 18f, StaveBottom = 42f, StaveLineWidth = 1.5f, StaveInset = 0.06f, StaveKeyHeight = 24f, StaveKeyFoot = 8f, StaveKeyText = 18f;
+        const float NoteHeadWidth = 30f, NoteHeadHeight = 22f, NoteHeadTilt = 20f;
+        static readonly Color StaveLine = new(1f, 1f, 1f, 0.22f), StaveNote = new(0.82f, 0.77f, 0.66f);
 
         /// <summary>
         /// The minigame card: in the lower third of the screen so the world stays visible above it.
@@ -134,7 +136,6 @@ namespace Universes.UniverseData.classic_horror.Editor {
             // The lock's dial: a round face, a ring of ticks and a needle that turns on it.
             RectTransform dial = Row("Dial", card, PuzzleStageHeight);
             panel.dialRoot = dial.gameObject;
-            // A brass rim and the dark face inside it, both the theme's round shape.
             // A brass rim and the dark face inside it: true discs (a rounded rectangle at half its size still has flats).
             Image rim = Panel("Rim", dial, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Amber);
             Disc(rim, PuzzleDialSize + PuzzleDialRim * 2f);
@@ -161,28 +162,39 @@ namespace Universes.UniverseData.classic_horror.Editor {
             panel.heatImage = Round(Panel("Fill", heat, Vector2.zero, new Vector2(0f, 1f), Amber), PuzzleHeatHeight * 0.5f);
             panel.heatFill = panel.heatImage.rectTransform;
 
-            // The hymn's four keys.
-            RectTransform tiles = Row("Keys", card, PuzzleStageHeight);
+            // The hymn on a stave: five lines across a dark well, one note-head per key rising in pitch from G to K, the
+            // key's letter under its note. The note-heads are what the panel lights as the phrase plays and as you sing it.
+            RectTransform tiles = Row("Stave", card, PuzzleStageHeight);
             panel.tilesRoot = tiles.gameObject;
+            Round(Panel("Well", tiles, Vector2.zero, Vector2.one, PuzzleTrack), PuzzleInsetRadius);
+            for (int line = 0; line < StaveLines; line++) {
+                Image rule = Panel($"Line {line + 1}", tiles, new Vector2(StaveInset, 0f), new Vector2(1f - StaveInset, 0f), StaveLine);
+                rule.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                rule.rectTransform.sizeDelta = new Vector2(0f, StaveLineWidth);
+                rule.rectTransform.anchoredPosition = new Vector2(0f, StaveBottom + line * StaveGap);
+            }
             panel.tiles = new Image[PuzzleTiles];
             panel.tileKeys = new TMP_Text[PuzzleTiles];
             for (int i = 0; i < PuzzleTiles; i++) {
-                float left = i / (float)PuzzleTiles, right = (i + 1) / (float)PuzzleTiles;
-                Image tile = Round(Panel($"Key {i + 1}", tiles, new Vector2(left + 0.01f, 0f), new Vector2(right - 0.01f, 1f), PuzzleKeyIdle), PuzzleInsetRadius);
-                panel.tiles[i] = tile;
-                TMP_Text label = UIKit.Text(tile.rectTransform, $"Label {i + 1}", (i + 1).ToString(), UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
-                label.rectTransform.anchorMin = Vector2.zero;
-                label.rectTransform.anchorMax = Vector2.one;
-                label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
-                label.fontSize = PuzzleKeyLetter;
-                Image pitch = Round(Panel($"Pitch {i + 1}", tile.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Amber), PuzzleBarRadius);
-                pitch.rectTransform.pivot = new Vector2(0.5f, 0f);
-                pitch.rectTransform.sizeDelta = new Vector2(PuzzlePitchBarWidth, PuzzlePitchBarBase + i * PuzzlePitchBarStep);
-                pitch.rectTransform.anchoredPosition = new Vector2(0f, PuzzlePitchBarInset);
-                label.overflowMode = TextOverflowModes.Overflow;
+                float noteAt = StaveInset + (1f - 2f * StaveInset) * (i + 0.5f) / PuzzleTiles;
+                Image head = Panel($"Note {i + 1}", tiles, new Vector2(noteAt, 0f), new Vector2(noteAt, 0f), StaveNote);
+                head.sprite = DiscSprite();
+                head.rectTransform.sizeDelta = new Vector2(NoteHeadWidth, NoteHeadHeight);
+                head.rectTransform.localEulerAngles = new Vector3(0f, 0f, NoteHeadTilt);
+                // Each note a whole line or space above the last: G sits in the lowest space, K on the fourth line.
+                head.rectTransform.anchoredPosition = new Vector2(0f, StaveBottom + StaveGap * 0.5f + i * StaveGap);
+                panel.tiles[i] = head;
+                TMP_Text label = UIKit.Text(tiles, $"Key {i + 1}", (i + 1).ToString(), UIText.Strong, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
                 Object.DestroyImmediate(label.GetComponent<LayoutElement>());
+                label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(noteAt, 0f);
+                label.rectTransform.sizeDelta = new Vector2(NoteHeadWidth * 2f, StaveKeyHeight);
+                label.rectTransform.anchoredPosition = new Vector2(0f, StaveKeyHeight * 0.5f + StaveKeyFoot);
+                label.fontSize = StaveKeyText;
                 panel.tileKeys[i] = label;
             }
+            var stave = new SerializedObject(panel);
+            stave.FindProperty("idle").colorValue = StaveNote;
+            stave.ApplyModifiedPropertiesWithoutUndo();
 
             // One pip per step.
             panel.readout = PuzzleText(card, "Readout", PuzzleReadoutHeight, UIText.Strong, UIColorRole.TextPrimary);

@@ -266,6 +266,21 @@ namespace Universes.UniverseData.classic_horror.Tests {
             Assert.IsTrue(night.IsOver);
         }
 
+        [Test] public void ActThreeCountsPadlocksOpenedUntilTheBellIsFree() {
+            CH_Night night = Started();
+            night.Enter(CH_Phase.Sermon);
+            Assert.AreEqual((0, Tuning.lockRings), night.ActProgress(Tuning.lockRings));
+            CH_Night.Station station = Station(night, CH_PuzzleKind.BellLock);
+            var run = new CH_PuzzleRun(station, night.Seed, Tuning, 0f);
+            float[] angles = CH_PuzzleRun.LockAngles(night.Seed, Tuning.lockRings, Tuning.lockMinimumSeparation);
+            for (int ring = 0; ring < angles.Length - 1; ring++) {
+                run.Set(angles[ring]);
+                Assert.AreEqual((ring + 1, Tuning.lockRings), night.ActProgress(Tuning.lockRings), "Each padlock opened shows at once.");
+            }
+            run.Set(angles[angles.Length - 1]);
+            Assert.AreEqual((0, 0), night.ActProgress(Tuning.lockRings), "Once the bell is free, the objective needs no counter.");
+        }
+
         [Test] public void EscapingWithoutTheMusicBoxAndDrowningHaveTheirOwnEndings() {
             CH_Night escaped = Started();
             escaped.Complete();

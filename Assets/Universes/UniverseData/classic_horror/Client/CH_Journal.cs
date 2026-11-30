@@ -30,7 +30,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         [SerializeField, Range(0f, 1f)] float soundVolume = 0.7f;
         [SerializeField, Min(0f)] float hintPunch = 0.35f;
         [Tooltip("How visible a page button is on the first or last page.")]
-        [SerializeField, Range(0f, 1f)] float disabledButtonAlpha = 0.3f;
+        [SerializeField, Range(0f, 1f)] float disabledButtonAlpha = 0.2f;
 
         readonly CH_JournalPages pages = new();
         InputAction closeInput;
@@ -119,7 +119,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         /// </summary>
         void SetTurnable(Button button, bool turnable) {
             button.interactable = turnable;
-            if (!button.TryGetComponent(out CanvasGroup group)) group = button.gameObject.AddComponent<CanvasGroup>();
+            var group = button.GetComponent<CanvasGroup>(); // authored on both page buttons (CH_Authoring.BuildJournal)
             group.alpha = turnable ? 1f : disabledButtonAlpha;
         }
 

@@ -43,13 +43,15 @@ namespace Universes.UniverseData.classic_horror.Client {
         [SerializeField] Color pipTodo = new(0.25f, 0.22f, 0.2f, 0.9f);
         [SerializeField] Color good = new(0.45f, 0.7f, 0.52f);
         [Tooltip("The engine's mark on the gauge: brass, brightening while the needle is inside it.")]
-        [SerializeField] Color zoneColour = new(0.78f, 0.55f, 0.28f, 0.07f);
+        [SerializeField] Color zoneColour = new(0.78f, 0.55f, 0.28f, 0.03f);
         [SerializeField, Range(0f, 1f)] float zoneLitBlend = 0.45f;
+        [Tooltip("How many times more opaque the band's wash is while the needle is in it.")]
+        [SerializeField, Range(1f, 10f)] float zoneLitAlpha = 4f;
         [Tooltip("The mark is a band through the gauge: this share of the gauge's height is left clear above and below it.")]
         [SerializeField, Range(0f, 0.45f)] float zoneInset = 0.22f;
         [SerializeField] Color bad = new(0.9f, 0.25f, 0.2f);
-        [Tooltip("An unlit hymn key: a step lighter than the card, so the four keys read as keys.")]
-        [SerializeField] Color idle = new(0.24f, 0.21f, 0.18f, 0.97f);
+        [Tooltip("A hymn note-head at rest on the stave; it takes the lit colour while it sounds.")]
+        [SerializeField] Color idle = new(0.82f, 0.77f, 0.66f);
         [SerializeField] Color lit = new(0.98f, 0.8f, 0.45f);
         [Tooltip("The lock's heat, cold to hot: dull brass warming to the HUD's amber (one accent, not a second hue).")]
         [SerializeField] Color coldDial = new(0.4f, 0.35f, 0.3f);
@@ -358,11 +360,18 @@ namespace Universes.UniverseData.classic_horror.Client {
             // Only across: the needle keeps the band's height (zoneInset from the top and the foot of the well).
             needle.anchorMin = new Vector2(position, zoneInset);
             needle.anchorMax = new Vector2(position, 1f - zoneInset);
+            // Pivoted at its own position along the well, so at either end it stops flush with the edge instead of hanging out.
+            needle.pivot = new Vector2(position, 0.5f);
             needle.anchoredPosition = Vector2.zero;
             needleImage.color = Time.unscaledTime < flashUntil ? flashColour : lit;
             float zoneLow = current.zoneCenter - current.zoneWidth * 0.5f, zoneHigh = current.zoneCenter + current.zoneWidth * 0.5f;
             bool inside = position >= zoneLow && position <= zoneHigh;
-            zoneImage.color = inside ? Color.Lerp(zoneColour, Color.white, zoneLitBlend) : zoneColour;
+            // In the band it brightens, but stays a wash: the colour moves towards white and the alpha only a little.
+            if (inside) {
+                Color brighter = Color.Lerp(zoneColour, Color.white, zoneLitBlend);
+                brighter.a = Mathf.Min(1f, zoneColour.a * zoneLitAlpha);
+                zoneImage.color = brighter;
+            } else zoneImage.color = zoneColour;
         }
 
         void UpdateHymn() {

@@ -27,9 +27,17 @@ namespace Universes.UniverseData.classic_horror.Tests {
         [Test] public void TheContentsPageCountsWhatIsOpen() {
             string contents = CH_ChoirBook.Contents(0b10110, 1 << CH_Story.EndingTrue, 0b111);
             StringAssert.StartsWith(CH_ChoirBook.Title + " / ", contents);
-            StringAssert.Contains("5 sang in Crane's choir. Over your nights you have met 3 of them.", contents);
-            StringAssert.Contains("ends one of 3 ways. You have seen 1.", contents);
-            StringAssert.Contains("8 pages of sermons. You have found 3.", contents);
+            StringAssert.Contains("Crane's choir was five voices. Over your nights you have met three of them.", contents);
+            StringAssert.Contains("three ways a night here can end, and you have seen one.", contents);
+            StringAssert.Contains("Of the eight pages he wrote, three have come back to you.", contents);
+        }
+
+        [Test] public void AFreshBookSaysNoneRatherThanZero() {
+            string contents = CH_ChoirBook.Contents(0, 0, 0);
+            StringAssert.Contains("you have met none of them", contents);
+            StringAssert.Contains("you have seen none", contents);
+            StringAssert.Contains("none have come back to you", contents);
+            StringAssert.DoesNotContain("0", contents);
         }
 
         [Test] public void EveryPageIsAHeadingAndText() {

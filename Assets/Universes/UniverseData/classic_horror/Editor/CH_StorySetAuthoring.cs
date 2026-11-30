@@ -65,6 +65,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
         static readonly Color EngravingColour = new(0.15f, 0.14f, 0.12f), DarkStoneEngraving = new(0.07f, 0.065f, 0.06f);
         /// <summary>The engraving fills this much of its stone's width and height, raised this far above the stone's middle.</summary>
         const float EngravingWidth = 0.78f, EngravingHeight = 0.34f, EngravingRaise = 0.12f;
+        /// <summary>The engraving floats this far (metres) off the face, just clear of it.</summary>
+        const float EngravingStandOff = 0.01f;
 
         static int mask;
         static float waterLevel;
@@ -463,13 +465,16 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Bounds local = LocalBounds(stone);
             Vector3 size = Vector3.Scale(local.size, stone.lossyScale), centre = stone.TransformPoint(local.center);
             Vector3 across = Vector3.Cross(Vector3.up, front).normalized;
-            float depth = AlongAxes(stone, size, front) * 0.5f;
-            Vector3 face = centre + Vector3.up * (size.y * EngravingRaise) + front * (depth + 0.01f);
-            // As wide as the stone is where the words sit, not at its widest: an obelisk or a rounded top narrows above its foot.
-            float width = WidthAt(stone, face.y, size.y * EngravingHeight, across);
+            // Measured where the words sit, not over the whole stone: a plinth is wider and deeper than the shaft above it,
+            // and an obelisk or a rounded top narrows, so the text is centred on and laid against the face it is cut into.
+            float height = centre.y + size.y * EngravingRaise;
+            Face face = FaceAt(stone, height, size.y * EngravingHeight, across, front);
+            float width = face.width;
+            Vector3 at = new Vector3(centre.x, height, centre.z);
+            at += across * (face.middle - Vector3.Dot(at, across)) + front * (face.front - Vector3.Dot(at, front) + EngravingStandOff);
             var label = new GameObject("Engraving");
             label.transform.SetParent(parent, false);
-            label.transform.SetPositionAndRotation(face, Quaternion.LookRotation(-front));
+            label.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-front));
             var tmp = label.AddComponent<TextMeshPro>();
             tmp.text = text;
             tmp.alignment = TextAlignmentOptions.Center;
@@ -482,13 +487,17 @@ namespace Universes.UniverseData.classic_horror.Editor {
             tmp.fontSizeMax = 1.1f;
         }
 
+        /// <summary>A stone's face at one height: how wide it is, where its middle is (along the face) and how far forward it stands.</summary>
+        struct Face { public float width, middle, front; }
+
         /// <summary>
-        /// How wide <paramref name="stone"/> is along <paramref name="across"/> over the band <paramref name="height"/> tall
-        /// centred at world height <paramref name="y"/>: the narrowest of the band's slices, measured on its vertices.
+        /// <paramref name="stone"/>'s face over the band <paramref name="height"/> tall centred at world height
+        /// <paramref name="y"/>, measured on its vertices: the narrowest slice's width and middle along
+        /// <paramref name="across"/>, and the frontmost point along <paramref name="front"/>.
         /// </summary>
-        static float WidthAt(Transform stone, float y, float height, Vector3 across) {
+        static Face FaceAt(Transform stone, float y, float height, Vector3 across, Vector3 front) {
             const int Slices = 4;
-            float narrowest = float.MaxValue;
+            var face = new Face { width = float.MaxValue, front = float.MinValue };
             for (int slice = 0; slice < Slices; slice++) {
                 float at = y - height * 0.5f + height * (slice + 0.5f) / Slices, low = float.MaxValue, high = float.MinValue;
                 foreach (MeshFilter part in stone.GetComponentsInChildren<MeshFilter>()) {
@@ -499,11 +508,20 @@ namespace Universes.UniverseData.classic_horror.Editor {
                         float along = Vector3.Dot(point, across);
                         low = Mathf.Min(low, along);
                         high = Mathf.Max(high, along);
+                        face.front = Mathf.Max(face.front, Vector3.Dot(point, front));
                     }
                 }
-                if (high > low) narrowest = Mathf.Min(narrowest, high - low);
+                if (high > low && high - low < face.width) { face.width = high - low; face.middle = (high + low) * 0.5f; }
             }
-            return narrowest < float.MaxValue ? narrowest : AlongAxes(stone, Vector3.Scale(LocalBounds(stone).size, stone.lossyScale), across);
+            if (face.width == float.MaxValue) {
+                // Too few vertices near the words (a plain box): the stone's own box will do.
+                Bounds local = LocalBounds(stone);
+                Vector3 size = Vector3.Scale(local.size, stone.lossyScale), centre = stone.TransformPoint(local.center);
+                face.width = AlongAxes(stone, size, across);
+                face.middle = Vector3.Dot(centre, across);
+                face.front = Vector3.Dot(centre, front) + AlongAxes(stone, size, front) * 0.5f;
+            }
+            return face;
         }
 
         /// <summary>The box round every mesh under <paramref name="root"/>, in its own (unscaled) space.</summary>
