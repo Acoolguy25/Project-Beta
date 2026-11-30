@@ -375,17 +375,25 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 Color chipTint = Color.Lerp(Theme.surfaceRaised, Color.white, 0.12f);
                 chipTint.a = 1f; // opaque: the ground behind must not shift the colour
                 chipBack.color = chipTint;
-                Row(chip.gameObject, 4f, Pad(6, 2), TextAnchor.MiddleLeft);
+                Row(chip.gameObject, 4f, new RectOffset(6, 8, 2, 2), TextAnchor.MiddleLeft);
                 Size(chip, -1f, 36f, 0f);
                 var portrait = Portrait("enemy_" + kind.ToString().ToLowerInvariant());
                 Image image = TdIcon(chip, TD_Palette.EnemyIcon(kind), 32f, portrait != null ? Color.white : TD_Palette.Enemy(kind));
                 if (portrait != null) image.sprite = portrait;
                 var count = Label(chip, "Count", "×0", UIText.Strong, UIColorRole.TextPrimary);
                 // "NEW  Shielded": only on the wave that introduces the kind (TD_Hud.ShowNextWave).
-                var trait = Label(chip, "Trait", "NEW", UIText.Caption, UIColorRole.TextPrimary);
-                trait.fontSize = 14f;
-                trait.gameObject.SetActive(false);
-                hud.enemyChips[i] = new TD_EnemyChip { root = chip.gameObject, icon = image, count = count, trait = trait };
+                RectTransform tag = Node(chip, "NewTag");
+                Rounded(tag, UIColorRole.Warning, 6f, raycast: false);
+                Row(tag.gameObject, 0f, Pad(6, 1), TextAnchor.MiddleCenter);
+                FitContent(tag.gameObject, true, false);
+                Size(tag, -1f, 20f, 0f);
+                var trait = Label(tag, "Trait", "NEW", UIText.Caption, UIColorRole.TextPrimary);
+                Object.DestroyImmediate(trait.GetComponent<UIThemeColor>());
+                trait.color = new Color(0.1f, 0.11f, 0.14f);
+                trait.fontSize = 12f;
+                trait.fontStyle = FontStyles.Bold;
+                tag.gameObject.SetActive(false);
+                hud.enemyChips[i] = new TD_EnemyChip { root = chip.gameObject, icon = image, count = count, trait = trait, tag = tag.gameObject };
             }
             RectTransform ready = Node(panel, "Ready");
             hud.readyBack = Rounded(ready, UIColorRole.SurfaceHover, 16f, raycast: false);

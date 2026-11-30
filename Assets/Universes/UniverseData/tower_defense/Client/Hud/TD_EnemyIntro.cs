@@ -20,6 +20,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         }
 
         [Range(0f, 1f)] public float frameTint = 0.12f;
+        public Color traitColor = new(1f, 0.72f, 0.3f);
 
         public TD_Fader fader;
         public TMP_Text heading;
@@ -42,7 +43,8 @@ namespace Universes.UniverseData.tower_defense.Client {
                     r.portrait.sprite = portraitOf?.Invoke(kind);
                     r.portrait.enabled = r.portrait.sprite != null;
                 }
-                Color accent = TD_Palette.Enemy(kind);
+                // One warning amber for every trait (cyan only for the shield, which is what it shows): no per-kind rainbow.
+                Color accent = kind == TD_EnemyKind.Shield ? TD_Palette.Shield : traitColor;
                 if (r.frame != null) r.frame.color = new Color(1f, 1f, 1f, frameTint); // the wave chips' neutral backing
                 string color = ColorUtility.ToHtmlStringRGB(accent);
                 r.title.text = stats.name;

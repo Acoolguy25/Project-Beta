@@ -345,8 +345,8 @@ namespace Universes.UniverseData.tower_defense.Client {
                     // The wave that brings a kind for the first time says what it is on its chip.
                     bool isNew = TD_Rules.IsNew((TD_EnemyKind)i, state.wave);
                     if (chip.trait != null) {
-                        chip.trait.gameObject.SetActive(isNew);
-                        if (isNew) chip.trait.text = $"<mark=#{ColorUtility.ToHtmlStringRGBA(theme.warning)} padding=\"6,6,2,2\"><color=#1A1D24>NEW</color></mark>"; // a filled orange tag with dark text: reads on every chip
+                        (chip.tag != null ? chip.tag : chip.trait.gameObject).SetActive(isNew);
+                        if (isNew) chip.trait.text = "NEW"; // dark text on its filled orange tag: reads on every chip
                     }
                 }
             }
