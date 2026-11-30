@@ -360,7 +360,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             GameObject stone = Instance(MarkerStonePrefab, group, "Lily's stone");
             stone.transform.SetPositionAndRotation(spot, Quaternion.LookRotation(-facing.normalized));
             Physics.SyncTransforms();
-            Engrave(group, "LILY CRANE\n1954 \u2013 1962\n<size=75%>she waited for the ferry</size>", stone.transform, facing.normalized, DarkStoneEngraving);
+            Engrave(group, "LILY CRANE\n1954 \u2013 1962\n<size=75%>she waited\nfor the ferry</size>", stone.transform, facing.normalized, DarkStoneEngraving);
             return Mark(group, "Lily's marker (slot)", spot + facing.normalized * 0.7f, facing);
         }
 
@@ -463,10 +463,12 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Bounds local = LocalBounds(stone);
             Vector3 size = Vector3.Scale(local.size, stone.lossyScale), centre = stone.TransformPoint(local.center);
             Vector3 across = Vector3.Cross(Vector3.up, front).normalized;
-            float width = AlongAxes(stone, size, across), depth = AlongAxes(stone, size, front) * 0.5f;
+            float depth = AlongAxes(stone, size, front) * 0.5f;
+            Vector3 face = centre + Vector3.up * (size.y * EngravingRaise) + front * (depth + 0.01f);
+            // As wide as the stone is where the words sit, not at its widest: an obelisk or a rounded top narrows above its foot.
+            float width = WidthAt(stone, face.y, size.y * EngravingHeight, across);
             var label = new GameObject("Engraving");
             label.transform.SetParent(parent, false);
-            Vector3 face = centre + Vector3.up * (size.y * EngravingRaise) + front * (depth + 0.01f);
             label.transform.SetPositionAndRotation(face, Quaternion.LookRotation(-front));
             var tmp = label.AddComponent<TextMeshPro>();
             tmp.text = text;
@@ -478,6 +480,30 @@ namespace Universes.UniverseData.classic_horror.Editor {
             tmp.enableAutoSizing = true;
             tmp.fontSizeMin = 0.2f;
             tmp.fontSizeMax = 1.1f;
+        }
+
+        /// <summary>
+        /// How wide <paramref name="stone"/> is along <paramref name="across"/> over the band <paramref name="height"/> tall
+        /// centred at world height <paramref name="y"/>: the narrowest of the band's slices, measured on its vertices.
+        /// </summary>
+        static float WidthAt(Transform stone, float y, float height, Vector3 across) {
+            const int Slices = 4;
+            float narrowest = float.MaxValue;
+            for (int slice = 0; slice < Slices; slice++) {
+                float at = y - height * 0.5f + height * (slice + 0.5f) / Slices, low = float.MaxValue, high = float.MinValue;
+                foreach (MeshFilter part in stone.GetComponentsInChildren<MeshFilter>()) {
+                    if (part.sharedMesh == null) continue;
+                    foreach (Vector3 vertex in part.sharedMesh.vertices) {
+                        Vector3 point = part.transform.TransformPoint(vertex);
+                        if (Mathf.Abs(point.y - at) > height / Slices) continue;
+                        float along = Vector3.Dot(point, across);
+                        low = Mathf.Min(low, along);
+                        high = Mathf.Max(high, along);
+                    }
+                }
+                if (high > low) narrowest = Mathf.Min(narrowest, high - low);
+            }
+            return narrowest < float.MaxValue ? narrowest : AlongAxes(stone, Vector3.Scale(LocalBounds(stone).size, stone.lossyScale), across);
         }
 
         /// <summary>The box round every mesh under <paramref name="root"/>, in its own (unscaled) space.</summary>

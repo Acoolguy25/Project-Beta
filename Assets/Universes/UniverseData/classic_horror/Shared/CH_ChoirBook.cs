@@ -47,10 +47,11 @@ namespace Universes.UniverseData.classic_horror {
             int singers = 0, endings = 0;
             for (int singer = 0; singer < CH_Story.SingerCount; singer++) if (IsMet(singersMet, singer)) singers++;
             for (int ending = CH_Story.EndingTrue; ending < CH_Story.EndingCount; ending++) if ((endingsSeen & (1 << ending)) != 0) endings++;
-            // Written as the book's own front page, not a stat sheet: who you have met, how the nights have ended, what you have read.
-            return $"{Title} / You have met {singers} of the {CH_Story.SingerCount} singers.\n"
-                + $"You have seen {endings} of the {CH_Story.EndingCount - 1} ways a night can end.\n"
-                + $"You have read {CH_SermonBook.CountFound(sermonPages)} of the {CH_SermonBook.Count} pages of Crane's sermon book.";
+            // Written as the book's own front page, in the island's voice, not as a stat sheet. It counts across every night
+            // (the objective card counts tonight's singers), so it says so.
+            return $"{Title} / {CH_Story.SingerCount} sang in Crane's choir. Over your nights you have met {singers} of them.\n"
+                + $"A night here ends one of {CH_Story.EndingCount - 1} ways. You have seen {endings}.\n"
+                + $"Crane wrote {CH_SermonBook.Count} pages of sermons. You have found {CH_SermonBook.CountFound(sermonPages)}.";
         }
 
         public const string Title = "THE CHOIR BOOK";

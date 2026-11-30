@@ -149,12 +149,17 @@ namespace Universes.UniverseData.classic_horror.Editor {
             } finally { Object.DestroyImmediate(root); }
         }
 
-        // Blackened tin over the atlas's colours, a little sheen; the flame mask keeps hues from orange to yellow.
+        // Blackened tin over the atlas's colours, a little sheen; the flame mask keeps hues from orange to yellow, and the glass.
         static readonly Color LanternTin = new(0.3f, 0.29f, 0.28f);
         const float LanternTinSmoothness = 0.3f, FlameMinSaturation = 0.45f, FlameMinValue = 0.45f, FlameHueMin = 0.03f, FlameHueMax = 0.17f;
+        /// <summary>
+        /// The atlas's pale, unsaturated texels are the lantern's glass panes: they glow too, dimmer than the flame, so the
+        /// glass reads as lit from within rather than as milky white catching the lantern's own light.
+        /// </summary>
+        const float GlassMaxSaturation = 0.25f, GlassMinValue = 0.7f, GlassGlow = 0.55f;
         const string LanternFlameMaskPath = Root + "/Materials/SearchLanternFlameMask.png";
 
-        /// <summary>A copy of <paramref name="atlas"/> that is white where it is flame-coloured and black elsewhere.</summary>
+        /// <summary>A copy of <paramref name="atlas"/> that is white where it is flame-coloured, grey on the glass, and black elsewhere.</summary>
         static Texture2D FlameMask(Texture2D atlas) {
             // Read back through the GPU: the atlas may be embedded in its model and not CPU-readable.
             var target = RenderTexture.GetTemporary(atlas.width, atlas.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -170,7 +175,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
             for (int i = 0; i < texels.Length; i++) {
                 Color.RGBToHSV(texels[i], out float hue, out float saturation, out float value);
                 bool flame = hue >= FlameHueMin && hue <= FlameHueMax && saturation >= FlameMinSaturation && value >= FlameMinValue;
-                texels[i] = flame ? Color.white : Color.black;
+                bool glass = saturation <= GlassMaxSaturation && value >= GlassMinValue;
+                texels[i] = flame ? Color.white : glass ? new Color(GlassGlow, GlassGlow, GlassGlow) : Color.black;
             }
             mask.SetPixels(texels);
             System.IO.File.WriteAllBytes(LanternFlameMaskPath, mask.EncodeToPNG());
@@ -1199,19 +1205,15 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>The journal entry's height: a caption is one or two lines, so the card stays small.</summary>
-        const float JournalBodyHeight = 220f, JournalBodyText = 21f, JournalButtonSize = 42f, JournalWidth = 760f, JournalOpacity = 1f;
+        const float JournalBodyHeight = 220f, JournalBodyText = 21f, JournalButtonSize = 42f, JournalWidth = 760f;
         static readonly Color JournalArrow = new(0.12f, 0.08f, 0.04f);
 
         /// <summary>The field journal: a readable card with page buttons; the world keeps running behind it.</summary>
         static void BuildJournal(RectTransform canvas, CH_Journal journal) {
             RectTransform card = HudKit.Card(canvas, "FieldJournal", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(JournalWidth, 0f));
             journal.panel = card.gameObject;
-            // The card's body (its first child is the shadow): it takes the clicks, and it is solid, because a page
-            // is read, and the chapel's HDR candles and outlines must not show through its words (the theme's raised surface is glass).
-            var page = card.Find("Body").GetComponent<UnityEngine.UI.Image>();
-            page.raycastTarget = true;
-            Color paper = page.color;
-            Paint(page, new Color(paper.r, paper.g, paper.b, JournalOpacity));
+            // The card's body takes the clicks.
+            SolidBody(card).raycastTarget = true;
             HudKit.AccentStripe(card, Amber, 5f);
             UIKit.Column(card.gameObject, 14f, new RectOffset(40, 40, 30, 30), TextAnchor.UpperLeft);
             // The card is as tall as its page and its buttons, so nothing hangs off its edge.
@@ -1292,6 +1294,17 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>Takes a graphic off the theme and gives it <paramref name="colour"/>.</summary>
+        /// <summary>
+        /// Makes a theme card's body (its first child is the shadow) opaque. The theme's raised surface is glass, but a card
+        /// that is read or played must not let the chapel's HDR candles and outlines show through its words.
+        /// </summary>
+        static UnityEngine.UI.Image SolidBody(RectTransform card) {
+            var body = card.Find("Body").GetComponent<UnityEngine.UI.Image>();
+            Color surface = body.color;
+            Paint(body, new Color(surface.r, surface.g, surface.b, 1f));
+            return body;
+        }
+
         static void Paint(UnityEngine.UI.Graphic graphic, Color colour) {
             if (graphic.TryGetComponent(out UIThemeColor themed)) Object.DestroyImmediate(themed);
             graphic.color = colour;

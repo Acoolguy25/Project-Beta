@@ -12,7 +12,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         // off by CH_PuzzlePanel and take no room, and the status line folds away while it is empty.
         const float PuzzleTitleHeight = 40f, PuzzleControlsHeight = 36f, PuzzleStageHeight = 150f, PuzzleHeatHeight = 14f,
             PuzzleReadoutHeight = 34f, PuzzlePipsHeight = 18f, PuzzleStatusHeight = 34f, PuzzleRowSpacing = 16f, PuzzlePipSpacing = 40f;
-        const float PuzzlePipWidth = 30f, PuzzlePipHeight = 10f, PuzzleNeedleWidth = 8f, PuzzleNeedleHeight = 96f, PuzzleTickWidth = 2f, PuzzleTickHeight = 0.22f;
+        const float PuzzlePipWidth = 30f, PuzzlePipHeight = 10f, PuzzleNeedleWidth = 8f, PuzzleZoneEdgeWidth = 2f, PuzzleTickWidth = 2f, PuzzleTickHeight = 0.22f;
         static readonly RectOffset PuzzlePadding = new(42, 42, 18, 22);
         // The card hangs from a fixed line under the reticle and grows downwards, so its top edge does not jump between
         // games and the world above it stays clear (you can look up and see him coming); the dial is round.
@@ -73,7 +73,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         // The gauge's well is the card's own inset colour (not a warm brown against a cool card); its mark is brass, as on
         // an old outboard's dial, not a UI green.
         // The wells are clearly darker than the card (a card is about 0.09), so the gauge and heat bar read as slots.
-        static readonly Color PuzzleTrack = new(0.035f, 0.035f, 0.045f, 1f), PuzzleZone = new(0.78f, 0.55f, 0.28f, 0.35f), PuzzleNeedle = new(0.98f, 0.8f, 0.45f);
+        static readonly Color PuzzleTrack = new(0.035f, 0.035f, 0.045f, 1f), PuzzleZone = new(0.78f, 0.55f, 0.28f, 0.07f), PuzzleZoneEdge = new(0.86f, 0.62f, 0.32f), PuzzleNeedle = new(0.98f, 0.8f, 0.45f);
         static readonly Color PuzzleTick = new(1f, 1f, 1f, 0.14f), PuzzleDialTick = new(1f, 1f, 1f, 0.3f);
         // The hymn's keys rise in pitch from G to K: a short bar per key, taller for each higher note.
         const float PuzzlePitchBarWidth = 34f, PuzzlePitchBarStep = 8f, PuzzlePitchBarBase = 8f, PuzzlePitchBarInset = 18f, PuzzleKeyLetter = 40f;
@@ -86,6 +86,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         static void BuildPuzzle(RectTransform gameplay, CH_ClientController client) {
             RectTransform card = HudKit.Card(gameplay, "Minigame", PuzzleCardAnchor, Vector2.zero, new Vector2(PuzzleCardWidth, 0f), popup: false);
             card.pivot = new Vector2(0.5f, 1f);
+            SolidBody(card);
             HudKit.AccentStripe(card, Amber, 4f);
             var panel = card.gameObject.AddComponent<CH_PuzzlePanel>();
             panel.group = card.gameObject.AddComponent<CanvasGroup>();
@@ -110,15 +111,24 @@ namespace Universes.UniverseData.classic_horror.Editor {
             panel.gaugeRoot = gauge.gameObject;
             panel.gauge = gauge;
             Round(Panel("Track", gauge, Vector2.zero, Vector2.one, PuzzleTrack), PuzzleInsetRadius);
-            // The mark is a band through the needle's middle, not a block filling the well.
+            // The mark is a band through the needle's middle, not a block filling the well: a faint brass wash between two
+            // brass edges. The panel owns its colour and height at runtime, so they are written into it from here.
             panel.zoneImage = Round(Panel("Zone", gauge, new Vector2(0.4f, PuzzleZoneInset), new Vector2(0.6f, 1f - PuzzleZoneInset), PuzzleZone), PuzzleBarRadius);
             panel.zone = panel.zoneImage.rectTransform;
+            foreach (float edge in new[] { 0f, 1f })
+                Panel(edge == 0f ? "Left edge" : "Right edge", panel.zone, new Vector2(edge, 0f), new Vector2(edge, 1f), PuzzleZoneEdge)
+                    .rectTransform.sizeDelta = new Vector2(PuzzleZoneEdgeWidth, 0f);
+            var tuning = new SerializedObject(panel);
+            tuning.FindProperty("zoneInset").floatValue = PuzzleZoneInset;
+            tuning.FindProperty("zoneColour").colorValue = PuzzleZone;
+            tuning.ApplyModifiedPropertiesWithoutUndo();
             for (int tick = 1; tick < 10; tick++)
                 Panel($"Tick {tick}", gauge, new Vector2(tick / 10f, 0f), new Vector2(tick / 10f, PuzzleTickHeight), PuzzleTick).rectTransform.sizeDelta = new Vector2(PuzzleTickWidth, 0f);
             panel.zoneImage.transform.SetAsLastSibling(); // the mark over the ticks, not cut by them
-            panel.needleImage = Panel("Needle", gauge, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), PuzzleNeedle);
+            // The needle spans exactly the band's height, so their tops and feet line up.
+            panel.needleImage = Panel("Needle", gauge, new Vector2(0.5f, PuzzleZoneInset), new Vector2(0.5f, 1f - PuzzleZoneInset), PuzzleNeedle);
             panel.needle = panel.needleImage.rectTransform;
-            panel.needle.sizeDelta = new Vector2(PuzzleNeedleWidth, PuzzleNeedleHeight);
+            panel.needle.sizeDelta = new Vector2(PuzzleNeedleWidth, 0f);
             panel.needleImage.transform.SetAsLastSibling();
 
             // The lock's dial: a round face, a ring of ticks and a needle that turns on it.

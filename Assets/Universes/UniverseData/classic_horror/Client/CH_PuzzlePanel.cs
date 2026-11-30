@@ -43,7 +43,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         [SerializeField] Color pipTodo = new(0.25f, 0.22f, 0.2f, 0.9f);
         [SerializeField] Color good = new(0.45f, 0.7f, 0.52f);
         [Tooltip("The engine's mark on the gauge: brass, brightening while the needle is inside it.")]
-        [SerializeField] Color zoneColour = new(0.78f, 0.55f, 0.28f, 0.35f);
+        [SerializeField] Color zoneColour = new(0.78f, 0.55f, 0.28f, 0.07f);
         [SerializeField, Range(0f, 1f)] float zoneLitBlend = 0.45f;
         [Tooltip("The mark is a band through the gauge: this share of the gauge's height is left clear above and below it.")]
         [SerializeField, Range(0f, 0.45f)] float zoneInset = 0.22f;
@@ -76,9 +76,9 @@ namespace Universes.UniverseData.classic_horror.Client {
         [Tooltip("Pixels between the centres of the step pips (the row is centred on the card for however many steps there are).")]
         [SerializeField, Min(1f)] float pipSpacing = 40f;
         [SerializeField, Range(0f, 1f)] float volume = 0.8f;
-        [Tooltip("Seconds the dial must have been still before the readout may say CATCHING: the heat arrives a round trip after the turn that earned it.")]
+        [Tooltip("Seconds the dial must have been still before the readout may say Catching: the heat arrives a round trip after the turn that earned it.")]
         [SerializeField, Min(0f)] float settleSeconds = 0.3f;
-        [Tooltip("Warmth at which the lock reads NEAR and FAINT (CATCHING is exactly where the ring would open: CH_PuzzleRun.HotWarmth).")]
+        [Tooltip("Warmth at which the lock reads Near and Faint (Catching is exactly where the ring would open: CH_PuzzleRun.HotWarmth).")]
         [SerializeField, Range(0f, 1f)] float warmAt = 0.7f, coolAt = 0.35f;
         [Tooltip("Seconds the panel waits for the server to open a station before it asks again.")]
         [SerializeField, Min(0.5f)] float pendingSeconds = 1.5f;
@@ -212,11 +212,11 @@ namespace Universes.UniverseData.classic_horror.Client {
                     Flash(bad, mistakeFlashSeconds);
                     SetPips(message.progress, message.total);
                     bool heard = message.message != CH_Story.MistakeUnheard;
-                    string tail = heard ? ". He heard that." : "";
+                    string tail = heard ? " He heard that." : "";
                     status.text = message.kind switch {
-                        CH_PuzzleKind.Engine => "Flooded" + tail,
-                        CH_PuzzleKind.Hymn => "Wrong" + tail,
-                        _ => "Clank" + tail
+                        CH_PuzzleKind.Engine => "Flooded." + tail,
+                        CH_PuzzleKind.Hymn => "Wrong note." + tail,
+                        _ => "Clank." + tail
                     };
                     if (message.kind == CH_PuzzleKind.Hymn) replayAt = Time.unscaledTime + replayAfterMistake;
                     else Play(CH_Tones.Chain(), 1f);
@@ -355,7 +355,9 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         void UpdateEngine() {
             float position = CH_PuzzleRun.NeedleAt(Time.unscaledTime - syncedAt, current.sweepSpeed);
-            needle.anchorMin = needle.anchorMax = new Vector2(position, 0.5f);
+            // Only across: the needle keeps the band's height (zoneInset from the top and the foot of the well).
+            needle.anchorMin = new Vector2(position, zoneInset);
+            needle.anchorMax = new Vector2(position, 1f - zoneInset);
             needle.anchoredPosition = Vector2.zero;
             needleImage.color = Time.unscaledTime < flashUntil ? flashColour : lit;
             float zoneLow = current.zoneCenter - current.zoneWidth * 0.5f, zoneHigh = current.zoneCenter + current.zoneWidth * 0.5f;
@@ -388,13 +390,13 @@ namespace Universes.UniverseData.classic_horror.Client {
         }
 
         /// <summary>
-        /// What the lock's readout says, in a padlock's own terms: the tumbler is SILENT, FAINT, NEAR, and CATCHING where
+        /// What the lock's readout says, in a padlock's own terms: the tumbler is Silent, Faint, Near, and Catching where
         /// setting it opens the ring (<see cref="ReadsHot"/>).
         /// </summary>
         internal static string LockReadout(bool catching, float warmth, float warmAt, float coolAt) =>
-            catching ? "CATCHING" : warmth > warmAt ? "NEAR" : warmth > coolAt ? "FAINT" : "SILENT";
+            catching ? "Catching" : warmth > warmAt ? "Near" : warmth > coolAt ? "Faint" : "Silent";
 
-        /// <summary>The lock readout says CATCHING: the answer to the last probe is the ring's open range and the dial has been still long enough for that answer to be about where it stopped.</summary>
+        /// <summary>The lock readout says Catching: the answer to the last probe is the ring's open range and the dial has been still long enough for that answer to be about where it stopped.</summary>
         public bool ReadsHot => IsOpen && warmth >= CH_PuzzleRun.HotWarmth && Time.unscaledTime - lastTurnAt >= settleSeconds;
 
         /// <summary>The hymn is being played to the player (or about to be again after a mistake): notes are ignored until it ends.</summary>

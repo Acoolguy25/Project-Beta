@@ -55,17 +55,33 @@ namespace Universes.UniverseData.classic_horror.Editor {
         static class AltarDress {
             public static readonly Color Frontal = new(0.22f, 0.06f, 0.07f), Orphrey = new(0.36f, 0.27f, 0.12f), Linen = new(0.33f, 0.3f, 0.25f);
             public const float OrphreyWidth = 0.07f, OrphreyAt = 0.36f, SuperfrontalDepth = 0.12f, FringeStep = 0.025f, FringeWidth = 0.008f, FringeLength = 0.045f;
-            /// <summary>The flood line is one line across the whole cloth: every piece samples it with this seed and the same world scale.</summary>
-            public const float FloodSeed = 41.3f, FloodBroad = 5f, FloodFine = 23f;
-            /// <summary>The cloth texture: texels per side, the weave's period in texels, how far the weave and the mottling move the colour.</summary>
-            public const int TextureSize = 512, WeavePeriod = 4;
-            public const float Weave = 0.12f, Mottle = 0.18f, MottleScale = 9f;
-            /// <summary>Below the flood line the cloth is this much darker; the line itself wanders this far (of the height) and leaves a darker tide mark.</summary>
-            public const float Stained = 0.45f, TideWander = 0.05f, TideMark = 0.6f, TideMarkWidth = 0.012f;
+            /// <summary>
+            /// The flood line is one line across the whole frontal: every piece samples it in the frontal's own metres, with
+            /// this seed and these noise frequencies (cycles per metre), so it runs on unbroken over the gold bands.
+            /// </summary>
+            public const float FloodSeed = 41.3f, FloodBroad = 3f, FloodFine = 14f;
+            /// <summary>
+            /// The cloth texture: texels per metre (each piece gets a texture of its own proportions, so the weave is the same
+            /// size on a wide frontal and a narrow band), the most texels a side may have, the weave's period in texels, and
+            /// how far the weave and the mottling (cycles per metre) move the colour.
+            /// </summary>
+            public const float TexelsPerMetre = 480f;
+            public const int MaxTexels = 1024, MinTexels = 16, WeavePeriod = 4;
+            public const float Weave = 0.12f, Mottle = 0.18f, MottleScale = 6f;
+            /// <summary>
+            /// Below the flood line the cloth is this much darker, fading in over <c>StainSoftness</c> metres; the line wanders
+            /// this far (metres) and leaves a soft darker tide mark of about this width.
+            /// </summary>
+            public const float Stained = 0.45f, StainSoftness = 0.03f, TideWander = 0.035f, TideMark = 0.35f, TideMarkWidth = 0.008f;
+            /// <summary>The frontal hangs in soft vertical folds this far apart (metres), shading the cloth by up to this much.</summary>
+            public const float FoldSpacing = 0.19f, FoldShade = 0.09f;
             /// <summary>How far the flood came up the frontal (metres from the floor), and how thick the cloth is.</summary>
             public const float TideHeight = 0.35f, Cloth = 0.012f, RunnerOverhang = 0.18f, RunnerWidth = 0.42f;
-            public const float CandlestickHeight = 0.34f, CandleHeight = 0.22f, CandlestickInset = 0.16f;
+            public const float CandlestickHeight = 0.34f, CandleHeight = 0.22f, CandlestickInset = 0.16f, CandlestickMetallic = 0.75f, CandlestickSmoothness = 0.3f;
         }
+
+        /// <summary>How thick the altar's cloths are (the story set lays the bell on top of them).</summary>
+        internal const float AltarClothThickness = AltarDress.Cloth;
 
         /// <summary>
         /// Dresses an altar of <paramref name="width"/> x <paramref name="depth"/> whose top is <paramref name="top"/> above
@@ -73,37 +89,42 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// altar), a linen runner across the top hanging over both ends, and two brass candlesticks, one knocked over.
         /// The group's forward is <paramref name="nave"/>.
         /// </summary>
-        internal const float AltarClothThickness = AltarDress.Cloth;
-
         internal static void DressAltar(Transform parent, Vector3 floor, Vector3 nave, float top, float width, float depth) {
             var dress = new GameObject("Altar dressing").transform;
             dress.SetParent(parent, false);
             dress.SetPositionAndRotation(floor, Quaternion.LookRotation(nave));
             float front = depth * 0.5f + AltarDress.Cloth;
-            // One cloth from the floor to the top, the flood's stain woven into its texture (a ragged line, darker below);
-            // a gold orphrey down its middle and a superfrontal band along the top, as an altar frontal is made.
-            Material frontal = Cloth("AltarFrontal", AltarDress.Frontal, AltarDress.TideHeight / top);
-            Material orphrey = Cloth("AltarOrphrey", AltarDress.Orphrey, AltarDress.TideHeight / top);
-            Material linen = Cloth("AltarLinen", AltarDress.Linen, 0f);
+            // One cloth from the floor to the top, hanging in folds, the flood's stain woven into its texture (a ragged line,
+            // darker below); two gold orphreys and a superfrontal band along the top, as an altar frontal is made. Each piece
+            // is painted over its own rectangle of the frontal (metres, from its left foot), so the stain runs on across them.
+            float tide = AltarDress.TideHeight;
+            Material frontal = Cloth("AltarFrontal", AltarDress.Frontal, new Rect(0f, 0f, width, top), tide, folds: true);
+            Material trim = Cloth("AltarOrphrey", AltarDress.Orphrey, new Rect(0f, 0f, width, AltarDress.SuperfrontalDepth), 0f, folds: false);
+            Material linen = Cloth("AltarLinen", AltarDress.Linen, new Rect(0f, 0f, width + AltarDress.RunnerOverhang * 2f, AltarDress.RunnerWidth), 0f, folds: false);
             Shape("Frontal", PrimitiveType.Cube, dress, new Vector3(0f, top * 0.5f, front), new Vector3(width, top, AltarDress.Cloth), frontal);
             // Two narrow bands of old gold near the ends (a single wide band down the middle reads as a ribboned box), and a
             // fringe under the superfrontal.
-            foreach (float side in new[] { -1f, 1f })
-                Shape("Orphrey", PrimitiveType.Cube, dress, new Vector3(side * width * AltarDress.OrphreyAt, top * 0.5f, front + AltarDress.Cloth * 0.6f),
+            foreach (float side in new[] { -1f, 1f }) {
+                float centre = side * width * AltarDress.OrphreyAt;
+                var band = new Rect(width * 0.5f + centre - AltarDress.OrphreyWidth * 0.5f, 0f, AltarDress.OrphreyWidth, top);
+                Material orphrey = Cloth(side < 0f ? "AltarOrphreyLeft" : "AltarOrphreyRight", AltarDress.Orphrey, band, tide, folds: true);
+                Shape("Orphrey", PrimitiveType.Cube, dress, new Vector3(centre, top * 0.5f, front + AltarDress.Cloth * 0.6f),
                     new Vector3(AltarDress.OrphreyWidth, top, AltarDress.Cloth * 0.4f), orphrey);
+            }
             int tassels = Mathf.FloorToInt(width / AltarDress.FringeStep);
             for (int i = 0; i <= tassels; i++)
                 Shape("Fringe", PrimitiveType.Cube, dress,
                     new Vector3(-width * 0.5f + i * width / tassels, top - AltarDress.SuperfrontalDepth - AltarDress.FringeLength * 0.5f, front + AltarDress.Cloth * 1.2f),
-                    new Vector3(AltarDress.FringeWidth, AltarDress.FringeLength, AltarDress.Cloth * 0.3f), orphrey);
+                    new Vector3(AltarDress.FringeWidth, AltarDress.FringeLength, AltarDress.Cloth * 0.3f), trim);
             Shape("Superfrontal", PrimitiveType.Cube, dress, new Vector3(0f, top - AltarDress.SuperfrontalDepth * 0.5f, front + AltarDress.Cloth * 1.2f),
-                new Vector3(width + AltarDress.Cloth * 2f, AltarDress.SuperfrontalDepth, AltarDress.Cloth * 0.5f), orphrey);
+                new Vector3(width + AltarDress.Cloth * 2f, AltarDress.SuperfrontalDepth, AltarDress.Cloth * 0.5f), trim);
             float runnerLength = width + AltarDress.RunnerOverhang * 2f;
             Shape("Runner", PrimitiveType.Cube, dress, new Vector3(0f, top + AltarDress.Cloth * 0.5f, 0f), new Vector3(runnerLength, AltarDress.Cloth, AltarDress.RunnerWidth), linen);
             foreach (float end in new[] { -1f, 1f })
                 Shape("Runner end", PrimitiveType.Cube, dress, new Vector3(end * (width * 0.5f + AltarDress.Cloth), top - AltarDress.RunnerOverhang * 0.5f, 0f),
                     new Vector3(AltarDress.Cloth, AltarDress.RunnerOverhang, AltarDress.RunnerWidth), linen);
-            Material brass = Metal("LockBrass", LockBrass, 0.9f, 0.6f);
+            // Duller than the padlocks' brass: polished caps on a lying stick mirrored the chapel's green sky as lime spots.
+            Material brass = Metal("CandlestickBrass", LockBrass, AltarDress.CandlestickMetallic, AltarDress.CandlestickSmoothness);
             float x = width * 0.5f - AltarDress.CandlestickInset;
             Candlestick(dress, new Vector3(-x, top, 0f), Quaternion.identity, brass, withCandle: true);
             // The other lies where it fell when the water came in.
@@ -111,28 +132,35 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>
-        /// A woven cloth of <paramref name="colour"/> as a lit material: a fine weave and soft mottling, and below
-        /// <paramref name="stainedTo"/> (a share of its height, 0 for none) the flood's stain with a ragged tide mark.
+        /// A woven cloth of <paramref name="colour"/> as a lit material, painted for the piece that covers
+        /// <paramref name="area"/> of the frontal (metres from its left foot): a fine weave, soft mottling, optional folds,
+        /// and below <paramref name="tide"/> metres (0 for none) the flood's stain with a soft tide mark.
         /// </summary>
-        static Material Cloth(string name, Color colour, float stainedTo) {
+        static Material Cloth(string name, Color colour, Rect area, float tide, bool folds) {
             string texturePath = Root + "/Materials/" + name + ".png";
-            int size = AltarDress.TextureSize;
-            var texture = new Texture2D(size, size, TextureFormat.RGB24, false);
+            int Texels(float metres) => Mathf.Clamp(Mathf.RoundToInt(metres * AltarDress.TexelsPerMetre), AltarDress.MinTexels, AltarDress.MaxTexels);
+            int wide = Texels(area.width), high = Texels(area.height);
+            var texture = new Texture2D(wide, high, TextureFormat.RGB24, false);
             float seed = 0f;
             foreach (char letter in name) seed = (seed * 31f + letter) % 997f; // stable across runs, unlike string hashes
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++) {
-                    float u = x / (float)size, v = y / (float)size;
+            for (int y = 0; y < high; y++)
+                for (int x = 0; x < wide; x++) {
+                    // Where this texel lies on the frontal, in metres.
+                    float across = area.xMin + (x + 0.5f) / wide * area.width, up = area.yMin + (y + 0.5f) / high * area.height;
                     bool warp = ((x / AltarDress.WeavePeriod) + (y / AltarDress.WeavePeriod)) % 2 == 0;
                     float shade = 1f + (warp ? AltarDress.Weave : -AltarDress.Weave) * 0.5f
-                        + (Mathf.PerlinNoise(seed + u * AltarDress.MottleScale, seed + v * AltarDress.MottleScale) - 0.5f) * AltarDress.Mottle;
-                    if (stainedTo > 0f) {
-                        // Two octaves, from the shared flood seed: the line wanders irregularly and runs on across every piece.
-                        float wander = (Mathf.PerlinNoise(AltarDress.FloodSeed + u * AltarDress.FloodBroad, AltarDress.FloodSeed) - 0.5f) * 2f
-                            + (Mathf.PerlinNoise(AltarDress.FloodSeed + u * AltarDress.FloodFine, AltarDress.FloodSeed * 2f) - 0.5f);
-                        float line = stainedTo + wander * AltarDress.TideWander;
-                        if (v < line) shade *= 1f - AltarDress.Stained * Mathf.Lerp(0.7f, 1f, Mathf.InverseLerp(line, 0f, v));
-                        if (Mathf.Abs(v - line) < AltarDress.TideMarkWidth) shade *= AltarDress.TideMark;
+                        + (Mathf.PerlinNoise(seed + across * AltarDress.MottleScale, seed + up * AltarDress.MottleScale) - 0.5f) * AltarDress.Mottle;
+                    if (folds) shade *= 1f + AltarDress.FoldShade * Mathf.Cos(across / AltarDress.FoldSpacing * 2f * Mathf.PI);
+                    if (tide > 0f) {
+                        // Two octaves from the shared flood seed: the line wanders irregularly, the same on every piece.
+                        float wander = (Mathf.PerlinNoise(AltarDress.FloodSeed + across * AltarDress.FloodBroad, AltarDress.FloodSeed) - 0.5f) * 2f
+                            + (Mathf.PerlinNoise(AltarDress.FloodSeed + across * AltarDress.FloodFine, AltarDress.FloodSeed * 2f) - 0.5f);
+                        float line = tide + wander * AltarDress.TideWander, below = line - up;
+                        // Darker below the line, fading in over a few centimetres, and darker still towards the floor.
+                        float soaked = Mathf.SmoothStep(0f, 1f, below / AltarDress.StainSoftness) * Mathf.Lerp(0.7f, 1f, Mathf.Clamp01(below / line));
+                        shade *= 1f - AltarDress.Stained * soaked;
+                        float mark = below / AltarDress.TideMarkWidth;
+                        shade *= 1f - AltarDress.TideMark * Mathf.Exp(-mark * mark);
                     }
                     texture.SetPixel(x, y, colour * shade);
                 }

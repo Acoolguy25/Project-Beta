@@ -161,6 +161,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         ToolFlashlightShared offeredFlashlight;
         string shownObjective, shownDetail;
         int shownProgress = -1, shownTotal = -1, shownCountdown = -1, shownTranscript = -1;
+        CH_Phase? shownPhase;
         CH_ItemKind? shownCarry;
         bool endingShown, hasProgress;
         CH_ProgressBroadcast progress;
@@ -350,6 +351,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             pendingId = -1;
             shownObjective = shownDetail = null;
             shownProgress = shownTotal = shownCountdown = -1;
+            shownPhase = null;
             shownCarry = null;
             foreach (var pair in hiddenCharacters) ShowCharacter(pair.Value);
             hiddenCharacters.Clear();
@@ -477,9 +479,11 @@ namespace Universes.UniverseData.classic_horror.Client {
                 detailLabel.text = next.detail;
                 detailLabel.gameObject.SetActive(!string.IsNullOrEmpty(next.detail));
             }
-            if (next.progress != shownProgress || next.progressTotal != shownTotal) {
+            // The act too: the chip's word and icon change with it even when the count happens to stay the same.
+            if (next.progress != shownProgress || next.progressTotal != shownTotal || next.phase != shownPhase) {
                 shownProgress = next.progress;
                 shownTotal = next.progressTotal;
+                shownPhase = next.phase;
                 progressChip.gameObject.SetActive(next.progressTotal > 0);
                 progressChip.SetIcon(ActIcon(next.phase));
                 progressChip.Text = $"{next.progress}/{next.progressTotal} {ProgressWord(next.phase)}";
@@ -812,14 +816,15 @@ namespace Universes.UniverseData.classic_horror.Client {
             return entries.ToArray();
         }
 
-        const string TonightHeading = "TONIGHT";
+        /// <summary>The log's heading on its first page, and on the pages that carry it on.</summary>
+        const string TonightHeading = "TONIGHT", TonightContinued = "TONIGHT, CONTINUED";
         /// <summary>The colour of a speaker's name in the log: the muted card text, so the words lead.</summary>
         const string LogSpeakerHex = "9A97A6";
 
         /// <summary>One page of the night's log: up to <see cref="linesPerLogPage"/> lines from <paramref name="first"/>, each under its speaker.</summary>
         string LogPage(IReadOnlyList<string> lines, int first) {
             logPage.Clear();
-            logPage.Append(TonightHeading).Append(CH_StoryText.Separator);
+            logPage.Append(first == 0 ? TonightHeading : TonightContinued).Append(CH_StoryText.Separator);
             int last = Mathf.Min(lines.Count, first + linesPerLogPage);
             string previousSpeaker = null;
             for (int i = first; i < last; i++) {
