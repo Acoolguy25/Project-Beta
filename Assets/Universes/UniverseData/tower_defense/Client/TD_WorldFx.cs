@@ -178,7 +178,8 @@ namespace Universes.UniverseData.tower_defense.Client {
             // Up in the air the blast is closer to the camera: smaller, and its smoke drifts on the ground, not at eye level.
             bool airborne = position.y > tuning.airborneKillHeight;
             GameFx.Play(fx.largeExplosion ? FxKind.ExplosionLarge : FxKind.ExplosionSmall, position, fx.explosionScale * (airborne ? tuning.airborneBlastScale : 1f));
-            if (fx.debrisScale > 0f) {
+            // The Sky Fortress's smoke comes from BossDown, on the ground: none here at its flying height.
+            if (fx.debrisScale > 0f && kind != TD_EnemyKind.SkyFortress) {
                 GameFx.Play(FxKind.Sparks, position, tuning.debrisTint, fx.debrisScale);
                 GameFx.Play(FxKind.Smoke, airborne ? new Vector3(position.x, tuning.bossDownSmokeLift, position.z) : position, tuning.smokeTint, fx.debrisScale * (airborne ? tuning.airborneSmokeScale : 1f));
             }
@@ -199,7 +200,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                 GameFx.Play(FxKind.ExplosionLarge, position, tuning.bossDownBlastScale * (position.y > tuning.airborneKillHeight ? tuning.airborneBlastScale : 1f));
                 GameFx.Play(FxKind.ShockwaveRing, new Vector3(position.x, tuning.ringLift, position.z), tuning.debrisTint, tuning.bossDownBlastScale * 1.6f);
                 if (tuning.bossDownSmokeScale > 0f)
-                    GameFx.Play(FxKind.Smoke, new Vector3(position.x, tuning.bossDownSmokeLift, position.z), tuning.bossDownSmokeTint, tuning.bossDownBlastScale * tuning.bossDownSmokeScale);
+                    GameFx.Play(FxKind.Smoke, new Vector3(position.x, tuning.bossDownSmokeLift, position.z), tuning.bossDownSmokeTint, tuning.bossDownBlastScale * tuning.bossDownSmokeScale * tuning.airborneSmokeScale);
             }
             if (finale && tuning.bossDownFlash.a > 0f) ScreenFx.Flash(tuning.bossDownFlash, tuning.bossDownFlashSeconds);
             CameraShake.Explosion(position, tuning.shakeRadius * 3f, finale ? tuning.bossDownShake : tuning.bossDownShake * 0.6f);

@@ -71,7 +71,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Tooltip("Debris colour multiplied into the spark burst of a wreck.")]
         public Color debrisTint = new(0.45f, 0.42f, 0.38f);
         [Tooltip("Colour of the smoke a wreck leaves (dark, so it reads as burning metal, not cotton).")]
-        public Color smokeTint = new(0.62f, 0.6f, 0.58f);
+        public Color smokeTint = new(0.76f, 0.73f, 0.7f);
         [Tooltip("Height above a wreck at which the \"+$\" popup appears.")]
         [Min(0f)] public float rewardPopupHeight = 3f;
         [Tooltip("Callouts (SHIELD DOWN, carrier burst) sit this far above the money popups, so the two never print on top of each other.")]
@@ -264,13 +264,13 @@ namespace Universes.UniverseData.tower_defense.Client {
 
         [Header("Game over")]
         [Tooltip("Confetti burst at the base on victory.")]
-        [Min(0f)] public float victoryConfettiScale = 5f;
+        [Min(0f)] public float victoryConfettiScale = 3f;
         [Tooltip("Bursts in front of the camera on victory, beside the result card, so the celebration is seen from any camera.")]
         [Min(0)] public int victoryScreenBursts = 4;
         [Min(0f)] public float victoryScreenBurstInterval = 0.35f;
         [Tooltip("Distance in front of the camera of those bursts (metres).")]
-        [Min(1f)] public float victoryScreenBurstDepth = 20f;
-        [Min(0f)] public float victoryScreenBurstScale = 0.8f;
+        [Min(1f)] public float victoryScreenBurstDepth = 32f;
+        [Min(0f)] public float victoryScreenBurstScale = 0.45f;
         [Tooltip("Viewport points (x, y) of the bursts, used in turn; keep them clear of the card in the middle and the status bar on top.")]
         public Vector2[] victoryScreenBurstPoints = { new(0.2f, 0.42f), new(0.8f, 0.42f), new(0.3f, 0.25f), new(0.7f, 0.25f), new(0.12f, 0.6f), new(0.88f, 0.6f) };
         [Tooltip("Shake radius of the base's final explosion.")]
@@ -295,14 +295,20 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Range(0f, 0.4f)] public float barBannerMargin = 0.15f;
         [Tooltip("Badges hide this close to the left or right screen edge (viewport fraction).")]
         [Range(0f, 0.3f)] public float badgeEdgeMargin = 0.04f;
-        [Tooltip("Viewport area of the ability column (right side): tower stars and enemy bars never show under it.")]
-        public Rect abilityColumnViewport = new(0.85f, 0.5f, 0.15f, 0.5f);
+        [Tooltip("Viewport areas of fixed HUD panels (ability column, level pill, chat corner): tower stars and enemy bars never show under them.")]
+        public Rect[] keepClearViewport = { new(0.85f, 0.5f, 0.15f, 0.5f), new(0f, 0f, 0.16f, 0.12f), new(0f, 0.75f, 0.2f, 0.25f) };
 
         /// <summary>Whether a world marker at this viewport point stays on screen, clear of the HUD's top band, edges and ability column.</summary>
         public bool MarkerVisible(Vector3 viewport, float topMargin = 0f) =>
             viewport.z > 0f && viewport.y < badgeMaxViewportY - topMargin
             && viewport.x > badgeEdgeMargin && viewport.x < 1f - badgeEdgeMargin
-            && !abilityColumnViewport.Contains(new Vector2(viewport.x, viewport.y));
+            && !Covered(new Vector2(viewport.x, viewport.y));
+
+        bool Covered(Vector2 point) {
+            if (keepClearViewport != null)
+                foreach (var area in keepClearViewport) if (area.Contains(point)) return true;
+            return false;
+        }
 
         static readonly TowerFx SilentTower = new();
         static readonly EnemyFx PlainEnemy = new();

@@ -381,7 +381,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             Part("WallRight", new Vector3(half + wall * 0.5f, height * 0.5f, -length * 0.5f), new Vector3(wall, height, length), stone);
             // The roof is turf (the hills sit on it), so no bare paving shows between them.
             // Flat turf: the hex-tile atlas would stretch into stripes over a plain box.
-            Part("Roof", new Vector3(0f, height + wall * 0.5f, -length * 0.5f), new Vector3(width + wall * 2f, wall, length), TD_Authoring.Kit.Mat("TunnelTurf", new Color(0.47f, 0.55f, 0.26f), smoothness: 0.05f));
+            Part("Roof", new Vector3(0f, height + wall * 0.5f, -length * 0.5f), new Vector3(width + wall * 2f, wall, length), TD_Authoring.Kit.Mat("TunnelTurf", new Color(0.42f, 0.53f, 0.12f), smoothness: 0.05f));
             Part("Back", new Vector3(0f, height * 0.5f, -length - wall * 0.5f), new Vector3(width + wall * 2f, height + wall, wall), stone);
             const float Lining = 0.12f;
             Part("LiningLeft", new Vector3(-half + Lining * 0.5f, height * 0.5f, -length * 0.5f), new Vector3(Lining, height, length), dark);
@@ -411,8 +411,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 Kay(Nature + hills[random.Next(hills.Length)], root.transform, mounds[i] + Vector3.down * 4.5f, 14f + i % 3 * 3f, 60f * random.Next(6) - gridYaw);
             // A wooded hill sunk onto the roof, so only the portal shows and trees break the outline.
             float roofHill = Mathf.Max(width + wall * 2f + 6f, length * 0.48f);
-            Kay(Nature + "hills_A_trees", root.transform, new Vector3(0f, height + wall - 6.5f, -length * 0.3f), roofHill, -gridYaw);
-            Kay(Nature + "hills_B_trees", root.transform, new Vector3(0f, height + wall - 6.5f, -length * 0.78f), roofHill, 60f - gridYaw);
+            Kay(Nature + "hills_A_trees", root.transform, new Vector3(0f, height + wall - 8f, -length * 0.3f), roofHill, -gridYaw);
+            Kay(Nature + "hills_B_trees", root.transform, new Vector3(0f, height + wall - 8f, -length * 0.78f), roofHill, 60f - gridYaw);
             // A darker plinth course where the walls meet the grass.
             var plinth = TD_Authoring.Kit.Mat("TunnelPlinth", new Color(0.43f, 0.41f, 0.38f), smoothness: 0.05f);
             Part("PlinthLeft", new Vector3(-half - wall * 0.5f, 0.2f, -length * 0.5f), new Vector3(wall + 0.3f, 0.4f, length + 0.3f), plinth);
@@ -465,7 +465,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             T Pick<T>(T[] items) => items[random.Next(items.Length)];
             string[] trees = { "trees_A_large", "trees_A_medium", "trees_B_large", "trees_B_medium", "tree_single_A", "tree_single_B" };
             string[] rocks = { "rock_single_A", "rock_single_B", "rock_single_C", "rock_single_D", "rock_single_E" };
-            string[] hills = { "hills_A_trees", "hills_B_trees", "hills_C_trees", "hill_single_A", "hill_single_B", "hill_single_C" };
+            string[] hills = { "hills_A_trees", "hills_B_trees", "hills_C_trees" }; // no lone hill tiles: they read as stray blocks on the flat ring
             string[] mountains = { "mountain_A_grass_trees", "mountain_B_grass_trees", "mountain_C_grass_trees", "mountain_A_grass", "mountain_B" };
 
             // Terraces: hills and forest on the first rings, mountains on the outer one.
@@ -483,7 +483,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
                     if (o > 20f) Kay(Nature + Pick(hills), parent, p, Range(10f, 14f), Range(0f, 360f)); // low wooded hills instead
                     continue;
                 }
-                if (o > 42f) Kay(Nature + Pick(mountains), parent, p, Range(26f, 40f), Range(0f, 360f));
+                if (o > 55f) Kay(Nature + Pick(mountains), parent, p, Range(26f, 40f), Range(0f, 360f));
                 else if (o > 20f) Kay(Nature + Pick(i % 2 == 0 ? hills : trees), parent, p, i % 2 == 0 ? Range(14f, 22f) : Range(8f, 12f), Range(0f, 360f));
                 else Kay(Nature + Pick(i % 4 == 0 ? rocks : trees), parent, p, i % 4 == 0 ? Range(2f, 4f) : Range(7f, 11f), Range(0f, 360f));
             }

@@ -113,7 +113,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             [TD_EnemyKind.Shield] = new Color(0.5f, 0.37f, 0.34f), [TD_EnemyKind.Juggernaut] = new Color(0.5f, 0.37f, 0.34f),
             [TD_EnemyKind.Medic] = new Color(1f, 1f, 0.96f), [TD_EnemyKind.Boss] = new Color(0.62f, 0.3f, 0.27f),
             [TD_EnemyKind.Chopper] = new Color(0.72f, 0.4f, 0.32f), [TD_EnemyKind.Gunship] = new Color(0.5f, 0.37f, 0.34f),
-            [TD_EnemyKind.Carrier] = new Color(0.62f, 0.3f, 0.27f),
+            [TD_EnemyKind.Carrier] = new Color(0.62f, 0.3f, 0.27f), [TD_EnemyKind.Drone] = new Color(0.72f, 0.4f, 0.32f),
         };
 
         /// <summary>

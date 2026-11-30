@@ -368,7 +368,12 @@ namespace Universes.UniverseData.tower_defense.Editor {
             for (int i = 0; i < hud.enemyChips.Length; i++) {
                 var kind = (TD_EnemyKind)i;
                 RectTransform chip = Node(panel, TD_Rules.Enemy(kind).name);
-                Rounded(chip, UIColorRole.SurfaceInset, 16f, raycast: false);
+                // Backed in the enemy's own colour (as on the intro card), so look-alike vehicles tell apart at a glance.
+                Image chipBack = Rounded(chip, UIColorRole.SurfaceInset, 16f, raycast: false);
+                Object.DestroyImmediate(chip.GetComponent<UIThemeColor>());
+                Color chipTint = TD_Palette.Enemy(kind);
+                chipTint.a = 0.28f;
+                chipBack.color = chipTint;
                 Row(chip.gameObject, 4f, Pad(6, 2), TextAnchor.MiddleLeft);
                 Size(chip, -1f, 36f, 0f);
                 var portrait = Portrait("enemy_" + kind.ToString().ToLowerInvariant());
