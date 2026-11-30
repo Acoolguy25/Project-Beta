@@ -189,7 +189,7 @@ namespace Universes.UniverseData.tycoon.Client {
                 if (slot.ghost.activeSelf != near) slot.ghost.SetActive(near);
                 if (!near) continue;
                 Color color = slot.material.GetColor(BaseColor);
-                color.a = 0.4f * pulse;
+                color.a = 0.3f * pulse;
                 slot.material.SetColor(BaseColor, color);
             }
             CoverTags(nearest);

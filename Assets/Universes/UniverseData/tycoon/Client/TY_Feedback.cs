@@ -123,7 +123,7 @@ namespace Universes.UniverseData.tycoon.Client {
         public Color rebirthFlash = new(1f, 0.82f, 0.4f, 0.4f);
         public Color rebirthColor = new(1f, 0.78f, 0.22f);
         [Tooltip("Colour of a banner's second line (what a rebirth gives).")]
-        public Color bannerSubtitleColor = new(1f, 0.96f, 0.9f);
+        public Color bannerSubtitleColor = new(1f, 0.88f, 0.55f);
         [Min(0.05f)] public float rebirthFlashSeconds = 0.6f;
         [Tooltip("Size of the shockwave ring over the plot.")]
         [Min(0f)] public float shockwaveScale = 9f;
@@ -265,9 +265,13 @@ namespace Universes.UniverseData.tycoon.Client {
         // In the wallet's format ("+$2,959", "+$12.5K"), so the popup and the HUD read the same.
         void MoneyPopup(Vector3 at, long amount, float size) {
             // Off screen, a popup pulled into the view would float over unrelated things: the toast or wallet says it.
-            if (KeptInView(at + Vector3.up * popupHeight, out Vector3 shown))
-                FloatingText.Money(shown, amount, TY_Catalog.Money, size);
+            GameFeelSettings settings = GameFeelSettings.Active;
+            if (settings != null && KeptInView(at + Vector3.up * popupHeight, out Vector3 shown))
+                FloatingText.Spawn(shown, "+$" + TY_Catalog.Money(amount), settings.floatingText.money.WithColor(popupColor).Scaled(size));
         }
+
+        [Tooltip("Colour of the \"+$\" popups: a deep, saturated gold, so the number reads over the pale sky and floor.")]
+        public Color popupColor = new(1f, 0.7f, 0.08f);
 
         [Tooltip("Part of the view (0-1 across and up) a \"+$\" popup's centre is kept inside: the middle half, so a payout reads as part of the action, never as a stray number by the player list.")]
         public Rect popupViewport = Rect.MinMaxRect(0.3f, 0.2f, 0.65f, 0.62f);
@@ -594,8 +598,9 @@ namespace Universes.UniverseData.tycoon.Client {
             ScreenFx.Flash(rebirthFlash, rebirthFlashSeconds);
             // The headline, and under it what the reset bought: the reason it was worth it.
             string reward = $"x{TY_Catalog.RebirthMultiplier(rebirths):0.#} income, kept forever";
-            // The subtitle sits on a dark band: thin white letters over the pale floor had almost no contrast.
-            Banner($"REBIRTH {rebirths}!\n<size=42%><mark=#1B2230D9 padding=\"24,24,8,8\"><color=#{ColorUtility.ToHtmlStringRGB(bannerSubtitleColor)}>{reward}</color></mark></size>",
+            // The subtitle is light gold in the headline's outlined lettering, a size up from before: thin white
+            // letters over the pale floor had almost no contrast, and a band behind them read as a debug box.
+            Banner($"REBIRTH {rebirths}!\n<size=52%><color=#{ColorUtility.ToHtmlStringRGB(bannerSubtitleColor)}>{reward}</color></size>",
                 rebirthColor, bannerSeconds + 0.6f, bannerSize);
             GameSfx.Play(SfxCue.Win);
         }

@@ -529,7 +529,9 @@ namespace Universes.UniverseData.tycoon.Editor {
         }
 
         static void BuildToast(RectTransform root, TY_Hud hud) {
-            RectTransform toast = UIKit.Pinned(root, "Toast", new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(520f, 56f));
+            // Just under the top bar and clear of the shop and menu windows' top edges, so a toast over an open window
+            // never sits across its frame.
+            RectTransform toast = UIKit.Pinned(root, "Toast", new Vector2(0.5f, 1f), new Vector2(0f, -58f), new Vector2(520f, 56f));
             Backing(toast, 16f, raycast: false);
             UIKit.Row(toast.gameObject, 12f, new RectOffset(0, 22, 0, 0), TextAnchor.MiddleLeft);
             UIKit.FitContent(toast.gameObject, true, false);

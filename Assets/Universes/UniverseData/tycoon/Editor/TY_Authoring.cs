@@ -179,7 +179,7 @@ namespace Universes.UniverseData.tycoon.Editor {
                     // Low emission on every stage: brighter ones bloomed to cream and lost the brick's edges and studs.
                     Kit.Mat("Ore1", new Color(1f, 0.52f, 0.12f), emission: 0.12f, smoothness: 0.75f),
                     Kit.Mat("Ore2", new Color(0.2f, 0.55f, 1f), emission: 0.18f, smoothness: 0.85f, metallic: 0.3f),
-                    Kit.Mat("Ore3", new Color(1f, 0.74f, 0.12f), emission: 0.25f, smoothness: 0.9f, metallic: 0.75f),
+                    Kit.Mat("Ore3", new Color(1f, 0.76f, 0.2f), emission: 0.1f, smoothness: 0.7f, metallic: 0.85f),
                 },
                 grass = Tiled(Kit.Mat("Grass", Color.white, Kit.Tex("Grass"), smoothness: 0.1f), 14f, 14f),
                 plaza = Tiled(Kit.Mat("Plaza", PlazaColor, Kit.Tex("Pavers"), smoothness: 0.12f), 6f, 6f),
@@ -1277,7 +1277,8 @@ namespace Universes.UniverseData.tycoon.Editor {
             map.cratePrefab = p.crate;
             map.petPrefabs = p.pets;
             map.oreMaterials = p.oreMats;
-            map.ghostMaterial = Kit.Mat("BuildGhost", Color.white, emission: 0.5f, alpha: 0.4f);
+            // A plain see-through preview in the lane's colour (set by the client): a glowing ghost read as a yellow smear.
+            map.ghostMaterial = Kit.Mat("BuildGhost", Color.white, alpha: 0.3f);
             map.clientPrefab = hud;
             EditorUtility.SetDirty(map);
             Kit.SaveActiveScene(Kit.StartScene(Universe));
