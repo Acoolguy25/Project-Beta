@@ -115,6 +115,8 @@ namespace RyanAssets.Retention.Client {
         public RetentionSnapshotBroadcast Snapshot => snapshot;
         public bool Hidden => hidden;
         public bool ChallengesOpen => challengesPanel != null && challengesPanel.Visible;
+        /// <summary>The challenges panel's rect, for a game that lines its own cards up with it (null without a panel).</summary>
+        public RectTransform ChallengesPanelRect => challengesPanel != null ? (RectTransform)challengesPanel.transform : null;
         /// <summary>Whether the end-of-match summary card is on screen (games make room for it).</summary>
         public bool SummaryVisible => summaryCard != null && summaryCard.Visible;
 

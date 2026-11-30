@@ -115,9 +115,13 @@ namespace RyanAssets.UI.Editor {
         /// A compact keyboard keycap ("F") for inline hints: a fixed-height rounded tile at least as wide
         /// as it is tall, so single letters read as keys rather than bars.
         /// </summary>
+        /// <summary>Fill strength of the light keycaps (<see cref="KeyCap(Transform, string, float)"/>, <see cref="UIKit.KeyHint"/>).</summary>
+        public const float KeyCapOpacity = 0.26f;
+
         public static RectTransform KeyCap(Transform parent, string key, float height = 22f) {
             RectTransform cap = UIKit.Node(parent, "KeyCap");
-            UIKit.Rounded(cap, UIColorRole.TextPrimary, 5f, 0.16f, raycast: false);
+            // A light cap at a quarter strength: at 16% it was about 1.6:1 on the HUD glass and read as disabled.
+            UIKit.Rounded(cap, UIColorRole.TextPrimary, 5f, KeyCapOpacity, raycast: false);
             TextMeshProUGUI text = UIKit.Text(cap, "Key", key, UIText.Caption, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             text.characterSpacing = 0f;
             text.fontSize = Mathf.Round(height * 0.58f);

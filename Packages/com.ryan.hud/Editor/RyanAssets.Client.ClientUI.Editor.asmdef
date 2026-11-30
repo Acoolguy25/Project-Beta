@@ -11,7 +11,8 @@
         "RyanAssets.Client.ClientUI.Topbar",
         "Unity.TextMeshPro",
         "UnityEngine.UI",
-        "RyanAssets.UI.ListGrid"
+        "RyanAssets.UI.ListGrid",
+        "RyanAssets.Client.ClientUI.Toolbar"
     ],
     "includePlatforms": [
         "Editor"

@@ -56,6 +56,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public CTF_GunLook[] looks = new CTF_GunLook[0];
         [Tooltip("A shot's muzzle within this many metres of a gun's muzzle is that gun's shot.")]
         [Min(0.01f)] public float muzzleMatch = 0.25f;
+        [Tooltip("A tracer never starts closer than this (metres) to the camera: your own shots, and others' that pass by the lens, were drawn as thick bars across the screen.")]
+        [Min(0f)] public float tracerCameraClearance = 1.8f;
         [Tooltip("A worn tracer skin (Gold Tracers at level 27, or one bought in the shop): the colour every shot of that player draws, on every client.")]
         public Color goldTracerColor = new(1f, 0.78f, 0.18f, 1f);
         [Tooltip("Gold Tracers: width multiplier over the gun's own tracer.")]
@@ -84,7 +86,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         ClientManager manager;
         CTF_LoadoutBroadcast loadout;
         bool hasLoadout;
+        const string TracerShaderName = "Sprites/Default";
         Material tracerMaterial;
+        bool tracerShaderMissingLogged;
 
         /// <summary>The look of <paramref name="weapon"/> (null when the table has no row for it).</summary>
         public CTF_GunLook Look(CTF_Weapon weapon) {
@@ -255,7 +259,23 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 if (look.flashSmoke) GameFx.Play(FxKind.Smoke, muzzle, look.flashScale * 0.5f);
             }
             if (own && look.ownShotLayer) GameSfx.Play(look.ownShotCue, look.ownShotCueVolume);
-            Tracer(muzzle, impact, look, skin);
+            Tracer(ClearOfCamera(muzzle, impact, cam), impact, look, skin);
+        }
+
+        /// <summary>
+        /// Where the tracer from <paramref name="from"/> to <paramref name="to"/> starts: unchanged, unless it
+        /// passes within <see cref="tracerCameraClearance"/> of the camera, in which case it starts that far past
+        /// the point nearest the lens (or at <paramref name="to"/> when nothing is left).
+        /// </summary>
+        Vector3 ClearOfCamera(Vector3 from, Vector3 to, Camera cam) {
+            if (cam == null || tracerCameraClearance <= 0f) return from;
+            Vector3 line = to - from;
+            float length = line.magnitude;
+            if (length < 1e-3f) return from;
+            Vector3 direction = line / length;
+            float along = Mathf.Clamp(Vector3.Dot(cam.transform.position - from, direction), 0f, length);
+            if ((from + direction * along - cam.transform.position).sqrMagnitude >= tracerCameraClearance * tracerCameraClearance) return from;
+            return from + direction * Mathf.Min(length, along + tracerCameraClearance);
         }
 
         /// <summary>Which gun fired a shot that left from <paramref name="muzzle"/>: the gun tool whose muzzle is there.</summary>
@@ -281,8 +301,13 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         void Tracer(Vector3 from, Vector3 to, CTF_GunLook look, CTF_TracerSkin skin) {
             bool skinned = skin != CTF_TracerSkin.Default;
             if (tracerMaterial == null) {
-                var shader = Shader.Find("Sprites/Default");
-                if (shader == null) return;
+                // Sprites/Default is in the project's Always Included Shaders, so builds keep it.
+                var shader = Shader.Find(TracerShaderName);
+                if (shader == null) {
+                    if (!tracerShaderMissingLogged) Debug.LogWarning($"CTF_GunLooks: shader {TracerShaderName} is missing, so shots draw no tracers.", this);
+                    tracerShaderMissingLogged = true;
+                    return;
+                }
                 tracerMaterial = new Material(shader) { name = "CTF tracer (shared)", hideFlags = HideFlags.DontSave };
             }
             LineRenderer line;

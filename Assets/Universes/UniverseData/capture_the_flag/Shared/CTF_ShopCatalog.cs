@@ -26,7 +26,7 @@ namespace Universes.UniverseData.capture_the_flag {
         public readonly int price;
         /// <summary>Flag Wars level needed before it can be bought (1 = from the start).</summary>
         public readonly int minLevel;
-        /// <summary>Colour for cosmetics (the swatch in the shop); white for guns and perks.</summary>
+        /// <summary>Colour for cosmetics (the swatch in the shop); guns and perks get the catalog's tile colours instead.</summary>
         public readonly Color tint;
         /// <summary>The enum value inside its kind (<see cref="CTF_Weapon"/>, <see cref="CTF_Perk"/>, <see cref="CTF_TracerSkin"/> or <see cref="CTF_TrailSkin"/>).</summary>
         public readonly int value;
@@ -57,26 +57,37 @@ namespace Universes.UniverseData.capture_the_flag {
         public const string IronSkin = "perk_iron_skin";
         public const string LongShot = "perk_long_shot";
 
+        /// <summary>
+        /// Cosmetics share one glyph per kind, tinted with the item's colour, so the grid reads as a set of
+        /// swatches (round-4 review: an eye, a heart and a fire icon for three tracer colours read as random).
+        /// </summary>
+        const string TracerIcon = "bullets", TrailIcon = "flying_flag";
+        /// <summary>
+        /// Tile colours behind the gun and perk glyphs: muted, so a white silhouette reads on them and they sit
+        /// with the dark shop (the kit's default white tile looked like an image that never loaded).
+        /// </summary>
+        static readonly Color GunTile = new(0.26f, 0.33f, 0.46f), PerkTile = new(0.2f, 0.42f, 0.4f);
+
         public static readonly CTF_ShopItem[] Items = {
             // ---- guns
-            new(AssaultRifle, CTF_ShopKind.Weapon, (int)CTF_Weapon.AssaultRifle, "Assault Rifle", "Steady stream of fire", "bolt", 320, 4),
-            new(MachinePistol, CTF_ShopKind.Weapon, (int)CTF_Weapon.MachinePistol, "Machine Pistol", "Fast and close", "sprint", 220, 2),
+            new(AssaultRifle, CTF_ShopKind.Weapon, (int)CTF_Weapon.AssaultRifle, "Assault Rifle", "Steady stream of fire", "assault_rifle", 320, 4),
+            new(MachinePistol, CTF_ShopKind.Weapon, (int)CTF_Weapon.MachinePistol, "Machine Pistol", "Fast and close", "machine_pistol", 220, 2),
             // ---- perks
             new(QuickHands, CTF_ShopKind.Perk, (int)CTF_Perk.QuickHands, "Quick Hands", "Faster reload", "bolt", 150, 2),
             new(IronSkin, CTF_ShopKind.Perk, (int)CTF_Perk.IronSkin, "Iron Skin", "More health", "shield", 200, 3),
             new(LongShot, CTF_ShopKind.Perk, (int)CTF_Perk.LongShot, "Long Shot", "Longer range", "my_location", 180, 3),
             // ---- shot colours
-            new("tracer_cyan", CTF_ShopKind.Tracer, (int)CTF_TracerSkin.Cyan, "Cyan Shots", "Cool blue tracers", "visibility", 90, 1, new Color(0.3f, 0.9f, 1f)),
-            new("tracer_crimson", CTF_ShopKind.Tracer, (int)CTF_TracerSkin.Crimson, "Crimson Shots", "Blood red tracers", "favorite", 90, 1, new Color(1f, 0.2f, 0.25f)),
-            new("tracer_lime", CTF_ShopKind.Tracer, (int)CTF_TracerSkin.Lime, "Lime Shots", "Toxic green tracers", "local_fire_department", 120, 5, new Color(0.6f, 1f, 0.2f)),
-            new("tracer_violet", CTF_ShopKind.Tracer, (int)CTF_TracerSkin.Violet, "Violet Shots", "Deep purple tracers", "star", 160, 8, new Color(0.7f, 0.35f, 1f)),
-            new("tracer_ghost", CTF_ShopKind.Tracer, (int)CTF_TracerSkin.Ghost, "Ghost Shots", "Thin white streaks", "crosshair", 260, 12, new Color(0.92f, 0.96f, 1f)),
+            new("tracer_cyan", CTF_ShopKind.Tracer, (int)CTF_TracerSkin.Cyan, "Cyan Shots", "Cool blue tracers", TracerIcon, 90, 1, new Color(0.3f, 0.9f, 1f)),
+            new("tracer_crimson", CTF_ShopKind.Tracer, (int)CTF_TracerSkin.Crimson, "Crimson Shots", "Blood red tracers", TracerIcon, 90, 1, new Color(1f, 0.2f, 0.25f)),
+            new("tracer_lime", CTF_ShopKind.Tracer, (int)CTF_TracerSkin.Lime, "Lime Shots", "Toxic green tracers", TracerIcon, 120, 5, new Color(0.6f, 1f, 0.2f)),
+            new("tracer_violet", CTF_ShopKind.Tracer, (int)CTF_TracerSkin.Violet, "Violet Shots", "Deep purple tracers", TracerIcon, 160, 8, new Color(0.7f, 0.35f, 1f)),
+            new("tracer_ghost", CTF_ShopKind.Tracer, (int)CTF_TracerSkin.Ghost, "Ghost Shots", "Thin white streaks", TracerIcon, 260, 12, new Color(0.92f, 0.96f, 1f)),
             // ---- flag trails
-            new("trail_blaze", CTF_ShopKind.Trail, (int)CTF_TrailSkin.Blaze, "Blaze Flag", "Fiery flag trail", "speed", 120, 2, new Color(1f, 0.5f, 0.1f)),
-            new("trail_frost", CTF_ShopKind.Trail, (int)CTF_TrailSkin.Frost, "Frost Flag", "Icy flag trail", "flag", 140, 4, new Color(0.55f, 0.9f, 1f)),
-            new("trail_toxic", CTF_ShopKind.Trail, (int)CTF_TrailSkin.Toxic, "Toxic Flag", "Acid green trail", "flag", 160, 6, new Color(0.45f, 1f, 0.25f)),
-            new("trail_royal", CTF_ShopKind.Trail, (int)CTF_TrailSkin.Royal, "Royal Flag", "Purple and gold", "military_tech", 240, 10, new Color(0.75f, 0.4f, 1f)),
-            new("trail_rose", CTF_ShopKind.Trail, (int)CTF_TrailSkin.Rose, "Rose Flag", "Pink petals trail", "favorite", 200, 7, new Color(1f, 0.5f, 0.75f)),
+            new("trail_blaze", CTF_ShopKind.Trail, (int)CTF_TrailSkin.Blaze, "Blaze Flag", "Fiery flag trail", TrailIcon, 120, 2, new Color(1f, 0.5f, 0.1f)),
+            new("trail_frost", CTF_ShopKind.Trail, (int)CTF_TrailSkin.Frost, "Frost Flag", "Icy flag trail", TrailIcon, 140, 4, new Color(0.55f, 0.9f, 1f)),
+            new("trail_toxic", CTF_ShopKind.Trail, (int)CTF_TrailSkin.Toxic, "Toxic Flag", "Acid green trail", TrailIcon, 160, 6, new Color(0.45f, 1f, 0.25f)),
+            new("trail_royal", CTF_ShopKind.Trail, (int)CTF_TrailSkin.Royal, "Royal Flag", "Purple and gold", TrailIcon, 240, 10, new Color(0.75f, 0.4f, 1f)),
+            new("trail_rose", CTF_ShopKind.Trail, (int)CTF_TrailSkin.Rose, "Rose Flag", "Pink petals trail", TrailIcon, 200, 7, new Color(1f, 0.5f, 0.75f)),
         };
 
         public const string SlotGun = "gun", SlotPerk = "perk", SlotTracer = "tracer", SlotTrail = "trail";
@@ -87,7 +98,7 @@ namespace Universes.UniverseData.capture_the_flag {
 
         static ShopCatalog BuildCatalog() {
             var slots = new[] {
-                new ShopSlot(SlotGun, "Guns", "my_location"),
+                new ShopSlot(SlotGun, "Guns", "pistol"),
                 new ShopSlot(SlotPerk, "Perks", "bolt"),
                 new ShopSlot(SlotTracer, "Shots", "crosshair"),
                 new ShopSlot(SlotTrail, "Flags", "flag"),
@@ -102,7 +113,7 @@ namespace Universes.UniverseData.capture_the_flag {
                 };
                 bool swatch = item.kind == CTF_ShopKind.Tracer || item.kind == CTF_ShopKind.Trail;
                 items.Add(new ShopItem(item.id, slot, item.title, item.description, swatch ? "" : item.icon, item.price) {
-                    Tint = item.tint, MinLevel = item.minLevel > 1 ? item.minLevel : 0
+                    Tint = item.kind switch { CTF_ShopKind.Weapon => GunTile, CTF_ShopKind.Perk => PerkTile, _ => item.tint }, MinLevel = item.minLevel > 1 ? item.minLevel : 0
                 });
             }
             return new ShopCatalog(slots, items);

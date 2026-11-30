@@ -63,7 +63,10 @@ namespace RyanAssets.Shop.Client {
             buyButton.interactable = !locked && gold >= (ulong)Mathf.Max(0, price);
             buyBackground.color = buyButton.interactable ? affordableColor : brokeColor;
             buyIcon.sprite = locked ? lockIcon : goldIcon;
-            buyLabel.text = locked ? $"Lv {item.MinLevel}" : price.ToString();
+            // Part of the way there, the button says how much more (round-4 review: a grey price read as broken).
+            // With no gold at all the shortfall is the price itself, so the price alone says it.
+            ulong shortBy = (ulong)Mathf.Max(0, price) > gold ? (ulong)price - gold : 0UL;
+            buyLabel.text = locked ? $"Lv {item.MinLevel}" : shortBy > 0 && gold > 0 ? $"{price}  <size=80%>need {shortBy}</size>" : price.ToString();
             buyLabel.color = buyButton.interactable || locked ? new Color(0.14f, 0.1f, 0.02f) : mutedText;
             if (locked) buyLabel.color = mutedText;
             buyButton.onClick.RemoveAllListeners();

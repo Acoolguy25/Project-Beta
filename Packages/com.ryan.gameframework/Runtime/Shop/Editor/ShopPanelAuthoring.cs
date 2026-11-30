@@ -114,7 +114,8 @@ namespace RyanAssets.Shop.Editor {
             grid.cellSize = new Vector2(CardWidth, CardHeight);
             grid.spacing = new Vector2(14f, 14f);
             grid.padding = new RectOffset(2, 2, 4, 12);
-            grid.childAlignment = TextAnchor.UpperLeft;
+            // Centred: a tab with fewer cards than a row reads as a set, not as a row that ran out.
+            grid.childAlignment = TextAnchor.UpperCenter;
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 4;
 
@@ -136,6 +137,8 @@ namespace RyanAssets.Shop.Editor {
             SerializedFields.Set(panel, "cardTemplate", cardTemplate);
             SerializedFields.Set(panel, "scroll", scroll);
             SerializedFields.Set(panel, "icons", icons);
+            SerializedFields.Set(panel, "windowCard", card);
+            SerializedFields.Set(panel, "grid", grid);
             SetColor(panel, "tabOn", Theme.accent);
             SetColor(panel, "tabOff", Theme.surfaceHover);
 
@@ -199,7 +202,8 @@ namespace RyanAssets.Shop.Editor {
             Size(swatch, 84f, 84f, 0f);
             Image swatchImage = Rounded(swatch, UIColorRole.Accent, 18f, raycast: false);
             Free(swatchImage);
-            Image glyph = Icon(swatch, "star", 46f, UIColorRole.TextPrimary);
+            // Most of the swatch: a long gun's silhouette is thin, and at 46 it read as a tiny mark on a big tile.
+            Image glyph = Icon(swatch, "star", 62f, UIColorRole.TextPrimary);
             Free(glyph);
             Center(glyph.rectTransform);
 

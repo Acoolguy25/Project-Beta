@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 
 namespace Universes.UniverseData.capture_the_flag {
     /// <summary>
@@ -8,9 +7,6 @@ namespace Universes.UniverseData.capture_the_flag {
     /// bots and players alike, by team, best first, with flags, eliminations and deaths.
     /// </summary>
     public static class CTF_Board {
-        /// <summary>Columns of a row, as TMP horizontal positions (share of the column's width).</summary>
-        public const string FlagsAt = "58%", KillsAt = "72%", DeathsAt = "86%";
-
         /// <summary>Best first: captures, then eliminations, then fewest deaths, then name.</summary>
         public static int Compare(in CTF_BotView a, in CTF_BotView b) {
             if (a.captures != b.captures) return b.captures.CompareTo(a.captures);
@@ -27,30 +23,18 @@ namespace Universes.UniverseData.capture_the_flag {
             into.Sort((x, y) => Compare(x, y));
         }
 
-        /// <summary>
-        /// One team's rows as rich text: a header line, then "name  F  K  D" per row, your own row
-        /// highlighted and a down (dead) one dimmed. <paramref name="maxRows"/> caps the list ("+2 more").
-        /// </summary>
-        public static string Lines(List<CTF_BotView> rows, int myId, int maxRows, string highlightHex, StringBuilder sb) {
-            sb.Clear();
-            sb.Append("<size=80%><color=#9AA3B2><pos=").Append(FlagsAt).Append(">Flags<pos=").Append(KillsAt).Append(">K<pos=")
-              .Append(DeathsAt).Append(">D</color></size>");
-            int shown = Math.Min(rows.Count, Math.Max(1, maxRows));
-            for (int i = 0; i < shown; i++) {
-                var r = rows[i];
-                bool me = r.actorId == myId;
-                sb.Append('\n');
-                if (me) sb.Append("<b><color=").Append(highlightHex).Append('>');
-                else if (!r.alive) sb.Append("<color=#8A93A3>");
-                sb.Append(Clip(me ? "You" : r.name, 16)).Append("<pos=").Append(FlagsAt).Append('>').Append(r.captures)
-                  .Append("<pos=").Append(KillsAt).Append('>').Append(r.kills)
-                  .Append("<pos=").Append(DeathsAt).Append('>').Append(r.deaths);
-                if (me) sb.Append("</color></b>");
-                else if (!r.alive) sb.Append("</color>");
-            }
-            if (rows.Count > shown) sb.Append("\n<size=80%><color=#9AA3B2>+").Append(rows.Count - shown).Append(" more</color></size>");
-            return sb.ToString();
+        /// <summary>How many of <paramref name="count"/> rows the board shows (at most <paramref name="maxRows"/>); <paramref name="more"/> fold into "+N more".</summary>
+        public static int Shown(int count, int maxRows, out int more) {
+            int shown = Math.Min(Math.Max(0, count), Math.Max(1, maxRows));
+            more = Math.Max(0, count - shown);
+            return shown;
         }
+
+        /// <summary>A row's name: "You" for your own, otherwise the name clipped to fit the column.</summary>
+        public static string NameOf(in CTF_BotView row, int myId) => row.actorId == myId ? "You" : Clip(row.name, NameLength);
+
+        /// <summary>Longest name the board's name column fits.</summary>
+        public const int NameLength = 16;
 
         /// <summary><paramref name="name"/> cut to <paramref name="max"/> characters with an ellipsis; tags stripped of their angle brackets.</summary>
         public static string Clip(string name, int max) {

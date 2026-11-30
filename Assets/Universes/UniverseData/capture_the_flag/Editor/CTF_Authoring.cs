@@ -115,8 +115,14 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             _ => new Color(1f, 0.85f, 0.25f),
         };
 
-        /// <summary>Icon size and height over the pad, in metres (the robot is about 5.6 m tall).</summary>
-        const float PowerUpIconScale = 3.4f, PowerUpIconHeight = 3f;
+        /// <summary>
+        /// The pick-up itself, in metres (the robot is about 5.6 m tall): a lit canister in the power-up's
+        /// colour with dark metal caps and its icon on two faces, hovering at chest height. It replaced a
+        /// 3.4 m flat, unlit icon that filled the screen up close and read as clip-art (round-4 review).
+        /// </summary>
+        const float CanisterHeight = 1.5f, CanisterWidth = 1.05f, CapHeight = 0.2f, CapWidth = 1.3f, CanisterLift = 2.3f;
+        const float EmblemSize = 0.72f, EmblemStandOff = 0.04f, CoreEmission = 0.55f;
+        static readonly Color CapColor = new(0.17f, 0.18f, 0.22f);
         /// <summary>Ring glow: bright enough to read in daylight, low enough that bloom keeps its colour.</summary>
         const float PowerUpRingEmission = 0.9f, PowerUpRingAlpha = 0.3f;
 
@@ -199,18 +205,38 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             var ring = Primitive(PrimitiveType.Cylinder, "Ring", visual.transform, new Vector3(0f, 0.12f, 0f),
                 new Vector3(CTF_Rules.PowerUpRange * 2f, 0.02f, CTF_Rules.PowerUpRange * 2f), Kit.Mat($"Glow{kind}", color, emission: PowerUpRingEmission, alpha: PowerUpRingAlpha), false);
             NoShadows(ring);
-            var spinner = Empty("Spinner", visual.transform, new Vector3(0f, PowerUpIconHeight, 0f));
+            var spinner = Empty("Spinner", visual.transform, new Vector3(0f, CanisterLift, 0f));
             spot.spinner = spinner.transform;
-            var icon = new GameObject("Icon", typeof(SpriteRenderer));
-            icon.transform.SetParent(spinner.transform, false);
-            icon.transform.localScale = Vector3.one * PowerUpIconScale;
-            var sprite = icon.GetComponent<SpriteRenderer>();
-            sprite.color = color;
-            sprite.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-#if !UNITY_SERVER
-            sprite.sprite = UIThemeAssets.Icon(PowerUpIcon(kind));
-#endif
+            BuildCanister(kind, color, spinner.transform);
             return Kit.Save(root, "", root.name);
+        }
+
+        /// <summary>The pick-up: core, caps and an emblem on the front and back (it spins, so both show).</summary>
+        static void BuildCanister(CTF_PowerUpKind kind, Color color, Transform parent) {
+            var core = Primitive(PrimitiveType.Cylinder, "Core", parent, Vector3.zero,
+                new Vector3(CanisterWidth, CanisterHeight * 0.5f, CanisterWidth), Kit.Mat($"PowerUpCore{kind}", color, emission: CoreEmission, smoothness: 0.55f), false);
+            NoShadows(core);
+            var cap = Kit.Mat("PowerUpCap", CapColor, smoothness: 0.6f, metallic: 0.7f);
+            foreach (float side in new[] { -1f, 1f }) {
+                var end = Primitive(PrimitiveType.Cylinder, side > 0f ? "CapTop" : "CapBottom", parent,
+                    new Vector3(0f, side * (CanisterHeight + CapHeight) * 0.5f, 0f), new Vector3(CapWidth, CapHeight * 0.5f, CapWidth), cap, false);
+                NoShadows(end);
+            }
+#if !UNITY_SERVER
+            Sprite icon = UIThemeAssets.Icon(PowerUpIcon(kind));
+            foreach (float side in new[] { 1f, -1f }) {
+                var emblem = new GameObject(side > 0f ? "EmblemFront" : "EmblemBack", typeof(SpriteRenderer));
+                emblem.transform.SetParent(parent, false);
+                emblem.transform.localPosition = new Vector3(0f, 0f, side * (CanisterWidth * 0.5f + EmblemStandOff));
+                emblem.transform.localRotation = Quaternion.Euler(0f, side > 0f ? 180f : 0f, 0f);
+                var sprite = emblem.GetComponent<SpriteRenderer>();
+                sprite.sprite = icon;
+                sprite.color = Color.white;
+                sprite.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                float pixels = icon.bounds.size.x;
+                emblem.transform.localScale = Vector3.one * (EmblemSize / Mathf.Max(0.01f, pixels));
+            }
+#endif
         }
 
         // ---------------------------------------------------------------- scene

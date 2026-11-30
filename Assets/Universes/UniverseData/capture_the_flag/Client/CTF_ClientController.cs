@@ -105,6 +105,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Range(0.1f, 1f)] public float perkTextSize = 0.35f;
         [Min(0.1f)] public float perkFxScale = 1.2f;
 
+        [Tooltip("The clock's slot at the result.")]
+        public string finalText = "FINAL";
+        [Min(6f)] public float finalTextSize = 18f;
         [Tooltip("Sudden death's centre text.")]
         public Color suddenDeathColor = new(1f, 0.45f, 0.2f);
 
@@ -112,8 +115,12 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Edge vignette while an enemy carries your flag.")]
         public Color dangerColor = new(1f, 0.25f, 0.15f);
         [Range(0f, 1f)] public float dangerStrength = 0.7f;
-        [Range(0f, 1f)] public float dangerMaxAlpha = 0.4f;
+        [Range(0f, 1f)] public float dangerMaxAlpha = 0.3f;
         [Min(0f)] public float dangerPulsesPerSecond = 1.2f;
+        [Tooltip("Seconds the warning takes to settle from the theft's flash to its resting level.")]
+        [Min(0f)] public float dangerSettleSeconds = 2f;
+        [Tooltip("Share left once settled: the flag chips and markers carry the rest of the carry.")]
+        [Range(0f, 1f)] public float dangerRestingShare = 0.25f;
         [Min(0.1f)] public float dangerFlashSeconds = 1.2f;
 
         [Header("Name tags")]
@@ -156,7 +163,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         ClientManager manager;
         CTF_StateBroadcast state;
         bool hasState, hasTeam, bigCountdownStarted, labelsShown = true;
+        [Tooltip("Seconds between searches for the shared tool bar until it turns up (a search walks the whole scene).")]
+        [SerializeField, Min(0.1f)] float toolbarSearchInterval = 1f;
         Canvas toolbarCanvas;
+        float timerSize;
         float nextToolbarSearch;
         CTF_Team myTeam;
         float nextRequest, stateAt, speedLinesUntil;
@@ -281,6 +291,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             redScoreLabel.text = blueScoreLabel.text = "0";
             timerLabel.text = "--:--";
             timerColor = timerLabel.color;
+            timerSize = timerLabel.fontSize;
         }
 
         void Start() {
@@ -323,6 +334,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         int MyId => manager != null && manager.Connection != null ? manager.Connection.ClientId : -1;
 
         void Update() {
+            CTF_EdgeVignette.Tick();
             if (manager == null && InstanceFinder.ClientManager != null) {
                 manager = InstanceFinder.ClientManager;
                 manager.RegisterBroadcast<CTF_StateBroadcast>(OnState);
@@ -352,11 +364,14 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             RefreshWaypoints();
             RefreshDanger();
             bool clock = state.phase is CTF_Phase.Playing or CTF_Phase.Countdown;
-            int left = !clock ? -2 : state.phase == CTF_Phase.Playing ? Mathf.Max(0, state.secondsLeft - (int)(Time.unscaledTime - stateAt)) : state.secondsLeft;
+            bool final = state.phase == CTF_Phase.Results;
+            int left = final ? -3 : !clock ? -2 : state.phase == CTF_Phase.Playing ? Mathf.Max(0, state.secondsLeft - (int)(Time.unscaledTime - stateAt)) : state.secondsLeft;
             if (left != shownLeft) {
                 shownLeft = left;
-                // Between matches the clock is blank: the top bar counts to the next one.
-                timerLabel.text = clock ? RoundFormat.Clock(left) : "";
+                // At the result the clock's slot says the score is final (a blank slot read as missing); between
+                // matches it is blank: the top bar counts to the next one.
+                timerLabel.text = final ? finalText : clock ? RoundFormat.Clock(left) : "";
+                timerLabel.fontSize = final ? finalTextSize : timerSize;
             }
             if (state.suddenDeath != shownSuddenDeath) {
                 shownSuddenDeath = state.suddenDeath;
@@ -397,7 +412,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             bool danger = hasTeam && state.phase == CTF_Phase.Playing && Snap(myTeam).state == CTF_FlagState.Carried;
             if (danger == dangerOn) return;
             dangerOn = danger;
-            CTF_EdgeVignette.Set(CTF_EdgeVignette.Source.FlagTaken, danger ? dangerStrength : 0f, dangerColor, dangerMaxAlpha, dangerPulsesPerSecond);
+            CTF_EdgeVignette.Set(CTF_EdgeVignette.Source.FlagTaken, danger ? dangerStrength : 0f, dangerColor, dangerMaxAlpha, dangerPulsesPerSecond,
+                dangerSettleSeconds, dangerRestingShare);
         }
 
         /// <summary>A key for a flag's shown state: changes exactly when its label or chip text would.</summary>
@@ -418,10 +434,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             chipKeys[i] = key;
             // A flag at home is the normal case and needs no chip: the chip appears when it moves.
             chip.SetVisible(snap.state != CTF_FlagState.Home);
-            // Icons say the state; words only for who carries it and how far a return has got.
+            // The icon says the state; a few words say it plainly (round-4 review: a bare name, a bare "30%" or an
+            // icon alone read as a placeholder).
             (Sprite icon, string text) = snap.state switch {
-                CTF_FlagState.Carried => (carriedIcon, snap.carrierId == MyId ? "You" : CarrierName(snap.carrierId)),
-                CTF_FlagState.Dropped => (droppedIcon, ReturnPercent(snap) > 0 ? $"{ReturnPercent(snap)}%" : ""),
+                CTF_FlagState.Carried => (carriedIcon, snap.carrierId == MyId ? "You have it" : $"{CarrierName(snap.carrierId)} has it"),
+                CTF_FlagState.Dropped => (droppedIcon, ReturnPercent(snap) > 0 ? $"Returning {ReturnPercent(snap)}%" : "Dropped"),
                 _ => (homeIcon, ""),
             };
             chip.SetIcon(icon);
@@ -792,10 +809,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (toolbarCanvas == null) {
                 // A search walks the whole scene, so at most one a second until the tool bar turns up.
                 if (Time.unscaledTime < nextToolbarSearch) return;
-                nextToolbarSearch = Time.unscaledTime + 1f;
+                nextToolbarSearch = Time.unscaledTime + toolbarSearchInterval;
                 // Include, so a tool bar that is briefly inactive is still found.
                 foreach (var candidate in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                    if (candidate.GetType().Name == ToolbarTypeName) { toolbarCanvas = candidate.GetComponent<Canvas>(); break; }
+                    if (candidate.GetType().Name == ToolbarTypeName) { toolbarCanvas = candidate.GetComponentInParent<Canvas>(true); break; }
                 if (toolbarCanvas == null) return;
             }
             if (toolbarCanvas.enabled != shown) toolbarCanvas.enabled = shown;

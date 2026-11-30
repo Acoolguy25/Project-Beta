@@ -290,12 +290,12 @@ namespace RyanAssets.UI.Editor {
         /// <summary>A small keycap showing a keyboard shortcut.</summary>
         public static RectTransform KeyHint(Transform parent, string key, UIColorRole foreground = UIColorRole.TextSecondary) {
             RectTransform cap = Node(parent, "KeyHint");
-            Rounded(cap, UIColorRole.TextPrimary, 5f, 0.14f, raycast: false);
+            Rounded(cap, UIColorRole.TextPrimary, 5f, HudKit.KeyCapOpacity, raycast: false);
             Row(cap.gameObject, 0f, Pad(6, 2), TextAnchor.MiddleCenter);
             Size(cap, -1f, 22f, 0f);
             TextMeshProUGUI text = Text(cap, "Key", key, UIText.Caption, foreground, TextAlignmentOptions.Center);
             text.characterSpacing = 0f;
-            text.fontSize = Theme.smallFontSize - 2f;
+            text.fontSize = Theme.smallFontSize - 1f;
             return cap;
         }
 

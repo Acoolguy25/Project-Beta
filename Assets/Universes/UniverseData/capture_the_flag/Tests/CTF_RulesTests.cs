@@ -98,6 +98,14 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
         }
 
         [Test]
+        public void EdgeWarningsSettleToTheirRestingShare() {
+            Assert.That(CTF_Rules.SettledEdge(0.8f, 0f, 2f, 0.25f), Is.EqualTo(0.8f).Within(1e-5f), "full beat when it starts");
+            Assert.That(CTF_Rules.SettledEdge(0.8f, 1f, 2f, 0.25f), Is.InRange(0.2f, 0.8f));
+            Assert.That(CTF_Rules.SettledEdge(0.8f, 5f, 2f, 0.25f), Is.EqualTo(0.2f).Within(1e-5f), "settled");
+            Assert.That(CTF_Rules.SettledEdge(0.8f, 5f, 0f, 0.25f), Is.EqualTo(0.8f).Within(1e-5f), "no settling");
+        }
+
+        [Test]
         public void OneHitLeftBeatsTheEdgeVignette() {
             Assert.That(CTF_Rules.LowHealthEdge(1f, 0.5f, 0.55f), Is.Zero);
             Assert.That(CTF_Rules.LowHealthEdge(0.5f, 0.5f, 0.55f), Is.EqualTo(0.55f).Within(1e-5f));

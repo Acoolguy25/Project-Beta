@@ -85,8 +85,12 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                  "stays clear; try 1's heartbeat tinted the whole screen): its strength at lowHealthAt (rising toward 1 at 0).")]
         [Range(0.05f, 1f)] public float lowHealthStrength = 0.55f;
         public Color lowHealthColor = new(0.9f, 0.08f, 0.08f);
-        [Range(0.05f, 1f)] public float lowHealthMaxAlpha = 0.45f;
+        [Range(0.05f, 1f)] public float lowHealthMaxAlpha = 0.35f;
         [Min(0f)] public float lowHealthPulsesPerSecond = 1.4f;
+        [Tooltip("Seconds the warning takes to settle from the hit's beat to its resting level.")]
+        [Min(0f)] public float lowHealthSettleSeconds = 2.5f;
+        [Tooltip("Share of the warning left once it settles: a reminder, not a tint over the rest of the life.")]
+        [Range(0f, 1f)] public float lowHealthRestingShare = 0.3f;
 
         ClientManager manager;
         LocalCharacter watched;
@@ -190,7 +194,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         /// <summary>One hit left: an edge vignette beats (never the centre-filling heartbeat).</summary>
         void SetLowHealth(float health01) {
             float strength = CTF_Rules.LowHealthEdge(health01, lowHealthAt, lowHealthStrength);
-            CTF_EdgeVignette.Set(CTF_EdgeVignette.Source.LowHealth, strength, lowHealthColor, lowHealthMaxAlpha, lowHealthPulsesPerSecond);
+            CTF_EdgeVignette.Set(CTF_EdgeVignette.Source.LowHealth, strength, lowHealthColor, lowHealthMaxAlpha, lowHealthPulsesPerSecond,
+                lowHealthSettleSeconds, lowHealthRestingShare);
         }
 
         /// <summary>Closes the respawn card (also at the result, where the banner and board have the centre).</summary>

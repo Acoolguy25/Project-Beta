@@ -129,8 +129,12 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             ServerPlayerCharacter.RespawnTime = respawnSeconds;
             PlayerData.OnPlayerRemoved += OnPlayerLeft;
             // The daily challenges and the twist read the same clock, so a QA day offset moves both.
+            // The level chip and the match summary already show a player their new level, so their own chat
+            // stays clear of the "reached account level" line (round-4 review: it sat on screen all match).
             retention = new RetentionService<CTF_SaveData>(CTF_Retention.Rules(retentionTuning), save => save.retention,
-                () => daily.Now(DateTime.UtcNow));
+                () => daily.Now(DateTime.UtcNow)) {
+                AnnounceLevelToSelf = false,
+            };
             retention.Ready += OnRetentionReady;
             retention.Unlocked += OnUnlocked;
             loadouts = new CTF_LoadoutService(loadoutTuning, retention) { BaseHealth = characterHealth };

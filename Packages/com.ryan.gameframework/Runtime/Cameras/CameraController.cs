@@ -26,6 +26,12 @@ namespace RyanAssets.Cameras
 
         private int activeIndex;
         private int cameraLock = -1;
+        /// <summary>
+        /// The local character is dead. Modes that ride on the living body (first and third person) then give way to
+        /// the death camera: first person sits above it in <see cref="GameCameraType"/>, so it used to stay active and
+        /// follow the falling ragdoll's head into the floor (Flag Wars round-4 review).
+        /// </summary>
+        private bool characterDead;
         public ICamera activeCamera { get; private set; }
         public static GameCharacter targetCharacter { get; private set; }
         private AudioListener audioListener;
@@ -70,12 +76,12 @@ namespace RyanAssets.Cameras
                     SwitchCamera(lockedIndex);
                 return;
             }
-            if (active && index > activeIndex){
+            if (active && index > activeIndex && Usable(index)){
                 SwitchCamera(index);
             }
             else if (!active && index == activeIndex){
                 for (int i = index - 1; i >= 0; i--){
-                    if (CameraActive[i]){
+                    if (CameraActive[i] && Usable(i)){
                         SwitchCamera(i);
                         return;
                     }
@@ -86,6 +92,21 @@ namespace RyanAssets.Cameras
                 activeIndex = -1; // if not set one, then remind it to set it active later
             }
         }
+        /// <summary>Modes that show the living character from its own body.</summary>
+        static bool FollowsLivingCharacter(int index) =>
+            index == (int) GameCameraType.FirstPersonCamera || index == (int) GameCameraType.ThirdPersonCamera;
+
+        bool Usable(int index) => !(characterDead && FollowsLivingCharacter(index));
+
+        /// <summary>Switches to the highest available, usable mode when that is not the active one.</summary>
+        void SwitchToBest() {
+            for (int i = CameraActive.Count - 1; i >= 0; i--) {
+                if (!CameraActive[i] || !Usable(i)) continue;
+                if (i != activeIndex) SwitchCamera(i);
+                return;
+            }
+        }
+
         public void SetCameraTarget(GameCharacter target) {
             if (gameObject == null)
                 return; // we are being destroyed
@@ -104,29 +125,36 @@ namespace RyanAssets.Cameras
             audioListener = gameObject.AddComponent<AudioListener>();
         }
         private void OnCharacterAdded(LocalCharacter localCharacter) {
+            characterDead = false;
             localCharacter.OnDied += OnCharacterDied;
             localCharacter.OnRevive += OnCharacterRevived;
             SetCameraAvailable(GameCameraType.SpectateCamera, false);
             SetCameraAvailable(GameCameraType.DeathCamera, false);
             SetCameraAvailable(GameCameraType.ThirdPersonCamera, true);
             SetCameraTarget(localCharacter);
+            SwitchToBest();
         }
         private void OnCharacterDied(RyanAssets.Shared.Declarations.DamageType source, IEntity sourceEntity) {
+            characterDead = true;
             SetCameraAvailable(GameCameraType.DeathCamera, true);
             SetCameraAvailable(GameCameraType.ThirdPersonCamera, false);
+            SwitchToBest();
         }
         private void OnCharacterRevived() {
+            characterDead = false;
             SetCameraAvailable(GameCameraType.SpectateCamera, false);
             SetCameraAvailable(GameCameraType.DeathCamera, false);
             SetCameraAvailable(GameCameraType.ThirdPersonCamera, true);
             if (LocalPlayer.Character)
                 SetCameraTarget(LocalPlayer.Character);
+            SwitchToBest();
         }
         private void OnCharacterRemoved(LocalCharacter localCharacter) {
             if (localCharacter != null) {
                 localCharacter.OnDied -= OnCharacterDied;
                 localCharacter.OnRevive -= OnCharacterRevived;
             }
+            characterDead = false;
             SetCameraAvailable(GameCameraType.ThirdPersonCamera, false);
             SetCameraAvailable(GameCameraType.DeathCamera, false);
             SetCameraAvailable(GameCameraType.SpectateCamera, true);
