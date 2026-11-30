@@ -115,8 +115,22 @@ namespace RyanAssets.Cameras.Tests {
             Assert.AreEqual(20f, pitch, 0.01f);
         }
 
-        static DeathCameraPlacement.Follow Step(Vector3 previous, Vector3 now, float deltaTime = 1f / 60f, bool revived = false) =>
-            DeathCameraPlacement.NextFollow(Vector3.zero, previous, now, deltaTime, revived, followRange: 8f, teleportSpeed: 120f, settleSpeed: 2f);
+        static DeathCameraPlacement.Follow Step(Vector3 previous, Vector3 now, float deltaTime = 1f / 60f, bool revived = false, bool outOfFrame = false) =>
+            DeathCameraPlacement.NextFollow(Vector3.zero, previous, now, deltaTime, revived, outOfFrame, followRange: 8f, teleportSpeed: 120f, settleSpeed: 2f);
+
+        [Test]
+        public void ABodyAtRestOutOfFrameIsPlacedAgainEvenInRange() {
+            Vector3 near = new(1f, 0f, 0f);
+            Assert.AreEqual(DeathCameraPlacement.Follow.Replace, Step(near, near, outOfFrame: true));
+            // Still sliding: wait for it to stop first.
+            Assert.AreEqual(DeathCameraPlacement.Follow.Turn, Step(near, near + new Vector3(0.1f, 0f, 0f), outOfFrame: true));
+        }
+
+        [Test]
+        public void PitchToMeasuresHowFarTheViewTipsDown() {
+            Assert.AreEqual(45f, DeathCameraPlacement.PitchTo(new Vector3(0f, 5f, -5f), Vector3.zero), 0.01f);
+            Assert.AreEqual(-45f, DeathCameraPlacement.PitchTo(new Vector3(0f, -5f, -5f), Vector3.zero), 0.01f);
+        }
 
         [Test]
         public void ABodyInRangeIsOnlyTurnedTowards() =>

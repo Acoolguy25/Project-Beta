@@ -200,9 +200,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         /// <summary>Bots by actor id: name, team and the network object of their current body.</summary>
         readonly Dictionary<int, CTF_BotView> bots = new();
         readonly Vector3[] shown = new Vector3[2];
+        /// <summary>Each flag's carrier this frame (null while it is not carried), found once by <see cref="PlaceFlag"/>.</summary>
+        readonly Transform[] carriers = new Transform[2];
         // What the HUD shows now, so text is rebuilt only when it changes (not every frame).
         readonly int[] chipKeys = { -1, -1 };
-        readonly int[] labelKeys = { -1, -1 };
         bool infoChipsShown = true, resultsLayout;
         Color timerColor;
         CTF_LoadoutHud loadout;
@@ -337,7 +338,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             beacons.StopAll();
             MoodVolume.Clear(moodFadeSeconds);
             ClientTopbar.HideGameName = false;
-            // Kit-wide statics other games never write: always hand them back (leaving from the Esc menu set one too).
+            // Kit-wide switches every game shares: hand them back however this HUD closes (leaving from the Esc menu sets one).
             ClientHealthbar.Suppressed = false;
             StaminaUI.Suppressed = false;
             ScreenFx.SetSpeedLines(0f);
@@ -386,6 +387,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 speedLinesUntil = 0f;
                 ScreenFx.SetSpeedLines(0f);
             }
+            // A capture banner still up when you go down would hang over your body in the death view; the score has the point.
+            if (!Alive && captureBanner != null && captureBanner.Visible) captureBanner.Hide();
             if (!hasState) return;
             overcharge.Tick(bodyOf, MyId);
             PlaceFlag(0, state.redFlag);
@@ -513,27 +516,14 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             var view = views[i];
             if (view == null) return;
             Vector3 target = snap.position;
-            Transform carrier = null;
-            if (snap.state == CTF_FlagState.Carried) {
-                carrier = ActorBody(snap.carrierId);
-                if (carrier != null) {
-                    target = carrier.position + carrier.up * carriedHeight - CarryBack(carrier, snap.carrierId == MyId);
-                }
-            }
+            Transform carrier = carriers[i] = snap.state == CTF_FlagState.Carried ? ActorBody(snap.carrierId) : null;
+            if (carrier != null) target = carrier.position + carrier.up * carriedHeight - CarryBack(carrier, snap.carrierId == MyId);
             float follow = snap.state == CTF_FlagState.Carried ? carriedFollow : looseFollow;
             shown[i] = (shown[i] - target).sqrMagnitude > snapDistance * snapDistance ? target : Vector3.Lerp(shown[i], target, 1f - Mathf.Exp(-follow * Time.deltaTime));
             view.transform.position = shown[i];
             view.transform.localScale = Vector3.one * (snap.state == CTF_FlagState.Carried ? carriedScale : 1f);
             var team = (CTF_Team)i;
-            int labelKey = snap.state == CTF_FlagState.Dropped ? -10 - ReturnPercent(snap) : (int)snap.state;
-            if (labelKey != labelKeys[i]) {
-                labelKeys[i] = labelKey;
-                view.Show(snap.state switch {
-                    CTF_FlagState.Carried => "",
-                    CTF_FlagState.Dropped => ReturnPercent(snap) > 0 ? $"<color={CTF_Rules.Hex(team)}>{ReturnPercent(snap)}%</color>" : "",
-                    _ => ""
-                }, snap.state == CTF_FlagState.Home);
-            }
+            view.SetHome(snap.state == CTF_FlagState.Home);
             // No beacons over the results: the flags are home and the banner has the stage.
             if (state.phase == CTF_Phase.Results) beacons.Stop(i);
             else {
@@ -590,8 +580,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         void RefreshWaypoints() {
             if (waypoints == null) return;
             // In play only: during the countdown the big 3-2-1 has the centre. Not while dead: the markers sat on your
-            // own body in the death view (the killer's skull marker is the respawn card's, and stays).
-            bool live = hasTeam && Alive && state.phase == CTF_Phase.Playing;
+            // own body in the death view (the killer's skull marker is the respawn card's, and stays). Not under a panel either.
+            bool live = hasTeam && Alive && !PanelOpen && state.phase == CTF_Phase.Playing;
             bool carrying = false;
             for (int i = 0; i < 2; i++) {
                 var team = (CTF_Team)i;
@@ -606,9 +596,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                     _ => flagIcon
                 };
                 // A carried flag's marker sits over the carrier (the waypoints add their own height), not over the flag,
-                // which rides high on the carrier's back; on screen within name-tag range the carrier's chip marks it instead.
-                Transform carrier = snap.state == CTF_FlagState.Carried ? ActorBody(snap.carrierId) : null;
-                waypoints.SetFlag(i, show, carrier != null ? carrier.position : shown[i], icon, CTF_Rules.Color(team), carrier != null ? tagFadeEnd : 0f);
+                // which rides high on the carrier's back; on screen, it gives way to the carrier's name whenever that is drawn.
+                Transform carrier = carriers[i];
+                bool named = carrier != null && NameTagManager.IsNameShown(carrier.GetComponent<GameCharacter>());
+                waypoints.SetFlag(i, show, carrier != null ? carrier.position : shown[i], icon, CTF_Rules.Color(team), named);
             }
             waypoints.SetHome(carrying, carrying ? map.Stand(myTeam) : Vector3.zero, homeIcon, CTF_Rules.Color(myTeam));
         }
@@ -619,13 +610,13 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         /// <summary>
         /// The shop's window and the Esc menu reach up over the scoreboard, so it steps aside while either is open; the
         /// health pill above it goes too under the menu, and both it and the stamina bar at the result, where they have
-        /// nothing to say.
+        /// nothing to say. The stamina bar also goes while you are dead: the death view has the bottom of the screen.
         /// </summary>
         void RefreshScoreboard() {
             bool menuOpen = InputService.IsInputScreenActive(InputScreen.GameSettings);
             // The one writer of the kit's health and stamina switches while this HUD lives (OnDestroy hands them back).
             ClientHealthbar.Suppressed = resultsLayout || menuOpen;
-            StaminaUI.Suppressed = resultsLayout;
+            StaminaUI.Suppressed = resultsLayout || !Alive;
             if (scoreboard == null) return;
             float alpha = (shop != null && shop.IsOpen) || menuOpen ? 0f : 1f;
             if (scoreboard.alpha != alpha) scoreboard.alpha = alpha;
@@ -741,7 +732,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                         banner.Show(flagIcon, drawColor, "JOINED LATE",
                             $"{ScoreLine(message)}\n<size=85%>Grab a flag to count</size>", winBannerSeconds);
                         GameSfx.Play(SfxCue.Horn);
-                        Celebrate(message.flag);
+                        Celebrate(message.flag, screenFeedback: Alive);
                         break;
                     }
                     // Spectators see the winners' side of it; only a player on the losing team gets the defeat.
@@ -751,7 +742,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                         $"{ScoreLine(message)}{MvpLine(message)}", winBannerSeconds);
                     GameSfx.Play(cheer ? SfxCue.Win : SfxCue.Lose);
                     // No confetti for the losers: over a DEFEAT card it read as a party for the loss.
-                    if (cheer) Celebrate(message.flag);
+                    if (cheer) Celebrate(message.flag, screenFeedback: Alive);
                     if (won) ConfettiAhead(CTF_Rules.Color(message.flag));
                     break;
                 }
@@ -781,7 +772,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 return;
             }
             (captureBanner != null ? captureBanner : banner).Show(flagIcon, scorerColor, ours ? "FLAG LOST" : "FLAG CAPTURED", subtitle, captureBannerSeconds);
-            Celebrate(scorer);
+            Celebrate(scorer, screenFeedback: true);
         }
 
         /// <summary>
@@ -898,9 +889,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         /// <summary>
         /// Two team-colour confetti bursts in front of the team's stand and a ring on it; with <paramref name="screenFeedback"/>
-        /// also a screen flash and a shake (not over the death view).
+        /// also a screen flash and a shake (pass false over the death view).
         /// </summary>
-        void Celebrate(CTF_Team team, bool screenFeedback = true) {
+        void Celebrate(CTF_Team team, bool screenFeedback) {
             Color color = CTF_Rules.Color(team);
             Vector3 stand = map.Stand(team);
             Vector3 field = map.Stand(CTF_Rules.Other(team)) - stand;

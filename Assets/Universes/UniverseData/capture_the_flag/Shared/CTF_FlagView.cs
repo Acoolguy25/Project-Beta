@@ -1,11 +1,12 @@
-using TMPro;
 using UnityEngine;
 
 namespace Universes.UniverseData.capture_the_flag {
-    /// <summary>Flag visual: the cloth waves, the label says where it is. Placed by the client from server state.</summary>
+    /// <summary>
+    /// Flag visual: the cloth waves and a glow marks it at home. Placed by the client from server state; where it is and
+    /// how far its return has got are on the HUD's flag chips, not over the flag.
+    /// </summary>
     public sealed class CTF_FlagView : MonoBehaviour {
         public Transform cloth;
-        public TMP_Text label;
         public GameObject homeGlow;
         [Header("Cloth wave")]
         [Min(0f)] public float waveSpeed = 3f;
@@ -20,8 +21,7 @@ namespace Universes.UniverseData.capture_the_flag {
             if (cloth != null) clothScale = cloth.localScale;
         }
 
-        public void Show(string text, bool home) {
-            if (label != null && label.text != text) label.text = text;
+        public void SetHome(bool home) {
             if (homeGlow != null && homeGlow.activeSelf != home) homeGlow.SetActive(home);
         }
 

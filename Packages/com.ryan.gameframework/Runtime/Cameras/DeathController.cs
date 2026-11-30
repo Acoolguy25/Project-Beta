@@ -46,6 +46,9 @@ namespace RyanAssets.Cameras {
         [Tooltip("Once the body comes to rest this far (metres) from where the camera was placed, the camera is placed again over it " +
                  "(a ragdoll sliding down a slope or off a ledge left the view on an empty wall). Keep it above crampedDistance.")]
         [SerializeField, Min(0.5f)] float followRange = 8f;
+        [Tooltip("Degrees past the pitch limit the body may sit below the view before the camera is placed again over it " +
+                 "(a ragdoll sliding under the camera ended up beneath the frame). Once per placement, so a cramped spot cannot loop.")]
+        [SerializeField, Range(0f, 45f)] float outOfFramePitch = 12f;
         [Tooltip("The body counts as at rest (so the camera may be placed again) below this speed, in metres per second.")]
         [SerializeField, Min(0.1f)] float settleSpeed = 2f;
         [Tooltip("A body moving faster than this (metres per second) was teleported by a respawn, not knocked: the camera stops following it.")]
@@ -69,6 +72,8 @@ namespace RyanAssets.Cameras {
         Vector3 fellAt, lastSeen;
         float pitchLimit;
         bool placed;
+        /// <summary>Already placed again for a body out of frame since the last placement by range or death: do not again.</summary>
+        bool reframed;
 
         DeathCameraPlacement.Settings Settings => new() {
             pullBack = pullBack, rise = rise, clearance = clearance, maxPitch = maxPitch, roomyShare = roomyShare, blockers = blockers, minHeight = minHeight,
@@ -98,6 +103,7 @@ namespace RyanAssets.Cameras {
             Transform own = character != null ? character : anchor;
             own.GetComponentsInChildren(skins);
             own.GetComponentsInChildren(bodyRenderers);
+            reframed = false;
             Place(transform.forward);
         }
 
@@ -160,21 +166,27 @@ namespace RyanAssets.Cameras {
         }
 
         /// <summary>
-        /// Turns after the ragdoll as it falls (the camera itself stays put); a body that comes to rest out of range gets
+        /// Turns after the ragdoll as it falls (the camera itself stays put); a body that comes to rest out of range or out of frame gets
         /// the camera placed again over it, and one that is alive again (or was teleported) is left alone (see <see cref="DeathCameraPlacement.NextFollow"/>).
         /// </summary>
         void LateUpdate() {
             if (!followBody || !placed || anchor == null || !anchor.gameObject.activeInHierarchy) return;
             Vector3 now = anchor.position;
             bool revived = deadCharacter != null && !deadCharacter.IsDead;
-            DeathCameraPlacement.Follow step = DeathCameraPlacement.NextFollow(fellAt, lastSeen, now, Time.deltaTime, revived, followRange, teleportSpeed, settleSpeed);
+            Vector3 aim = BodyCentre();
+            bool outOfFrame = !reframed && DeathCameraPlacement.PitchTo(transform.position, aim) > pitchLimit + outOfFramePitch;
+            DeathCameraPlacement.Follow step = DeathCameraPlacement.NextFollow(fellAt, lastSeen, now, Time.deltaTime, revived, outOfFrame,
+                followRange, teleportSpeed, settleSpeed);
             lastSeen = now;
             if (step == DeathCameraPlacement.Follow.Stop) {
                 placed = false;
                 return;
             }
-            if (step == DeathCameraPlacement.Follow.Replace) Place(transform.forward);
-            Vector3 aim = BodyCentre();
+            if (step == DeathCameraPlacement.Follow.Replace) {
+                reframed |= outOfFrame;
+                Place(transform.forward);
+                aim = BodyCentre();
+            }
             Quaternion want = DeathCameraPlacement.ViewOver(transform.position, aim, transform.forward, pitchLimit);
             transform.rotation = Quaternion.Slerp(transform.rotation, want, 1f - Mathf.Exp(-followSharpness * Time.deltaTime));
         }

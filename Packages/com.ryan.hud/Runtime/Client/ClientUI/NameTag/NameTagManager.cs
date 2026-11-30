@@ -35,11 +35,20 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         /// </summary>
         public static Func<EntityBase, bool> EntityTagFilter;
 
+        static readonly HashSet<GameCharacter> NamesShown = new();
+
+        /// <summary>
+        /// Whether <paramref name="character"/>'s name was drawn last frame: up, faded in, and not hidden by the
+        /// declutter rules or a wall. Lets a game drop its own marker for a character whose name already marks it.
+        /// </summary>
+        public static bool IsNameShown(GameCharacter character) => character != null && NamesShown.Contains(character);
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetFilter() {
             CharacterTagFilter = null;
             EntityTagFilter = null;
             ViewOverrides.Clear();
+            NamesShown.Clear();
         }
 
         /// <summary>
@@ -758,6 +767,10 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             }
             if (ViewOverrides.Count > 0 && ViewOverrides[^1].DeclutterNames && mainCamera != null)
                 DeclutterNames(mainCamera, ViewOverrides[^1]);
+            NamesShown.Clear();
+            foreach (CharacterTag tag in nameTags)
+                if (tag.Canvas != null && tag.Canvas.enabled && tag.Canvas.gameObject.activeSelf && (tag.Group == null || tag.Group.alpha > 0f))
+                    NamesShown.Add(tag.Character);
 
             for (int i = entityNameTags.Count - 1; i >= 0; i--) {
                 EntityTag tag = entityNameTags[i];
@@ -885,6 +898,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             foreach (CharacterTag tag in nameTags)
                 tag.Unbind?.Invoke();
             nameTags.Clear();
+            NamesShown.Clear();
             foreach (EntityTag tag in entityNameTags) {
                 if (tag.Entity != null)
                     tag.Unbind?.Invoke();

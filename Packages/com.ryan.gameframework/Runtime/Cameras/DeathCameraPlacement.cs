@@ -111,15 +111,20 @@ namespace RyanAssets.Cameras {
             Vector3 flat = Vector3.ProjectOnPlane(toTarget, Vector3.up);
             if (flat.sqrMagnitude < Epsilon) flat = Vector3.ProjectOnPlane(fallback, Vector3.up);
             if (flat.sqrMagnitude < Epsilon) flat = Vector3.forward;
-            float pitch = Mathf.Atan2(-toTarget.y, Mathf.Max(1e-3f, flat.magnitude)) * Mathf.Rad2Deg;
-            return Quaternion.LookRotation(flat.normalized, Vector3.up) * Quaternion.Euler(Mathf.Clamp(pitch, 0f, maxPitch), 0f, 0f);
+            return Quaternion.LookRotation(flat.normalized, Vector3.up) * Quaternion.Euler(Mathf.Clamp(PitchTo(spot, target), 0f, maxPitch), 0f, 0f);
+        }
+
+        /// <summary>Degrees the view from <paramref name="spot"/> must tip down to look straight at <paramref name="target"/> (negative: up).</summary>
+        public static float PitchTo(Vector3 spot, Vector3 target) {
+            Vector3 toTarget = target - spot;
+            return Mathf.Atan2(-toTarget.y, Mathf.Max(1e-3f, Vector3.ProjectOnPlane(toTarget, Vector3.up).magnitude)) * Mathf.Rad2Deg;
         }
 
         /// <summary>What the death camera does with a body that moved since the last frame.</summary>
         public enum Follow {
             /// <summary>Stay put and turn after the body.</summary>
             Turn,
-            /// <summary>The body came to rest out of range (a slide or a fall): place the camera again over it.</summary>
+            /// <summary>The body came to rest out of range or out of frame (a slide, a fall, or under the camera): place the camera again over it.</summary>
             Replace,
             /// <summary>The character is alive again, or its body jumped faster than anything falls (a respawn): stop following, the camera is about to switch.</summary>
             Stop,
@@ -132,15 +137,18 @@ namespace RyanAssets.Cameras {
         /// fall: the alive check is the one to trust (a respawn on a slow frame can look like a fall); the speed check
         /// covers a body moved before the revive arrives. A body further than
         /// <paramref name="followRange"/> from where the camera was placed gets it placed again only once it moves slower
-        /// than <paramref name="settleSpeed"/>, so a long fall is one cut when it lands, not one every few frames.
+        /// than <paramref name="settleSpeed"/>, so a long fall is one cut when it lands, not one every few frames. A body the
+        /// view cannot tip down far enough to frame (<paramref name="outOfFrame"/>, e.g. one that slid under the camera) is
+        /// placed again the same way.
         /// </summary>
-        public static Follow NextFollow(Vector3 placedFor, Vector3 previous, Vector3 now, float deltaTime, bool revived, float followRange, float teleportSpeed, float settleSpeed) {
+        public static Follow NextFollow(Vector3 placedFor, Vector3 previous, Vector3 now, float deltaTime, bool revived, bool outOfFrame,
+            float followRange, float teleportSpeed, float settleSpeed) {
             if (revived) return Follow.Stop;
             float step = Vector3.Distance(previous, now);
             float speed = deltaTime > 0f ? step / deltaTime : 0f;
             if (speed > teleportSpeed) return Follow.Stop;
             bool outOfRange = (now - placedFor).sqrMagnitude > followRange * followRange;
-            return outOfRange && speed < settleSpeed ? Follow.Replace : Follow.Turn;
+            return (outOfRange || outOfFrame) && speed < settleSpeed ? Follow.Replace : Follow.Turn;
         }
 
         static bool IsIgnored(in RaycastHit hit, Transform ignoreRoot) => ignoreRoot != null && hit.transform.root == ignoreRoot;

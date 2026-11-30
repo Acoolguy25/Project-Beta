@@ -228,7 +228,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             Camera view = Camera.main;
             Vector3 side = view != null ? view.transform.right : Vector3.zero;
             Vector3 numberAt = message.position + Vector3.up * damageNumberHeight + side * damageNumberSide;
-            // Point-blank, the world-space number filled a corner of the screen: the hit marker says it alone.
+            // Point-blank a world-space number would fill a corner of the screen: the hit marker says it alone.
             if (view == null || (numberAt - view.transform.position).sqrMagnitude >= damageNumberMinDistance * damageNumberMinDistance)
                 FloatingText.Spawn(numberAt, DamageText(message.damage), message.overcharged ? overchargedNumberStyle : damageNumberStyle);
             // 2D: the shooter must hear the confirm at any range.

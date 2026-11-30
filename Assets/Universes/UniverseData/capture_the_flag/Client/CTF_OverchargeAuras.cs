@@ -20,8 +20,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Metres above the feet where the embers start (the robot is about 5.6 m tall).")]
         [Min(0f)] public float emberHeight = 2.8f;
         [Tooltip("Your own overcharge: a slow orange glow at the screen edge (an enemy carrying your flag shows over it). " +
-                 "Strong enough to read over the low-health edge (at 0.5 x 0.22 it was lost against it), but not a grade over " +
-                 "the whole view: the crosshair's ring already counts the time down.")]
+                 "Keep it a hint at the edge, not a grade over the whole view: the crosshair's ring already counts the time down.")]
         [Range(0f, 1f)] public float edgeStrength = 0.6f;
         [Tooltip("Most the edge glow covers (0-1 alpha) at the peak of its pulse.")]
         [Range(0f, 1f)] public float edgeMaxAlpha = 0.15f;
