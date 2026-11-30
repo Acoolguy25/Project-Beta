@@ -334,7 +334,7 @@ namespace RyanAssets.Client.ClientUI.Vote {
                 voterCount = events.DynamicVote.Value.VoterCount(voterCount);
             if (noVoteCountText != null) {
                 int noVoteCount = Mathf.Max(0, voterCount - selectedVotes);
-                noVoteCountText.text = $"No vote · {noVoteCount}";
+                noVoteCountText.text = $"No vote · {noVoteCount}/{voterCount}";
             }
 
             if (skipVoteCountText != null)

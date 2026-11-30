@@ -317,6 +317,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// <summary>The centrepiece's rug (along the hall's nearest wall, and across), its border's width, and the border's and field's thickness (the field a little higher, so the two never flicker).</summary>
         static readonly Vector2 HallRugSize = new(4.6f, 3.4f);
         const float HallRugBorder = 0.25f, HallRugBorderThickness = 0.012f, HallRugFieldThickness = 0.02f;
+        /// <summary>The fringe off each end of the rug's length: how far it reaches, how thin it lies, and how far it stops short of the rug's sides.</summary>
+        const float HallRugFringeLength = 0.08f, HallRugFringeThickness = 0.006f, HallRugFringeInset = 0.06f;
         /// <summary>The table on the rug (KayKit's 1.5 m square one) and the chairs round it, this far from its middle along and across.</summary>
         const string HallTableModel = "furniture/table_medium", HallChairModel = "furniture/chair_A_wood";
         const float HallChairOutAlong = 1.15f, HallChairOutAcross = 1.15f;
@@ -1427,6 +1429,11 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             // The rug: its border, with the field laid just above it, inset by the border's width.
             FlatBox("Rug Border", group, HallRugSize, HallRugBorderThickness, Finish.RugBorder, materials);
             FlatBox("Rug", group, HallRugSize - Vector2.one * (2f * HallRugBorder), HallRugFieldThickness, Finish.RugField, materials);
+            Vector3 fringe = new(HallRugFringeLength, HallRugFringeThickness, HallRugSize.y - 2f * HallRugFringeInset);
+            Material fringeMaterial = materials.For(Finish.RugFringe, fringe);
+            foreach (float end in new[] { -1f, 1f })
+                Block("Rug Fringe", group, new Vector3(end * (HallRugSize.x + HallRugFringeLength) * 0.5f, HallRugFringeThickness * 0.5f, 0f) * Scale, Quaternion.identity,
+                    fringe, fringeMaterial);
             // The table, a chair at each side facing it (KayKit's chairs face +z), and what stands on it.
             Transform table = AddModel(group, HallTableModel, Vector3.zero, 0f);
             foreach (var (at, yaw) in new[] {

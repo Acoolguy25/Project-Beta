@@ -108,6 +108,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         // The role reveal and the announcements share one slot under the top bar, so they share one size too.
         const float TopBannerWidth = 370f;
         const float TopBannerEmblem = 64f;
+        /// <summary>How far each card's top accent bar sits below the card's edge, so it lies on the flat body between the rounded corners.</summary>
+        const float AccentStripeDrop = 3f;
         /// <summary>Gap between the role chip and the dropped-gun compass stacked above it.</summary>
         const float CornerStackGap = 16f;
         /// <summary>The E prompt's bottom edge above the screen's bottom (the hotbar takes the ~100 below it).</summary>
@@ -1251,6 +1253,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             headline.fontSizeMin = Mathf.Round(headline.fontSize * AnnouncementMinTitleScale);
 
             BuildResults(root, hud);
+            SeatAccentStripes(root);
             hud.shop = ShopPanelAuthoring.AddTo(root, MM_ShopCatalog.Catalog);
             // Bottom right is free of the chat (left), the player list (top right) and the E prompt (centre).
             hud.shop.SetOpenButtonPlacement(new Vector2(1f, 0f), new Vector2(-CornerMargin, CornerMargin));
@@ -1377,6 +1380,13 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// The end-of-round reveal: who won and how, who played the big parts, what this round earned you and how
         /// close your next knife skin is, everyone's role and fate, and your odds for the next round.
         /// </summary>
+        /// <summary>Moves every top accent bar under <paramref name="root"/> down onto its card's flat body.</summary>
+        static void SeatAccentStripes(Transform root) {
+            foreach (RectTransform rect in root.GetComponentsInChildren<RectTransform>(true))
+                if (rect.name == "Accent" && rect.anchorMin.y >= 1f && rect.anchorMax.x > rect.anchorMin.x)
+                    rect.anchoredPosition = new Vector2(0f, -AccentStripeDrop);
+        }
+
         static void BuildResults(RectTransform root, MM_ClientHUD hud) {
             RectTransform card = HudKit.Card(root, "Results", new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(ResultsCardWidth, 700f));
             hud.resultsStripe = HudKit.AccentStripe(card, RoleColor(MM_Role.Innocent), 5f);
