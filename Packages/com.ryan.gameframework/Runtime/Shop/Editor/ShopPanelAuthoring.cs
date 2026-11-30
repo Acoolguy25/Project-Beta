@@ -51,6 +51,7 @@ namespace RyanAssets.Shop.Editor {
         const string FadeSprite = "Packages/com.ryan.ui/Runtime/UI/Theme/Sprites/ui_fade.png";
         const float BottomFadeHeight = 64f;
         const string GoldIcon = "paid";
+        const string WindowTitle = "Shop";
         const string CloseIcon = "close";
         const string LockIcon = "lock";
         const string CheckIcon = "check_circle";
@@ -120,10 +121,13 @@ namespace RyanAssets.Shop.Editor {
             card.anchoredPosition = new Vector2(0f, WindowHeight * 0.5f);
             Column(card.gameObject, SectionGap, WindowPadding, TextAnchor.UpperLeft);
 
-            // Header: tabs on the left, gold and close on the right.
+            // Header: the window's name and tabs on the left, gold and close on the right.
             RectTransform header = Node(card, "Header");
             Size(header, -1f, HeaderHeight, 1f);
             Row(header.gameObject, 10f, Pad(0), TextAnchor.MiddleLeft, true, true, false);
+            TextMeshProUGUI windowTitle = Text(header, "Title", WindowTitle, UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            Size(windowTitle, -1f, 44f);
+            windowTitle.margin = new Vector4(0f, 0f, 8f, 0f);
             RectTransform tabRoot = Node(header, "Tabs");
             Size(tabRoot, -1f, 44f, 1f);
             Row(tabRoot.gameObject, 8f, Pad(0), TextAnchor.MiddleLeft, true, true, false);

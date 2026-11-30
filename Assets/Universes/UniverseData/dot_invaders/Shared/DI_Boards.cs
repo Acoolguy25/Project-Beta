@@ -7,8 +7,11 @@ namespace Universes.UniverseData.dot_invaders {
     public static class DI_Arena {
         public const float HalfWidth = 100f;
         public const float HalfHeight = 74f;
-        /// <summary>Keeps whole base visuals inside the border, not just their centres.</summary>
-        public const float EdgeClearance = 5f;
+        /// <summary>
+        /// Keeps whole base visuals inside the border, not just their centres: the widest role mark
+        /// (a factory's gear teeth) reaches about 7 board units from a base's centre.
+        /// </summary>
+        public const float EdgeClearance = 8f;
         /// <summary>Most bases a board may hold: the backdrop shader's territory array (DI_MAX_TERRITORY).</summary>
         public const int MaxBases = 64;
         /// <summary>Most NPC teams a board may hold: one per NPC colour.</summary>

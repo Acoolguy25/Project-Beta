@@ -96,13 +96,31 @@ namespace Universes.UniverseData.dot_invaders {
         const long MatchScoreTieBreak = 1_000_000;
 
         /// <summary>
-        /// A power share in percent, whole ("22"), or with one decimal ("20.4") when it would round to the same
-        /// whole number as <paramref name="other"/>, so two different shares never read as equal.
+        /// One precision for a whole set of shares (the power bar, the standings, the end banner): the fewest
+        /// decimals (up to two) at which no two different shares print alike, so no list shows a tie the
+        /// ranking breaks.
         /// </summary>
-        public static string FormatShare(float percent, float other = float.NaN) {
-            bool close = !float.IsNaN(other) && Mathf.RoundToInt(percent) == Mathf.RoundToInt(other) && !Mathf.Approximately(percent, other);
-            return percent.ToString(close ? "0.0" : "0", System.Globalization.CultureInfo.InvariantCulture);
+        public static int ShareDecimals(System.Collections.Generic.IReadOnlyList<float> percents) {
+            for (int decimals = 0; decimals < MaxShareDecimals; decimals++)
+                if (!SharesCollide(percents, decimals))
+                    return decimals;
+            return MaxShareDecimals;
         }
+
+        const int MaxShareDecimals = 2;
+
+        static bool SharesCollide(System.Collections.Generic.IReadOnlyList<float> percents, int decimals) {
+            for (int i = 0; i < percents.Count; i++)
+                for (int j = i + 1; j < percents.Count; j++)
+                    if (System.Math.Round(percents[i], decimals) == System.Math.Round(percents[j], decimals)
+                        && System.Math.Abs(percents[i] - percents[j]) > 1e-4f)
+                        return true;
+            return false;
+        }
+
+        /// <summary>A share in percent at the precision <see cref="ShareDecimals"/> chose.</summary>
+        public static string FormatShare(float percent, int decimals) =>
+            percent.ToString(decimals <= 0 ? "0" : decimals == 1 ? "0.0" : "0.00", System.Globalization.CultureInfo.InvariantCulture);
 
         // Special dots placed by the map generator, tuned live like every other rule
         // (FactoryMultiplier / FortressMultiplier commands). A factory trains this many times

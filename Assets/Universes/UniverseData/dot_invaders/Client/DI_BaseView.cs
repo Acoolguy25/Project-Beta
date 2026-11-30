@@ -61,7 +61,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         };
         [SerializeField] RoleStyle fortressStyle = new() {
             label = "×{0} defence", labelColor = new Color(0.74f, 0.8f, 1f),
-            markColor = new Color(0.56f, 0.66f, 1f), pulseAmount = 0f, pulseSpeed = 0f,
+            markColor = new Color(0.46f, 0.54f, 0.84f), pulseAmount = 0f, pulseSpeed = 0f,
         };
         [Tooltip("Label of a super base (a plain base that charges); its meter sits on the other side of the count. Mint: gold is the bounty's and the yellow team's.")]
         [SerializeField] RoleStyle superStyle = new() {
@@ -84,7 +84,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [Tooltip("Brightness of lit super segments; above 1 blooms.")]
         [SerializeField, Min(0f)] float superSegmentGlow = 1.4f;
         [Tooltip("Brightness multiplier of the role marks; above 1 blooms.")]
-        [SerializeField, Min(0f)] float markGlow = 1.1f;
+        [SerializeField, Min(0f)] float markGlow = 0.9f;
         [Tooltip("Degrees per second a held factory's gear turns; a neutral factory stands still.")]
         [SerializeField] float factoryGearSpin = 25f;
 
@@ -134,6 +134,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] Color superPausedColor = new(0.55f, 0.58f, 0.64f);
         [Tooltip("Base units between the troop count and the role/meter labels above and below it; clears the role marks.")]
         [SerializeField, Min(0f)] float labelSpacing = 4.4f;
+        [Tooltip("Room round the role label's text inside its dark plate, as a fraction of the text's height (x: each side, y: top and bottom).")]
+        [SerializeField] Vector2 rolePlatePadding = new(0.45f, 0.22f);
         [Tooltip("Base units between the base's marks (or body) and a role label, on whichever side it is placed.")]
         [SerializeField, Min(0f)] float sideLabelGap = 0.9f;
         [Tooltip("Extra base units for a label below the count: the tilted camera draws the counts and labels above the board, which closes the gap below.")]
@@ -145,9 +147,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
 
         [Header("Troop count")]
         [Tooltip("Font scale for a three-digit count, so 100+ fits inside the body with the margin two digits have.")]
-        [SerializeField, Range(0.3f, 1f)] float threeDigitCountScale = 0.74f;
+        [SerializeField, Range(0.3f, 1f)] float threeDigitCountScale = 0.64f;
         [Tooltip("Font scale for four digits and more (troops can stack past the capacity).")]
-        [SerializeField, Range(0.3f, 1f)] float fourDigitCountScale = 0.58f;
+        [SerializeField, Range(0.3f, 1f)] float fourDigitCountScale = 0.5f;
 
         [Header("Super base")]
         [Tooltip("Scale swing of a super base (0.1 = between 1.0x and 1.2x).")]
@@ -196,6 +198,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         int shownDigits;
         TextMeshPro productionLabel;
         TextMeshPro roleLabel;
+        SpriteRenderer rolePlate;
         Color teamColor;
         bool neutral = true;
         int shownTroops = int.MinValue;
@@ -275,6 +278,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (roleLabel != null) {
                 roleLabel.fontSize = roleLabelFontSize;
                 roleLabel.rectTransform.sizeDelta = labelBoxSize;
+                rolePlate = roleLabel.transform.Find("Plate")?.GetComponent<SpriteRenderer>();
             }
             factoryMarkRenderers = factoryMark != null ? factoryMark.GetComponentsInChildren<Renderer>(true) : null;
             fortressMarkRenderers = fortressMark != null ? fortressMark.GetComponentsInChildren<Renderer>(true) : null;
@@ -330,6 +334,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     // Rebuilt only when the role or multiplier changes, so the format's allocation is rare.
                     roleLabel.SetText(string.Format(style.label, FormatMultiplier(multiplier)));
                     roleLabel.color = style.labelColor;
+                    FitRolePlate();
                 }
             }
             if (factoryMark != null)
@@ -483,7 +488,28 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (whole != bountyShownSeconds) {
                 bountyShownSeconds = whole;
                 roleLabel.SetText(string.Format(bountyLabelFormat, DI_Rules.FormatClock(whole)));
+                FitRolePlate();
             }
+        }
+
+        /// <summary>
+        /// Sizes the dark plate to the role label's text: a road or troop stream behind a label passes under
+        /// the plate instead of striking through the words (a glyph underlay only reaches the atlas padding).
+        /// </summary>
+        void FitRolePlate() {
+            if (rolePlate == null) return;
+            roleLabel.ForceMeshUpdate();
+            Bounds text = roleLabel.textBounds;
+            float height = Mathf.Max(text.size.y, 0.01f);
+            rolePlate.size = new Vector2(text.size.x + 2f * rolePlatePadding.x * height, height * (1f + 2f * rolePlatePadding.y));
+            rolePlate.transform.localPosition = new Vector3(text.center.x, text.center.y, rolePlate.transform.localPosition.z);
+        }
+
+        /// <summary>Where the role label shows, when it does (the hover card keeps clear of it).</summary>
+        public bool TryGetRoleLabelPosition(out Vector3 position) {
+            bool shown = roleLabel != null && roleLabel.gameObject.activeInHierarchy;
+            position = shown ? roleLabel.transform.position : default;
+            return shown;
         }
 
         public void SetSelected(bool value) {

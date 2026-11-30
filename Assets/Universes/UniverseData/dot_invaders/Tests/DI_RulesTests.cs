@@ -106,11 +106,14 @@ namespace Universes.UniverseData.dot_invaders.Tests {
         }
 
         [Test]
-        public void SharesThatRoundAlikeShowADecimal() {
-            Assert.That(DI_Rules.FormatShare(22.3f), Is.EqualTo("22"));
-            Assert.That(DI_Rules.FormatShare(22.3f, 17f), Is.EqualTo("22"));
-            Assert.That(DI_Rules.FormatShare(20.4f, 19.8f), Is.EqualTo("20.4"));
-            Assert.That(DI_Rules.FormatShare(19.8f, 20.4f), Is.EqualTo("19.8"));
+        public void OneListOfSharesUsesTheFewestDecimalsThatKeepThemApart() {
+            Assert.That(DI_Rules.ShareDecimals(new[] { 40f, 22.3f, 17f }), Is.EqualTo(0));
+            Assert.That(DI_Rules.ShareDecimals(new[] { 40f, 30f, 30f }), Is.EqualTo(0), "Equal shares are a real tie.");
+            Assert.That(DI_Rules.ShareDecimals(new[] { 40f, 20.4f, 19.8f }), Is.EqualTo(1));
+            Assert.That(DI_Rules.ShareDecimals(new[] { 40f, 19.12f, 19.14f }), Is.EqualTo(2));
+            Assert.That(DI_Rules.FormatShare(40f, 1), Is.EqualTo("40.0"));
+            Assert.That(DI_Rules.FormatShare(19.14f, 2), Is.EqualTo("19.14"));
+            Assert.That(DI_Rules.FormatShare(40f, 0), Is.EqualTo("40"));
         }
 
         [Test]

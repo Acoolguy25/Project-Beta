@@ -19,6 +19,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Min(0f)] float showDelay = 0.35f;
         [Tooltip("Canvas units from the pointer to the card's corner.")]
         [SerializeField] Vector2 pointerOffset = new(22f, -18f);
+        [Tooltip("Canvas units round a base's centre the card avoids covering (about a base disc and its label).")]
+        [SerializeField, Min(0f)] float baseRadius = 30f;
         [SerializeField] Color neutralColor = new(0.55f, 0.6f, 0.68f);
         [SerializeField] Color labelColor = new(0.6f, 0.64f, 0.69f);
 
@@ -56,8 +58,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
         }
 
         /// <summary>Shows or refreshes the card for <paramref name="baseId"/>, beside the pointer.</summary>
+        /// <param name="basesOnScreen">Screen positions of the board's bases: the card takes the corner
+        /// of the pointer that covers fewest of them.</param>
         public void Show(int baseId, Vector2 pointer, in DI_StateBroadcast state, DI_BaseRole role,
-            System.Func<int, Color> teamColor, System.Func<int, string> teamName) {
+            System.Func<int, Color> teamColor, System.Func<int, string> teamName, System.Collections.Generic.IReadOnlyList<Vector2> basesOnScreen = null) {
             if (baseId != shownBase) {
                 shownBase = baseId;
                 restingSince = Time.unscaledTime;
@@ -81,7 +85,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
             }
             if (!card.gameObject.activeSelf)
                 card.gameObject.SetActive(true);
-            Place(pointer);
+            Place(pointer, basesOnScreen);
         }
 
         void Build(in DI_StateBroadcast state, int baseId, DI_BaseRole role, bool turret, bool super, bool bounty,
@@ -119,18 +123,48 @@ namespace Universes.UniverseData.dot_invaders.Client {
 
         static bool Flag(bool[] flags, int index) => flags != null && index >= 0 && index < flags.Length && flags[index];
 
-        /// <summary>Beside the pointer, flipped to the other side near the screen's right or bottom edge.</summary>
-        void Place(Vector2 pointer) {
+        /// <summary>
+        /// In one of the pointer's four corners: the first that fits on screen and covers fewest other bases
+        /// (an opaque card over a base hides the very thing being read), right and below first.
+        /// </summary>
+        void Place(Vector2 pointer, System.Collections.Generic.IReadOnlyList<Vector2> basesOnScreen) {
             var parent = (RectTransform)card.parent;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, pointer, null, out Vector2 local))
                 return;
             Rect bounds = parent.rect;
             Vector2 size = card.rect.size;
-            bool flipX = local.x + pointerOffset.x + size.x > bounds.xMax;
-            bool flipY = local.y + pointerOffset.y - size.y < bounds.yMin;
-            card.pivot = new Vector2(flipX ? 1f : 0f, flipY ? 0f : 1f);
-            card.anchoredPosition = local - parent.rect.center + new Vector2(flipX ? -pointerOffset.x : pointerOffset.x,
-                flipY ? -pointerOffset.y : pointerOffset.y);
+            int bestCorner = 0, bestCost = int.MaxValue;
+            for (int corner = 0; corner < 4; corner++) {
+                bool flipX = (corner & 1) != 0, flipY = (corner & 2) != 0;
+                Rect rect = CornerRect(local, size, flipX, flipY);
+                bool fits = rect.xMin >= bounds.xMin && rect.xMax <= bounds.xMax && rect.yMin >= bounds.yMin && rect.yMax <= bounds.yMax;
+                int cost = (fits ? 0 : 1000) + Covered(parent, rect, basesOnScreen) * 10 + corner;
+                if (cost < bestCost) {
+                    bestCost = cost;
+                    bestCorner = corner;
+                }
+            }
+            bool x = (bestCorner & 1) != 0, y = (bestCorner & 2) != 0;
+            card.pivot = new Vector2(x ? 1f : 0f, y ? 0f : 1f);
+            card.anchoredPosition = local - parent.rect.center + new Vector2(x ? -pointerOffset.x : pointerOffset.x,
+                y ? -pointerOffset.y : pointerOffset.y);
+        }
+
+        Rect CornerRect(Vector2 local, Vector2 size, bool flipX, bool flipY) {
+            float left = flipX ? local.x - pointerOffset.x - size.x : local.x + pointerOffset.x;
+            float top = flipY ? local.y - pointerOffset.y + size.y : local.y + pointerOffset.y;
+            return new Rect(left, top - size.y, size.x, size.y);
+        }
+
+        int Covered(RectTransform parent, Rect rect, System.Collections.Generic.IReadOnlyList<Vector2> basesOnScreen) {
+            if (basesOnScreen == null) return 0;
+            // A base under the card's edge is half hidden too: test against the card grown by a base's radius.
+            rect = new Rect(rect.x - baseRadius, rect.y - baseRadius, rect.width + 2f * baseRadius, rect.height + 2f * baseRadius);
+            int count = 0;
+            foreach (Vector2 screen in basesOnScreen)
+                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen, null, out Vector2 point) && rect.Contains(point))
+                    count++;
+            return count;
         }
     }
 }

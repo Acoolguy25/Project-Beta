@@ -83,6 +83,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
 
         [Header("Match timeline")]
         [SerializeField] DI_MatchTimeline timeline;
+        [Tooltip("End-of-match cards whose top edges line up with the first one's (timeline, results, vote), whatever their pivots and growth.")]
+        [SerializeField] RectTransform[] alignedTops;
 
         [Header("Overdrive")]
         [SerializeField] HudPopup ability;
@@ -117,6 +119,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] RetentionHud retention;
         [Tooltip("The kit's summary card inside the nested RetentionHUD; closed when the next board starts.")]
         [SerializeField] RetentionSummaryCard summaryCard;
+        [Tooltip("Every team ranked, bots included; stands in for the shared player list.")]
+        [SerializeField] DI_Standings standings;
 
         [Header("Match end")]
         [SerializeField] HudBanner banner;
@@ -294,13 +298,17 @@ namespace Universes.UniverseData.dot_invaders.Client {
             string named = $"<color=#{ColorUtility.ToHtmlStringRGB(teamColor(state.winningTeamId))}>{winner}</color>";
             if (state.secondsRemaining > 0)
                 return string.Format(lastStandingReasonFormat, named);
+            // The same precision as the power bar and standings, so the banner never quotes another number.
+            var shares = new System.Collections.Generic.List<float>(power.Count);
+            foreach (DI_TeamPower team in power.Values)
+                shares.Add(total > 0 ? team.Power * 100f / total : 0f);
+            int decimals = DI_Rules.ShareDecimals(shares);
             float winnerShare = ShareOf(state.winningTeamId);
             if (won || state.yourTeamId < 0)
-                return string.Format(timeUpReasonFormat, named, DI_Rules.FormatShare(winnerShare));
-            // A close loss shows a decimal, so the two numbers never read as equal.
+                return string.Format(timeUpReasonFormat, named, DI_Rules.FormatShare(winnerShare, decimals));
             float yours = ShareOf(state.yourTeamId);
-            return string.Format(timeUpReasonFormat, named, DI_Rules.FormatShare(winnerShare, yours)) +
-                   string.Format(yourShareFormat, DI_Rules.FormatShare(yours, winnerShare));
+            return string.Format(timeUpReasonFormat, named, DI_Rules.FormatShare(winnerShare, decimals)) +
+                   string.Format(yourShareFormat, DI_Rules.FormatShare(yours, decimals));
         }
 
         const string NameDetailSeparator = "  ·  ";
@@ -317,8 +325,32 @@ namespace Universes.UniverseData.dot_invaders.Client {
         static bool Contains(RectTransform rect, Vector2 position) =>
             rect != null && rect.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(rect, position, null);
 
+        readonly Vector3[] corners = new Vector3[4];
+
+        void LateUpdate() => AlignTops();
+
+        /// <summary>Puts every shown card's top on the first shown card's top (after layout, so growing cards stay level).</summary>
+        void AlignTops() {
+            if (alignedTops == null) return;
+            float? top = null;
+            foreach (RectTransform card in alignedTops) {
+                if (card == null || !card.gameObject.activeInHierarchy) continue;
+                card.GetWorldCorners(corners);
+                float cardTop = corners[1].y;
+                if (top == null) {
+                    top = cardTop;
+                    continue;
+                }
+                float shift = top.Value - cardTop;
+                if (Mathf.Abs(shift) > 0.5f)
+                    card.position += new Vector3(0f, shift, 0f);
+            }
+        }
+
         public void SetState(DI_StateBroadcast state, Func<int, Color> teamColor, Func<int, string> teamNameOf) {
             powerBar.SetState(state, teamColor, teamNameOf);
+            if (standings != null)
+                standings.SetState(state, teamColor, teamNameOf);
             if (timeline != null)
                 timeline.Record(state, teamColor);
 
