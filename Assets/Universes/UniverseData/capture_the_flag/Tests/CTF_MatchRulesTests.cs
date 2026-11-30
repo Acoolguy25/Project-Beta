@@ -13,7 +13,7 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
 
         static float Ttk(CTF_Weapon weapon, float distance) => CTF_Loadouts.TimeToKill(CTF_Loadouts.Get(weapon).stats, Health, distance);
 
-        // ---------------------------------------------------------------- time to kill (S8)
+        // ---------------------------------------------------------------- time to kill
         [Test]
         public void TimeToKillTableGivesEveryGunARange() {
             var sb = new StringBuilder("Expected time to kill a 200-health target (1 m hit radius), seconds; '-' = out of range:\n");
@@ -46,7 +46,7 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             Assert.That(CTF_Loadouts.HitChance(scatter, 30f, 1f), Is.EqualTo(0f), "past its range");
         }
 
-        // ---------------------------------------------------------------- board (M5)
+        // ---------------------------------------------------------------- board
         static CTF_BotView View(int id, string name, CTF_Team team, int captures, int kills, int deaths, bool alive = true) => new() {
             actorId = id, objectId = id + 100, name = name, team = team, captures = captures, kills = kills, deaths = deaths, alive = alive,
         };
@@ -78,7 +78,7 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             Assert.That(CTF_Board.Clip(null, 10), Is.EqualTo("?"));
         }
 
-        // ---------------------------------------------------------------- kill feed and notices (M2, S2)
+        // ---------------------------------------------------------------- kill feed and notices
         [Test]
         public void TheKillFeedMarkIsOneGlyph() {
             // The row's icon names the gun; the text between the names stays a single arrow.
@@ -93,7 +93,7 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             Assert.That(CTF_Loadouts.PickNotice("Sidearm", "", true, 0.5f), Is.EqualTo("Sidearm  <size=70%>next life</size>"));
         }
 
-        // ---------------------------------------------------------------- sudden death (S7)
+        // ---------------------------------------------------------------- sudden death
         [Test]
         public void ATieAtTheBuzzerGoesToSuddenDeathAndTheNextCaptureEndsIt() {
             Assert.That(CTF_Rules.StartsSuddenDeath(1, 1, 0, false, 120), Is.True);
@@ -106,7 +106,7 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             Assert.That(CTF_Rules.MatchOver(3, 1, 3, 100, false), Is.True);
         }
 
-        // ---------------------------------------------------------------- summary card (S9, M3)
+        // ---------------------------------------------------------------- summary card
         [Test]
         public void TheSummaryLeadsWithTheResultAndNamesTheNextGoalAtTheCap() {
             var pay = CTF_SummaryPay.Defaults;
@@ -125,7 +125,7 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             Assert.That(CTF_Summary.ResultXp(CTF_Outcome.LateWin, pay), Is.EqualTo(pay.lossXp));
         }
 
-        // ---------------------------------------------------------------- standing goals (M3)
+        // ---------------------------------------------------------------- standing goals
         [Test]
         public void StandingGoalsNeverRunOut() {
             Assert.That(CTF_Goals.Next(0, CTF_Goals.WinSteps), Is.EqualTo(5));
@@ -153,7 +153,7 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             Assert.That(CTF_Goals.Mastered(CTF_Retention.MasteryKills - 1), Is.False);
         }
 
-        // ---------------------------------------------------------------- grab pay (M3)
+        // ---------------------------------------------------------------- grab pay
         [Test]
         public void AGrabPaysOncePerTripOffTheStand() {
             var pay = new CTF_GrabPay();

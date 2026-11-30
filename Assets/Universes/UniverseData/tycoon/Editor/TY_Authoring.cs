@@ -179,7 +179,7 @@ namespace Universes.UniverseData.tycoon.Editor {
                     // Low emission on every stage: brighter ones bloomed to cream and lost the brick's edges and studs.
                     Kit.Mat("Ore1", new Color(1f, 0.52f, 0.12f), emission: 0.12f, smoothness: 0.75f),
                     Kit.Mat("Ore2", new Color(0.2f, 0.55f, 1f), emission: 0.18f, smoothness: 0.85f, metallic: 0.3f),
-                    Kit.Mat("Ore3", new Color(1f, 0.74f, 0.12f), emission: 0.25f, smoothness: 0.9f, metallic: 0.75f),
+                    Kit.Mat("Ore3", new Color(1f, 0.76f, 0.2f), emission: 0.1f, smoothness: 0.7f, metallic: 0.85f),
                 },
                 grass = Tiled(Kit.Mat("Grass", Color.white, Kit.Tex("Grass"), smoothness: 0.1f), 14f, 14f),
                 plaza = Tiled(Kit.Mat("Plaza", PlazaColor, Kit.Tex("Pavers"), smoothness: 0.12f), 6f, 6f),
@@ -198,7 +198,7 @@ namespace Universes.UniverseData.tycoon.Editor {
                 brickWall = Tiled(Kit.Mat("BrickWall", Color.white, Kit.Tex("Brick")), 10f, 1f),
                 steel = Kit.Mat("Steel", new Color(0.55f, 0.58f, 0.64f), smoothness: 0.7f, metallic: 0.8f),
                 // Dark steel, not black: wall caps, gate posts and machine feet keep their shading in sun and shade.
-                dark = Kit.Mat("Dark", new Color(0.28f, 0.3f, 0.34f), smoothness: 0.35f, metallic: 0.3f),
+                dark = Kit.Mat("Dark", new Color(0.38f, 0.4f, 0.44f), smoothness: 0.35f, metallic: 0.3f),
                 // One dark steel for every machine frame, so the yard reads as one factory, not a mix of pack palettes.
                 frame = Kit.Mat("MachineFrame", new Color(0.3f, 0.32f, 0.36f), smoothness: 0.55f, metallic: 0.6f),
                 heap = Kit.Mat("HeapBrick", RawBrickColor, smoothness: 0.6f),
@@ -384,7 +384,6 @@ namespace Universes.UniverseData.tycoon.Editor {
             view.effect = SignText("Effect", sign.transform, new Vector3(0.9f, 0.02f, -0.02f), 1.9f, laneColor, FontStyles.Normal, new Vector2(2.45f, 0.5f));
             view.price = SignText("Price", sign.transform, new Vector3(0.9f, -0.58f, -0.02f), 3.2f, view.affordablePrice, FontStyles.Bold, new Vector2(2.45f, 0.7f));
             SaveBar(view, sign.transform);
-            DrawOnTop(sign.transform);
             sign.SetActive(false);
             PriceTag(view, root.transform, kind, laneColor);
             return Kit.Save(root, "Pads", $"Pad{kind}");
@@ -406,7 +405,6 @@ namespace Universes.UniverseData.tycoon.Editor {
             SpriteChild("LaneIcon", tag.transform, new Vector3(left + 0.5f, -0.04f, -0.01f), TY_HudAuthoring.IconSprite(TY_Lanes.Icon(kind)), laneColor, 2).transform.localScale = Vector3.one * 0.46f;
             view.compactPrice = SignText("Price", tag.transform, new Vector3(0.32f, -0.04f, -0.02f), PriceTagFontSize, view.affordablePrice, FontStyles.Bold, new Vector2(PriceTagSize.x - 1.15f, 0.9f));
             view.compactSign = tag;
-            DrawOnTop(tag.transform);
         }
 
         /// <summary>Savings bar: money green, so it never reads as the sign's lane-coloured edge strip.</summary>
@@ -469,9 +467,10 @@ namespace Universes.UniverseData.tycoon.Editor {
         }
 
         /// <summary>
-        /// Draws every sprite and text under <paramref name="root"/> over the world's geometry (depth test off), like an
-        /// always-on-top billboard: a price tag or rate plate half behind a dropper's frame or a gate post showed only
-        /// ".000". Which tags show at all is decided on the client (TY_BuildPreview, TY_PlateMask), so they never pile up.
+        /// Draws every sprite and text under <paramref name="root"/> over the world's geometry (depth test off). Only for
+        /// the machines' own rate plates, which float just above them: a plate half behind the next dropper's hopper read
+        /// as a fragment. Which plates show is decided on the client (TY_PlateMask). Pads' price tags and cards keep
+        /// their depth (drawn through a machine they read as stickers); TY_BuildPreview hides a tag a machine stands in front of.
         /// </summary>
         static void DrawOnTop(Transform root) {
             Material sprite = OverlaySpriteMaterial();
@@ -539,9 +538,12 @@ namespace Universes.UniverseData.tycoon.Editor {
         /// <summary>Height of that light above the brick's bottom face, so it never flickers into the belt.</summary>
         const float BrickGlowLift = 0.03f;
 
-        /// <summary>Studs along the brick's top (a 1x2 toy brick), their radius and height in metres.</summary>
-        const int BrickStuds = 2;
-        const float StudRadius = 0.19f, StudHeight = 0.12f;
+        /// <summary>
+        /// Studs on the brick's top: a 2x4 toy brick (four along, two across). Small studs keep the box the silhouette;
+        /// two fat studs made the riding bricks read as round lumps from the camera.
+        /// </summary>
+        const int BrickStudsAlong = 4, BrickStudsAcross = 2;
+        const float StudRadius = 0.085f, StudHeight = 0.08f;
 
         /// <summary>
         /// The brick body as one mesh (box plus studs), so a stud never needs its own renderer and the client's stage
@@ -551,17 +553,20 @@ namespace Universes.UniverseData.tycoon.Editor {
             string path = Root + "/Models/BrickBody.asset";
             Mesh cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
             Mesh cylinder = Resources.GetBuiltinResource<Mesh>("Cylinder.fbx");
-            var parts = new CombineInstance[1 + BrickStuds];
+            var parts = new CombineInstance[1 + BrickStudsAlong * BrickStudsAcross];
             parts[0] = new CombineInstance { mesh = cube, transform = Matrix4x4.Scale(BrickSize) };
-            for (int i = 0; i < BrickStuds; i++) {
-                float x = (i + 0.5f) / BrickStuds * BrickSize.x - BrickSize.x * 0.5f;
-                // The built-in cylinder is 2 m tall and 1 m across, centred.
-                parts[1 + i] = new CombineInstance {
-                    mesh = cylinder,
-                    transform = Matrix4x4.TRS(new Vector3(x, BrickSize.y * 0.5f + StudHeight * 0.5f, 0f), Quaternion.identity,
-                        new Vector3(StudRadius * 2f, StudHeight * 0.5f, StudRadius * 2f)),
-                };
-            }
+            int part = 1;
+            for (int i = 0; i < BrickStudsAlong; i++)
+                for (int j = 0; j < BrickStudsAcross; j++) {
+                    float x = (i + 0.5f) / BrickStudsAlong * BrickSize.x - BrickSize.x * 0.5f;
+                    float z = (j + 0.5f) / BrickStudsAcross * BrickSize.z - BrickSize.z * 0.5f;
+                    // The built-in cylinder is 2 m tall and 1 m across, centred.
+                    parts[part++] = new CombineInstance {
+                        mesh = cylinder,
+                        transform = Matrix4x4.TRS(new Vector3(x, BrickSize.y * 0.5f + StudHeight * 0.5f, z), Quaternion.identity,
+                            new Vector3(StudRadius * 2f, StudHeight * 0.5f, StudRadius * 2f)),
+                    };
+                }
             var mesh = new Mesh { name = "BrickBody" };
             mesh.CombineMeshes(parts, true, true);
             mesh.RecalculateBounds();
@@ -684,8 +689,8 @@ namespace Universes.UniverseData.tycoon.Editor {
         }
 
         /// <summary>
-        /// A KayKit tunnel over the belt, in the droppers' dark steel with a band of its field's colour along the top,
-        /// and a glowing field inside; bricks change look as they pass.
+        /// A KayKit tunnel over the belt, in the droppers' dark steel with a light strip of its stage's colour along the
+        /// top; bricks change look as they pass. No glowing pane inside: from above it read as a translucent X decal.
         /// </summary>
         static GameObject Upgrader(Prefabs p, in TY_Item item, int tier, Mats m) {
             string name = item.name.Replace(" ", "");
@@ -697,11 +702,9 @@ namespace Universes.UniverseData.tycoon.Editor {
             b = RendererBounds(tunnel);
             Color fieldColor = m.upgradeFields[tier % m.upgradeFields.Length].GetColor("_BaseColor");
             fieldColor.a = 1f;
-            var band = Kit.Mat($"UpgraderBand{tier % m.upgradeFields.Length}", fieldColor, emission: 0.6f, smoothness: 0.5f);
+            var band = Kit.Mat($"UpgraderBand{tier % m.upgradeFields.Length}", fieldColor, emission: 0.35f, smoothness: 0.5f);
             // A thin light strip along the roof, not a slab: a wide band read as a pastel plank lying on the machine.
-            Cube("Band", root.transform, new Vector3(b.center.x - root.transform.position.x, b.max.y + 0.03f, 0f), new Vector3(b.size.x * 0.8f, 0.06f, 0.22f), band, false);
-            var field = Cube("Field", root.transform, new Vector3(0f, 1.3f, 0f), new Vector3(0.12f, 1.9f, 1.9f), m.upgradeFields[tier % m.upgradeFields.Length], false);
-            NoShadows(field);
+            Cube("Band", root.transform, new Vector3(b.center.x - root.transform.position.x, b.max.y + 0.03f, 0f), new Vector3(b.size.x * 0.8f, 0.06f, 0.12f), band, false);
             PlatedLabel(root.transform, new Vector3(0f, RendererBounds(tunnel).max.y + 1.1f, 0f), $"x{item.value:0.##}",
                 UpgraderLabelColor(m.upgradeFields[tier % m.upgradeFields.Length].GetColor("_BaseColor")));
             return Kit.Save(root, "Items", name);
@@ -1133,8 +1136,8 @@ namespace Universes.UniverseData.tycoon.Editor {
 
         /// <summary>
         /// The plaza's landmark: a low stone plinth with a steel cap, a giant red studded brick turning on it, and the
-        /// game's name in outlined gold on all four faces of the plinth, like lettering cut into a monument (a board
-        /// floating above it read as a slab hung in the air).
+        /// game's name in outlined gold on a slate plate set into each of the plinth's four faces (a board floating
+        /// above it read as a slab hung in the air; gold straight on the sandstone had no contrast).
         /// </summary>
         static void PlazaCentrepiece(Prefabs p, Transform parent, TY_Map map) {
             var root = Empty("PlazaSign", parent, Vector3.zero).transform;
@@ -1147,12 +1150,16 @@ namespace Universes.UniverseData.tycoon.Editor {
             Cube("Plinth", root, new Vector3(0f, 1.3f, 0f), new Vector3(PlinthHalfWidth * 2f, 1.4f, PlinthHalfWidth * 2f), sandstone);
             Cube("PlinthCap", root, new Vector3(0f, PlinthTop - 0.125f, 0f), new Vector3(4.6f, 0.25f, 4.6f), steel);
             GiantBrick(root, Kit.Mat("MonumentBrick", new Color(0.88f, 0.2f, 0.14f), smoothness: 0.6f));
+            var slate = Kit.Mat("PlinthPlate", SignBackColor, smoothness: 0.45f);
             for (int face = 0; face < 4; face++) {
                 float yaw = face * 90f;
                 Vector3 outward = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+                var plate = Cube($"NamePlate{face}", root, new Vector3(0f, 1.3f, 0f) + outward * (PlinthHalfWidth + 0.02f),
+                    new Vector3(PlinthTitleBox.x + 0.1f, PlinthTitleBox.y + 0.1f, 0.04f), slate, false);
+                plate.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
                 // TMP text reads from its -z side, so each face's text is turned to look back out of the plinth.
-                var title = WorldText($"Title{face}", root, new Vector3(0f, 1.3f, 0f) + outward * (PlinthHalfWidth + 0.01f), "BRICK TYCOON", 5f,
-                    new Color(1f, 0.82f, 0.3f), PlinthTitleBox, yaw + 180f);
+                var title = WorldText($"Title{face}", root, new Vector3(0f, 1.3f, 0f) + outward * (PlinthHalfWidth + 0.05f), "BRICK TYCOON", 5f,
+                    new Color(1f, 0.82f, 0.3f), PlinthTitleBox - new Vector2(0.3f, 0.15f), yaw + 180f);
                 title.fontStyle = FontStyles.Bold;
                 title.characterSpacing = 4f;
                 title.enableAutoSizing = true;
@@ -1270,7 +1277,8 @@ namespace Universes.UniverseData.tycoon.Editor {
             map.cratePrefab = p.crate;
             map.petPrefabs = p.pets;
             map.oreMaterials = p.oreMats;
-            map.ghostMaterial = Kit.Mat("BuildGhost", Color.white, emission: 0.5f, alpha: 0.4f);
+            // A plain see-through preview in the lane's colour (set by the client): a glowing ghost read as a yellow smear.
+            map.ghostMaterial = Kit.Mat("BuildGhost", Color.white, alpha: 0.3f);
             map.clientPrefab = hud;
             EditorUtility.SetDirty(map);
             Kit.SaveActiveScene(Kit.StartScene(Universe));

@@ -107,8 +107,8 @@ namespace Universes.UniverseData.dot_invaders.Tests {
 
         [Test]
         public void OneListOfSharesUsesTheFewestDecimalsThatKeepThemApart() {
-            Assert.That(DI_Rules.ShareDecimals(new[] { 40f, 22.3f, 17f }), Is.EqualTo(0));
-            Assert.That(DI_Rules.ShareDecimals(new[] { 40f, 30f, 30f }), Is.EqualTo(0), "Equal shares are a real tie.");
+            Assert.That(DI_Rules.ShareDecimals(new[] { 40f, 22.3f, 17f }), Is.EqualTo(1), "Always one decimal, so live numbers keep their width.");
+            Assert.That(DI_Rules.ShareDecimals(new[] { 40f, 30f, 30f }), Is.EqualTo(1), "Equal shares are a real tie.");
             Assert.That(DI_Rules.ShareDecimals(new[] { 40f, 20.4f, 19.8f }), Is.EqualTo(1));
             Assert.That(DI_Rules.ShareDecimals(new[] { 40f, 19.12f, 19.14f }), Is.EqualTo(2));
             Assert.That(DI_Rules.FormatShare(40f, 1), Is.EqualTo("40.0"));

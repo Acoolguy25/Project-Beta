@@ -29,6 +29,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
 
         bool closed, hasState;
 
+        /// <summary>Whether the card is on screen now (the hover card docks under it).</summary>
+        public bool IsShown => popup != null && popup.Visible;
+
         void OnEnable() => HudPanel.VisibilityChanged += OnPanel;
 
         void OnDisable() => HudPanel.VisibilityChanged -= OnPanel;

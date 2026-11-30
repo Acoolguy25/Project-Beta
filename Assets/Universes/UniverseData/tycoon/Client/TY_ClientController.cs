@@ -35,7 +35,7 @@ namespace Universes.UniverseData.tycoon.Client {
         [Header("Brick glow")]
         [Tooltip("Strength (0..1) of the pool of light under a brick per upgrade stage (0 = raw), in that stage's colour; 0 hides it. "
             + "It lies on the dark belt, so upgraded bricks stand out without bloom.")]
-        [SerializeField] float[] brickGlowStrength = { 0f, 0.45f, 0.5f, 0.6f };
+        [SerializeField] float[] brickGlowStrength = { 0f, 0f, 0f, 0f };
 
         [Header("Belt texture")]
         [Tooltip("+1 or -1: whichever makes the belt's arrows move with the bricks.")]
@@ -147,11 +147,13 @@ namespace Universes.UniverseData.tycoon.Client {
             RyanAssets.Input.StructureControls.onToggleStructureMenuEvent = null;
             gameObject.AddComponent<TY_CameraPost>();
             preview = gameObject.AddComponent<TY_BuildPreview>();
-            preview.Setup(map.ghostMaterial, PadLanes.Length, hudMask, () => hud != null && hud.WindowOpen);
+            preview.Setup(map.ghostMaterial, PadLanes.Length, hudMask, ScreenBusy);
             plates = gameObject.AddComponent<TY_PlateMask>();
             plates.Setup(hudMask);
             preview.UsePlates(plates);
-            if (map.landmark != null) plates.Track(map.landmark);
+            preview.UseBlockers(map.transform);
+            plates.UseBlockedTest(preview.Blocked);
+            if (feedback != null) feedback.ScreenReserved += plates.Reserve;
             pets = gameObject.AddComponent<TY_PetFollowers>();
             pets.Setup(map, feedback);
             trails = gameObject.AddComponent<TY_TrailFollowers>();
@@ -197,8 +199,17 @@ namespace Universes.UniverseData.tycoon.Client {
             hud.offlineCard.Closed += feedback.OfflineCollected;
         }
 
+        /// <summary>
+        /// Whether something has the whole screen's attention (a window, a big banner, the rebirth summary): pad cards
+        /// stay shut and price tags fold away meanwhile.
+        /// </summary>
+        bool ScreenBusy() =>
+            (hud != null && (hud.WindowOpen || (hud.retentionHud != null && hud.retentionHud.SummaryVisible)))
+            || (feedback != null && feedback.BannerShowing);
+
         void OnDestroy() {
             RestoreChat();
+            if (feedback != null && plates != null) feedback.ScreenReserved -= plates.Reserve;
             nameView?.Dispose();
             if (hud != null && hud.offlineCard != null && feedback != null) hud.offlineCard.Closed -= feedback.OfflineCollected;
             // The game-feel kit outlives this scene: stop the coin beacons.

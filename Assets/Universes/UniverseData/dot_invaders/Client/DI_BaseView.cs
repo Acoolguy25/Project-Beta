@@ -77,14 +77,18 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] GameObject speedMark;
         [Tooltip("Charge meter of a super base: arc segments over the base, lit left to right (children authored by DI_Authoring).")]
         [SerializeField] GameObject superMark;
-        [Tooltip("Degrees per second a held speed base's chevrons turn.")]
-        [SerializeField] float speedMarkSpin = 40f;
+        [Tooltip("Degrees per second a held speed base's chevrons turn round the base (0: the \">>\" stays on top, where it reads best from the tilted camera).")]
+        [SerializeField] float speedMarkSpin = 0f;
         [Tooltip("Unlit segments of the super charge arc.")]
         [SerializeField] Color superDimColor = new(0.16f, 0.32f, 0.28f);
         [Tooltip("Brightness of lit super segments; above 1 blooms.")]
         [SerializeField, Min(0f)] float superSegmentGlow = 1.4f;
         [Tooltip("Brightness multiplier of the role marks; above 1 blooms.")]
         [SerializeField, Min(0f)] float markGlow = 0.9f;
+        [Tooltip("How far a hovered or selected base's role mark lightens toward white.")]
+        [SerializeField, Range(0f, 1f)] float highlightMarkWhiten = 0.6f;
+        [Tooltip("Extra glow on a hovered or selected base's role mark.")]
+        [SerializeField, Min(1f)] float highlightMarkGlow = 1.6f;
         [Tooltip("Degrees per second a held factory's gear turns; a neutral factory stands still.")]
         [SerializeField] float factoryGearSpin = 25f;
 
@@ -95,7 +99,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] float warpSpin = 55f;
         [SerializeField] float heldWarpSpin = 110f;
         [Tooltip("Brightness of the portal; above 1 blooms.")]
-        [SerializeField, Min(0f)] float warpGlow = 2f;
+        [SerializeField, Min(0f)] float warpGlow = 0.9f;
         [SerializeField, Range(0f, 1f)] float warpPulseAmount = 0.3f;
         [SerializeField, Min(0f)] float warpPulseSpeed = 1.2f;
 
@@ -142,8 +146,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Min(0f)] float belowLabelExtra = 0.7f;
         [Tooltip("Size in base units the placement keeps clear for a label that is not shown yet (a bounty clock).")]
         [SerializeField] Vector2 reservedLabelSize = new(4f, 1.4f);
-        [Tooltip("Base units under the count that the MAX tag sits, inside the body.")]
-        [SerializeField, Min(0f)] float capacityLabelOffset = 1.9f;
+        [Tooltip("Base units under the count that the FULL tag sits, below the ring.")]
+        [SerializeField, Min(0f)] float capacityLabelOffset = 3.3f;
+        [Tooltip("Base units between the glow ring's outer edge and the FULL tag's centre (about half the tag's height plus air).")]
+        [SerializeField, Min(0f)] float capacityRingGap = 1.1f;
 
         [Header("Troop count")]
         [Tooltip("Font scale for a three-digit count, so 100+ fits inside the body with the margin two digits have.")]
@@ -270,7 +276,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
             rangeRenderer = transform.Find("TurretRange")?.GetComponent<Renderer>();
             capacityIcon = transform.Find("CapacityIcon");
             capacityLabel = transform.Find("CapacityLabel")?.GetComponent<TextMeshPro>();
-            // The MAX tag replaced the two-bar icon, which read as "paused".
+            // The FULL tag replaced the two-bar icon, which read as "paused".
             if (capacityLabel != null && capacityIcon != null)
                 capacityIcon.gameObject.SetActive(false);
             shotLine = transform.Find("TurretShot")?.GetComponent<LineRenderer>();
@@ -329,7 +335,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (roleLabel != null && !bounty && (baseRole != shownRole || multiplier != roleMultiplier)) {
                 shownRole = baseRole;
                 roleMultiplier = multiplier;
-                roleLabel.gameObject.SetActive(style != null && !labelCrowded);
+                roleLabel.gameObject.SetActive(style != null && !labelCrowded && !labelsSuppressed);
                 if (style != null) {
                     // Rebuilt only when the role or multiplier changes, so the format's allocation is rare.
                     roleLabel.SetText(string.Format(style.label, FormatMultiplier(multiplier)));
@@ -383,10 +389,28 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (crowded == labelCrowded)
                 return;
             labelCrowded = crowded;
+            RefreshLabelVisibility();
+        }
+
+        bool labelsSuppressed;
+
+        /// <summary>
+        /// Hides the role label and super meter while the match-end banner and cards are up: they sit over the
+        /// board then, and a label cut in half at their edge ("fence") reads as a glitch.
+        /// </summary>
+        public void SuppressLabels(bool suppress) {
+            if (suppress == labelsSuppressed)
+                return;
+            labelsSuppressed = suppress;
+            RefreshLabelVisibility();
+        }
+
+        void RefreshLabelVisibility() {
+            bool hidden = labelCrowded || labelsSuppressed;
             if (!bounty && roleLabel != null)
-                roleLabel.gameObject.SetActive(Style(role) != null && !crowded);
+                roleLabel.gameObject.SetActive(Style(role) != null && !hidden);
             if (productionLabel != null)
-                productionLabel.gameObject.SetActive(isSuperBase && !crowded);
+                productionLabel.gameObject.SetActive(isSuperBase && !hidden);
         }
 
         /// <summary>Half the role label's size in board units (its current text, or room kept for a bounty clock).</summary>
@@ -398,6 +422,21 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     size = Vector2.Max(size, roleLabel.GetPreferredValues(roleLabel.text));
                 return size * (0.5f * scale);
             }
+        }
+
+        /// <summary>
+        /// Where a label of <paramref name="halfSize"/> centres on <paramref name="side"/> of the count: a straight
+        /// side (see <see cref="LabelReach"/>), or a corner, where the label's near corner meets the footprint's.
+        /// </summary>
+        public Vector2 LabelOffset(Vector2 side, Vector2 halfSize) {
+            bool corner = Mathf.Abs(side.x) > 0.5f && Mathf.Abs(side.y) > 0.5f;
+            if (!corner)
+                return side * LabelReach(side, halfSize);
+            float gap = sideLabelGap * transform.lossyScale.x;
+            Rect footprint = Footprint;
+            float x = side.x > 0f ? footprint.xMax + gap + halfSize.x : footprint.xMin - gap - halfSize.x;
+            float y = side.y > 0f ? footprint.yMax + halfSize.y : footprint.yMin - halfSize.y;
+            return new Vector2(x, y);
         }
 
         /// <summary>
@@ -505,11 +544,13 @@ namespace Universes.UniverseData.dot_invaders.Client {
             rolePlate.transform.localPosition = new Vector3(text.center.x, text.center.y, rolePlate.transform.localPosition.z);
         }
 
-        /// <summary>Where the role label shows, when it does (the hover card keeps clear of it).</summary>
-        public bool TryGetRoleLabelPosition(out Vector3 position) {
+        /// <summary>The role label's world bounds, plate included, when it shows (the hover card keeps clear of it).</summary>
+        public bool TryGetRoleLabelBounds(out Bounds bounds) {
             bool shown = roleLabel != null && roleLabel.gameObject.activeInHierarchy;
-            position = shown ? roleLabel.transform.position : default;
-            return shown;
+            bounds = default;
+            if (!shown) return false;
+            bounds = rolePlate != null ? rolePlate.bounds : roleLabel.GetComponent<Renderer>().bounds;
+            return true;
         }
 
         public void SetSelected(bool value) {
@@ -582,7 +623,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 productionLabel.alignment = TextAlignmentOptions.Center;
             }
             if (productionLabel == null) return;
-            productionLabel.gameObject.SetActive(isSuperProducer && !labelCrowded);
+            productionLabel.gameObject.SetActive(isSuperProducer && !labelCrowded && !labelsSuppressed);
             if (!isSuperProducer) return;
             int filled = active ? Mathf.RoundToInt(Mathf.Clamp01(charge) * superMeterSegments) : 0;
             // The text only rebuilds when it would read differently.
@@ -736,9 +777,13 @@ namespace Universes.UniverseData.dot_invaders.Client {
             Renderer[] marks = role == DI_BaseRole.Factory ? factoryMarkRenderers
                 : role == DI_BaseRole.Fortress ? fortressMarkRenderers
                 : role == DI_BaseRole.Speed ? speedMarkRenderers : null;
-            if (marks != null && style != null)
+            if (marks != null && style != null) {
+                // Hovered or selected, the mark lightens toward white: the fortress wall covers the ring, so the
+                // mark itself has to show which base the card is about.
+                Color markColor = selected || hovered ? Color.Lerp(style.markColor, Color.white, highlightMarkWhiten) : style.markColor;
                 foreach (Renderer mark in marks)
-                    SetRendererColor(mark, style.markColor, style.markColor * (markPulse * markGlow));
+                    SetRendererColor(mark, markColor, markColor * (markPulse * markGlow * (selected || hovered ? highlightMarkGlow : 1f)));
+            }
             if (role == DI_BaseRole.Warp && warpShape < warpMarkRenderers.Length && warpMarkRenderers[warpShape] != null) {
                 float pulse = 1f - warpPulseAmount + Mathf.PingPong(Time.unscaledTime * warpPulseSpeed, warpPulseAmount);
                 Color portal = DI_WarpStyle.PortalColor;
@@ -791,7 +836,11 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 }
                 if (capacityLabel != null && troopLabel != null && capacityLabel.gameObject.activeSelf) {
                     capacityLabel.transform.rotation = facing;
-                    capacityLabel.transform.position = troopLabel.transform.position - boardUp * (capacityLabelOffset * scale);
+                    // Below the ring whatever the base's size (a capital's ring is wider than a plain base's).
+                    float ring = glowRenderer != null && glowRenderer.gameObject.activeInHierarchy
+                        ? Mathf.Max(glowRenderer.bounds.extents.x, glowRenderer.bounds.extents.z) : PickRadius;
+                    float below = Mathf.Max(capacityLabelOffset * scale, ring + capacityRingGap * scale);
+                    capacityLabel.transform.position = troopLabel.transform.position - boardUp * below;
                 }
             }
             // Glow pulses run per frame (snapshots arrive only about ten times a second).

@@ -64,15 +64,18 @@ namespace Universes.UniverseData.tycoon.Editor {
             var glow = Empty("Glow", root.transform, new Vector3(0f, 1.7f, 0f));
             var light = glow.AddComponent<Light>();
             light.type = LightType.Point; light.color = purple; light.range = 5f; light.intensity = 2.5f; light.shadows = LightShadows.None;
-            var sparkle = Empty("Sparkle", glow.transform, new Vector3(0f, 0.3f, 0f));
+            // Low enough that the spinning gem's corner never pokes into the price sign above it.
+            var sparkle = Empty("Sparkle", glow.transform, Vector3.zero);
             sparkle.AddComponent<Spinner>().degreesPerSecond = new Vector3(0f, 90f, 0f);
             Bit(PrimitiveType.Cube, "Gem", sparkle.transform, Vector3.zero, Vector3.one * 0.3f, Kit.Mat("CrateGem", purple, emission: 2f, smoothness: 0.9f))
                 .transform.localRotation = Quaternion.Euler(45f, 0f, 45f);
             view.readyGlow = glow;
 
             // Mirrors the chest's sign on the other side of the spawn point (+x), at the same height.
-            Transform sign = DarkSign(root.transform, new Vector3(0.4f, 2.4f, 0f), new Vector2(1.9f, 0.62f), purple);
-            view.label = WorldText("Label", sign, new Vector3(0f, -0.05f, -0.02f), "$0", 2.2f, Color.white, new Vector2(1.7f, 0.55f));
+            // Like the pads' price tags: an icon (a sparkle, for a surprise) then the price.
+            Transform sign = DarkSign(root.transform, new Vector3(0.4f, 2.4f, 0f), new Vector2(2.3f, 0.62f), purple);
+            SpriteChild("Icon", sign, new Vector3(-0.78f, -0.04f, -0.01f), TY_HudAuthoring.IconSprite("auto_awesome"), purple, 2).transform.localScale = Vector3.one * 0.4f;
+            view.label = WorldText("Label", sign, new Vector3(0.22f, -0.05f, -0.02f), "$0", 2.2f, Color.white, new Vector2(1.7f, 0.55f));
             view.label.textWrappingMode = TextWrappingModes.NoWrap;
             var font = TY_HudAuthoring.Font(true);
             if (font != null) view.label.font = font;

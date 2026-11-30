@@ -100,20 +100,19 @@ namespace RyanAssets.Shop.Client {
             bool locked = level < item.MinLevel;
             bool affordable = gold >= (ulong)Mathf.Max(0, price);
             buyButton.gameObject.SetActive(price >= 0);
-            // Three looks: buyable (gold), level-locked (lock + level) and short of gold (lock + what is missing),
-            // so a price the player cannot pay never looks like one they can.
+            // Three looks: buyable (gold), level-locked (lock + level) and short of gold (the coin and price, muted),
+            // so a price the player cannot pay never looks like one they can, and every price says it is in coins.
             buyButton.interactable = !locked && affordable;
             // A game's scoped theme (UITheme.SetScoped) also repaints the buttons it cannot buy: a dark well and muted text.
             bool scoped = UITheme.Active != UITheme.Shared;
             Color muted = scoped ? UITheme.Active.textMuted : mutedText;
             buyBackground.color = buyButton.interactable ? affordableColor : scoped ? UITheme.Active.surfaceRaised : brokeColor;
-            buyIcon.sprite = buyButton.interactable ? goldIcon : lockIcon;
+            buyIcon.sprite = locked ? lockIcon : goldIcon;
             buyIcon.color = buyButton.interactable ? onGoldText : muted;
             // An owned item's next purchase is a rank-up, not a second copy: the button says so (with its price,
             // affordable or not, so an owned skill never looks like one still to buy).
             buyLabel.text = locked ? $"Lv {item.MinLevel}"
                 : rank > 0 ? $"Upgrade · {price:N0}"
-                : !affordable ? $"Need {(ulong)price - gold:N0}"
                 : price.ToString("N0");
             buyLabel.color = buyButton.interactable ? onGoldText : muted;
             buyButton.onClick.RemoveAllListeners();

@@ -182,6 +182,27 @@ namespace Universes.UniverseData.tycoon.Server {
         protected override void OnCharacterAdded(LocalCharacter character) {
             base.OnCharacterAdded(character);
             character.CanSpectate.Value = false;
+            PaintRobotAfterSpawn(character.Owner).Forget();
+        }
+
+        /// <summary>The kit gives a new robot a random colour as it starts; the plot's colour goes on a frame later, over it.</summary>
+        async UniTaskVoid PaintRobotAfterSpawn(NetworkConnection connection) {
+            await UniTask.DelayFrame(1);
+            if (this != null) PaintRobot(connection);
+        }
+
+        /// <summary>
+        /// Robot colours, one per plot, picked to stand out against the yard: no brick red, no near-black (the machines'
+        /// dark steel), no grass green, no grey (the floor). Players without a plot wear the first.
+        /// </summary>
+        static readonly TeamColor[] PlotColours = { TeamColor.White, TeamColor.Teal, TeamColor.Yellow, TeamColor.Purple, TeamColor.Cyan, TeamColor.Orange };
+
+        /// <summary>Gives the player's robot their plot's colour (the kit's random pick could be red on red or black on black).</summary>
+        void PaintRobot(NetworkConnection connection) {
+            if (connection == null || !LocalCharacter.Characters.TryGetValue(connection, out LocalCharacter character) || character == null) return;
+            if (!character.TryGetComponent(out RobotColor robot)) return;
+            int plot = players.TryGetValue(connection, out var t) ? t.plot : -1;
+            robot.ApplyColor(PlotColours[Mathf.Max(0, plot) % PlotColours.Length]);
         }
 
         void OnPlayerLeft(PlayerData player) {
@@ -379,6 +400,7 @@ namespace Universes.UniverseData.tycoon.Server {
             retention.BeginMatch(connection);
             Event(connection, TY_EventKind.Claimed, index, -1, 0, "Plot claimed!");
             ServerChat.SendSystemMessage(new($"{PlayerData.GetPlayerName(connection)} claimed Plot {index + 1}.", SystemMessageSource.CustomMessage));
+            PaintRobot(connection);
             SendWallet(connection);
         }
 

@@ -233,8 +233,11 @@ namespace RyanAssets.Client.ClientUI.GameSettings {
 
         void BuildSettingsList() {
             builtVersion = hiddenVersion;
-            for (int i = listContent.childCount - 1; i >= 0; i--)
+            // Deactivated first: Destroy waits for the frame's end, and the window is measured before then.
+            for (int i = listContent.childCount - 1; i >= 0; i--) {
+                listContent.GetChild(i).gameObject.SetActive(false);
                 Destroy(listContent.GetChild(i).gameObject);
+            }
             if (resetButton != null)
                 resetButton.gameObject.SetActive(!resetHidden);
             var createdCategories = new HashSet<GameSettingCategory>();
@@ -257,6 +260,33 @@ namespace RyanAssets.Client.ClientUI.GameSettings {
                 }
                 Instantiate(prefab, listContent, false).Bind(setting);
             }
+        }
+
+        RectTransform window, listArea;
+        float authoredWindowHeight;
+
+        /// <summary>
+        /// Shrinks the window to its rows (a game that hides settings left a tall empty gap above the actions),
+        /// never past the authored height, where the list scrolls instead. Runs as the menu opens: a closed
+        /// menu has no layout to measure.
+        /// </summary>
+        void FitWindowToList() {
+            if (window == null) {
+                ScrollRect scroll = listContent.GetComponentInParent<ScrollRect>(true);
+                listArea = scroll != null ? (RectTransform)scroll.transform : null;
+                window = listArea != null ? listArea.parent as RectTransform : null;
+                if (window == null) return;
+                authoredWindowHeight = window.rect.height;
+            }
+            if (!window.gameObject.activeInHierarchy) return;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(listContent);
+            float rows = LayoutUtility.GetPreferredHeight(listContent);
+            if (rows <= 0f) return;
+            // Everything in the window but the list (header, actions, padding), measured at the authored height.
+            window.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, authoredWindowHeight);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(window);
+            float chrome = authoredWindowHeight - listArea.rect.height;
+            window.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Min(authoredWindowHeight, chrome + rows));
         }
 
         /// <summary>Closes the menu (Resume, the close button, or Escape via the top bar).</summary>
@@ -286,6 +316,8 @@ namespace RyanAssets.Client.ClientUI.GameSettings {
         void OnMenuToggled(bool open) {
             if (open && builtVersion != hiddenVersion)
                 BuildSettingsList();
+            if (open)
+                FitWindowToList();
             InputService.SetInputScreenActive(InputScreen.GameSettings, open);
             GameSettingsControls.leaveToggledEvent -= OnLeaveGame_ButtonPressed;
             GameSettingsControls.resetToggledEvent -= OnReset_ButtonPressed;

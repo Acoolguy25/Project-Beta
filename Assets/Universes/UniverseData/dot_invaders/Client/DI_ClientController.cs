@@ -29,6 +29,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [Header("Board labels")]
         [Tooltip("Board units a role label's box needs from every other base, label and the board edge to sit on its preferred side (above, then below, right, left).")]
         [SerializeField, Min(0f)] float labelClearRoom = 1f;
+        [Tooltip("A corner label must be this many times nearer its own base than any other, or it reads as the other's.")]
+        [SerializeField, Min(1f)] float labelOwnershipMargin = 1.6f;
 
         [Header("Pointer Assistance")]
         [SerializeField, Min(1f)] float minimumPickRadiusPixels = 24f;
@@ -172,6 +174,13 @@ namespace Universes.UniverseData.dot_invaders.Client {
         }
 
         readonly List<Vector2> basesOnScreen = new();
+        readonly List<Rect> labelsOnScreen = new();
+
+        /// <summary>World bounds as a screen rect, through the board camera.</summary>
+        Rect ScreenRect(Bounds bounds) {
+            Vector3 a = boardCamera.WorldToScreenPoint(bounds.min), b = boardCamera.WorldToScreenPoint(bounds.max);
+            return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+        }
 
         /// <summary>The base card beside the pointer while it rests on a base and nothing else is going on.</summary>
         void UpdateBaseInfo() {
@@ -183,18 +192,21 @@ namespace Universes.UniverseData.dot_invaders.Client {
                         dragSource < 0 && !marqueeActive && IsValidBase(hoveredBase) && !hud.ContainsPointer(pointer);
             if (show) {
                 basesOnScreen.Clear();
+                labelsOnScreen.Clear();
                 if (boardCamera != null)
                     for (int i = 0; i < state.basePositions.Length; i++)
                         if (i != hoveredBase) {
                             Vector3 p = boardCamera.WorldToScreenPoint(ToWorld(state.basePositions[i], 0f));
                             basesOnScreen.Add(new Vector2(p.x, p.y));
+                            // Other bases' role labels too: a card over "+speed" leaves "ed" showing.
+                            if (i < baseViews.Count && baseViews[i].TryGetRoleLabelBounds(out Bounds other))
+                                labelsOnScreen.Add(ScreenRect(other));
                         }
-                // The hovered base's own label too: the card must not cut "×2 defence" in half.
-                if (boardCamera != null && hoveredBase < baseViews.Count && baseViews[hoveredBase].TryGetRoleLabelPosition(out Vector3 label)) {
-                    Vector3 p = boardCamera.WorldToScreenPoint(label);
-                    basesOnScreen.Add(new Vector2(p.x, p.y));
-                }
-                card.Show(hoveredBase, pointer, state, RoleOf(hoveredBase), GetTeamColor, GetTeamName, basesOnScreen);
+                // The hovered base's own label is kept clear outright: the card must not cut "×2 defence" in half.
+                Rect? ownLabel = null;
+                if (boardCamera != null && hoveredBase < baseViews.Count && baseViews[hoveredBase].TryGetRoleLabelBounds(out Bounds label))
+                    ownLabel = ScreenRect(label);
+                card.Show(hoveredBase, pointer, state, RoleOf(hoveredBase), GetTeamColor, GetTeamName, basesOnScreen, ownLabel, BoardFrameOnScreen(), labelsOnScreen);
             }
             else
                 card.Hide();
@@ -294,6 +306,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
 
             // After the bases' SetState, so each label's text (and so its width) is known.
             PlaceBaseLabels();
+            // The match-end banner and cards sit over the board: labels would show cut in half at their edges.
+            for (int i = 0; i < baseViews.Count; i++)
+                baseViews[i].SuppressLabels(state.matchEnded);
 
             int linkCount = state.linkSources == null || state.linkTargets == null
                 ? 0
@@ -323,16 +338,28 @@ namespace Universes.UniverseData.dot_invaders.Client {
             RefreshInteraction();
         }
 
+        /// <summary>The board's frame on screen, or null without a camera.</summary>
+        Rect? BoardFrameOnScreen() {
+            if (boardCamera == null) return null;
+            Vector3 a = boardCamera.WorldToScreenPoint(ToWorld(new Vector2(-DI_Arena.HalfWidth, -DI_Arena.HalfHeight), 0f));
+            Vector3 b = boardCamera.WorldToScreenPoint(ToWorld(new Vector2(DI_Arena.HalfWidth, DI_Arena.HalfHeight), 0f));
+            return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+        }
+
         // Bases never move during a board, so label sides are picked once per board.
         Vector2[] labelSitePositions = System.Array.Empty<Vector2>();
-        static readonly Vector2[] LabelSides = { Vector2.up, Vector2.down, Vector2.right, Vector2.left };
+        // Straight sides first (they read best), then the four corners for bases boxed in by roads.
+        static readonly Vector2[] LabelSides = {
+            Vector2.up, Vector2.down, Vector2.right, Vector2.left,
+            new(1f, 1f), new(-1f, 1f), new(1f, -1f), new(-1f, -1f),
+        };
         readonly List<Rect> placedLabels = new();
         readonly List<Rect> baseFootprints = new();
         readonly List<(Vector2 from, Vector2 to)> labelRoads = new();
 
         /// <summary>
         /// Puts each base's role label (and its super meter, on the opposite side) on the first side of its count
-        /// (above, below, right, left) whose boxes stay <see cref="labelClearRoom"/> clear of every base's
+        /// (above, below, right, left, then the corners) whose boxes stay <see cref="labelClearRoom"/> clear of every base's
         /// footprint, every label placed before and the board's edge, preferring sides no road crosses. When
         /// no side is that clear, on the roomiest one.
         /// </summary>
@@ -364,12 +391,17 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 Vector2 bestOffset = Vector2.up;
                 (float clear, float roads, float room) best = (float.MinValue, float.MinValue, float.MinValue);
                 foreach (Vector2 side in LabelSides) {
-                    Vector2 offset = side * view.LabelReach(side, half);
+                    Vector2 offset = view.LabelOffset(side, half);
                     var label = new Rect(positions[i] + offset - half, half * 2f);
                     // The meter goes under the count, or over it when the label took the bottom (DI_BaseView.LateUpdate).
                     Vector2 meterAt = positions[i] + Vector2.up * (view.MeterReach * (offset.y < -0.01f ? 1f : -1f));
                     var meter = view.HasMeter ? new Rect(meterAt - meterHalf, meterHalf * 2f) : Rect.zero;
                     float room = LabelRoom(label, i, board);
+                    // A corner spot not clearly nearer its own base reads as another base's label: never take it.
+                    // (Straight sides sit tight on the count and are always the owner's.)
+                    bool corner = Mathf.Abs(side.x) > 0.5f && Mathf.Abs(side.y) > 0.5f;
+                    if (corner && !NearestToOwner(label, i, positions, bases))
+                        continue;
                     float roads = RoadGap(label);
                     if (view.HasMeter) {
                         room = Mathf.Min(room, LabelRoom(meter, i, board));
@@ -398,6 +430,15 @@ namespace Universes.UniverseData.dot_invaders.Client {
             }
         }
 
+        /// <summary>Whether <paramref name="label"/>'s centre is clearly nearer its own base than any other base.</summary>
+        bool NearestToOwner(Rect label, int owner, Vector2[] positions, int bases) {
+            float own = Vector2.Distance(label.center, positions[owner]) * labelOwnershipMargin;
+            for (int j = 0; j < bases; j++)
+                if (j != owner && Vector2.Distance(label.center, positions[j]) < own)
+                    return false;
+            return true;
+        }
+
         /// <summary>The smallest gap, in board units, between <paramref name="label"/> and anything it must not touch.</summary>
         float LabelRoom(Rect label, int owner, Rect board) {
             float room = Mathf.Min(Mathf.Min(label.xMin - board.xMin, board.xMax - label.xMax),
@@ -414,12 +455,34 @@ namespace Universes.UniverseData.dot_invaders.Client {
         static float Gap(Rect a, Rect b) =>
             Mathf.Max(Mathf.Max(b.xMin - a.xMax, a.xMin - b.xMax), Mathf.Max(b.yMin - a.yMax, a.yMin - b.yMax));
 
-        /// <summary>How far <paramref name="label"/> stays from the nearest road (0 when one crosses it).</summary>
+        /// <summary>
+        /// How far <paramref name="label"/> stays from the nearest road, or, when roads cross it, minus the length
+        /// of road inside it: a road clipping one corner is better than one running the label's full length.
+        /// </summary>
         float RoadGap(Rect label) {
-            float gap = float.MaxValue;
-            foreach ((Vector2 from, Vector2 to) in labelRoads)
-                gap = Mathf.Min(gap, SegmentGap(label, from, to));
-            return gap;
+            float gap = float.MaxValue, inside = 0f;
+            foreach ((Vector2 from, Vector2 to) in labelRoads) {
+                float length = LengthInside(label, from, to);
+                if (length > 0f) inside += length;
+                else gap = Mathf.Min(gap, SegmentGap(label, from, to));
+            }
+            return inside > 0f ? -inside : gap;
+        }
+
+        /// <summary>Length of the segment inside the box (Liang-Barsky clip).</summary>
+        static float LengthInside(Rect box, Vector2 from, Vector2 to) {
+            Vector2 d = to - from;
+            float t0 = 0f, t1 = 1f;
+            bool Clip(float p, float q) {
+                if (Mathf.Approximately(p, 0f)) return q >= 0f;
+                float r = q / p;
+                if (p < 0f) { if (r > t1) return false; if (r > t0) t0 = r; }
+                else { if (r < t0) return false; if (r < t1) t1 = r; }
+                return true;
+            }
+            if (Clip(-d.x, from.x - box.xMin) && Clip(d.x, box.xMax - from.x) && Clip(-d.y, from.y - box.yMin) && Clip(d.y, box.yMax - from.y))
+                return Mathf.Max(0f, t1 - t0) * d.magnitude;
+            return 0f;
         }
 
         /// <summary>Distance from a box to a line segment: 0 when the segment crosses it.</summary>
@@ -1013,7 +1076,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
 
         // A fixed top-down board: no turning camera, no character to reset.
         static readonly string[] UnusedSettings = {
-            "InvertedMovementControls", "TurnSensitivity", "VerticalTurnSensitivity", "HorizontalTurnSensitivity",
+            // The board camera frames the whole board by itself: there is nothing to zoom or turn.
+            "InvertedMovementControls", "ZoomSensitivity", "TurnSensitivity", "VerticalTurnSensitivity", "HorizontalTurnSensitivity",
         };
 
         void OnEnable() {

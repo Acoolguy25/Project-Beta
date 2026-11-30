@@ -52,25 +52,49 @@ namespace Universes.UniverseData.dot_invaders.Client {
             Rect rect = GetPixelAdjustedRect();
             int samples = history.Count;
             var lower = new float[samples];
-            foreach (int teamIndex in order) {
-                int team = history.Teams[teamIndex];
-                bool own = team == ownTeam;
-                Color fill = teamColor(team);
-                fill.a = own ? 1f : otherTeamAlpha;
-                for (int s = 0; s + 1 < samples; s++) {
-                    float x0 = X(rect, s), x1 = X(rect, s + 1);
-                    float b0 = lower[s], b1 = lower[s + 1];
-                    float t0 = b0 + history.ShareAt(s, teamIndex), t1 = b1 + history.ShareAt(s + 1, teamIndex);
-                    Quad(mesh, x0, Y(rect, b0), x1, Y(rect, b1), Y(rect, t1), Y(rect, t0), fill);
-                    float edge = own ? ownEdgeWidth : seamWidth;
-                    Color edgeColor = own ? Color.Lerp(fill, Color.white, 0.6f) : seamColor;
-                    if (edge > 0f && t0 < 0.999f)
-                        Quad(mesh, x0, Y(rect, t0) - edge * 0.5f, x1, Y(rect, t1) - edge * 0.5f,
-                            Y(rect, t1) + edge * 0.5f, Y(rect, t0) + edge * 0.5f, edgeColor);
-                }
+            // Fills first, then every seam on top: drawn in one pass, the next band covered half of each seam.
+            var tops = new float[order.Length][];
+            for (int k = 0; k < order.Length; k++) {
+                int teamIndex = order[k];
+                Color fill = teamColor(history.Teams[teamIndex]);
+                fill.a = history.Teams[teamIndex] == ownTeam ? 1f : otherTeamAlpha;
+                tops[k] = new float[samples];
                 for (int s = 0; s < samples; s++)
-                    lower[s] += history.ShareAt(s, teamIndex);
+                    tops[k][s] = lower[s] + history.ShareAt(s, teamIndex);
+                for (int s = 0; s + 1 < samples; s++)
+                    Quad(mesh, X(rect, s), Y(rect, lower[s]), X(rect, s + 1), Y(rect, lower[s + 1]), Y(rect, tops[k][s + 1]), Y(rect, tops[k][s]), fill);
+                Array.Copy(tops[k], lower, samples);
             }
+            // The own band's bright edge goes last, so no seam crosses it.
+            for (int pass = 0; pass < 2; pass++)
+                for (int k = 0; k < order.Length; k++) {
+                    bool own = history.Teams[order[k]] == ownTeam;
+                    if (own != (pass == 1))
+                        continue;
+                    float edge = own ? ownEdgeWidth : seamWidth;
+                    if (edge <= 0f)
+                        continue;
+                    Color fill = teamColor(history.Teams[order[k]]);
+                    Color edgeColor = own ? Color.Lerp(fill, Color.white, 0.6f) : seamColor;
+                    for (int s = 0; s + 1 < samples; s++) {
+                        float t0 = tops[k][s], t1 = tops[k][s + 1];
+                        if (t0 >= 0.999f && t1 >= 0.999f)
+                            continue;
+                        // Mitred: each joint's thickness follows the slope on both sides of it, so steep
+                        // stretches keep the line's width and neighbouring pieces meet without steps.
+                        float h0 = EdgeHalfHeight(rect, s, tops[k], edge), h1 = EdgeHalfHeight(rect, s + 1, tops[k], edge);
+                        Quad(mesh, X(rect, s), Y(rect, t0) - h0, X(rect, s + 1), Y(rect, t1) - h1, Y(rect, t1) + h1, Y(rect, t0) + h0, edgeColor);
+                    }
+                }
+        }
+
+        /// <summary>Half the vertical height a line of <paramref name="width"/> pixels needs at a joint of <paramref name="top"/>.</summary>
+        float EdgeHalfHeight(Rect rect, int sample, float[] top, float width) {
+            int before = Mathf.Max(0, sample - 1), after = Mathf.Min(top.Length - 1, sample + 1);
+            float dx = X(rect, after) - X(rect, before);
+            float dy = Y(rect, top[after]) - Y(rect, top[before]);
+            float slope = dx > 0.01f ? dy / dx : 0f;
+            return width * 0.5f * Mathf.Min(Mathf.Sqrt(1f + slope * slope), 4f);
         }
 
         float X(Rect rect, int sample) => rect.xMin + rect.width * Mathf.Clamp01(history.TimeAt(sample) / history.Duration);

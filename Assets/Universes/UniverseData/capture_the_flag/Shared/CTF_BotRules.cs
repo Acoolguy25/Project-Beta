@@ -110,6 +110,9 @@ namespace Universes.UniverseData.capture_the_flag {
         public int newcomerEnemyShort;
     }
 
+    /// <summary>What a bot holding ground does in a fight: walk at its target, sidestep, or stand and shoot.</summary>
+    public enum CTF_FightMove { CloseIn, Strafe, Hold }
+
     /// <summary>
     /// Pure rules for bots: how many each team needs, which tier plays, which role each slot takes and
     /// how a bot aims. The server's <c>CTF_BotSquad</c> and <c>CTF_Bot</c> use them; EditMode tests
@@ -132,6 +135,21 @@ namespace Universes.UniverseData.capture_the_flag {
         /// </summary>
         public static bool ShootsOnTheMove(CTF_BotGoal goal) =>
             goal is CTF_BotGoal.TakeFlag or CTF_BotGoal.CarryHome or CTF_BotGoal.ReturnFlag or CTF_BotGoal.ChaseCarrier or CTF_BotGoal.Escort;
+
+        /// <summary>
+        /// How a bot holding ground moves in a fight. A gun shorter than <paramref name="closeInBelowRange"/> closes in
+        /// until it is <paramref name="standoff"/> metres from its target, then sidesteps (whatever the tier: a short gun
+        /// standing still at range only misses). It starts closing again only past <paramref name="standoff"/> plus
+        /// <paramref name="hysteresis"/>, so a bot at the edge does not flip between the two every think. Longer guns
+        /// sidestep when the tier <paramref name="strafes"/>, and otherwise stand and shoot.
+        /// </summary>
+        public static CTF_FightMove FightMove(float gunRange, float closeInBelowRange, bool strafes, float distance, float standoff, float hysteresis, bool wasClosing) {
+            if (gunRange < closeInBelowRange) {
+                float closeFrom = wasClosing ? standoff : standoff + Math.Max(0f, hysteresis);
+                return distance > closeFrom ? CTF_FightMove.CloseIn : CTF_FightMove.Strafe;
+            }
+            return strafes ? CTF_FightMove.Strafe : CTF_FightMove.Hold;
+        }
 
         /// <summary>The default tiers, from a bot that mostly misses to one that rarely does.</summary>
         public static CTF_BotSkillTuning[] DefaultTiers() => new[] {

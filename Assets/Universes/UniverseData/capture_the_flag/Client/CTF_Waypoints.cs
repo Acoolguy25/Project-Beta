@@ -22,6 +22,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Range(0f, 0.4f)] public float sideMargin = 0.06f;
         [Tooltip("Top, as a share of the screen height: below the scoreboard and flag chips.")]
         [Range(0f, 0.4f)] public float topMargin = 0.27f;
+        [Tooltip("Share of the screen (width, height) round the centre where the killer's skull is not drawn while you are dead: " +
+                 "the death camera frames your body there.")]
+        public Vector2 bodyZone = new(0.3f, 0.7f);
         [Tooltip("Bottom, as a share of the screen height: above the objective, team card and toolbar.")]
         [Range(0f, 0.4f)] public float bottomMargin = 0.24f;
         [Tooltip("Hide a marker when you are closer than this to its target (it is right in front of you).")]
@@ -59,11 +62,15 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public void SetHome(bool show, Vector3 target, Sprite icon, Color color) =>
             Place(homeMarker, show, target, icon, color);
 
+        /// <summary>
+        /// The skull over whoever eliminated you. Only shown while you are dead, when the death camera frames your body in
+        /// the middle of the screen, so an on-screen killer inside <see cref="bodyZone"/> gets no marker (it sat on your head).
+        /// </summary>
         public void SetKiller(bool show, Vector3 target, Sprite icon, Color color) {
-            if (killerMarker != null) Place(killerMarker, show, target, icon, color);
+            if (killerMarker != null) Place(killerMarker, show, target, icon, color, bodyZone);
         }
 
-        void Place(CTF_WaypointMarker marker, bool show, Vector3 target, Sprite icon, Color color) {
+        void Place(CTF_WaypointMarker marker, bool show, Vector3 target, Sprite icon, Color color, Vector2 avoidCentre = default) {
             // The player switches between camera modes, each its own Camera: follow the live one.
             if (cam == null || !cam.isActiveAndEnabled) cam = Camera.main;
             if (!show || cam == null) {
@@ -97,6 +104,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 point = centre + direction * Mathf.Min(scaleX, scaleY);
                 // The arrow sprite points up.
                 arrowDegrees = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f;
+            }
+            if (!offScreen && avoidCentre != Vector2.zero
+                && Mathf.Abs(point.x - w * 0.5f) < w * avoidCentre.x * 0.5f && Mathf.Abs(point.y - h * 0.5f) < h * avoidCentre.y * 0.5f) {
+                marker.Hide();
+                return;
             }
             point = KeepClear(point, inner);
             // Unstacking moves a marker up or down, which can land it back on a feed: clear it again after.

@@ -215,6 +215,25 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             public string ChipText;
             public ViewOverride ChipView;
             public float ChipFontSize;
+            /// <summary>The health bar's own layout, saved before it is first docked under a chip and put back when the chip goes.</summary>
+            public RectLayout? HealthBarHome;
+        }
+
+        /// <summary>A RectTransform's anchors, pivot, size and position, to put it back exactly as authored.</summary>
+        struct RectLayout {
+            Vector2 anchorMin, anchorMax, pivot, sizeDelta, anchoredPosition;
+
+            public static RectLayout Of(RectTransform rect) => new() {
+                anchorMin = rect.anchorMin, anchorMax = rect.anchorMax, pivot = rect.pivot, sizeDelta = rect.sizeDelta, anchoredPosition = rect.anchoredPosition,
+            };
+
+            public readonly void ApplyTo(RectTransform rect) {
+                rect.anchorMin = anchorMin;
+                rect.anchorMax = anchorMax;
+                rect.pivot = pivot;
+                rect.sizeDelta = sizeDelta;
+                rect.anchoredPosition = anchoredPosition;
+            }
         }
 
         /// <summary>One world entity's tag, and how far above the entity's root it floats.</summary>
@@ -455,15 +474,21 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             ViewOverride view = ViewOverrides.Count > 0 ? ViewOverrides[^1] : null;
             if (view == null || view.NameChipSprite == null) {
                 if (tag.Chip != null && tag.Chip.enabled) tag.Chip.enabled = false;
+                UndockHealthBar(tag);
                 tag.ChipView = null;
                 return;
             }
             string text = tag.Name.text;
-            if (tag.Chip != null && tag.ChipView == view && tag.ChipText == text && tag.ChipFontSize == tag.Name.fontSize) return;
+            if (tag.ChipView == view && tag.ChipText == text && tag.ChipFontSize == tag.Name.fontSize) return;
+            tag.ChipText = text;
+            tag.ChipView = view;
+            tag.ChipFontSize = tag.Name.fontSize;
             // The mesh must match the text before its bounds are read (a new or renamed tag has none yet).
             tag.Name.ForceMeshUpdate();
             if (!ChipLayout(tag.Name.textBounds, tag.Name.textInfo.characterCount, view.NameChipPadding, out Vector2 centre, out Vector2 size)) {
+                // Nothing to wrap (an empty name): no chip until the name, override or font size changes.
                 if (tag.Chip != null) tag.Chip.enabled = false;
+                UndockHealthBar(tag);
                 return;
             }
             if (tag.Chip == null) tag.Chip = CreateChip(tag.Name.rectTransform);
@@ -482,14 +507,19 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             if (!Mathf.Approximately(chip.pixelsPerUnitMultiplier, multiplier)) chip.pixelsPerUnitMultiplier = multiplier;
             if (tag.HealthBar != null && tag.HealthBar.parent == parent) {
                 RectTransform bar = tag.HealthBar;
+                tag.HealthBarHome ??= RectLayout.Of(bar);
                 bar.anchorMin = bar.anchorMax = bar.pivot = new Vector2(0.5f, 0.5f);
                 float barHeight = size.y * view.ChipHealthBarHeight;
                 bar.sizeDelta = new Vector2(size.x, barHeight);
                 bar.localPosition = middle + Vector3.down * (size.y * 0.5f + size.y * view.ChipHealthBarGap + barHeight * 0.5f);
             }
-            tag.ChipText = text;
-            tag.ChipView = view;
-            tag.ChipFontSize = tag.Name.fontSize;
+        }
+
+        /// <summary>Puts a health bar docked under a chip back where the prefab had it.</summary>
+        static void UndockHealthBar(CharacterTag tag) {
+            if (tag.HealthBar == null || tag.HealthBarHome is not RectLayout home) return;
+            home.ApplyTo(tag.HealthBar);
+            tag.HealthBarHome = null;
         }
 
         static UnityEngine.UI.Image CreateChip(RectTransform name) {
@@ -506,6 +536,9 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             return chip;
         }
 
+        /// <summary>Wider than any real name (text-space units): TextMeshPro's placeholder bounds for a mesh it has not built.</summary>
+        const float UnbuiltTextWidth = 1e5f;
+
         /// <summary>
         /// The chip round a name whose glyphs span <paramref name="glyphs"/> (the text's local space): centred on them,
         /// <paramref name="padding"/> (shares of the glyph height) wider each side and taller top and bottom. False when
@@ -514,7 +547,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         public static bool ChipLayout(Bounds glyphs, int characterCount, Vector2 padding, out Vector2 centre, out Vector2 size) {
             centre = glyphs.center;
             size = default;
-            if (characterCount <= 0 || glyphs.size.x <= 0f || glyphs.size.y <= 0f || glyphs.size.x > 1e5f) return false;
+            if (characterCount <= 0 || glyphs.size.x <= 0f || glyphs.size.y <= 0f || glyphs.size.x > UnbuiltTextWidth) return false;
             float pad = glyphs.size.y;
             size = new Vector2(glyphs.size.x + pad * padding.x * 2f, glyphs.size.y + pad * padding.y * 2f);
             return true;
@@ -523,7 +556,8 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         /// <summary>
         /// Shrinks a tag that would cover more than <see cref="maxScreenHeight"/> of the screen and
         /// fades it out between the fade distances. Further tags keep their authored size, so they
-        /// shrink naturally with perspective until they fade.
+        /// shrink naturally with perspective until they fade, unless the top view override sets a
+        /// <see cref="ViewOverride.MinScreenHeight"/>: then they are scaled up to it (character and entity tags alike).
         /// </summary>
         void FitToView(Canvas canvas, CanvasGroup group, Vector3 baseScale, float worldHeight, Camera camera) {
             float fadeStartDistance = this.fadeStartDistance, fadeEndDistance = this.fadeEndDistance, maxScreenHeight = this.maxScreenHeight, minScreenHeight = 0f;
@@ -761,7 +795,9 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         // Scratch lists for DeclutterNames, kept to avoid a per-frame allocation.
         readonly List<(CharacterTag tag, float distance)> declutterOrder = new();
         readonly List<Rect> keptNameRects = new();
+        /// <summary>The measured name's corners: bottom-left, bottom-right, top-left, top-right (world space).</summary>
         readonly Vector3[] nameCorners = new Vector3[4];
+        readonly Vector3[] worldCorners = new Vector3[4];
 
         /// <summary>
         /// Nearest names first: each one that overlaps (or comes within <paramref name="gap"/> pixels of) a name already kept, or reaches into the screen's side
@@ -807,7 +843,12 @@ namespace RyanAssets.Client.ClientUI.NameTag {
 
         /// <summary>The screen rectangle of a UI rectangle in a world-space tag.</summary>
         Rect ScreenRect(RectTransform rect, Camera camera, out bool inFront) {
-            rect.GetWorldCorners(nameCorners);
+            // GetWorldCorners runs clockwise from bottom-left; nameCorners is bottom row then top row, left to right.
+            rect.GetWorldCorners(worldCorners);
+            nameCorners[0] = worldCorners[0];
+            nameCorners[1] = worldCorners[3];
+            nameCorners[2] = worldCorners[1];
+            nameCorners[3] = worldCorners[2];
             return ScreenBounds(camera, out inFront);
         }
 

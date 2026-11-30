@@ -77,6 +77,8 @@ namespace RyanAssets.Input {
             if (Instance != null)
                 Instance.RefreshActiveScreen();
         }
+        /// <summary>Whether <paramref name="screen"/> (a menu or panel that takes the input) is open.</summary>
+        public static bool IsInputScreenActive(InputScreen screen) => (int)screen < activeInputScreen.Length && activeInputScreen[(int)screen];
         public static bool GetActionMapActive(RyanAssetsActionMap inputMap) {
             return Instance._inputAction.actions.actionMaps.Any(map => map.name == inputMap.ToString() && map.enabled);
         }

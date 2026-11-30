@@ -17,6 +17,30 @@ namespace RyanAssets.Client.ClientUI.Stamina {
         float visibilityFadeDuration = 0.5f;
         LocalCharacter localCharacter;
         CanvasGroupController canvasGroupController;
+        bool wantVisible;
+
+        static bool suppressed;
+        static event System.Action SuppressedChanged;
+
+        /// <summary>
+        /// Hides the bar whatever the stamina, for a screen that owns the bottom of the view (a game's results).
+        /// Set it back to false when that screen closes.
+        /// </summary>
+        public static bool Suppressed {
+            get => suppressed;
+            set {
+                if (suppressed == value) return;
+                suppressed = value;
+                SuppressedChanged?.Invoke();
+            }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() {
+            suppressed = false;
+            SuppressedChanged = null;
+        }
+
         Coroutine fullStaminaFadeCoroutine;
         void Start() {
             canvasGroupController = GetComponent<CanvasGroupController>();
@@ -24,8 +48,10 @@ namespace RyanAssets.Client.ClientUI.Stamina {
             LocalPlayer.OnCharacterAdded.Subscribe(OnCharacterAdded);
             LocalPlayer.OnCharacterRemoved += OnCharacterRemoved;
             StaminaController.StaminaChanged += OnStaminaChanged;
+            SuppressedChanged += ApplyVisible;
         }
         private void OnDestroy() {
+            SuppressedChanged -= ApplyVisible;
             StaminaController.StaminaChanged -= OnStaminaChanged;
             LocalPlayer.OnCharacterAdded.Unsubscribe(OnCharacterAdded);
             LocalPlayer.OnCharacterRemoved -= OnCharacterRemoved;
@@ -64,7 +90,13 @@ namespace RyanAssets.Client.ClientUI.Stamina {
             SetVisible();
         }
         void SetVisible(bool visible = false) {
-            canvasGroupController.SetVisible(visible, visibilityFadeDuration);
+            wantVisible = visible;
+            ApplyVisible();
+        }
+
+        void ApplyVisible() {
+            if (canvasGroupController != null)
+                canvasGroupController.SetVisible(wantVisible && !suppressed, visibilityFadeDuration);
         }
         void OnStaminaChanged(float newStamina) {
             OnStaminaChanged(false);

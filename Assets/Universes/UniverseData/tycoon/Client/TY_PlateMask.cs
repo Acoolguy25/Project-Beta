@@ -62,7 +62,8 @@ namespace Universes.UniverseData.tycoon.Client {
             shown.Clear();
             shownDistance.Clear();
             foreach (Plate plate in byDistance) {
-                bool hide = plate.onScreen && (hud.Covers(plate.rect) || Overlaps(plate.rect));
+                bool hide = plate.onScreen && (plate.rect.height < minPixelHeight || hud.Covers(plate.rect) || InReserved(plate.rect)
+                    || Overlaps(plate.rect) || (blocked != null && blocked(view, plate.back.bounds, plate.owner.transform)));
                 if (plate.onScreen && !hide) {
                     shown.Add(Grow(plate.rect, gapPixels * 0.5f));
                     shownDistance.Add(plate.distance);
@@ -79,10 +80,37 @@ namespace Universes.UniverseData.tycoon.Client {
         /// pad's price tag behind the plaza board gives way to it instead of drawing through it.
         /// </summary>
         public bool CoveredByNearerPlate(Rect rect, float distance) {
+            if (InReserved(rect)) return true;
             for (int i = 0; i < shown.Count; i++)
                 if (shownDistance[i] < distance && shown[i].Overlaps(rect)) return true;
             return false;
         }
+
+        [Tooltip("Plates drawn shorter than this on screen (pixels) hide: from across the map they were unreadable specks.")]
+        [SerializeField, Min(0f)] float minPixelHeight = 16f;
+
+        System.Func<Camera, Bounds, Transform, bool> blocked;
+
+        /// <summary>
+        /// The test that hides a plate a machine, wall or gate stands in front of (plates draw over their own machine,
+        /// so without it a far plate showed through the gate board); its arguments are the camera, the plate's bounds and its owner.
+        /// </summary>
+        public void UseBlockedTest(System.Func<Camera, Bounds, Transform, bool> test) => blocked = test;
+
+        Rect reserved;
+        float reservedUntil = float.NegativeInfinity;
+
+        /// <summary>
+        /// Keeps a screen rect (pixels) clear of plates and tags for <paramref name="seconds"/>: a lucky callout's word
+        /// reads whole instead of tangling with the "$/s" plates behind it.
+        /// </summary>
+        public void Reserve(Rect screenRect, float seconds) {
+            reserved = screenRect;
+            reservedUntil = Time.unscaledTime + seconds;
+            checkAt = 0f;
+        }
+
+        bool InReserved(Rect rect) => Time.unscaledTime < reservedUntil && reserved.Overlaps(rect);
 
         bool Overlaps(Rect rect) {
             foreach (Rect other in shown)

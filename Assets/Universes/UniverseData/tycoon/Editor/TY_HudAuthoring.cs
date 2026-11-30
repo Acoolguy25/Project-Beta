@@ -274,12 +274,25 @@ namespace Universes.UniverseData.tycoon.Editor {
             kit.SetPlacement(RetentionHudPart.SummaryCard, new RetentionPlacement(new Vector2(0.5f, 0.5f), new Vector2(0f, 40f)));
             // Script changes to a nested prefab instance are only kept when recorded as overrides.
             PrefabUtility.RecordPrefabInstancePropertyModifications(kit);
+            CalmLevelUpConfetti(kit);
             RecordRect(kit.GetComponentInChildren<RetentionLevelChip>(true));
             RetentionChallengesPanel panel = kit.GetComponentInChildren<RetentionChallengesPanel>(true);
             RecordRect(panel);
             StreakTexts(panel);
             RecordRect(kit.GetComponentInChildren<HudToastFeed>(true));
             RecordRect(kit.GetComponentInChildren<RetentionSummaryCard>(true));
+        }
+
+        /// <summary>
+        /// The summary card's level-up confetti, smaller and farther off: it usually fires right after a rebirth, over
+        /// the rebirth's own banner and burst, and the kit's default pieces came out as screen-sized slabs at this field of view.
+        /// </summary>
+        static void CalmLevelUpConfetti(RetentionHud kit) {
+            var settings = new SerializedObject(kit);
+            settings.FindProperty("feel.confettiBursts").intValue = 1;
+            settings.FindProperty("feel.confettiScale").floatValue = 0.6f;
+            settings.FindProperty("feel.confettiDepth").floatValue = 16f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>A tycoon has no matches: the streak line names what does count (minutes on the plot, or the chest).</summary>
@@ -516,15 +529,17 @@ namespace Universes.UniverseData.tycoon.Editor {
         }
 
         static void BuildToast(RectTransform root, TY_Hud hud) {
-            RectTransform toast = UIKit.Pinned(root, "Toast", new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(520f, 56f));
+            // Just under the top bar and clear of the shop and menu windows' top edges, so a toast over an open window
+            // never sits across its frame.
+            RectTransform toast = UIKit.Pinned(root, "Toast", new Vector2(0.5f, 1f), new Vector2(0f, -58f), new Vector2(520f, 56f));
             Backing(toast, 16f, raycast: false);
             UIKit.Row(toast.gameObject, 12f, new RectOffset(0, 22, 0, 0), TextAnchor.MiddleLeft);
             UIKit.FitContent(toast.gameObject, true, false);
-            // Its own canvas, just above the shop window: a toast that arrives while the shop is open reads whole
-            // instead of half under the window's top edge.
+            // Its own canvas, just above the shop window and the game menu: a toast that arrives while one is open
+            // reads whole instead of half under the window's top edge.
             var layer = toast.gameObject.AddComponent<Canvas>();
             layer.overrideSorting = true;
-            layer.sortingOrder = RyanAssets.Shop.Editor.ShopPanelAuthoring.SortingOrder + 1;
+            layer.sortingOrder = Mathf.Max(RyanAssets.Shop.Editor.ShopPanelAuthoring.SortingOrder, RyanAssets.UI.Editor.GameMenuAuthoring.SortingOrder) + 1;
             hud.toast = toast.gameObject.AddComponent<CanvasGroup>();
             hud.toast.blocksRaycasts = false;
             hud.toast.interactable = false;
