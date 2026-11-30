@@ -115,9 +115,9 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
 
         // ---------------------------------------------------------------- pacing
         /// <summary>
-        /// Match XP measured live (the summary cards of seven fresh-save and early-level matches,
-        /// try1/captures-index.txt): 210 to 435, mean 308. Try 1's model assumed about 200, so the whole
-        /// track landed on day 3. The model now runs on the measured numbers.
+        /// Match XP measured in play (the summary cards of seven fresh-save and early-level matches):
+        /// 210 to 435, mean 308. A model that assumed about 200 put the whole track on day 3, so the
+        /// model runs on the measured numbers.
         /// </summary>
         static readonly int[] MeasuredMatchXp = { 210, 225, 250, 300, 345, 390, 435 };
         const int MatchesPerDay = 6, ChallengesDonePerDay = 2;

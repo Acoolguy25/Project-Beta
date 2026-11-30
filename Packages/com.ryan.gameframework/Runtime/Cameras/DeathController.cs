@@ -43,8 +43,11 @@ namespace RyanAssets.Cameras {
         [SerializeField, Min(0.1f)] float followSharpness = 6f;
         [Tooltip("With no visible mesh to frame, aim this many metres below the body's camera anchor (head height).")]
         [SerializeField, Min(0f)] float aimBelowAnchor = 0.8f;
-        [Tooltip("Stop following once the body is this far (metres) from where it fell: a respawn moves or hides it. Keep it well above crampedDistance and the ragdoll's slide.")]
+        [Tooltip("Once the body is this far (metres) from where the camera was placed, the camera is placed again over it " +
+                 "(a ragdoll sliding down a slope or off a ledge left the view on an empty wall). Keep it above crampedDistance.")]
         [SerializeField, Min(0.5f)] float followRange = 8f;
+        [Tooltip("A body further than this (metres) from where it was is not followed at all: a respawn moved it, and the camera is about to switch.")]
+        [SerializeField, Min(0.5f)] float respawnJump = 30f;
 
         Transform anchor, character;
         readonly System.Collections.Generic.List<SkinnedMeshRenderer> skins = new();
@@ -74,9 +77,19 @@ namespace RyanAssets.Cameras {
         public override void EnableCamera(Transform oldCamera, GameCameraType oldCameraType) {
             base.EnableCamera(oldCamera, oldCameraType);
             if (anchor == null) return;
+            // The character's own meshes only: its root may be a container shared with other players. Without a
+            // character transform (a target set before this field existed) the anchor's children are the best guess.
+            Transform own = character != null ? character : anchor;
+            own.GetComponentsInChildren(skins);
+            own.GetComponentsInChildren(bodyRenderers);
+            Place(transform.forward);
+        }
+
+        /// <summary>Puts the camera behind and above the body, looking along <paramref name="looking"/>, and aims it at the body.</summary>
+        void Place(Vector3 looking) {
             DeathCameraPlacement.Settings settings = Settings;
             Vector3 body = DeathCameraPlacement.Lifted(anchor.position, anchor.root, settings);
-            Vector3 spot = DeathCameraPlacement.ClearSpotBehind(body, transform.forward, anchor.forward, anchor.root, settings, out Vector3 side);
+            Vector3 spot = DeathCameraPlacement.ClearSpotBehind(body, looking, anchor.forward, anchor.root, settings, out Vector3 side);
             // Boxed in (the camera could barely leave the body): a pull-back there showed only the wall beside
             // it, so rise over the body instead and look down at it from just off the roomiest side.
             bool cramped = DeathCameraPlacement.IsCramped(body, spot, crampedDistance);
@@ -86,15 +99,10 @@ namespace RyanAssets.Cameras {
                 spot = DeathCameraPlacement.ClearSpotAlong(body, side, anchor.root, settings, out _);
             }
             fellAt = anchor.position;
-            // The character's own meshes only: its root may be a container shared with other players. Without a
-            // character transform (a target set before this field existed) the anchor's children are the best guess.
-            Transform own = character != null ? character : anchor;
-            own.GetComponentsInChildren(skins);
-            own.GetComponentsInChildren(bodyRenderers);
             pitchLimit = cramped ? crampedMaxPitch : maxPitch;
             placed = true;
             transform.position = spot;
-            transform.rotation = DeathCameraPlacement.ViewOver(spot, BodyCentre(), cramped ? side : transform.forward, pitchLimit);
+            transform.rotation = DeathCameraPlacement.ViewOver(spot, BodyCentre(), cramped ? side : looking, pitchLimit);
         }
 
         public override void DisableCamera(Transform newCamera, GameCameraType newCameraType) {
@@ -135,13 +143,18 @@ namespace RyanAssets.Cameras {
             return any ? bounds.center : anchor.position + Vector3.down * aimBelowAnchor;
         }
 
-        /// <summary>Turns after the ragdoll as it falls (the camera itself stays put), until a respawn moves the body away.</summary>
+        /// <summary>
+        /// Turns after the ragdoll as it falls (the camera itself stays put); a body that slides out of range gets the
+        /// camera placed again over it, and one a respawn moved away is left alone.
+        /// </summary>
         void LateUpdate() {
             if (!followBody || !placed || anchor == null || !anchor.gameObject.activeInHierarchy) return;
-            if ((anchor.position - fellAt).sqrMagnitude > followRange * followRange) {
+            float moved = (anchor.position - fellAt).sqrMagnitude;
+            if (moved > respawnJump * respawnJump) {
                 placed = false;
                 return;
             }
+            if (moved > followRange * followRange) Place(transform.forward);
             Vector3 aim = BodyCentre();
             Quaternion want = DeathCameraPlacement.ViewOver(transform.position, aim, transform.forward, pitchLimit);
             transform.rotation = Quaternion.Slerp(transform.rotation, want, 1f - Mathf.Exp(-followSharpness * Time.deltaTime));

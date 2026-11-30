@@ -27,8 +27,9 @@ namespace RyanAssets.GameFeel.Editor {
             fireAlpha = FxMaterial("FxFireAlpha", GameFeelTextures.Smoke, false);
             ringAlpha = FxMaterial("FxRingAlpha", GameFeelTextures.Ring, false);
             crossAlpha = FxMaterial("FxCrossAlpha", GameFeelTextures.Cross, false);
-            paperAlpha = FxMaterial("FxPaperAlpha", GameFeelTextures.Paper, false);
-            coinAlpha = FxMaterial("FxCoinAlpha", GameFeelTextures.Coin, false);
+            // Confetti and coins burst round the camera on purpose (a win, a pickup), so they keep drawing up close.
+            paperAlpha = FxMaterial("FxPaperAlpha", GameFeelTextures.Paper, false, cameraFade: false);
+            coinAlpha = FxMaterial("FxCoinAlpha", GameFeelTextures.Coin, false, cameraFade: false);
             beamAlpha = FxMaterial("FxBeamAlpha", GameFeelTextures.Beam, false);
 
             return new Dictionary<FxKind, ParticleSystem> {
@@ -490,7 +491,7 @@ namespace RyanAssets.GameFeel.Editor {
         }
 
         /// <summary>A URP Particles/Unlit material: soft alpha blend, or additive for glows.</summary>
-        static Material FxMaterial(string name, Texture2D texture, bool additive) {
+        static Material FxMaterial(string name, Texture2D texture, bool additive, bool cameraFade = true) {
             Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
                 ?? throw new System.InvalidOperationException("URP Particles/Unlit shader not found");
             string path = MaterialFolder + "/" + name + ".mat";
@@ -515,8 +516,30 @@ namespace RyanAssets.GameFeel.Editor {
             material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             material.renderQueue = (int)RenderQueue.Transparent;
             material.enableInstancing = true;
+            if (cameraFade) CameraFade(material);
+            else {
+                material.SetFloat("_CameraFadingEnabled", 0f);
+                material.DisableKeyword("_FADING_ON");
+            }
             EditorUtility.SetDirty(material);
             return material;
+        }
+
+        /// <summary>Particles closer to the camera than this (metres) are fully faded out.</summary>
+        const float CameraFadeNear = 1.5f;
+        /// <summary>Particles fade in between <see cref="CameraFadeNear"/> and this many metres from the camera.</summary>
+        const float CameraFadeFar = 5f;
+
+        /// <summary>
+        /// Fades particles out as they near the camera (URP's camera fading, what its material inspector writes), so a
+        /// trail or ring that passes the lens is not drawn as a screen-wide smear or band.
+        /// </summary>
+        public static void CameraFade(Material material) {
+            material.SetFloat("_CameraFadingEnabled", 1f);
+            material.SetFloat("_CameraNearFadeDistance", CameraFadeNear);
+            material.SetFloat("_CameraFarFadeDistance", CameraFadeFar);
+            material.SetVector("_CameraFadeParams", new Vector4(CameraFadeNear, 1f / (CameraFadeFar - CameraFadeNear), 0f, 0f));
+            material.EnableKeyword("_FADING_ON");
         }
     }
 }

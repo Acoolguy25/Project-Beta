@@ -234,8 +234,8 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             bool engaged = target != null && !CTF_BotRules.ShootsOnTheMove(goal);
             if (engaged && world.Fighting) {
                 // Short guns close in; the rest sidestep (or, for a recruit, stand and shoot).
-                if (gun.Range < brain.closeInBelowRange) destination = target.transform.position;
-                else if (tier.strafes) destination = Strafe(now);
+                if (gun.Range < brain.closeInBelowRange && !WithinStandoff()) destination = target.transform.position;
+                else if (tier.strafes || gun.Range < brain.closeInBelowRange) destination = Strafe(now);
                 else {
                     Stop();
                     TrackProgress(now, false);
@@ -250,6 +250,13 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             }
             npc.MoveTo(destination, speed);
             TrackProgress(now, (destination - transform.position).sqrMagnitude > brain.stuckDistance * brain.stuckDistance * 4f);
+        }
+
+        /// <summary>Close enough to a target that closing in further would walk into it.</summary>
+        bool WithinStandoff() {
+            Vector3 toTarget = target.transform.position - transform.position;
+            toTarget.y = 0f;
+            return toTarget.sqrMagnitude <= brain.closeInStandoff * brain.closeInStandoff;
         }
 
         Vector3 Strafe(float now) {

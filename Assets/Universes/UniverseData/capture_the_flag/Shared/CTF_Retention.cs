@@ -30,8 +30,8 @@ namespace Universes.UniverseData.capture_the_flag {
 
         /// <summary>
         /// The track's last level: the last unlock, so every level up to the cap brings something new
-        /// (<see cref="Rules"/> holds the kit's level cap here). Try 2 moved it from 23 to 30 and added two
-        /// late unlocks others see (the whole track was over in three to five days).
+        /// (<see cref="Rules"/> holds the kit's level cap here). It is 30, not 23, with two late unlocks
+        /// others see: at 23 the whole track was over in three to five days.
         /// </summary>
         public const int MaxLevel = 30;
 

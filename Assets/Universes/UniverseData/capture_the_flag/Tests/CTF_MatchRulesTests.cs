@@ -6,8 +6,8 @@ using NUnit.Framework;
 using RyanAssets.Retention;
 
 namespace Universes.UniverseData.capture_the_flag.Tests {
-    /// <summary>Try 2: guns that differ by range, the full board, the kill feed's gun, sudden death, the summary card, standing goals and grab pay.</summary>
-    public sealed class CTF_Try2Tests {
+    /// <summary>Match rules: guns that differ by range, the full board, the kill feed's gun, sudden death, the summary card, standing goals and grab pay.</summary>
+    public sealed class CTF_MatchRulesTests {
         const int Health = 200;
         static readonly float[] Ranges = { 8f, 20f, 40f, 70f, 110f };
 

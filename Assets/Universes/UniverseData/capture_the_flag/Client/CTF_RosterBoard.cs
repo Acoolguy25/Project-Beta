@@ -113,7 +113,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         void OnState(CTF_StateBroadcast message, Channel channel) {
             // States are unreliable: a late Results state arriving in the next countdown re-opened the
-            // board with the old score (polish-pass review), so older ones are dropped as the HUD does.
+            // board with the old score, so older ones are dropped as the HUD does.
             if (hasState && !CTF_Rules.IsNewer(message.sequence, sequence)) return;
             hasState = true;
             sequence = message.sequence;

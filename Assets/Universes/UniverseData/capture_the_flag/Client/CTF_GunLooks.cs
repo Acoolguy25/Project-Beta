@@ -4,6 +4,7 @@ using System.Reflection;
 using FishNet;
 using FishNet.Managing.Client;
 using FishNet.Transporting;
+using RyanAssets.Clients.ClientEffects;
 using RyanAssets.GameFeel;
 using RyanAssets.Shared.Combat;
 using RyanAssets.Tools.Shared;
@@ -86,6 +87,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         }
 
         readonly List<Worn> worn = new();
+        /// <summary>Held while enabled: the kit's plain tracer is off, since this draws every shot's.</summary>
+        IDisposable tracerClaim;
         readonly Dictionary<int, CTF_Weapon> weaponByBody = new();
         /// <summary>Bodies whose player unlocked Gold Tracers (level 27): their shots draw gold for everyone.</summary>
         readonly Dictionary<int, CTF_TracerSkin> skinByBody = new();
@@ -113,14 +116,15 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             ToolBaseShared.destroyStaticEvent += OnToolDestroyed;
             WeaponFireEffects.ShotShown += OnShotShown;
             // These tracers replace the kit's plain one (an opaque, round-capped streak from the real muzzle).
-            WeaponFireEffects.DrawDefaultTracer = false;
+            tracerClaim ??= WeaponFireEffects.SuppressDefaultTracer();
         }
 
         void OnDisable() {
             ToolBaseShared.createStaticEvent -= OnToolCreated;
             ToolBaseShared.destroyStaticEvent -= OnToolDestroyed;
             WeaponFireEffects.ShotShown -= OnShotShown;
-            WeaponFireEffects.DrawDefaultTracer = true;
+            tracerClaim?.Dispose();
+            tracerClaim = null;
         }
 
         void OnDestroy() {
@@ -261,7 +265,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         // ---------------------------------------------------------------- shots
         void OnShotShown(Vector3 muzzle, Vector3 impact, Vector3 normal, bool hasImpact) {
             var look = ShotLook(muzzle, out bool own, out CTF_TracerSkin skin);
-            if (look == null) return;
+            if (look == null) {
+                // A shot from no dressed gun (a turret, or a gun not yet matched) still leaves the kit's streak.
+                GunVisualEffects.VisualizeBullet(muzzle, impact, normal, false);
+                return;
+            }
             Vector3 aim = impact - muzzle;
             Camera cam = Camera.main;
             bool nearCamera = cam != null && (muzzle - cam.transform.position).sqrMagnitude < 9f;
@@ -315,8 +323,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 // Sprites/Default is in the project's Always Included Shaders, so builds keep it.
                 var shader = Shader.Find(TracerShaderName);
                 if (shader == null) {
-                    if (!tracerShaderMissingLogged) Debug.LogWarning($"CTF_GunLooks: shader {TracerShaderName} is missing, so shots draw no tracers.", this);
+                    if (!tracerShaderMissingLogged) Debug.LogWarning($"CTF_GunLooks: shader {TracerShaderName} is missing, so shots draw the kit's plain tracer.", this);
                     tracerShaderMissingLogged = true;
+                    GunVisualEffects.VisualizeBullet(from, to, Vector3.up, false);
                     return;
                 }
                 tracerMaterial = new Material(shader) { name = "CTF tracer (shared)", hideFlags = HideFlags.DontSave };

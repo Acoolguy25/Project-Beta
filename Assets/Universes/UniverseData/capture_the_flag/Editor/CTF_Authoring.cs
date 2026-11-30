@@ -292,8 +292,10 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         internal static readonly Color LaunchPadColor = new(0.58f, 0.32f, 1f);
         /// <summary>Pad size in metres: wide enough for the robot (about 2.4 m across) to hit while running.</summary>
         const float LaunchPadRadius = 1.9f, LaunchPadTriggerHeight = 2f;
-        /// <summary>How far the pad's plate is tinted from the plinth's dark metal toward <see cref="LaunchPadColor"/>.</summary>
-        const float LaunchPadPlateTint = 0.4f;
+        /// <summary>How far the pad's plate is tinted from <see cref="LaunchPadPlateBase"/> toward <see cref="LaunchPadColor"/>: a hint, the ring and chevrons carry the colour.</summary>
+        const float LaunchPadPlateTint = 0.08f;
+        /// <summary>The plate's dark metal before that tint.</summary>
+        static readonly Color LaunchPadPlateBase = new(0.1f, 0.1f, 0.13f);
 
         /// <summary>
         /// A jump pad: a dark plinth, a glowing ring around it, a glowing plate that squashes when it fires and two chevrons pointing
@@ -307,7 +309,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             var plinth = Kit.Mat("LaunchPadPlinth", plinthColor, smoothness: 0.5f, metallic: 0.5f);
             // A dark violet-tinted metal plate, so the bright chevrons and ring carry the colour; a plate of
             // solid violet read as a flat placeholder slab.
-            var plate = Kit.Mat("LaunchPadPlate", Color.Lerp(plinthColor, LaunchPadColor, LaunchPadPlateTint), emission: 0.12f, smoothness: 0.45f, metallic: 0.4f);
+            var plate = Kit.Mat("LaunchPadPlate", Color.Lerp(LaunchPadPlateBase, LaunchPadColor, LaunchPadPlateTint), emission: 0.05f, smoothness: 0.45f, metallic: 0.5f);
             var glow = GlowMat("GlowLaunchPad", LaunchPadColor, PowerUpRingBrightness, GlowDiscAlpha);
             float d = LaunchPadRadius * 2f;
             Primitive(PrimitiveType.Cylinder, "Plinth", root.transform, new Vector3(0f, 0.08f, 0f), new Vector3(d, 0.08f, d), plinth, false);
