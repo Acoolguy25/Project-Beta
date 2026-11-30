@@ -27,11 +27,16 @@ namespace RyanAssets.Shop.Editor {
 
         const float WindowWidth = 900f;
         const float WindowHeight = 620f;
-        const float CardWidth = 190f;
+        // Four cards and their gaps fill the window's inner width (900 - 2 x 20 padding - 2 x 2 grid padding), so the
+        // grid's left edge lines up with the tabs above it.
+        const float CardWidth = 203f;
         // Swatch, title, two-line description and the action row (Buy and Equip side by side), with
         // no dead band: the rank is a badge on the swatch. Two full rows fit the window's grid.
         const float CardHeight = 236f;
         const float ButtonHeight = 34f;
+        const float HeaderHeight = 48f;
+        const float SectionGap = 12f;
+        static RectOffset WindowPadding => Pad(20, 18);
         const string OpenIcon = "coins";
         const string GoldIcon = "paid";
         const string CloseIcon = "close";
@@ -96,11 +101,11 @@ namespace RyanAssets.Shop.Editor {
             NoNavigation(scrimButton);
 
             RectTransform card = HudKit.Card(windowRect, "Card", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(WindowWidth, WindowHeight), popup: false);
-            Column(card.gameObject, 12f, Pad(20, 18), TextAnchor.UpperLeft);
+            Column(card.gameObject, SectionGap, WindowPadding, TextAnchor.UpperLeft);
 
             // Header: tabs on the left, gold and close on the right.
             RectTransform header = Node(card, "Header");
-            Size(header, -1f, 48f, 1f);
+            Size(header, -1f, HeaderHeight, 1f);
             Row(header.gameObject, 10f, Pad(0), TextAnchor.MiddleLeft, true, true, false);
             RectTransform tabRoot = Node(header, "Tabs");
             Size(tabRoot, -1f, 44f, 1f);
@@ -296,7 +301,7 @@ namespace RyanAssets.Shop.Editor {
             SetColor(card, "brokeColor", Theme.surfaceHover);
             SetColor(card, "equipColor", Theme.accent);
             SetColor(card, "wornColor", Theme.success);
-            SetColor(card, "mutedText", Theme.textSecondary);
+            SetColor(card, "mutedText", Theme.textMuted);
             return card;
         }
 
@@ -311,7 +316,11 @@ namespace RyanAssets.Shop.Editor {
             label = Text(rect, "Label", "0", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             label.overflowMode = TextOverflowModes.Overflow;
             Free(label);
-            return Clickable(rect, 10f);
+            Button button = Clickable(rect, 10f);
+            // The press / disabled shade goes behind the price, not over it: over it, a button the player cannot
+            // afford dimmed its own "Need N" until it could not be read.
+            rect.Find("StateLayer").SetSiblingIndex(0);
+            return button;
         }
 
         /// <summary>Takes a graphic off the theme so its colour can be set by code.</summary>

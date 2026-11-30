@@ -14,6 +14,11 @@ namespace RyanAssets.Shop {
         public readonly string icon;
         /// <summary>How many items of this slot can be equipped together (at least 1).</summary>
         public readonly int capacity;
+        /// <summary>
+        /// The tab's colour while it is open, or null for the theme accent. Give a slot whose items share
+        /// a colour (a role's perks) that colour, so the open tab matches its cards.
+        /// </summary>
+        public Color? Accent { get; set; }
 
         public ShopSlot(string id, string title, string icon, int capacity = 1) {
             this.id = id;

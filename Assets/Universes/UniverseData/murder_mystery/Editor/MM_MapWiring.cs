@@ -19,9 +19,11 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         static readonly string[] MansionLeftovers = { "Capsule", "Camera" };
 
         const string NightSkyPath = MM_Authoring.Root + "/Materials/MM_NightSky.mat";
-        // The night sky's look (Skybox/Procedural): a thin, dim atmosphere with no sun.
-        static readonly Color NightSkyTint = new(0.2f, 0.26f, 0.45f), NightGround = new(0.03f, 0.03f, 0.04f);
-        const float NightAtmosphere = 0.35f, NightExposure = 0.22f;
+        // The night sky's look (Skybox/Procedural): a thin atmosphere with no sun, exposed enough to read as deep
+        // blue over the roofs and garden walls rather than a black void.
+        static readonly Color NightSkyTint = new(0.18f, 0.24f, 0.42f), NightGround = new(0.03f, 0.03f, 0.04f);
+        // The atmosphere is thick enough that the zenith reads deep navy (about #0E1426) rather than black.
+        const float NightAtmosphere = 0.8f, NightExposure = 0.5f;
         /// <summary>The mansion's vote picture is taken from here (world space; the mansion's root sits at the origin): the lamp-lit tiled hall by the distributor.</summary>
         static readonly Vector3 MansionViewFrom = new(990f, 28f, 1005f), MansionViewAt = new(1012f, 19f, 1050f);
 

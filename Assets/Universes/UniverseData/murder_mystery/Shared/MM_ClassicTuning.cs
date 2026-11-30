@@ -17,10 +17,30 @@ namespace Universes.UniverseData.murder_mystery {
         [Min(1)] public int resultsSeconds = 12;
 
         [Header("Movement (players)")]
-        [Tooltip("Players' walking speed in Classic (m/s). NPC townsfolk walk at about 16.")]
+        [Tooltip("Players' walking speed in Classic (m/s). NPCs walk at Npc Walk Speed.")]
         [Min(1f)] public float walkSpeed = 16f;
         [Tooltip("Players' sprint speed in Classic (m/s), while stamina lasts.")]
         [Min(1f)] public float sprintSpeed = 21f;
+
+        [Header("Stamina (players)")]
+        [Tooltip("Stamina of every player who is not a murderer: how much sprinting a full bar holds.")]
+        [Min(1f)] public float staminaMax = 100f;
+        [Tooltip("Stamina a player who is not a murderer regains per second once they stop sprinting.")]
+        [Min(0f)] public float staminaRegen = 15f;
+        [Tooltip("Seconds after a sprint before a player who is not a murderer starts to regain stamina.")]
+        [Min(0f)] public float staminaCooldown = 0.8f;
+        [Tooltip("A player murderer's stamina. Higher than everyone else's, so the murderer can run a victim down.")]
+        [Min(1f)] public float murdererStaminaMax = 165f;
+        [Tooltip("Stamina a player murderer regains per second.")]
+        [Min(0f)] public float murdererStaminaRegen = 25f;
+        [Tooltip("Seconds after a sprint before a player murderer starts to regain stamina.")]
+        [Min(0f)] public float murdererStaminaCooldown = 0.6f;
+
+        [Header("Movement (NPCs)")]
+        [Tooltip("How fast NPCs walk while they wander (m/s).")]
+        [Min(1f)] public float npcWalkSpeed = 18f;
+        [Tooltip("How fast NPCs run from a murderer, and how fast NPC murderers charge (m/s).")]
+        [Min(1f)] public float npcRunSpeed = 21f;
 
         [Header("Who plays")]
         [Tooltip("NPC townsfolk fill the house up to this many characters (players + NPCs).")]
@@ -42,6 +62,9 @@ namespace Universes.UniverseData.murder_mystery {
         [Tooltip("In a round filled up with NPCs, the players together get at least this share of the murderer and sheriff draws " +
                  "(before luck), so a small lobby does not spend most rounds as an innocent among bots. 0 = NPCs and players weigh as set above.")]
         [Range(0f, 0.9f)] public float playerShareOfBigRoles = 0.4f;
+        [Tooltip("However much luck a player has saved up, their chance of being the murderer, or the sheriff, in a round " +
+                 "never goes above this. Keeps a solo player from being the murderer most rounds. 1 = no cap.")]
+        [Range(0.2f, 1f)] public float maxPlayerRoleChance = 0.5f;
 
         [Header("Murderer")]
         [Tooltip("After the round starts nobody can kill for this long, so everyone can scatter.")]
@@ -52,7 +75,7 @@ namespace Universes.UniverseData.murder_mystery {
         [Min(0f)] public float npcKillCooldownSeconds = 9f;
         [Tooltip("Seconds between knife throws.")]
         [Min(0.2f)] public float throwCooldownSeconds = 3f;
-        [Tooltip("Speed of a thrown knife (m/s). A walking character covers 16 m/s.")]
+        [Tooltip("Speed of a thrown knife (m/s). Players walk at Walk Speed and NPCs at Npc Walk Speed.")]
         [Min(5f)] public float throwSpeed = 75f;
         [Tooltip("A thrown knife drops after flying this far (metres).")]
         [Min(5f)] public float throwRange = 90f;
@@ -84,7 +107,7 @@ namespace Universes.UniverseData.murder_mystery {
         [Min(0f)] public float manhuntStaggerSeconds = 35f;
         [Tooltip("Inside this distance of an armed sheriff an NPC murderer creeps instead of charging (metres). 0 = always charge.")]
         [Min(0f)] public float sheriffCreepDistance = 22f;
-        [Tooltip("How fast an NPC murderer creeps up on an armed sheriff (m/s). Walking is 18 and a charge 21.")]
+        [Tooltip("How fast an NPC murderer creeps up on an armed sheriff (m/s). Compare Npc Walk Speed and Npc Run Speed.")]
         [Min(0.5f)] public float sheriffCreepSpeed = 6f;
         [Tooltip("Multiplies an NPC's attack detection radius for an armed sheriff (1 = like anyone else).")]
         [Min(0f)] public float sheriffDetectionMultiplier = 1.5f;
@@ -110,7 +133,7 @@ namespace Universes.UniverseData.murder_mystery {
         [Min(0.5f)] public float gunFloorSearchRadius = 8f;
         [Tooltip("Players get this long to reach the gun first; then the nearest NPC townsperson goes for it and becomes the hero. Negative = NPCs never take it.")]
         public float npcHeroDelaySeconds = 10f;
-        [Tooltip("How fast that NPC heads for the gun (m/s). Walking is 18.")]
+        [Tooltip("How fast that NPC heads for the gun (m/s). Compare Npc Walk Speed.")]
         [Min(1f)] public float npcHeroSpeed = 20f;
         [Tooltip("The NPC takes the gun this close to it (metres).")]
         [Min(0.5f)] public float npcHeroReachDistance = 4f;
@@ -206,6 +229,9 @@ namespace Universes.UniverseData.murder_mystery {
         [Header("Endgame")]
         [Tooltip("When no player is left alive the round is cut to at most this many seconds, and NPC murderers stop waiting between kills.")]
         [Min(0)] public int secondsLeftWhenPlayersOut = 25;
+        [Tooltip("When no player is left alive, NPC murderers search this many times as far for someone to attack, so the round ends " +
+                 "instead of waiting on a chance meeting. NPCs vs Players uses it for its NPC killers from the start.")]
+        [Min(1f)] public float huntAttackDetectionMultiplier = 3.5f;
         [Tooltip("Players this close to a kill hear and see it (kill sting, sparks). The victim and the killer always do.")]
         [Min(0f)] public float killAudibleDistance = 45f;
 

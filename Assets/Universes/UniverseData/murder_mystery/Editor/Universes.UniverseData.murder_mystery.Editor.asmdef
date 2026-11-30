@@ -11,7 +11,8 @@
         "RyanAssets.Shop.Editor",
         "RyanAssets.UI.Editor",
         "RyanAssets.GameFeel",
-        "Unity.AI.Navigation"
+        "Unity.AI.Navigation",
+        "RyanAssets.Shared.Declarations"
     ],
     "includePlatforms": [
         "Editor"

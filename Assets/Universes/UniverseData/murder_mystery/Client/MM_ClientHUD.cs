@@ -5,6 +5,7 @@ using FishNet.Object;
 using FishNet.Transporting;
 using RyanAssets.Cameras;
 using RyanAssets.Characters.Client;
+using RyanAssets.Client.ClientUI.NameTag;
 using RyanAssets.Client.ClientUI.Spectate;
 using RyanAssets.Characters.Shared;
 using RyanAssets.GameFeel;
@@ -86,7 +87,9 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Tooltip("How far a dead player's row icon fades from their role colour towards grey (0 = full colour).")]
         [Range(0f, 1f)] public float deadRowFade = 0.35f;
         [Tooltip("Your own row's background on the results card (the zebra stripes are white at about 0.03 alpha). A highlight, not a name colour, so role colours stay the only colour code.")]
-        public Color ownRowHighlight = new(1f, 0.82f, 0.3f, 0.04f);
+        public Color ownRowHighlight = new(0.239f, 0.545f, 1f, 0.12f);
+        [Tooltip("The zebra stripe on every other results row: barely there, so it separates rows without boxing them. UI blends in linear space, so a small alpha already reads (0.035 looked like a solid grey bar).")]
+        public Color rowStripe = new(1f, 1f, 1f, 0.012f);
 
         [Header("Icons")]
         public Sprite innocentIcon;
@@ -103,6 +106,16 @@ namespace Universes.UniverseData.murder_mystery.Client {
 
         [Header("Maps")]
         public MM_MapTitleSettings mapTitle = new();
+
+        [Header("Name tags")]
+        [Tooltip("Tags start fading beyond this distance (m). The maps are rooms and corridors, so names fade sooner than in the open games.")]
+        [Min(0f)] public float tagFadeStart = 45f;
+        [Tooltip("Tags are hidden beyond this distance (m).")]
+        [Min(0f)] public float tagFadeEnd = 70f;
+        [Tooltip("Dark outline round names, as a share of the glyph: keeps them readable against lit walls and the night sky.")]
+        [Range(0f, 0.5f)] public float tagNameOutline = 0.2f;
+        [Tooltip("Largest share of the screen height a name may cover, so a name next to the camera stays small.")]
+        [Range(0.01f, 0.2f)] public float tagMaxScreenHeight = 0.035f;
 
         [Header("Sounds")]
         [Tooltip("Your role card appears (round start, or you became the hero).")]
@@ -221,7 +234,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Tooltip("A second announcement this soon after \"sheriff shot an innocent\" (the sheriff falling) adds to it instead of replacing it.")]
         [Min(0f)] public float mistakeMergeSeconds = 2f;
         [Tooltip("Confetti burst over your character when your side wins.")]
-        [Min(0f)] public float winConfettiScale = 2f;
+        [Min(0f)] public float winConfettiScale = 0.9f;
 
         ClientManager manager;
         MM_StateBroadcast state;
@@ -287,6 +300,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         bool chipAlive, chipHero;
 
         MM_MapPresenter maps;
+        NameTagManager.ViewOverride tagView;
 
         void Awake() {
             maps = new MM_MapPresenter(mapTitle);
@@ -311,6 +325,11 @@ namespace Universes.UniverseData.murder_mystery.Client {
             ToolControls.interactPressed += OnActionKey;
             CharacterControls.LockKeyboardZoom(); // E is this game's action key, not camera zoom
             MoodVolume.Apply(mood, moodFadeSeconds);
+            tagView = NameTagManager.OverrideView(tagFadeStart, tagFadeEnd, tagMaxScreenHeight);
+            // A crowd of NPCs is the point of this game: nearer names win, and none is cut off at the screen edge.
+            tagView.DeclutterNames = true;
+            tagView.NameOutlineWidth = tagNameOutline;
+            tagView.NameOutlineColor = new Color(0f, 0f, 0f, 0.9f);
         }
 
         void OnDisable() {
@@ -318,6 +337,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
             smoke.Clear();
             CharacterControls.UnlockKeyboardZoom();
             MoodVolume.Clear(moodFadeSeconds);
+            tagView?.Dispose();
+            tagView = null;
             ClearDroppedGun();
             gunOnFloor = false;
             BannerQueue.Clear();
@@ -475,7 +496,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
                     GameSfx.Play(SfxCue.Alarm, gunDroppedAlarmVolume);
                     ScreenFx.Flash(WithAlpha(MM_Text.RoleColor(MM_Role.Sheriff), gunDroppedFlashAlpha), gunDroppedFlashSeconds);
                     CameraShake.Kick(gunDroppedKickStrength, gunDroppedKickSeconds);
-                    string grab = murderer ? "Guard the gun" : alive ? "Grab the gun!" : null;
+                    string grab = murderer ? "Guard the gun" : alive ? "Grab the gun" : null;
                     // The sheriff falling right after shooting an innocent continues that story.
                     if (shownAnnouncement == MM_Announcement.SheriffMistake && now - shownAnnouncementAt <= mistakeMergeSeconds && announcement.Visible) {
                         announcement.Set(mistakeIcon, Alarm, "SHERIFF MISFIRED", grab);
@@ -499,7 +520,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
                     else
                         ScreenFx.DangerFlash(Amber, lastSurvivorFlashSeconds, lastSurvivorFlashAlpha);
                     Announce(message.kind, survivorIcon, Amber, "LAST SURVIVOR",
-                        itsYou ? "It's you. Hide!" : murderer ? "Finish it" : null);
+                        itsYou ? "It's you. Hide" : murderer ? "Finish it" : null);
                     break;
                 case MM_Announcement.SheriffMistake:
                     GameSfx.Play(SfxCue.Lose, sheriffMistakeVolume);
@@ -551,7 +572,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
         /// <summary>The reveal arrives once per round; the top bar counts down to the next one.</summary>
         void OnResults(MM_ResultsBroadcast next, Channel channel) {
             lastResults = next;
-            resultsUntil = Time.unscaledTime + next.secondsLeft + 0.5f;
+            // Gone by the time the next round's top bar starts counting (state broadcasts can trail it by half a second).
+            resultsUntil = Time.unscaledTime + next.secondsLeft - 0.25f;
             smoke.Clear();
             if (resultsShownRound != next.round) {
                 resultsShownRound = next.round;
@@ -781,14 +803,29 @@ namespace Universes.UniverseData.murder_mystery.Client {
             cardHero = hero;
             string title = role == MM_Role.Spectator ? "Spectating" : MM_Text.RoleName(role, hero);
             string goal = hero ? MM_Text.RoleGoal(MM_Role.Sheriff) : MM_Text.RoleGoal(role);
+            // Classic deals everyone a fake name: say which one is yours, so you know what others see over you.
+            if (!string.IsNullOrEmpty(state.alias))
+                goal = $"{goal}\n<color=#7D8796>Disguised as</color> {state.alias}";
             Color color = MM_Text.RoleColor(role, hero);
             roleReveal.Show(RoleIcon(role, hero), color, title.ToUpperInvariant(), goal, 0f);
             GameSfx.Play(roleRevealSound);
             ScreenFx.Flash(WithAlpha(color, roleFlashAlpha), roleFlashSeconds);
         }
 
+        MM_Role shopRole;
+
+        /// <summary>The shop opens on the perks for the role you hold (an innocent landed on the murderer's perks).</summary>
+        void FollowRoleInShop() {
+            MM_Role role = state.role is MM_Role.Murderer ? MM_Role.Murderer : state.role is MM_Role.Sheriff or MM_Role.Innocent ? MM_Role.Innocent : MM_Role.None;
+            if (role == MM_Role.None || role == shopRole)
+                return;
+            shopRole = role;
+            shop.SelectSlot(role == MM_Role.Murderer ? MM_ShopCatalog.MurdererPerkSlot : MM_ShopCatalog.InnocentPerkSlot);
+        }
+
         /// <summary>The role chip, coin bag and kill cooldown, and the lobby odds, from the latest server state.</summary>
         void ApplyState() {
+            FollowRoleInShop();
             bool showChip = Classic && state.role != MM_Role.None && state.phase == MM_Phase.Hunt;
             roleChip.SetVisible(showChip);
             if (showChip) {
@@ -823,8 +860,9 @@ namespace Universes.UniverseData.murder_mystery.Client {
 
         /// <summary>The odds as two icon chips: the dagger with the murderer chance, the badge with the sheriff chance.</summary>
         static void SetOdds(HudChip murdererChip, HudChip sheriffChip, byte murderer, byte sheriff) {
-            murdererChip.label.SetText("{0}%", murderer);
-            sheriffChip.label.SetText("{0}%", sheriff);
+            // Labelled: a bare "50%" next to an icon read as an unexplained number.
+            murdererChip.label.SetText("Murderer {0}%", murderer);
+            sheriffChip.label.SetText("Sheriff {0}%", sheriff);
         }
 
         void FillResults() {
@@ -862,7 +900,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
             for (int i = 0; i < shown; i++) {
                 MM_ResultEntry entry = all[order[i]];
                 HudRow row = resultsRows.Row(i);
-                // The dead are dimmed with a skull instead of a "Fate" column; players show their username.
+                // The dead are dimmed with a skull instead of a "Fate" column. Names are the round's aliases.
                 Color roleColor = MM_Text.RoleColor(entry.role, entry.hero);
                 // No role column: the icon says it, and a dead player's skull keeps their role's colour.
                 Color tint = entry.survived ? roleColor : Color.Lerp(roleColor, Muted, deadRowFade);
@@ -871,29 +909,33 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 // after the name instead of a mostly empty column.
                 bool you = order[i] == r.yourEntry;
                 HighlightRow(row, you);
-                string name = entry.kills > 0 ? $"{entry.name}  <size=85%><color=#F25050>×{entry.kills}</color></size>" : entry.name;
+                string name = entry.name;
+                if (you) name += YouTag;
+                if (entry.kills > 0) name += $"  <size=85%><color=#F2545B>×{entry.kills}</color></size>";
                 row.Set(0, name, entry.survived ? Color.white : Muted);
             }
             int hidden = order.Length - shown;
-            resultsMore.text = hidden > 0 ? $"+{hidden}" : string.Empty;
+            resultsMore.text = hidden > 0 ? $"+{hidden} more" : string.Empty;
             resultsMore.gameObject.SetActive(hidden > 0);
         }
 
-        // The zebra stripe's own colour, read from the first row before any highlight changes it.
-        Color? rowStripeColor;
+        /// <summary>After your own name in the results, in the muted text colour.</summary>
+        const string YouTag = "  <size=85%><color=#7D8796>you</color></size>";
 
-        /// <summary>Your own row: its stripe shown in <see cref="ownRowHighlight"/>. Others keep the zebra pattern HudRows set.</summary>
+        /// <summary>Your own row: its stripe shown in <see cref="ownRowHighlight"/>. Others keep the zebra pattern HudRows set, in <see cref="rowStripe"/>.</summary>
         void HighlightRow(HudRow row, bool you) {
             if (row.stripe == null)
                 return;
-            rowStripeColor ??= row.stripe.color;
-            row.stripe.color = you ? ownRowHighlight : rowStripeColor.Value;
+            // Off the theme binding, which would repaint the stripe after this sets it.
+            if (row.stripe.TryGetComponent(out RyanAssets.UI.UIThemeColor themeColor))
+                themeColor.enabled = false;
+            row.stripe.color = you ? ownRowHighlight : rowStripe;
             if (you)
                 row.stripe.enabled = true;
         }
 
-        /// <summary>The flame chip's number: your wins in a row, with "!" when it is your best yet.</summary>
-        static string StreakLine(int streak, int best) => streak >= best && streak > 1 ? $"{streak}!" : streak.ToString();
+        /// <summary>The flame chip's number: your wins in a row, marked "best" when it is your best yet.</summary>
+        static string StreakLine(int streak, int best) => streak >= best && streak > 1 ? $"{streak} streak · best" : $"{streak} streak";
 
         /// <summary>The sting for how the round went for you, and confetti on a win.</summary>
         void PlayResultsMoment() {

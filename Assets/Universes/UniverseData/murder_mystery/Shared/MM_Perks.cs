@@ -52,8 +52,9 @@ namespace Universes.UniverseData.murder_mystery {
             }
         }
 
-        static readonly Color MurdererRed = new(0.95f, 0.3f, 0.3f);
-        static readonly Color InnocentGreen = new(0.35f, 0.85f, 0.45f);
+        // The perk cards wear their role's colour from the shared palette.
+        static readonly Color MurdererRed = MM_Text.RoleColor(MM_Role.Murderer);
+        static readonly Color InnocentGreen = MM_Text.RoleColor(MM_Role.Innocent);
         static readonly Color Muted = new(0.62f, 0.66f, 0.72f);
 
         /// <summary>Every perk, indexed by <see cref="MM_Perk"/>. "None" stands for wearing no perk.</summary>

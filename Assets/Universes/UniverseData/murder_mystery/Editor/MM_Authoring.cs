@@ -84,6 +84,14 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const float ActivePerkIconSize = 30f;
         /// <summary>The coin bag's icon in the role chip, in px.</summary>
         const float CoinBagIconSize = 24f;
+        /// <summary>
+        /// Gap between the screen's bottom corners and the HUD there: the role chip (or the next round's odds)
+        /// bottom-left, the shop button bottom-right, on one baseline.
+        /// </summary>
+        const float CornerMargin = 24f;
+        const float RoleChipHeight = 64f;
+        /// <summary>Gap between the role chip and the dropped-gun compass stacked above it.</summary>
+        const float CornerStackGap = 16f;
         /// <summary>The E prompt's bottom edge above the screen's bottom (the hotbar takes the ~100 below it).</summary>
         const float ThrowPromptHeight = 116f;
         /// <summary>The results card is one name column wide: the row icon carries the role.</summary>
@@ -1033,7 +1041,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             BuildPerks(root);
 
             // Between rounds, where the role chip sits during a round: your odds for the next one.
-            RectTransform odds = UIKit.Pinned(root, "Odds", Vector2.zero, new Vector2(20f, 200f), new Vector2(200f, 40f));
+            RectTransform odds = UIKit.Pinned(root, "Odds", Vector2.zero, new Vector2(CornerMargin, CornerMargin), new Vector2(200f, 40f));
             UIKit.Row(odds.gameObject, 8f, null, TextAnchor.MiddleLeft);
             UIKit.FitContent(odds.gameObject, true, false);
             OddsChips(odds, 40f, out hud.oddsMurderer, out hud.oddsSheriff);
@@ -1044,7 +1052,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             hud.gunCompass = HudKit.Chip(root, "GunCompass", "pistol", "0 m", RoleColor(MM_Role.Sheriff), 44f);
             RectTransform compass = (RectTransform)hud.gunCompass.transform;
             compass.anchorMin = compass.anchorMax = compass.pivot = Vector2.zero;
-            compass.anchoredPosition = new Vector2(20f, 280f);
+            compass.anchoredPosition = new Vector2(CornerMargin, CornerMargin + RoleChipHeight + CornerStackGap);
             // A full arrow with a shaft (an arrowhead alone was misread when tilted). The glyph points right at
             // rest; MM_ClientHUD.gunCompassArrowRest turns it up before adding the bearing to the gun.
             hud.gunCompassArrow = (RectTransform)HudKit.Icon(compass, "arrow_forward", 36f, RoleColor(MM_Role.Sheriff)).transform;
@@ -1069,7 +1077,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             BuildResults(root, hud);
             hud.shop = ShopPanelAuthoring.AddTo(root, MM_ShopCatalog.Catalog);
             // Bottom right is free of the chat (left), the player list (top right) and the E prompt (centre).
-            hud.shop.SetOpenButtonPlacement(new Vector2(1f, 0f), new Vector2(-24f, 24f));
+            hud.shop.SetOpenButtonPlacement(new Vector2(1f, 0f), new Vector2(-CornerMargin, CornerMargin));
 
             hud.mood = MoodPreset.WarmIndoor;
             AssignSounds(hud);
@@ -1107,7 +1115,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
         /// <summary>Bottom-left: your role as a small emblem and name, and your coin bag (the throw prompt counts a murderer's cooldowns).</summary>
         static void BuildRoleChip(RectTransform root, MM_ClientHUD hud) {
-            RectTransform chip = UIKit.Pinned(root, "RoleChip", Vector2.zero, new Vector2(20f, 200f), new Vector2(260f, 64f));
+            RectTransform chip = UIKit.Pinned(root, "RoleChip", Vector2.zero, new Vector2(CornerMargin, CornerMargin), new Vector2(260f, RoleChipHeight));
             // Near-opaque, not glass: the chip often sits over a lamp-lit rug where a red name would wash out.
             UIKit.Rounded(chip, UIColorRole.SurfaceRaised, 16f, CornerPanelOpacity, false);
             UIKit.Row(chip.gameObject, 12f, new RectOffset(10, 16, 0, 0), TextAnchor.MiddleLeft);

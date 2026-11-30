@@ -10,6 +10,9 @@ namespace RyanAssets.Levels.Server
 {
     public static class LevelsServer
     {
+        /// <summary>Chat line for a level-up: {0} = player name, {1} = the level reached.</summary>
+        public const string LevelUpFormat = "{0} reached level {1}";
+
         public static bool AwardPlayerXP(PlayerData playerData, ulong xp) {
             if (xp == 0) {
                 Debug.LogWarning($"AwardPlayerXP called with 0 XP for player {playerData.GetPlayerName()}");
@@ -24,9 +27,11 @@ namespace RyanAssets.Levels.Server
             }
             ServerPlayerSave.MarkDirty(playerData.Owner);
             int newLevel = LevelsCalc.GetRank(playerData.xp.Value);
-            for (int curLevel = oldLevel + 1; curLevel <= newLevel; curLevel++) {
-                ServerChat.SendSystemMessage(new($"{playerData.GetPlayerName()} has reached level {curLevel}!", RyanAssets.Shared.Declarations.SystemMessageSource.PlayerLevelUp));
-            }
+            // One line per award, naming the highest level reached: a big award that skips levels
+            // does not fill the chat with a line for each one.
+            if (newLevel > oldLevel)
+                ServerChat.SendSystemMessage(new(string.Format(LevelUpFormat, playerData.GetPlayerName(), newLevel),
+                    RyanAssets.Shared.Declarations.SystemMessageSource.PlayerLevelUp));
             return true;
         }
         public static bool AwardPlayerXP(NetworkConnection player, ulong xp) {

@@ -179,6 +179,66 @@ namespace Universes.UniverseData.murder_mystery.Tests {
             Assert.That(MM_RoleOdds.Percent(1f), Is.EqualTo(100));
         }
 
+        /// <summary>The default tuning's weights for <paramref name="players"/> players who all carry <paramref name="luck"/>.</summary>
+        static (List<float> murderer, List<float> sheriff, int murderers, int sheriffs) DefaultWeights(int players, int luck) {
+            MM_ClassicTuning tuning = new();
+            int[] lucks = new int[players];
+            for (int i = 0; i < players; i++)
+                lucks[i] = luck;
+            int npcs = tuning.NpcsFor(players);
+            List<float> murderer = new(), sheriff = new();
+            MM_RoleOdds.BuildWeights(tuning, lucks, lucks, npcs, murderer, sheriff);
+            return (murderer, sheriff, tuning.MurderersFor(players + npcs), tuning.SheriffsFor(players + npcs));
+        }
+
+        [Test]
+        public void ASoloPlayerWithFullLuckIsNotTheMurdererMostRounds() {
+            MM_ClassicTuning tuning = new();
+            (List<float> murderer, List<float> sheriff, int murderers, int sheriffs) = DefaultWeights(1, tuning.maxLuckRounds);
+            Assert.That(MM_RoleOdds.MurdererChance(murderer, 0, murderers), Is.EqualTo(tuning.maxPlayerRoleChance).Within(0.001f),
+                "Full luck should reach the cap, not pass it.");
+            Assert.That(MM_RoleOdds.SheriffChance(murderer, sheriff, 0, murderers, sheriffs), Is.LessThanOrEqualTo(tuning.maxPlayerRoleChance + 1e-4f));
+
+            const int Rounds = 20000;
+            Random rng = new(11);
+            int dealtMurderer = 0;
+            for (int i = 0; i < Rounds; i++)
+                if (MM_RoleOdds.Deal(murderer, sheriff, murderers, sheriffs, () => (float)rng.NextDouble())[0] == MM_Role.Murderer)
+                    dealtMurderer++;
+            Assert.That(dealtMurderer / (float)Rounds, Is.LessThanOrEqualTo(tuning.maxPlayerRoleChance + 0.015f));
+        }
+
+        [Test]
+        public void TheCapLeavesAFreshSoloPlayerAlone() {
+            // No luck yet: the player holds playerShareOfBigRoles (40%), under the 50% cap, so nothing changes.
+            MM_ClassicTuning tuning = new();
+            (List<float> murderer, _, int murderers, _) = DefaultWeights(1, 0);
+            Assert.That(murderer[0], Is.EqualTo(tuning.playerRoleWeight));
+            Assert.That(MM_RoleOdds.MurdererChance(murderer, 0, murderers), Is.EqualTo(tuning.playerShareOfBigRoles).Within(0.001f));
+        }
+
+        [Test]
+        public void TheCapHoldsForEveryPlayerInALobby() {
+            MM_ClassicTuning tuning = new();
+            for (int players = 2; players <= 6; players++) {
+                (List<float> murderer, List<float> sheriff, int murderers, int sheriffs) = DefaultWeights(players, tuning.maxLuckRounds);
+                for (int i = 0; i < players; i++) {
+                    Assert.That(MM_RoleOdds.MurdererChance(murderer, i, murderers), Is.LessThanOrEqualTo(tuning.maxPlayerRoleChance + 1e-4f));
+                    Assert.That(MM_RoleOdds.SheriffChance(murderer, sheriff, i, murderers, sheriffs), Is.LessThanOrEqualTo(tuning.maxPlayerRoleChance + 1e-4f));
+                }
+            }
+        }
+
+        [Test]
+        public void ACapOfOneOrNoNpcsChangesNothing() {
+            float[] weights = { 21f, 0.26f, 0.26f };
+            MM_RoleOdds.CapPlayerWeights(weights, 1, 1, 1f);
+            Assert.That(weights[0], Is.EqualTo(21f));
+            float[] playersOnly = { 21f, 3f };
+            MM_RoleOdds.CapPlayerWeights(playersOnly, 2, 1, 0.5f);
+            Assert.That(playersOnly, Is.EqualTo(new[] { 21f, 3f }));
+        }
+
         static int Count(IEnumerable<MM_Role> roles, MM_Role role) {
             int n = 0;
             foreach (MM_Role r in roles)

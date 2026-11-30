@@ -18,6 +18,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             "restaurant" => $"{KayKit}/RestaurantBits/Models",
             "halloween" => $"{KayKit}/HalloweenBits/Models",
             "city" => $"{KayKit}/CityBuilderBits/Models",
+            "dungeon" => $"{KayKit}/DungeonRemastered/Models",
+            "nature" => $"{KayKit}/MedievalHexagonPack/decoration/nature",
             _ => throw new System.ArgumentException($"Unknown model pack '{pack}'. Add it to {nameof(MM_HotelProps)}."),
         };
 
@@ -36,5 +38,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         }
 
         public static float PackScale(string model) => model.StartsWith("city/") ? CityToPlan : KayKitToPlan;
+
+        /// <summary>
+        /// Packs drawn at no scale the plan can rely on (the dungeon's bottles, the hexagon map's trees): a prop
+        /// from one must say how tall it stands (<see cref="PropSpec.height"/>).
+        /// </summary>
+        public static bool NeedsHeight(string model) => model.StartsWith("dungeon/") || model.StartsWith("nature/");
     }
 }

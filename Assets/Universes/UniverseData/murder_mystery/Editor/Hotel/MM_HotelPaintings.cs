@@ -19,7 +19,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// <summary>How much the brush grain lightens or darkens a pixel (0..1).</summary>
         const float Grain = 0.06f;
         /// <summary>How much of the picture shows without any lamp on it (emission strength).</summary>
-        const float SelfLight = 0.25f;
+        const float SelfLight = 0.1f;
 
         /// <summary>The painting's material, drawn for a canvas of <paramref name="canvasMetres"/> (width, height).</summary>
         public static Material MaterialFor(Scene scene, Vector2 canvasMetres, string folder) {

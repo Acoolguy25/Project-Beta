@@ -2,6 +2,7 @@ using RyanAssets.Characters.Server;
 using RyanAssets.Characters.Shared;
 using RyanAssets.Tools.Client;
 using RyanAssets.Tools.Shared;
+using System.Collections.Generic;
 using UnityEngine;
 using Universes.UniverseData.murder_mystery;
 
@@ -30,6 +31,8 @@ namespace Universes.murder_mystery.Server {
         ToolGunShared gun;
         ToolGunClient gunClient;
 
+        // Reused by every Scan (five a second), so looking for the murderer allocates nothing.
+        readonly List<GameCharacter> murderers = new();
         GameCharacter suspect;
         float suspectSeenAt, fireAllowedAt, nextScan, lastShotAt = float.NegativeInfinity, fireAnimationUntil;
         Vector3 aimPoint;
@@ -122,7 +125,8 @@ namespace Universes.murder_mystery.Server {
                 suspectSeenAt = Time.time;
                 return;
             }
-            foreach (GameCharacter murderer in round.LivingWithRole(MM_Role.Murderer)) {
+            round.LivingWithRole(MM_Role.Murderer, murderers);
+            foreach (GameCharacter murderer in murderers) {
                 if (!round.IsVisibleThreatFrom(murderer, transform.position))
                     continue;
                 if (Vector3.Distance(transform.position, murderer.transform.position) > tuning.npcSheriffSightDistance)

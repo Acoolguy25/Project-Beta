@@ -22,6 +22,7 @@
         "RyanAssets.Item.FloatingTool",
         "RyanAssets.Cameras",
         "RyanAssets.Client.ClientUI.Spectate",
+        "RyanAssets.Client.ClientUI.NameTag",
         "Unity.Cinemachine",
         "Unity.InputSystem"
     ],

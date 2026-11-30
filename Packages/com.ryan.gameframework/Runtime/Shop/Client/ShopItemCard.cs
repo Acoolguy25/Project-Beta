@@ -35,9 +35,11 @@ namespace RyanAssets.Shop.Client {
         public Color brokeColor = new(0.28f, 0.3f, 0.36f);
         public Color equipColor = new(0.25f, 0.5f, 0.95f);
         public Color wornColor = new(0.2f, 0.65f, 0.4f);
-        public Color mutedText = new(0.72f, 0.74f, 0.8f);
+        public Color mutedText = new(0.49f, 0.53f, 0.59f);
         [Tooltip("The word beside the tick on an equipped item's button (empty: the tick alone).")]
         public string wornLabel = string.Empty;
+        [Tooltip("Label and icon colour on the gold buy button.")]
+        public Color onGoldText = new(0.14f, 0.1f, 0.02f);
 
         public string ItemId { get; private set; }
         public RectTransform Rect => (RectTransform)transform;
@@ -63,16 +65,18 @@ namespace RyanAssets.Shop.Client {
 
             int price = item.NextPrice(rank);
             bool locked = level < item.MinLevel;
+            bool affordable = gold >= (ulong)Mathf.Max(0, price);
             buyButton.gameObject.SetActive(price >= 0);
-            buyButton.interactable = !locked && gold >= (ulong)Mathf.Max(0, price);
+            // Three looks: buyable (gold), level-locked (lock + level) and short of gold (lock + what is missing),
+            // so a price the player cannot pay never looks like one they can.
+            buyButton.interactable = !locked && affordable;
             buyBackground.color = buyButton.interactable ? affordableColor : brokeColor;
-            buyIcon.sprite = locked ? lockIcon : goldIcon;
-            // Part of the way there, the button says how much more (round-4 review: a grey price read as broken).
-            // With no gold at all the shortfall is the price itself, so the price alone says it.
-            ulong shortBy = (ulong)Mathf.Max(0, price) > gold ? (ulong)price - gold : 0UL;
-            buyLabel.text = locked ? $"Lv {item.MinLevel}" : shortBy > 0 && gold > 0 ? $"{price}  <size=80%>need {shortBy}</size>" : price.ToString();
-            buyLabel.color = buyButton.interactable || locked ? new Color(0.14f, 0.1f, 0.02f) : mutedText;
-            if (locked) buyLabel.color = mutedText;
+            buyIcon.sprite = buyButton.interactable ? goldIcon : lockIcon;
+            buyIcon.color = buyButton.interactable ? onGoldText : mutedText;
+            buyLabel.text = locked ? $"Lv {item.MinLevel}"
+                : affordable ? price.ToString("N0")
+                : $"Need {(ulong)price - gold:N0}";
+            buyLabel.color = buyButton.interactable ? onGoldText : mutedText;
             buyButton.onClick.RemoveAllListeners();
             buyButton.onClick.AddListener(() => buy(item));
 

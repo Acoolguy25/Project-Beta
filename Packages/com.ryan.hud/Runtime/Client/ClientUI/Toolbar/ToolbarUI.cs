@@ -35,9 +35,13 @@ namespace RyanAssets.Client.ClientUI.Toolbar
         [SerializeField] bool showClipSize = true;
         [Tooltip("Colour of the count while the magazine is empty (reloading).")]
         [SerializeField] Color emptyAmmoColor = new(0.94f, 0.33f, 0.31f);
-        [Tooltip("Hotbar slot backing for the equipped tool, and for the others.")]
-        [SerializeField] Color equippedSlotColor = new Color32(59, 130, 246, 219), idleSlotColor = new Color32(13, 14, 15, 219);
         Color ammoColor;
+        [Tooltip("A slot's background while its tool is in hand.")]
+        [SerializeField] Color equippedSlotColor = new Color32(60, 81, 161, 219);
+        [Tooltip("A slot's background otherwise.")]
+        [SerializeField] Color idleSlotColor = new Color32(13, 14, 15, 219);
+        [Tooltip("How long a slot takes to change colour (seconds).")]
+        [SerializeField, Min(0f)] float slotFadeSeconds = 0.15f;
         TextMeshProUGUI weaponTitleText;
         GameObject ammoSlash;
         TextMeshProUGUI currentAmmoText, maxAmmoText;
@@ -137,12 +141,13 @@ namespace RyanAssets.Client.ClientUI.Toolbar
             ToolBaseClient baseClient = toolBase.GetComponent<ToolBaseClient>();
             UnityEngine.Assertions.Assert.IsNotNull(baseClient, $"ToolBaseShared {toolBase.name} does not have a ToolBaseClient component.");
             Image backingImage = prefabClone.GetComponent<Image>();
+            backingImage.color = idleSlotColor;
             prefabClone.transform.GetChild(0).GetComponent<Image>().sprite = toolBase.toolImage;
             Image sliderImage = prefabClone.transform.GetChild(1).GetComponent<Image>();
             prefabClone.transform.GetChild(2).GetComponent<TextMeshProUGUI>().text = (orderedTools.FindIndex(t => t == toolBase) + 1).ToString();
             toolBaseToItem.Add(toolBase, prefabClone.transform);
             toolBase.equippedEvent += (ToolBaseShared _) => {
-                TweenImage.ColorImage(backingImage, 0.15f, equippedSlotColor);
+                TweenImage.ColorImage(backingImage, slotFadeSeconds, equippedSlotColor);
                 equippedToolShared = toolBase;
 
                 weaponTitleText.text = toolBase.toolName;
@@ -150,7 +155,7 @@ namespace RyanAssets.Client.ClientUI.Toolbar
                 RefreshMaxAmmoUI();
             };
             toolBase.unequippedEvent += (ToolBaseShared _) => {
-                TweenImage.ColorImage(backingImage, 0.15f, idleSlotColor);
+                TweenImage.ColorImage(backingImage, slotFadeSeconds, idleSlotColor);
                 equippedToolShared = null;
                 RefreshCurrentAmmoUI();
                 RefreshMaxAmmoUI();

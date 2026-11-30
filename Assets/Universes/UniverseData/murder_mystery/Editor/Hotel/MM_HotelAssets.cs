@@ -14,7 +14,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
     public static class MM_HotelAssets {
         public const string RootName = "Map Hotel";
         const string Folder = MM_Authoring.Root + "/map_hotel";
-        const string MaterialFolder = Folder + "/Materials";
+        /// <summary>The hotel's generated materials (the mansion's lighting pass reuses its fixture glass and oak).</summary>
+        internal const string MaterialFolder = Folder + "/Materials";
         const string NavMeshPath = Folder + "/NavMesh-Hotel.asset";
         /// <summary>The built map is a prefab: the scene holds one instance of it, so a rebuild changes the prefab, not the scene file.</summary>
         const string PrefabPath = Folder + "/MM_MapHotel.prefab";
@@ -24,8 +25,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public static readonly Vector3 Origin = new(860f, 12f, 1500f);
         /// <summary>The NavMesh area given to the pool, roof, walls and furniture (<see cref="MM_HotelBuilder.NotWalkable"/>), so NPCs, coins and spawns stay on the floors.</summary>
         const int NotWalkableArea = 1;
-        /// <summary>The map vote picture's camera, in plan metres: in the court's south doorway at eye height, looking over the pool.</summary>
-        static readonly Vector3 PreviewFrom = new(28f, 2.6f, 12.6f), PreviewAt = new(28f, 0.4f, 24f);
+        /// <summary>The map vote picture's camera, in plan metres: above the drive, looking down at the lantern-lit front and its arch.</summary>
+        static readonly Vector3 PreviewFrom = new(28f, 9f, -13f), PreviewAt = new(28f, 2f, 4f);
 
         [MenuItem("Ryan/Murder Mystery/Build Hotel")]
         public static void Build() {
@@ -55,6 +56,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                     modifier.overrideArea = true;
                     modifier.area = NotWalkableArea;
                     modifier.applyToChildren = true;
+                    FillSolids(part);
                 }
                 BakeNavMesh(root.gameObject, MM_MapWiring.AgentTypeOfMansion(scene));
 
@@ -63,7 +65,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 if (lights > MM_HotelLighting.MaxLightsPerObject)
                     Debug.LogWarning($"[MM] Hotel: {reach}, over URP's {MM_HotelLighting.MaxLightsPerObject} per object; lamp pools there will pop.");
                 Debug.Log($"[MM] Built {MM_HotelPlan.MapName}: {MM_HotelPlan.Rooms.Length} rooms, {MM_HotelPlan.Props.Length} props, {builder.LightCount} lights, {reach}.");
-                // The vote picture: the pool court from the lobby's back wall.
+                // The vote picture: the lit front from the drive.
                 MM_MapPreviews.PlaceView(root, PreviewFrom, PreviewAt);
                 MM_MapPreviews.Render(scene, site);
                 // Saved off: MM_MapSite.Show turns on the map being played; the scene keeps the mansion's night.
@@ -73,6 +75,24 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 return true;
             });
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>How far below a solid's collider its NotWalkable volume reaches, in plan metres: past the floor it stands on.</summary>
+        const float SolidFloorReach = 0.1f;
+
+        /// <summary>
+        /// The bake rasterises a box collider as a hollow shell, so the floor inside a big one (a tree, the taxi, a
+        /// desk) stays walkable: a sealed island NPCs, coins and spawns can land in. A NotWalkable volume over each
+        /// box, reaching just below the floor, fills it in.
+        /// </summary>
+        static void FillSolids(Transform part) {
+            foreach (BoxCollider box in part.GetComponentsInChildren<BoxCollider>(true)) {
+                NavMeshModifierVolume volume = box.gameObject.AddComponent<NavMeshModifierVolume>();
+                float reach = SolidFloorReach * MM_Maps.HotelPlanScale / Mathf.Max(box.transform.lossyScale.y, 1e-4f);
+                volume.center = box.center - new Vector3(0f, reach * 0.5f, 0f);
+                volume.size = box.size + new Vector3(0f, reach, 0f);
+                volume.area = NotWalkableArea;
+            }
         }
 
         /// <summary>Bakes the root's own NavMesh (its children's colliders only) and saves it as an asset next to the map.</summary>

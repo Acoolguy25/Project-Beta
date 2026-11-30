@@ -61,10 +61,18 @@ namespace Universes.murder_mystery.Server {
             animator = GetComponent<Animator>();
             characterAnimator.LethalAttackStarted += HandleLethalAttackStarted;
             characterAnimator.LethalAttackEnded += HandleLethalAttackEnded;
-            localNPC.WalkSpeed = 18f;
-            localNPC.FleeSpeed = 21f;
-            localNPC.AttackSpeed = 21f;
             localNPC.AttackFunction = AttackFunction;
+        }
+
+        /// <summary>
+        /// The NPC's paces (<see cref="MM_ClassicTuning.npcWalkSpeed"/>, <see cref="MM_ClassicTuning.npcRunSpeed"/>).
+        /// The runner calls it right after adding this component, before anything reads the attack speed.
+        /// </summary>
+        public void SetSpeeds(float walk, float run) {
+            localNPC.WalkSpeed = walk;
+            localNPC.FleeSpeed = run;
+            localNPC.AttackSpeed = run;
+            localNPC.UpdateSpeed();
         }
 
         void Start() {

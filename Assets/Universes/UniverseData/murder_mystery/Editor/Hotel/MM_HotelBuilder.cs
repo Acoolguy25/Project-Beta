@@ -8,13 +8,49 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
     /// <summary>
     /// Builds <see cref="MM_HotelPlan"/> under one root, in plan metres, then scales the root to the game's
     /// characters, so the plan reads like a real floor plan. Walls are split round their doors and windows
-    /// (and into short pieces, for the per-object light limit), outside walls get a brick skin, rooms get a
-    /// floor, a ceiling and a roof over them, props get box colliders, and lit props and big rooms get
-    /// shadowless point lights (<see cref="MM_HotelLighting"/>).
+    /// (and into short pieces, for the per-object light limit), outside walls get a brick skin, every opening
+    /// a wooden casing, and every indoor face a skirting board. Rooms get a floor, a ceiling and a parapeted
+    /// roof over them, props get box colliders, and lit props and big rooms get shadowless point lights
+    /// (<see cref="MM_HotelLighting"/>), each fill under a flush ceiling fixture. Trim, fixtures and copings have
+    /// no colliders, so they never snag a player or change the NavMesh.
     /// </summary>
     public sealed class MM_HotelBuilder {
         /// <summary>Name of the group that holds the pool's basin (the NavMesh treats it as not walkable).</summary>
         public const string PoolBasinName = "Pool Basin";
+
+        // ---- the grounds and the roof (plan metres)
+        /// <summary>The paved walk round the hotel, and the drive's sides from the gate to the front door.</summary>
+        const float GardenWalk = 2.4f, DriveWest = 23f, DriveEast = 33f;
+        /// <summary>How far the roof overhangs the outer walls, how far its top stands above the ceilings, and its thickness.</summary>
+        const float RoofOverhang = 0.6f, RoofRise = 0.35f, RoofThickness = 0.3f;
+        /// <summary>The brick parapet round the roof's edge and round the court.</summary>
+        const float ParapetHeight = 0.6f, ParapetThickness = 0.25f;
+        /// <summary>The stucco coping on parapets and garden walls: its height, and how far it overhangs each face.</summary>
+        const float CopingHeight = 0.08f, CopingOverhang = 0.04f;
+        /// <summary>Brick piers along the garden wall, about this far apart, with a stucco cap.</summary>
+        const float PierSpacing = 8f, PierWidth = 0.8f, PierHeight = 3.6f, PierCapWidth = 0.9f, PierCapHeight = 0.1f;
+
+        // ---- walls and joinery (plan metres)
+        /// <summary>The brick skin on an outside wall's outer face.</summary>
+        const float BrickSkin = 0.05f;
+        /// <summary>A door, arch or window casing: its jambs' width, how far it stands proud of each face, and its head's height.</summary>
+        const float CasingWidth = 0.1f, CasingProud = 0.03f, CasingHead = 0.12f;
+        /// <summary>How far a casing's head runs past its jambs either side.</summary>
+        const float CasingEar = 0.03f;
+        /// <summary>How far a casing reaches into its opening, lining the wall's cut edge (which would otherwise flicker against it).</summary>
+        const float CasingLining = 0.02f;
+        /// <summary>A window sill's thickness, and how far it stands out from each face (beyond the casing, so it reads as a ledge).</summary>
+        const float SillThickness = 0.05f, SillProud = 0.075f;
+        /// <summary>
+        /// The skirting board at the foot of every indoor face, and the dado rail (centre height) in rooms that have
+        /// one (<see cref="RoomSpec.dado"/>). Each stands less proud than a casing, so the casing covers its ends.
+        /// </summary>
+        const float SkirtingHeight = 0.12f, SkirtingProud = 0.015f;
+        const float DadoHeight = 1f, DadoRailHeight = 0.06f, DadoProud = 0.02f;
+        /// <summary>How far past a face the room it looks into is looked up, and the shortest trim worth a box.</summary>
+        const float FaceProbe = 0.05f, MinTrim = 0.01f;
+        /// <summary>A wall's two faces: +1 its outward (brick) side, -1 the other.</summary>
+        static readonly int[] Sides = { 1, -1 };
 
         readonly MM_HotelMaterials materials;
         readonly float scale;
@@ -23,6 +59,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         // Unlit or decorative renderers the light-reach check skips (glass, water, roofs above the ceilings).
         readonly HashSet<Renderer> skipLightCheck = new();
         readonly List<Transform> notWalkable = new();
+        // Garden piers already placed (in centimetres): a corner is the end of two walls.
+        readonly HashSet<Vector2Int> piers = new();
 
         /// <param name="scale">World units per plan metre.</param>
         public MM_HotelBuilder(MM_HotelMaterials materials, float scale, string name) {
@@ -56,7 +94,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             foreach (WallSpec wall in MM_HotelPlan.Walls)
                 BuildWall(wall);
             foreach (BlockSpec block in MM_HotelPlan.Blocks)
-                Box(block.name, furniture, block.center, block.size, block.finish);
+                Box(block.name, furniture, block.center, block.size, block.finish, collider: block.solid);
             foreach (PropSpec prop in MM_HotelPlan.Props)
                 PlaceProp(prop);
             foreach (PaintingSpec painting in MM_HotelPlan.Paintings)
@@ -79,22 +117,33 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         // ---------------------------------------------------------------- boxes
 
         /// <summary>A textured box in plan metres (centre and size), with a collider unless told otherwise.</summary>
-        GameObject Box(string name, Transform parent, Vector3 center, Vector3 size, Finish finish, bool collider = true, bool shadows = true) {
-            GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            box.name = name;
-            box.transform.SetParent(parent, false);
-            box.transform.localPosition = center;
-            box.transform.localScale = size;
-            MeshRenderer renderer = box.GetComponent<MeshRenderer>();
+        GameObject Box(string name, Transform parent, Vector3 center, Vector3 size, Finish finish, bool collider = true, bool shadows = true) =>
+            Shape(PrimitiveType.Cube, name, parent, center, size, size, finish, collider, shadows);
+
+        /// <summary>A flat round disc, <paramref name="depth"/> thick, with no collider and no shadow.</summary>
+        void Disc(string name, Transform parent, Vector3 center, float diameter, float depth, Finish finish) {
+            // Unity's cylinder is 1 across and 2 tall.
+            Vector3 scale = new(diameter, depth * 0.5f, diameter);
+            Shape(PrimitiveType.Cylinder, name, parent, center, scale, new Vector3(diameter, depth, diameter), finish, collider: false, shadows: false);
+        }
+
+        /// <summary>A textured primitive scaled by <paramref name="scale"/>, its material tiled for an object <paramref name="size"/> big.</summary>
+        GameObject Shape(PrimitiveType type, string name, Transform parent, Vector3 center, Vector3 scale, Vector3 size, Finish finish, bool collider, bool shadows) {
+            GameObject shape = GameObject.CreatePrimitive(type);
+            shape.name = name;
+            shape.transform.SetParent(parent, false);
+            shape.transform.localPosition = center;
+            shape.transform.localScale = scale;
+            MeshRenderer renderer = shape.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = materials.For(finish, size);
             if (!shadows)
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
-            if (finish is Finish.Glass or Finish.Water)
+            if (finish is Finish.Glass or Finish.FrostedGlass or Finish.Water or Finish.Glow)
                 skipLightCheck.Add(renderer);
             if (!collider)
-                Object.DestroyImmediate(box.GetComponent<Collider>());
-            GameObjectUtility.SetStaticEditorFlags(box, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
-            return box;
+                Object.DestroyImmediate(shape.GetComponent<Collider>());
+            GameObjectUtility.SetStaticEditorFlags(shape, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
+            return shape;
         }
 
         /// <summary>A flat box cut into equal tiles no longer than <paramref name="maxTile"/>, for the per-object light limit.</summary>
@@ -117,6 +166,20 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         Transform Slab(string name, Transform parent, Rect area, float top, float thickness, Finish finish, bool collider = true, float maxTile = MM_HotelLighting.MaxTile) =>
             Tiled(name, parent, new Vector3(area.center.x, top - thickness * 0.5f, area.center.y), new Vector3(area.width, thickness, area.height), finish, collider, maxTile: maxTile);
 
+        /// <summary><paramref name="rect"/> grown by <paramref name="by"/> on every side.</summary>
+        static Rect Grow(Rect rect, float by) => Rect.MinMaxRect(rect.xMin - by, rect.yMin - by, rect.xMax + by, rect.yMax + by);
+
+        /// <summary>
+        /// A band <paramref name="width"/> wide just inside <paramref name="edge"/>, as four rectangles: north and south
+        /// full length, west and east between them, so no two overlap (and no faces flicker at the corners).
+        /// </summary>
+        static IEnumerable<Rect> Ring(Rect edge, float width) {
+            yield return Rect.MinMaxRect(edge.xMin, edge.yMin, edge.xMax, edge.yMin + width);
+            yield return Rect.MinMaxRect(edge.xMin, edge.yMax - width, edge.xMax, edge.yMax);
+            yield return Rect.MinMaxRect(edge.xMin, edge.yMin + width, edge.xMin + width, edge.yMax - width);
+            yield return Rect.MinMaxRect(edge.xMax - width, edge.yMin + width, edge.xMax, edge.yMax - width);
+        }
+
         /// <summary><paramref name="outer"/> without <paramref name="hole"/> (which must lie inside it), as up to four rectangles.</summary>
         static IEnumerable<Rect> Around(Rect outer, Rect hole) {
             if (hole.yMin > outer.yMin) yield return Rect.MinMaxRect(outer.xMin, outer.yMin, outer.xMax, hole.yMin);
@@ -134,12 +197,10 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             foreach (Rect lawn in Around(MM_HotelPlan.Grounds, house))
                 Slab($"Lawn {++part}", grounds, lawn, -0.02f, 1f, Finish.Lawn, maxTile: MM_HotelLighting.MaxLawnTile);
             // A paved walk round the building and the cobbled drive from the gate to the front door.
-            const float walk = 2.4f;
-            Rect ring = Rect.MinMaxRect(house.xMin - walk, house.yMin - walk, house.xMax + walk, house.yMax + walk);
             part = 0;
-            foreach (Rect strip in Around(ring, house))
+            foreach (Rect strip in Around(Grow(house, GardenWalk), house))
                 Slab($"Garden Walk {++part}", grounds, strip, 0.02f, 0.04f, Finish.Paving, maxTile: MM_HotelLighting.MaxLawnTile);
-            Slab("Drive", grounds, Rect.MinMaxRect(23f, MM_HotelPlan.Grounds.yMin, 33f, house.yMin - walk), 0.025f, 0.05f, Finish.Cobbles, maxTile: MM_HotelLighting.MaxLawnTile);
+            Slab("Drive", grounds, Rect.MinMaxRect(DriveWest, MM_HotelPlan.Grounds.yMin, DriveEast, house.yMin - GardenWalk), 0.025f, 0.05f, Finish.Cobbles, maxTile: MM_HotelLighting.MaxLawnTile);
             Slab("Turning Circle", grounds, Rect.MinMaxRect(16f, -14f, 40f, -6f), 0.03f, 0.06f, Finish.Cobbles, maxTile: MM_HotelLighting.MaxLawnTile);
         }
 
@@ -155,15 +216,15 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             if (!room.indoor)
                 return;
             float ceiling = MM_HotelPlan.StoreyHeight;
-            Transform ceilingTiles = Slab("Ceiling", group, room.area, ceiling + 0.02f, 0.04f, Finish.Stucco, collider: false);
+            Transform ceilingTiles = Slab("Ceiling", group, room.area, ceiling + 0.02f, 0.04f, Finish.Stucco, collider: false, maxTile: MM_HotelLighting.MaxCeilingTile);
             foreach (Renderer renderer in ceilingTiles.GetComponentsInChildren<Renderer>())
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
             if (room.fill > 0f)
-                AddFills(room);
+                AddFills(room, group);
         }
 
-        /// <summary>A grid of dim ceiling lights, so a big room has no black middle between its lamps.</summary>
-        void AddFills(RoomSpec room) {
+        /// <summary>A grid of dim ceiling lights, so a big room has no black middle between its lamps, each under a fixture.</summary>
+        void AddFills(RoomSpec room, Transform group) {
             Rect a = room.area;
             int nx = Mathf.Max(1, Mathf.RoundToInt(a.width / MM_HotelLighting.FillSpacing));
             int nz = Mathf.Max(1, Mathf.RoundToInt(a.height / MM_HotelLighting.FillSpacing));
@@ -172,22 +233,47 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             for (int iz = 0; iz < nz; iz++) {
                 Vector3 at = new(a.xMin + a.width * (ix + 0.5f) / nx, y, a.yMin + a.height * (iz + 0.5f) / nz);
                 PointLight($"{room.name} Fill", at, MM_HotelLighting.FillColor, MM_HotelLighting.FillRange, MM_HotelLighting.FillIntensity * room.fill);
+                CeilingFixture(group, at.x, at.z);
             }
         }
 
-        /// <summary>A flat roof over every indoor room (the court stays open to the sky), standing proud of the walls.</summary>
+        /// <summary>A flush ceiling light: a glowing glass disc in a wooden rim, so a fill's light has a source.</summary>
+        void CeilingFixture(Transform parent, float x, float z) {
+            float ceiling = MM_HotelPlan.StoreyHeight;
+            Disc("Fixture Rim", parent, new Vector3(x, ceiling - MM_HotelLighting.FixtureRimDepth * 0.5f, z),
+                MM_HotelLighting.FixtureRimDiameter, MM_HotelLighting.FixtureRimDepth, Finish.Wood);
+            Disc("Fixture", parent, new Vector3(x, ceiling - MM_HotelLighting.FixtureDepth * 0.5f, z),
+                MM_HotelLighting.FixtureDiameter, MM_HotelLighting.FixtureDepth, Finish.Glow);
+        }
+
+        /// <summary>
+        /// A flat roof over every indoor room (the court stays open to the sky), standing proud of the walls, with a
+        /// capped brick parapet round its outer edge and round the court.
+        /// </summary>
         void BuildRoof() {
             Rect court = MM_HotelPlan.Rooms.First(room => !room.indoor).area;
-            const float overhang = 0.6f;
-            Rect house = MM_HotelPlan.House;
-            Rect outer = Rect.MinMaxRect(house.xMin - overhang, house.yMin - overhang, house.xMax + overhang, house.yMax + overhang);
+            Rect outer = Grow(MM_HotelPlan.House, RoofOverhang);
             Transform roof = Group("Roof", structure);
             notWalkable.Add(roof);
+            float top = MM_HotelPlan.StoreyHeight + RoofRise;
             int part = 0;
             foreach (Rect piece in Around(outer, court))
-                foreach (Renderer renderer in Slab($"Roof {++part}", roof, piece, MM_HotelPlan.StoreyHeight + 0.35f, 0.3f, Finish.Roof, maxTile: MM_HotelLighting.MaxLawnTile)
+                foreach (Renderer renderer in Slab($"Roof {++part}", roof, piece, top, RoofThickness, Finish.Roof, maxTile: MM_HotelLighting.MaxLawnTile)
                              .GetComponentsInChildren<Renderer>())
                     skipLightCheck.Add(renderer);
+            Parapet("Parapet", roof, outer, top);
+            // Round the court the parapet stands on the roof, its inner face flush with the roof's edge.
+            Parapet("Court Parapet", roof, Grow(court, ParapetThickness), top);
+        }
+
+        /// <summary>A brick parapet standing on <paramref name="top"/> just inside <paramref name="edge"/>, under a stucco coping.</summary>
+        void Parapet(string name, Transform parent, Rect edge, float top) {
+            int part = 0;
+            foreach (Rect run in Ring(edge, ParapetThickness))
+                Slab($"{name} {++part}", parent, run, top + ParapetHeight, ParapetHeight, Finish.Brick);
+            part = 0;
+            foreach (Rect run in Ring(Grow(edge, CopingOverhang), ParapetThickness + 2f * CopingOverhang))
+                Slab($"{name} Coping {++part}", parent, run, top + ParapetHeight + CopingHeight, CopingHeight, Finish.Stucco, collider: false);
         }
 
         /// <summary>A shallow pool sunk into the court: tiled sides and floor, lit from below, under a glassy surface.</summary>
@@ -212,6 +298,29 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
 
         // ---------------------------------------------------------------- walls
 
+        /// <summary>A wall being built: its line, its outward side, how thick it is and the group its pieces go in.</summary>
+        readonly struct WallFrame {
+            public readonly WallSpec spec;
+            public readonly Vector2 along;
+            /// <summary>Points away from the hotel's middle: the side an outside wall wears its brick on.</summary>
+            public readonly Vector2 normal;
+            public readonly float thickness;
+            public readonly bool skin;
+            public readonly Transform group;
+
+            public WallFrame(WallSpec spec, float thickness, bool skin, Transform group) {
+                this.spec = spec; this.thickness = thickness; this.skin = skin; this.group = group;
+                along = (spec.b - spec.a).normalized;
+                Vector2 n = new(-along.y, along.x);
+                normal = Vector2.Dot(n, MM_HotelPlan.House.center - (spec.a + spec.b) * 0.5f) > 0f ? -n : n;
+            }
+
+            public Vector2 At(float u) => spec.a + along * u;
+
+            /// <summary>How far the face on <paramref name="side"/> (one of <see cref="Sides"/>) is from the centre line, brick skin included.</summary>
+            public float Face(int side) => thickness * 0.5f + (skin && side > 0 ? BrickSkin : 0f);
+        }
+
         void BuildWall(WallSpec wall) {
             (float thickness, float height, Finish finish) = wall.kind switch {
                 WallKind.Exterior => (MM_HotelPlan.ExteriorThickness, MM_HotelPlan.StoreyHeight + 0.6f, Finish.Stucco),
@@ -219,15 +328,12 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 WallKind.PoolRim => (0.3f, MM_HotelPlan.PoolRimHeight, Finish.PoolTile),
                 _ => (MM_HotelPlan.InteriorThickness, MM_HotelPlan.StoreyHeight, Finish.Stucco),
             };
-            Vector2 along = (wall.b - wall.a).normalized;
-            float length = wall.Length;
             Transform group = Group($"{wall.kind} Wall", structure);
             notWalkable.Add(group);
             // Outside walls wear brick on the face away from the hotel's middle.
-            Vector2 normal = new(-along.y, along.x);
-            if (Vector2.Dot(normal, MM_HotelPlan.House.center - (wall.a + wall.b) * 0.5f) > 0f)
-                normal = -normal;
-            bool skin = wall.kind == WallKind.Exterior;
+            WallFrame w = new(wall, thickness, wall.kind == WallKind.Exterior, group);
+            bool joinery = wall.kind is WallKind.Exterior or WallKind.Interior;
+            float length = wall.Length;
 
             // Cut the wall at every gap edge, then fill each strip round the gap that spans it.
             List<float> cuts = new() { 0f, length };
@@ -245,41 +351,149 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                     if (gap.at - gap.width * 0.5f <= u0 + 0.001f && gap.at + gap.width * 0.5f >= u1 - 0.001f)
                         hole = gap;
                 if (hole == null) {
-                    Strip(group, wall, along, normal, u0, u1, 0f, height, thickness, finish, skin);
+                    Strip(w, u0, u1, 0f, height, finish, joinery);
                     continue;
                 }
                 Gap g = hole.Value;
                 if (g.bottom > 0f)
-                    Strip(group, wall, along, normal, u0, u1, 0f, g.bottom, thickness, finish, skin);
+                    Strip(w, u0, u1, 0f, g.bottom, finish, joinery);
                 float top = g.bottom + g.height;
                 if (top < height)
-                    Strip(group, wall, along, normal, u0, u1, top, height, thickness, finish, skin);
+                    Strip(w, u0, u1, top, height, finish, joinery);
                 if (g.glazed) {
-                    Vector2 mid = wall.a + along * ((u0 + u1) * 0.5f);
-                    Box("Window", glazing, new Vector3(mid.x, g.bottom + g.height * 0.5f, mid.y), Oriented(along, u1 - u0, g.height, 0.05f), Finish.Glass, shadows: false);
+                    Vector2 mid = w.At((u0 + u1) * 0.5f);
+                    // Outside windows look at the garden wall's brick a few metres off: frosted, they read as lit panes instead.
+                    Finish glass = wall.kind == WallKind.Exterior ? Finish.FrostedGlass : Finish.Glass;
+                    Box("Window", glazing, new Vector3(mid.x, g.bottom + g.height * 0.5f, mid.y), Oriented(w.along, u1 - u0, g.height, 0.05f), glass, shadows: false);
                 }
             }
+            if (joinery)
+                foreach (Gap gap in wall.gaps)
+                    Case(w, gap);
+            if (wall.kind == WallKind.Garden)
+                GardenWallTop(w, height);
         }
 
         /// <summary>
         /// One run of wall between <paramref name="u0"/> and <paramref name="u1"/> along it, from
         /// <paramref name="y0"/> to <paramref name="y1"/>, in pieces no longer than the light tile; an outside wall
-        /// gets a thin brick skin on its outer face.
+        /// gets a thin brick skin on its outer face, and <paramref name="trims"/> adds skirting and dado rails.
         /// </summary>
-        void Strip(Transform group, WallSpec wall, Vector2 along, Vector2 normal, float u0, float u1, float y0, float y1, float thickness, Finish finish, bool skin) {
+        void Strip(WallFrame w, float u0, float u1, float y0, float y1, Finish finish, bool trims) {
+            Run("Wall", w, u0, u1, y0, y1, 0f, w.thickness, finish, collider: true, shadows: true);
+            if (w.skin)
+                Run("Brick", w, u0, u1, y0, y1, w.Face(1) - BrickSkin * 0.5f, BrickSkin, Finish.Brick, shadows: true);
+            if (trims)
+                FaceTrims(w, u0, u1, y0, y1);
+        }
+
+        /// <summary>
+        /// A box along the wall from <paramref name="u0"/> to <paramref name="u1"/> and from <paramref name="y0"/> to
+        /// <paramref name="y1"/>, its middle <paramref name="offset"/> out from the centre line (towards the outward
+        /// side) and <paramref name="depth"/> through, cut into pieces no longer than the light tile. Trim by default:
+        /// no collider and no shadow.
+        /// </summary>
+        void Run(string name, WallFrame w, float u0, float u1, float y0, float y1, float offset, float depth, Finish finish,
+            bool collider = false, bool shadows = false) {
             int pieces = Mathf.Max(1, Mathf.CeilToInt((u1 - u0) / MM_HotelLighting.MaxTile - 0.01f));
             float step = (u1 - u0) / pieces;
-            const float skinThickness = 0.05f;
             for (int p = 0; p < pieces; p++) {
                 float a = u0 + step * p, b = a + step;
-                Vector2 mid = wall.a + along * ((a + b) * 0.5f);
-                Vector3 center = new(mid.x, (y0 + y1) * 0.5f, mid.y);
-                Box("Wall", group, center, Oriented(along, b - a, y1 - y0, thickness), finish);
-                if (!skin)
-                    continue;
-                Vector3 outward = new Vector3(normal.x, 0f, normal.y) * (thickness * 0.5f + skinThickness * 0.5f);
-                Box("Brick", group, center + outward, Oriented(along, b - a, y1 - y0, skinThickness), Finish.Brick, collider: false);
+                Vector2 mid = w.At((a + b) * 0.5f) + w.normal * offset;
+                Box(name, w.group, new Vector3(mid.x, (y0 + y1) * 0.5f, mid.y), Oriented(w.along, b - a, y1 - y0, depth), finish, collider, shadows);
             }
+        }
+
+        /// <summary>
+        /// A wooden casing round a door, arch or window: two jambs and a head through the wall's whole depth, proud
+        /// of both faces, and a sill under a window. The jambs stand beside the opening, so it stays as wide as the plan says.
+        /// </summary>
+        void Case(WallFrame w, Gap g) {
+            float u0 = g.at - g.width * 0.5f, u1 = g.at + g.width * 0.5f, top = g.bottom + g.height;
+            // Centred between the two faces (the brick skin makes an outside wall deeper on its outward side).
+            float offset = (w.Face(1) - w.Face(-1)) * 0.5f;
+            float depth = w.Face(1) + w.Face(-1) + 2f * CasingProud;
+            float outer0 = Mathf.Max(0f, u0 - CasingWidth), outer1 = Mathf.Min(w.spec.Length, u1 + CasingWidth);
+            float ear0 = Mathf.Max(0f, outer0 - CasingEar), ear1 = Mathf.Min(w.spec.Length, outer1 + CasingEar);
+            Run("Jamb", w, outer0, u0 + CasingLining, g.bottom, top, offset, depth, Finish.Wood);
+            Run("Jamb", w, u1 - CasingLining, outer1, g.bottom, top, offset, depth, Finish.Wood);
+            Run("Head", w, ear0, ear1, top - CasingLining, top + CasingHead, offset, depth, Finish.Wood);
+            if (g.glazed)
+                Run("Sill", w, ear0, ear1, g.bottom - SillThickness, g.bottom + CasingLining, offset, depth + 2f * SillProud, Finish.Wood);
+        }
+
+        /// <summary>
+        /// Skirting along the foot of each face that looks into an indoor room, and a dado rail where that room has
+        /// one, for the run of wall from <paramref name="y0"/> to <paramref name="y1"/> (a run under a window has
+        /// skirting but stops below the rail).
+        /// </summary>
+        void FaceTrims(WallFrame w, float u0, float u1, float y0, float y1) {
+            float railLow = DadoHeight - DadoRailHeight * 0.5f, railHigh = DadoHeight + DadoRailHeight * 0.5f;
+            bool foot = y0 <= 0f, waist = y0 <= railLow && y1 >= railHigh;
+            if (!foot && !waist)
+                return;
+            foreach (int side in Sides)
+            foreach (RoomSpec room in MM_HotelPlan.Rooms) {
+                if (!room.indoor || !FaceSpan(w, side, room.area, u0, u1, out float s0, out float s1))
+                    continue;
+                if (foot)
+                    Run("Skirting", w, s0, s1, 0f, SkirtingHeight, side * (w.Face(side) + SkirtingProud * 0.5f), SkirtingProud, Finish.Wood);
+                if (waist && room.dado)
+                    Run("Dado Rail", w, s0, s1, railLow, railHigh, side * (w.Face(side) + DadoProud * 0.5f), DadoProud, Finish.Wood);
+            }
+        }
+
+        /// <summary>
+        /// The part of the wall from <paramref name="u0"/> to <paramref name="u1"/> whose face on
+        /// <paramref name="side"/> looks into <paramref name="room"/>, if any. Walls run along x or z.
+        /// </summary>
+        static bool FaceSpan(WallFrame w, int side, Rect room, float u0, float u1, out float s0, out float s1) {
+            Vector2 probe = w.At((u0 + u1) * 0.5f) + w.normal * (side * (w.Face(side) + FaceProbe));
+            bool alongX = Mathf.Abs(w.along.x) > 0.5f;
+            (float across, float acrossMin, float acrossMax) = alongX ? (probe.y, room.yMin, room.yMax) : (probe.x, room.xMin, room.xMax);
+            (float min, float max, float start, float dir) = alongX
+                ? (room.xMin, room.xMax, w.spec.a.x, w.along.x)
+                : (room.yMin, room.yMax, w.spec.a.y, w.along.y);
+            float ua = (min - start) / dir, ub = (max - start) / dir;
+            s0 = Mathf.Max(u0, Mathf.Min(ua, ub));
+            s1 = Mathf.Min(u1, Mathf.Max(ua, ub));
+            return across > acrossMin && across < acrossMax && s1 - s0 > MinTrim;
+        }
+
+        /// <summary>A stucco coping along a garden wall's top, and brick piers evenly along it, about <see cref="PierSpacing"/> apart.</summary>
+        void GardenWallTop(WallFrame w, float height) {
+            Run("Coping", w, 0f, w.spec.Length, height, height + CopingHeight, 0f, w.thickness + 2f * CopingOverhang, Finish.Stucco, shadows: true);
+            foreach ((float from, float to) in PierSpans(w)) {
+                int bays = Mathf.Max(1, Mathf.RoundToInt((to - from) / PierSpacing));
+                for (int i = 0; i <= bays; i++)
+                    Pier(w.group, w.At(Mathf.Lerp(from, to, (float)i / bays)));
+            }
+        }
+
+        /// <summary>
+        /// The stretches of a garden wall that piers are spread along, end to end: the whole wall, or, on the wall the
+        /// drive runs up to, from each corner to the pair of piers that frames the drive.
+        /// </summary>
+        static IEnumerable<(float from, float to)> PierSpans(WallFrame w) {
+            float length = w.spec.Length;
+            float gateLine = MM_HotelPlan.Grounds.yMin;
+            bool gateWall = Mathf.Abs(w.spec.a.y - gateLine) < MinTrim && Mathf.Abs(w.spec.b.y - gateLine) < MinTrim;
+            if (!gateWall) {
+                yield return (0f, length);
+                yield break;
+            }
+            float west = (DriveWest - PierWidth * 0.5f - w.spec.a.x) / w.along.x;
+            float east = (DriveEast + PierWidth * 0.5f - w.spec.a.x) / w.along.x;
+            yield return (0f, Mathf.Min(west, east));
+            yield return (Mathf.Max(west, east), length);
+        }
+
+        /// <summary>A brick pier with a stucco cap, once per spot (two garden walls share each corner).</summary>
+        void Pier(Transform group, Vector2 at) {
+            if (!piers.Add(Vector2Int.RoundToInt(at * 100f)))
+                return;
+            Box("Pier", group, new Vector3(at.x, PierHeight * 0.5f, at.y), new Vector3(PierWidth, PierHeight, PierWidth), Finish.Brick);
+            Box("Pier Cap", group, new Vector3(at.x, PierHeight + PierCapHeight * 0.5f, at.y), new Vector3(PierCapWidth, PierCapHeight, PierCapWidth), Finish.Stucco, collider: false);
         }
 
         /// <summary>A box size for a wall piece running along x or z.</summary>
@@ -294,6 +508,14 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             model.transform.localPosition = spec.at;
             model.transform.localRotation = Quaternion.Euler(0f, spec.yaw, 0f);
             model.transform.localScale = Vector3.one * (MM_HotelProps.PackScale(spec.model) * spec.scale);
+            if (spec.height > 0f) {
+                // Sized to stand spec.height tall: packs drawn at no fixed scale (bottles, the green trees).
+                model.transform.localScale = Vector3.one;
+                float native = LocalBounds(model.transform, model.transform).size.y;
+                model.transform.localScale = Vector3.one * (spec.height / Mathf.Max(native, 0.001f));
+            } else if (MM_HotelProps.NeedsHeight(spec.model)) {
+                throw new System.ArgumentException($"[MM] '{spec.model}' has no fixed scale: give it a height in the plan.");
+            }
             foreach (Collider existing in model.GetComponentsInChildren<Collider>())
                 Object.DestroyImmediate(existing);
             GameObjectUtility.SetStaticEditorFlags(model, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic);
@@ -341,21 +563,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             PointLight(name + " Light", at, preset.color, preset.range, preset.intensity);
         }
 
-        Light PointLight(string name, Vector3 at, Color color, float range, float intensity) {
-            GameObject go = new(name, typeof(Light));
-            go.transform.SetParent(lighting, false);
-            go.transform.localPosition = at;
-            Light light = go.GetComponent<Light>();
-            light.type = LightType.Point;
-            light.color = color;
-            light.range = range;
-            light.intensity = intensity;
-            light.shadows = LightShadows.None;
-            return light;
-        }
+        Light PointLight(string name, Vector3 at, Color color, float range, float intensity) =>
+            MM_HotelLighting.NewPointLight(name, lighting, at, color, range, intensity);
 
         /// <summary>The bounds of every renderer under <paramref name="model"/>, in <paramref name="space"/>'s local frame.</summary>
-        static Bounds LocalBounds(Transform model, Transform space) {
+        internal static Bounds LocalBounds(Transform model, Transform space) {
             Bounds bounds = default;
             bool any = false;
             foreach (MeshFilter filter in model.GetComponentsInChildren<MeshFilter>()) {

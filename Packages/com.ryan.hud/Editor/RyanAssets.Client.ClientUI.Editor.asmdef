@@ -12,7 +12,9 @@
         "Unity.TextMeshPro",
         "UnityEngine.UI",
         "RyanAssets.UI.ListGrid",
-        "RyanAssets.Client.ClientUI.Toolbar"
+        "RyanAssets.Client.ClientUI.Vote",
+        "RyanAssets.Client.ClientUI.Toolbar",
+        "RyanAssets.UI.ButtonGrid"
     ],
     "includePlatforms": [
         "Editor"

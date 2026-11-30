@@ -32,27 +32,43 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public static readonly Color AmbientEquator = new(0.4f, 0.37f, 0.4f);
         public static readonly Color AmbientGround = new(0.25f, 0.22f, 0.24f);
         public static readonly Color MoonColor = new(0.66f, 0.74f, 1f);
-        public const float MoonIntensity = 0.42f;
+        /// <summary>Strong enough that the roof and the garden read in moonlight from above; the sky and fog keep it night.</summary>
+        public const float MoonIntensity = 0.8f;
 
         /// <summary>The URP asset's additional-lights-per-object limit.</summary>
         public const int MaxLightsPerObject = 8;
         /// <summary>Floors and ceilings are cut into tiles no longer than this (plan metres) to stay under that limit.</summary>
-        public const float MaxTile = 4f;
+        public const float MaxTile = 3f;
+        /// <summary>Ceilings are cut finer: the fills hang close under them, so each fill reaches more of the ceiling than of the floor.</summary>
+        public const float MaxCeilingTile = 2.5f;
         /// <summary>The lawn and garden paths, whose lamps are further apart.</summary>
-        public const float MaxLawnTile = 12f;
+        public const float MaxLawnTile = 5f;
 
         // ---- room fills: a grid of dim ceiling lights in the big rooms
         public static readonly Color FillColor = new(1f, 0.83f, 0.62f);
-        public const float FillIntensity = 1.5f;
+        /// <summary>Dim and wide (with <see cref="FillRange"/>), so a ceiling pool fades out rather than ending in a ring.</summary>
+        public const float FillIntensity = 1.2f;
         /// <summary>One fill light per this many plan metres of room, each way.</summary>
         public const float FillSpacing = 7f;
-        public const float FillRange = 4.5f;
-        /// <summary>How far below the ceiling a fill hangs.</summary>
-        public const float FillDrop = 0.5f;
+        public const float FillRange = 5.5f;
+        /// <summary>How far below the ceiling a fill hangs: low enough that its pool on the ceiling spreads and softens.</summary>
+        public const float FillDrop = 1.2f;
+
+        // ---- the flush fixture over every fill, so its light has a visible source
+        /// <summary>The fixture's warm glass (#FFD9A0).</summary>
+        public static readonly Color FixtureColor = new(1f, 0.851f, 0.627f);
+        /// <summary>How brightly the fixture's glass glows (HDR multiplier on <see cref="FixtureColor"/>).</summary>
+        public const float FixtureGlow = 1.5f;
+        /// <summary>
+        /// The most <see cref="FixtureGlow"/> may be: past this the bloom flares into a hard star. The mansion's lamp
+        /// glass is 3.5, and it is meant to be the brightest thing in a room.
+        /// </summary>
+        public const float MaxFixtureGlow = 2f;
+        /// <summary>The fixture's glowing disc and the wooden rim round it (plan metres, flush to the ceiling).</summary>
+        public const float FixtureDiameter = 0.7f, FixtureDepth = 0.05f, FixtureRimDiameter = 0.8f, FixtureRimDepth = 0.03f;
 
         static readonly Color Lamp = new(1f, 0.76f, 0.48f);
         static readonly Color Flame = new(1f, 0.62f, 0.3f);
-        static readonly Color StreetLamp = new(1f, 0.85f, 0.62f);
         /// <summary>The pool's underwater glow.</summary>
         public static readonly Color PoolGlow = new(0.3f, 0.75f, 1f);
         public const float PoolGlowIntensity = 2.2f;
@@ -65,10 +81,24 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 "furniture/lamp_table" => new PropLight(0.68f, Lamp, 3.6f, 2.2f),
                 "halloween/lantern_standing" => new PropLight(0.75f, Flame, 4.5f, 2.4f),
                 "halloween/lantern_hanging" => new PropLight(0.5f, Flame, 5f, 2.6f),
-                "city/streetlight" => new PropLight(0.92f, StreetLamp, 7.5f, 3.4f),
+                "halloween/post_lantern" => new PropLight(0.85f, Flame, 4.5f, 2.4f),
                 _ => default,
             };
             return light.range > 0f;
+        }
+
+        /// <summary>A shadowless point light (URP's additional lights cast none here) under <paramref name="parent"/>.</summary>
+        public static Light NewPointLight(string name, Transform parent, Vector3 localPosition, Color color, float range, float intensity) {
+            GameObject go = new(name, typeof(Light));
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            Light light = go.GetComponent<Light>();
+            light.type = LightType.Point;
+            light.color = color;
+            light.range = range;
+            light.intensity = intensity;
+            light.shadows = LightShadows.None;
+            return light;
         }
 
         /// <summary>Like <see cref="TryGetPropLight"/>, but a plan that marks an unlightable model as lit is a mistake worth stopping for.</summary>

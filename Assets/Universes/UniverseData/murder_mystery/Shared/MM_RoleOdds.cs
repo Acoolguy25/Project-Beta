@@ -44,6 +44,108 @@ namespace Universes.UniverseData.murder_mystery {
             return Math.Max(0.01f, Math.Min(NpcWeight, wanted));
         }
 
+        // Passes of CapPlayerWeights: lowering one player raises the others' share, so the caps settle over a few passes.
+        const int CapPasses = 32;
+        // A weight that moves less than this in a pass has settled.
+        const float CapTolerance = 1e-6f;
+
+        /// <summary>
+        /// Lowers the weights of the first <paramref name="players"/> entries so that none of them is drawn for one of
+        /// <paramref name="roles"/> places with a chance above <paramref name="maxChance"/>. The NPC weights after them
+        /// stay as they are and take up the rest of the draw. <paramref name="drawnBefore"/> characters are drawn
+        /// for another role first (the murderers, before the sheriffs) and cannot be drawn here; the cap assumes the
+        /// heaviest of them went first, so it holds whoever that was. Does nothing without NPC weight to fall back on
+        /// or when <paramref name="maxChance"/> is 1 or more.
+        /// </summary>
+        public static void CapPlayerWeights(IList<float> weights, int players, int roles, float maxChance, int drawnBefore = 0) {
+            if (weights == null) throw new ArgumentNullException(nameof(weights));
+            players = Math.Clamp(players, 0, weights.Count);
+            if (players == 0 || roles <= 0 || maxChance >= 1f || roles <= maxChance)
+                return;
+            float npcTotal = 0f;
+            for (int i = players; i < weights.Count; i++)
+                npcTotal += Math.Max(0f, weights[i]);
+            if (npcTotal <= 0f || maxChance <= 0f)
+                return;
+            for (int pass = 0; pass < CapPasses; pass++) {
+                bool changed = false;
+                for (int i = 0; i < players; i++) {
+                    float total = 0f;
+                    for (int j = 0; j < weights.Count; j++)
+                        total += Math.Max(0f, weights[j]);
+                    float others = total - Math.Max(0f, weights[i]) - HeaviestOthers(weights, i, drawnBefore);
+                    if (others <= 0f)
+                        continue;
+                    // roles * w / (w + others) <= maxChance  <=>  w <= maxChance * others / (roles - maxChance).
+                    float cap = maxChance * others / (roles - maxChance);
+                    if (weights[i] > cap + CapTolerance) {
+                        weights[i] = cap;
+                        changed = true;
+                    }
+                }
+                if (!changed)
+                    return;
+            }
+        }
+
+        /// <summary>The sum of the <paramref name="count"/> heaviest weights other than <paramref name="skip"/>.</summary>
+        static float HeaviestOthers(IList<float> weights, int skip, int count) {
+            float taken = 0f, ceiling = float.PositiveInfinity;
+            int ceilingIndex = -1;
+            for (int n = 0; n < count; n++) {
+                int best = -1;
+                for (int i = 0; i < weights.Count; i++) {
+                    if (i == skip)
+                        continue;
+                    float w = Math.Max(0f, weights[i]);
+                    // Strictly below the last one taken, or equal to it but later in the list, so ties are each taken once.
+                    bool below = w < ceiling || (w == ceiling && i > ceilingIndex);
+                    if (below && (best < 0 || w > Math.Max(0f, weights[best])))
+                        best = i;
+                }
+                if (best < 0)
+                    break;
+                ceiling = Math.Max(0f, weights[best]);
+                ceilingIndex = best;
+                taken += ceiling;
+            }
+            return taken;
+        }
+
+        /// <summary>
+        /// Every character's murderer and sheriff weight for a Classic round: the players first (their base weight plus
+        /// the luck in <paramref name="murdererLuck"/> / <paramref name="sheriffLuck"/>, one entry per player), then
+        /// <paramref name="npcCount"/> NPCs. A small lobby keeps <see cref="MM_ClassicTuning.playerShareOfBigRoles"/> of
+        /// the draw, and no player's chance goes above <see cref="MM_ClassicTuning.maxPlayerRoleChance"/>.
+        /// </summary>
+        public static void BuildWeights(MM_ClassicTuning tuning, IReadOnlyList<int> murdererLuck, IReadOnlyList<int> sheriffLuck,
+            int npcCount, List<float> murdererWeights, List<float> sheriffWeights) {
+            if (tuning == null) throw new ArgumentNullException(nameof(tuning));
+            if (murdererLuck == null) throw new ArgumentNullException(nameof(murdererLuck));
+            if (sheriffLuck == null) throw new ArgumentNullException(nameof(sheriffLuck));
+            if (murdererLuck.Count != sheriffLuck.Count)
+                throw new ArgumentException("Both luck lists need one entry per player.");
+            int players = murdererLuck.Count;
+            npcCount = Math.Max(0, npcCount);
+            murdererWeights.Clear();
+            sheriffWeights.Clear();
+            for (int i = 0; i < players; i++) {
+                murdererWeights.Add(Weight(true, murdererLuck[i], tuning.playerRoleWeight, tuning.luckPerRound, tuning.maxLuckRounds));
+                sheriffWeights.Add(Weight(true, sheriffLuck[i], tuning.playerRoleWeight, tuning.luckPerRound, tuning.maxLuckRounds));
+            }
+            // A small lobby filled up with NPCs keeps a fair share of the big roles for its players.
+            float npcWeight = NpcWeightFor(players, npcCount, tuning.playerRoleWeight, tuning.playerShareOfBigRoles);
+            for (int i = 0; i < npcCount; i++) {
+                murdererWeights.Add(npcWeight);
+                sheriffWeights.Add(npcWeight);
+            }
+            // ...but luck never makes one player the murderer (or the sheriff) most rounds.
+            int characters = players + npcCount;
+            int murderers = tuning.MurderersFor(characters);
+            CapPlayerWeights(murdererWeights, players, murderers, tuning.maxPlayerRoleChance);
+            CapPlayerWeights(sheriffWeights, players, tuning.SheriffsFor(characters), tuning.maxPlayerRoleChance, murderers);
+        }
+
         /// <summary>
         /// Deals the roles. <paramref name="murdererWeights"/> and <paramref name="sheriffWeights"/> hold one
         /// weight per character (same order); <paramref name="random"/> returns a uniform value in [0, 1).

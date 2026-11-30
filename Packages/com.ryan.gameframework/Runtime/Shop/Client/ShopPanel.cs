@@ -117,6 +117,18 @@ namespace RyanAssets.Shop.Client {
         public void Close() => SetOpen(false);
         public void Toggle() => SetOpen(!open);
 
+        /// <summary>Makes <paramref name="slotId"/> the tab the shop shows (now, or when it next opens), e.g. the player's own role's perks.</summary>
+        public void SelectSlot(string slotId) {
+            if (catalog == null) return;
+            for (int i = 0; i < catalog.Slots.Count; i++) {
+                if (catalog.Slots[i].id != slotId || i == slotIndex) continue;
+                slotIndex = i;
+                if (scroll != null) scroll.verticalNormalizedPosition = 1f;
+                Refresh();
+                return;
+            }
+        }
+
         // ---------------------------------------------------------------- lifecycle
 
         void Awake() {
@@ -276,7 +288,7 @@ namespace RyanAssets.Shop.Client {
             ShopSlot slot = catalog.Slots[Mathf.Clamp(slotIndex, 0, catalog.Slots.Count - 1)];
             for (int i = 0; i < tabs.Count; i++) {
                 var image = tabs[i].GetComponent<Image>();
-                if (image != null) image.color = i == slotIndex ? tabOn : tabOff;
+                if (image != null) image.color = i == slotIndex ? catalog.Slots[i].Accent ?? tabOn : tabOff;
             }
             ulong gold = PlayerData.localData != null ? PlayerData.localData.gold.Value : 0UL;
             int level = levelOf != null ? levelOf() : int.MaxValue;

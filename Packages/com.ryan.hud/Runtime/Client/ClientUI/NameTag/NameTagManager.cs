@@ -70,6 +70,14 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             public Color NameOutlineColor = new(0f, 0f, 0f, 0.85f);
             /// <summary>How far character names are blended from their team colour toward white (0..1), so dark team colours stay readable.</summary>
             public float NameColorLift;
+            /// <summary>
+            /// Hide a character's name where it would overlap a nearer one, or sit within
+            /// <see cref="ScreenEdgeMargin"/> of the screen's sides: a crowd's names then read one at a time
+            /// instead of piling into one word, and none is cut off by the screen edge.
+            /// </summary>
+            public bool DeclutterNames;
+            /// <summary>With <see cref="DeclutterNames"/>: share of the screen width at each side where names are hidden.</summary>
+            public float ScreenEdgeMargin = 0.02f;
 
             internal ViewOverride() { }
 
@@ -577,6 +585,8 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                 if (show)
                     PlaceCharacterTag(tag, mainCamera);
             }
+            if (ViewOverrides.Count > 0 && ViewOverrides[^1].DeclutterNames && mainCamera != null)
+                DeclutterNames(mainCamera, ViewOverrides[^1].ScreenEdgeMargin);
 
             for (int i = entityNameTags.Count - 1; i >= 0; i--) {
                 EntityTag tag = entityNameTags[i];
@@ -609,6 +619,57 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                     tagTransform.forward = mainCamera.transform.forward;
                 FitToView(tag.Canvas, tag.Group, tag.BaseScale, entityNameTagSize.y, mainCamera);
             }
+        }
+
+        // Scratch lists for DeclutterNames, kept to avoid a per-frame allocation.
+        readonly List<(CharacterTag tag, float distance)> declutterOrder = new();
+        readonly List<Rect> keptNameRects = new();
+        readonly Vector3[] nameCorners = new Vector3[4];
+
+        /// <summary>
+        /// Nearest names first: each one that overlaps a name already kept, or reaches into the screen's side
+        /// margins, is faded to nothing for this frame (its canvas stays up, so it returns the moment it is clear).
+        /// </summary>
+        void DeclutterNames(Camera camera, float edgeMargin) {
+            declutterOrder.Clear();
+            Vector3 eye = camera.transform.position;
+            foreach (CharacterTag tag in nameTags)
+                if (tag.Canvas != null && tag.Canvas.enabled && tag.Canvas.gameObject.activeSelf && tag.Group != null && tag.Group.alpha > 0f && tag.Name != null)
+                    declutterOrder.Add((tag, (tag.Canvas.transform.position - eye).sqrMagnitude));
+            declutterOrder.Sort((a, b) => a.distance.CompareTo(b.distance));
+
+            keptNameRects.Clear();
+            float left = Screen.width * edgeMargin, right = Screen.width * (1f - edgeMargin);
+            foreach ((CharacterTag tag, float _) in declutterOrder) {
+                Rect rect = ScreenRect(tag.Name, camera, out bool inFront);
+                bool clear = inFront && rect.xMin >= left && rect.xMax <= right;
+                for (int i = 0; clear && i < keptNameRects.Count; i++)
+                    if (keptNameRects[i].Overlaps(rect))
+                        clear = false;
+                if (clear)
+                    keptNameRects.Add(rect);
+                else
+                    tag.Group.alpha = 0f;
+            }
+        }
+
+        /// <summary>The screen rectangle of the text's rendered glyphs.</summary>
+        Rect ScreenRect(TMPro.TMP_Text text, Camera camera, out bool inFront) {
+            Bounds local = text.textBounds;
+            Transform t = text.transform;
+            nameCorners[0] = t.TransformPoint(new Vector3(local.min.x, local.min.y));
+            nameCorners[1] = t.TransformPoint(new Vector3(local.max.x, local.min.y));
+            nameCorners[2] = t.TransformPoint(new Vector3(local.min.x, local.max.y));
+            nameCorners[3] = t.TransformPoint(new Vector3(local.max.x, local.max.y));
+            float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
+            inFront = true;
+            foreach (Vector3 corner in nameCorners) {
+                Vector3 p = camera.WorldToScreenPoint(corner);
+                if (p.z <= 0f) inFront = false;
+                xMin = Mathf.Min(xMin, p.x); xMax = Mathf.Max(xMax, p.x);
+                yMin = Mathf.Min(yMin, p.y); yMax = Mathf.Max(yMax, p.y);
+            }
+            return Rect.MinMaxRect(xMin, yMin, xMax, yMax);
         }
 
         void OnDestroy() {

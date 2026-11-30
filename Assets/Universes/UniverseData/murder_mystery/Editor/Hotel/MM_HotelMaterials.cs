@@ -24,6 +24,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         }
 
         static readonly Color White = Color.white;
+        /// <summary>A ceiling fixture's frosted glass: a soft sheen, not a mirror.</summary>
+        const float FixtureSmoothness = 0.4f;
+        /// <summary>The outside windows' frost: how opaque, how glossy, and the warm glow that keeps them from going grey at night.</summary>
+        const float FrostOpacity = 0.7f, FrostSmoothness = 0.35f;
+        static readonly Color FrostGlow = new(0.16f, 0.12f, 0.07f);
 
         static readonly Dictionary<Finish, Look> Looks = new() {
             [Finish.Lawn] = new("leafy_grass", 4f, new Color(0.78f, 0.86f, 0.72f)),
@@ -35,12 +40,15 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             [Finish.Planks] = new("brown_planks_05", 2.5f, new Color(0.9f, 0.76f, 0.6f)),
             [Finish.DarkPlanks] = new("dark_wooden_planks", 2.5f, new Color(1f, 0.9f, 0.8f)),
             [Finish.KitchenTiles] = new("interior_tiles", 1.6f, White),
-            // Hotel carpet: deep wine red over the stucco's grain, matte.
-            [Finish.Carpet] = new("white_stucco", 1.5f, new Color(0.78f, 0.36f, 0.33f), 0.15f),
-            [Finish.Stucco] = new("white_stucco", 3f, new Color(1f, 0.94f, 0.84f)),
+            // Hotel carpet: deep wine red (#5C1C21) over the stucco's grain, matte, so it reads as pile, not paint.
+            [Finish.Carpet] = new("white_stucco", 1.5f, new Color(0.36f, 0.11f, 0.13f), 0.15f),
+            // Warm cream plaster, a shade under white so the lamp pools still show on it.
+            [Finish.Stucco] = new("white_stucco", 3f, new Color(0.93f, 0.89f, 0.82f)),
             [Finish.Brick] = new("large_red_bricks", 2.5f, new Color(0.92f, 0.86f, 0.82f)),
-            [Finish.Wood] = new("brown_planks_05", 2f, new Color(0.62f, 0.42f, 0.28f)),
-            [Finish.Roof] = new("clay_roof_tiles", 2.5f, new Color(0.42f, 0.4f, 0.44f), 0.4f),
+            // Joinery, frames and the desk: a mid oak, light enough to keep its grain in lamplight.
+            [Finish.Wood] = new("brown_planks_05", 2f, new Color(0.74f, 0.52f, 0.34f)),
+            // Weathered clay, light enough to read against the night sky from above.
+            [Finish.Roof] = new("clay_roof_tiles", 2.5f, new Color(0.58f, 0.52f, 0.5f), 0.4f),
             [Finish.PoolTile] = new("interior_tiles", 1f, new Color(0.55f, 0.8f, 0.95f)),
         };
 
@@ -62,7 +70,9 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
 
         public Material For(Finish finish, Vector3 boxSize) => finish switch {
             Finish.Glass => Glass(),
+            Finish.FrostedGlass => FrostedGlass(),
             Finish.Water => Water(),
+            Finish.Glow => Glow(),
             _ => For(finish, FaceSize(boxSize)),
         };
 
@@ -99,8 +109,37 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
 
         Material Glass() => Transparent("Glass", new Color(0.72f, 0.86f, 0.95f, 0.2f), 0.95f, Color.black);
 
+        /// <summary>
+        /// Frosted glass for the outside windows: a 70% warm-white pane with a faint glow, so from inside it reads as
+        /// a lit window rather than a view of brick, and from the garden as a lamp-lit room.
+        /// </summary>
+        Material FrostedGlass() => Transparent("FrostedGlass", new Color(0.93f, 0.9f, 0.84f, FrostOpacity), FrostSmoothness, FrostGlow);
+
         /// <summary>The pool's surface: see-through blue that glows a little, so the court has a centre at night.</summary>
         Material Water() => Transparent("Water", new Color(0.18f, 0.55f, 0.8f, 0.62f), 0.98f, new Color(0.04f, 0.22f, 0.36f));
+
+        /// <summary>
+        /// A ceiling fixture's glass: opaque, warm and glowing, its strength capped at
+        /// <see cref="MM_HotelLighting.MaxFixtureGlow"/> so the bloom round it stays a soft halo.
+        /// </summary>
+        Material Glow() {
+            const string name = "FixtureGlow";
+            if (cache.TryGetValue(name, out Material cached)) return cached;
+            Material material = LoadOrCreate(name, "Universal Render Pipeline/Lit");
+            material.SetColor("_BaseColor", MM_HotelLighting.FixtureColor);
+            material.SetFloat("_Smoothness", FixtureSmoothness);
+            Emit(material, MM_HotelLighting.FixtureColor * Mathf.Min(MM_HotelLighting.FixtureGlow, MM_HotelLighting.MaxFixtureGlow));
+            EditorUtility.SetDirty(material);
+            return cache[name] = material;
+        }
+
+        /// <summary>Makes a material glow in <paramref name="emission"/>.</summary>
+        static void Emit(Material material, Color emission) {
+            material.SetColor("_EmissionColor", emission);
+            material.EnableKeyword("_EMISSION");
+            // URP's material validation strips _EMISSION unless the material says it emits in real time.
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+        }
 
         Material Transparent(string name, Color color, float smoothness, Color emission) {
             if (cache.TryGetValue(name, out Material cached)) return cached;
@@ -115,12 +154,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             material.SetOverrideTag("RenderType", "Transparent");
             material.renderQueue = (int)RenderQueue.Transparent;
             material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            if (emission.maxColorComponent > 0f) {
-                material.SetColor("_EmissionColor", emission);
-                material.EnableKeyword("_EMISSION");
-                // URP's material validation strips _EMISSION unless the material says it emits in real time.
-                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
-            }
+            if (emission.maxColorComponent > 0f)
+                Emit(material, emission);
             EditorUtility.SetDirty(material);
             return cache[name] = material;
         }

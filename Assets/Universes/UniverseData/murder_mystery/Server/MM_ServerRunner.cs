@@ -39,8 +39,6 @@ namespace Universes.murder_mystery.Server {
         // Infection needs a broad, team-neutral search radius so infected NPCs actively
         // hunt both innocents and sheriffs without restoring the sheriff-only override.
         private const float InfectionAttackDetectionMultiplier = 6f;
-        // NPC killers in NPCs vs Players, and Classic murderers once no player is left, search this much wider.
-        private const float HuntAttackDetectionMultiplier = 3.5f;
         // NPC count of the older modes, before the NPCSpawnMultiplier command.
         private const int OtherModesNpcCount = 30;
         const float StateInterval = 0.5f;
@@ -64,6 +62,9 @@ namespace Universes.murder_mystery.Server {
         [Tooltip("Editor only: deal the first player this Classic role every round (None = the normal draw), to play-test a role on your own.")]
         [SerializeField]
         MM_Role debugFirstPlayerRole = MM_Role.None;
+        [Tooltip("With Debug Single Npc: the one NPC spawns this far in front of the players, on whichever map is played (world units).")]
+        [SerializeField, Min(0f)]
+        float debugNpcDistance = 3f;
         [Header("Spawns")]
         [Tooltip("Players spawn within this distance of a lamp they can see whenever one of the sampled points allows it, " +
                  "so nobody starts a round in a dark corner (metres). 0 = anywhere on the NavMesh.")]
@@ -92,7 +93,14 @@ namespace Universes.murder_mystery.Server {
         public static MM_ClassicTuning ClassicTuning => current != null ? current.classicTuning : null;
         bool gameInProgress;
         readonly HashSet<GameCharacter> pendingInfectionRevives = new();
-        string[] alienNames;
+        // Aliases for every character, dealt without repeats (alien_names in the universe config).
+        MM_AliasDeck aliases;
+        // Debug Single Npc: where this round's players spawn, with the one NPC in front of them. Null otherwise.
+        Vector3? debugMeetingPoint;
+        // Reused by OnClassicEndgame.
+        readonly List<GameCharacter> endgameMurderers = new();
+        // Reused by BroadcastStateLoop: a player can leave while the state is being sent.
+        readonly List<PlayerData> stateRecipients = new();
         int startNPCs, gameDurationLeft;
         // Other modes: the team each NPC / player starts on.
         List<TeamColor> npcTeams = new(), playerTeams = new();
@@ -149,7 +157,7 @@ namespace Universes.murder_mystery.Server {
         }
 
         Vector3 SpawnLocationFunction(NetworkConnection player) {
-            Vector3 point = DebugSingleNpc.Value ? new Vector3(1120.56995f, 12.12100029f, 1008.34003f) : LitSpawnPoint();
+            Vector3 point = debugMeetingPoint ?? LitSpawnPoint();
             pendingSpawns[player] = point;
             return point;
         }
@@ -253,24 +261,19 @@ namespace Universes.murder_mystery.Server {
             return lamps;
         }
 
+        /// <summary>A murderer (the red team) gets the bigger stamina bar from the tuning; everyone else the normal one.</summary>
         protected void OnSetPlayerTeam(PlayerData player, TeamConfig teamConfig) {
-            switch (teamConfig.realTeam) {
-                case TeamColor.Red: // Murderer
-                    player.staminaMax.Value = 165f;
-                    player.staminaRegen.Value = 25f;
-                    player.staminaCooldown.Value = 0.6f;
-                    break;
-                default:
-                    player.staminaMax.Value = 100f;
-                    player.staminaRegen.Value = 15f;
-                    player.staminaCooldown.Value = 0.8f;
-                    break;
-            }
+            bool murderer = teamConfig.realTeam == TeamColor.Red;
+            player.staminaMax.Value = murderer ? classicTuning.murdererStaminaMax : classicTuning.staminaMax;
+            player.staminaRegen.Value = murderer ? classicTuning.murdererStaminaRegen : classicTuning.staminaRegen;
+            player.staminaCooldown.Value = murderer ? classicTuning.murdererStaminaCooldown : classicTuning.staminaCooldown;
             ApplyPlayerSpeed(player, 1f);
         }
 
         protected override void OnPlayerAdded(PlayerData player) {
             base.OnPlayerAdded(player);
+            // Client ids are reused after a disconnect: a newcomer has been told nothing yet.
+            toldTeams.Remove(player.Owner.ClientId);
             LoadProgress(player).Forget(exception => Debug.LogException(exception, this));
             player.cameraTypes.Add(GameCameraType.ThirdPersonCamera);
             if (InstanceFinder.ServerManager != null)
@@ -436,7 +439,7 @@ namespace Universes.murder_mystery.Server {
 
         void SpawnNpcs(int firstNpcRole) {
             for (int i = 0; i < startNPCs; i++) {
-                LocalNPC npc = ServerNPC.SpawnNPC(RobotNPC_Prefab, location: DebugSingleNpc.Value ? new Vector3(1117.56995f, 12.12100029f, 1008.34003f) : null);
+                LocalNPC npc = ServerNPC.SpawnNPC(RobotNPC_Prefab, location: DebugNpcLocation());
                 GameCharacter gameCharacter = npc.GetComponent<GameCharacter>();
                 gameCharacter.Init(100);
                 // Classic protects everyone during the role reveal anyway; its spawn shield would only glow.
@@ -444,10 +447,12 @@ namespace Universes.murder_mystery.Server {
                     gameCharacter.InitDefaultEffects();
                 RandomizeCharacterName(gameCharacter);
                 MM_LocalNPC body = npc.gameObject.AddComponent<MM_LocalNPC>();
+                // Before MM_NPC (added by SetUpClassicNpc) reads the charge speed.
+                body.SetSpeeds(classicTuning.npcWalkSpeed, classicTuning.npcRunSpeed);
                 switch (mode) {
                     case MM_Mode.NPCsVsPlayers:
                         gameCharacter.SetTeam(new TeamConfig(TeamColor.Red, TeamColor.Red));
-                        npc.AttackDetectionRadius *= HuntAttackDetectionMultiplier;
+                        npc.AttackDetectionRadius *= classicTuning.huntAttackDetectionMultiplier;
                         break;
                     case MM_Mode.Classic:
                         SetUpClassicNpc(npc, gameCharacter, body, classicRoles[firstNpcRole + i]);
@@ -513,9 +518,18 @@ namespace Universes.murder_mystery.Server {
 
         /// <summary>No player is left alive in a Classic round: the NPC murderers stop blending in and search the house.</summary>
         void OnClassicEndgame() {
-            foreach (GameCharacter murderer in classic.LivingWithRole(MM_Role.Murderer))
+            classic.LivingWithRole(MM_Role.Murderer, endgameMurderers);
+            foreach (GameCharacter murderer in endgameMurderers)
                 if (murderer.TryGetComponent(out LocalNPC npc))
-                    npc.AttackDetectionRadius *= HuntAttackDetectionMultiplier;
+                    npc.AttackDetectionRadius *= classicTuning.huntAttackDetectionMultiplier;
+            endgameMurderers.Clear();
+        }
+
+        /// <summary>Debug Single Npc: in front of where the players spawn this round. Otherwise null (a random NavMesh point).</summary>
+        Vector3? DebugNpcLocation() {
+            if (debugMeetingPoint is not Vector3 meeting)
+                return null;
+            return meeting + OpenestDirection(meeting) * debugNpcDistance;
         }
 
         // ---------- players ----------
@@ -571,24 +585,37 @@ namespace Universes.murder_mystery.Server {
                         classic.ArmSheriff(character, player);
                 } else {
                     SpawnOtherModeTools(player, character.NetworkObject);
-                    ServerChat.SendSystemMessage(player.Owner, new($"Welcome to the {GetTeamName(player.team.Value.realTeam)} team!", SystemMessageSource.CustomMessage));
+                    // These modes deal no secret roles (players are all sheriffs, or all uninfected), so the team can be said.
+                    // Classic never says it in chat: the private role card does.
+                    // Said once per player and team, not every round: a run of NPCs vs Players rounds stacked the same line in chat.
+                    TeamColor realTeam = player.team.Value.realTeam;
+                    string team = TeamLine(realTeam);
+                    int client = player.Owner.ClientId;
+                    if (team != null && (!toldTeams.TryGetValue(client, out TeamColor told) || told != realTeam)) {
+                        toldTeams[client] = realTeam;
+                        ServerChat.SendSystemMessage(player.Owner, new(team, SystemMessageSource.CustomMessage));
+                    }
                 }
             }
         }
 
+        /// <summary>Gives the character the next alias from the deck: nobody in a round shares one until the deck runs out.</summary>
         void RandomizeCharacterName(GameCharacter gameCharacter) {
-            alienNames ??= ServerBootStrap.universeCfg.LoadText("alien_names").Replace("\r", "").Split("\n");
-            gameCharacter.DisplayName = alienNames[UnityEngine.Random.Range(0, alienNames.Length)];
+            gameCharacter.DisplayName = Aliases.Next();
         }
 
-        string GetTeamName(TeamColor team) {
-            return team switch {
-                TeamColor.Red => "Murderer",
-                TeamColor.Green => "Innocent",
-                TeamColor.Blue => "Sheriff",
-                _ => "Unknown"
-            };
-        }
+        MM_AliasDeck Aliases => aliases ??= new MM_AliasDeck(ServerBootStrap.universeCfg.LoadText("alien_names"), UnityEngine.Random.Range);
+
+        /// <summary>The team each client was last told in chat (by client id), so the line only comes when it changes.</summary>
+        readonly Dictionary<int, TeamColor> toldTeams = new();
+
+        /// <summary>The chat line that tells a player their team in the open modes, or null for a team with nothing to say.</summary>
+        static string TeamLine(TeamColor team) => team switch {
+            TeamColor.Red => "You're a murderer",
+            TeamColor.Green => "You're an innocent",
+            TeamColor.Blue => "You're a sheriff",
+            _ => null,
+        };
 
         string GetWinnerName(TeamColor team) {
             return team switch {
@@ -658,6 +685,8 @@ namespace Universes.murder_mystery.Server {
                 .Where(player => player.Owner.IsValid && player.Owner.IsAuthenticated)
                 .ToList();
             int baseNpcs = mode == MM_Mode.Classic ? classicTuning.NpcsFor(players.Count) : OtherModesNpcCount;
+            Aliases.Shuffle();
+            debugMeetingPoint = DebugSingleNpc.Value ? LitSpawnPoint() : null;
             startNPCs = FallTest.Value ? 700 : Mathf.RoundToInt((DebugSingleNpc.Value ? 1 : baseNpcs) * SpawnMultiplier);
             if (mode == MM_Mode.Classic)
                 classicRoles = MM_Roles.DealClassic(players, startNPCs, classicTuning, DebugFirstPlayerRole());
@@ -695,16 +724,17 @@ namespace Universes.murder_mystery.Server {
                 case MM_Mode.Unarmed:
                 case MM_Mode.NPCsVsPlayers:
                     List<PlayerData> scores = base.GetLeaderboardWinner("Kills");
-                    if (scores.Count > 0) {
-                        ServerChat.SendSystemMessage(new($"{scores[0].username.Value} wins with {scores[0].leaderboard[SharedGlobalEvents.GetLeaderboardIndex("Kills")]} kills!", SystemMessageSource.CustomMessage));
-                    }
-                    await TimerCountdown($"Game over: {GetNPCCount()}/{startNPCs} NPCs survived! ({{0}})", DebugTimerSpeedUp.Value ? 2 : 5, token);
+                    // A top score of 0 is no win: say nothing rather than "wins with 0 kills".
+                    int kills = scores.Count > 0 ? scores[0].leaderboard[SharedGlobalEvents.GetLeaderboardIndex("Kills")] : 0;
+                    if (kills > 0)
+                        ServerChat.SendSystemMessage(new($"{scores[0].username.Value} wins with {kills} {(kills == 1 ? "kill" : "kills")}", SystemMessageSource.CustomMessage));
+                    await TimerCountdown($"{GetNPCCount()} of {startNPCs} NPCs survived · {{0}}", DebugTimerSpeedUp.Value ? 2 : 5, token);
                     break;
                 case MM_Mode.Infection:
                     TeamColor infectionWinner = GetInfectionWinnerTeam();
                     if (infectionWinner == TeamColor.None)
                         infectionWinner = TeamColor.Blue;
-                    await TimerCountdown($"{GetWinnerName(infectionWinner)} Win! ({{0}})", DebugTimerSpeedUp.Value ? 2 : 10, token);
+                    await TimerCountdown($"{GetWinnerName(infectionWinner)} win · {{0}}", DebugTimerSpeedUp.Value ? 2 : 10, token);
                     break;
             }
         }
@@ -749,7 +779,10 @@ namespace Universes.murder_mystery.Server {
                     continue;
                 bool classicRound = mode == MM_Mode.Classic && gameInProgress;
                 classic.RefreshOdds();
-                foreach (PlayerData player in PlayerData.Players.Values.ToList()) {
+                // A copy: a player can leave while the state is being sent.
+                stateRecipients.Clear();
+                stateRecipients.AddRange(PlayerData.Players.Values);
+                foreach (PlayerData player in stateRecipients) {
                     if (player == null || !player.Owner.IsActive)
                         continue;
                     MM_StateBroadcast state = classic.BuildState(player, classicRound);
@@ -761,6 +794,7 @@ namespace Universes.murder_mystery.Server {
                     state.map = MM_MapSite.Current;
                     InstanceFinder.ServerManager.Broadcast(player.Owner, state);
                 }
+                stateRecipients.Clear();
             }
         }
 
@@ -769,6 +803,7 @@ namespace Universes.murder_mystery.Server {
             classic?.End();
             gameInProgress = false;
             gameDurationLeft = 0;
+            debugMeetingPoint = null;
             pendingInfectionRevives.Clear();
         }
 
