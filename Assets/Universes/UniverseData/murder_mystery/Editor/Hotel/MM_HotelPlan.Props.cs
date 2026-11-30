@@ -21,10 +21,14 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         static readonly float[] DriveLanternXs = { 17.5f, 38.5f }, DriveLanternZs = { -3f, -15f };
         /// <summary>Every guest room is this wide: the dividing walls sit half of it either side of a centre.</summary>
         const float GuestRoomWidth = 11.2f;
+        /// <summary>How many guest rooms there are, side by side from x 0 (<see cref="GuestRoomCentres"/>).</summary>
+        const int GuestRoomCount = 5;
         /// <summary>The wall between the corridor and the guest rooms, and the rooms' back (outside) wall, as plan z.</summary>
         const float CorridorNorthWall = 34f, GuestRoomBackWall = 42f;
         /// <summary>Each bed sits this far west of its room's centre, headboard to the back wall at <see cref="BedZ"/>.</summary>
         const float BedOffset = 2.6f, BedZ = 39.6f;
+        /// <summary>A guest room's rug lies this far in front of the bed's middle.</summary>
+        const float BedRugOut = 3f;
         /// <summary>The nightstands stand this far either side of the bed, against the back wall at <see cref="NightstandZ"/>.</summary>
         const float NightstandGap = 2.4f, NightstandZ = 41.4f, TableLampHeight = 0.8f;
 
@@ -91,12 +95,59 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         };
         /// <summary>A bottle's height (it varies by up to <see cref="BottleHeightJitter"/> either way), their spacing along a shelf, and how far in from the wall they stand.</summary>
         const float BottleHeight = 0.3f, BottleHeightJitter = 0.04f, BottleSpacing = 0.4f, BottleIn = 0.18f;
+        /// <summary>
+        /// How far a bottle may stand off its spot along the shelf and in or out from the wall, either way (plan metres),
+        /// so a shelf reads as stocked by hand, not a grid.
+        /// </summary>
+        const float BottleAlongJitter = 0.11f, BottleDepthJitter = 0.05f;
         /// <summary>Share of bottle spots left empty, so a shelf looks stocked by hand.</summary>
         const float BottleGapShare = 0.15f;
 
-        /// <summary>The pool court's green trees: their model and height range (they stand in for the garden's orange pines).</summary>
-        const string CourtTree = "nature/tree_single_B";
-        const float CourtTreeHeightMin = 3.2f, CourtTreeHeightMax = 4f;
+        // ---- trees: one style everywhere, KayKit's faceted pine, drawn dark green (MM_HotelFoliage recolours it)
+        /// <summary>The pine in three sizes (the garden's big ones, the planter's, and small ones by the walls and in the court).</summary>
+        const string PineLarge = "halloween/tree_pine_orange_large", PineMedium = "halloween/tree_pine_orange_medium", PineSmall = "halloween/tree_pine_orange_small";
+        /// <summary>The small pines along the front walk and in the court's corners are drawn at this share of the pack's size (about 2 m).</summary>
+        const float PineShrubScale = 0.75f;
+
+        // ---- rugs: a bordered rectangle of two flat boxes (MM_HotelBuilder builds the blocks; see RugBlocks)
+        /// <summary>A rug's border width, and the border's and the field's thickness (the field lies a little higher, so the two never flicker).</summary>
+        const float RugBorder = 0.18f, RugBorderThickness = 0.012f, RugFieldThickness = 0.018f;
+
+        /// <summary>
+        /// Every rug (plan x, z of its middle, its size along x and z): under the lounge's two seating groups, between the
+        /// lobby's couches and one at the foot of each guest bed. The ballroom has none: its dance floor is parquet
+        /// (<see cref="DanceFloorBlocks"/>), and two rugs down it read as gym mats.
+        /// </summary>
+        static IEnumerable<(float x, float z, float width, float depth)> Rugs() {
+            yield return (11f, 4f, 3f, 2.2f);
+            yield return (11f, 9f, 3f, 2.2f);
+            yield return (34f, 6f, 2.6f, 3.6f);
+            // From constants (not GuestRoomCentres): the blocks may be set up before this part's arrays are.
+            for (int room = 0; room < GuestRoomCount; room++)
+                yield return ((room + 0.5f) * GuestRoomWidth - BedOffset, BedZ - BedRugOut, 2.4f, 1.6f);
+        }
+
+        // ---- the kitchen's counters along the north wall (left of the linen-room door), west to east
+        /// <summary>The counters' modules: two worktop designs, a dressed one and the sink, so the run is not one module five times.</summary>
+        static readonly string[] KitchenCounterRun = {
+            "restaurant/kitchencounter_straight_A_backsplash", "restaurant/kitchencounter_straight_A_decorated", "restaurant/kitchencounter_straight_B_backsplash",
+            "restaurant/kitchencounter_sink_backsplash", "restaurant/kitchencounter_straight_B_backsplash",
+        };
+        /// <summary>The first counter's middle (plan x), the step to the next, and the line of their middles (plan z).</summary>
+        const float KitchenCounterX = 41.4f, KitchenCounterStep = 2f, KitchenCounterZ = 25.2f;
+        /// <summary>The kitchen's north wall's inner face (the wall to the office and linen room, centre line z 26): the wall cupboards hang on it.</summary>
+        const float KitchenNorthFace = 26f - InteriorFace;
+        /// <summary>KayKit's counters' worktop height (plan metres): what stands on one stands here.</summary>
+        const float CounterTop = 0.75f;
+        /// <summary>Wall cupboards hung over these counters (indices into <see cref="KitchenCounterRun"/>), alternating the two widths.</summary>
+        static readonly (int counter, string model)[] KitchenWallCupboards = { (0, "restaurant/kitchencabinet"), (3, "restaurant/kitchencabinet_half"), (4, "restaurant/kitchencabinet") };
+        /// <summary>What stands on the plain worktops (counter index, model, how far along it from its middle): a rack of plates, jars, a paper-towel roll.</summary>
+        static readonly (int counter, string model, float along)[] KitchenCounterClutter = {
+            (0, "restaurant/jar_A_medium", -0.45f), (0, "restaurant/jar_B_small", -0.15f), (2, "restaurant/dishrack_plates", 0.2f), (4, "restaurant/papertowel", -0.4f),
+            (4, "restaurant/jar_C_large", 0.35f),
+        };
+        /// <summary>Clutter on a worktop stands this far out from the counter's middle line, towards the room's back (the counters face south).</summary>
+        const float ClutterBack = 0.2f;
 
         /// <summary>KayKit's tables (round, small round and kitchen) are 0.75 m tall: what is laid on one stands at this height.</summary>
         const float TableTop = 0.75f;
@@ -109,6 +160,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         const float PlaceOut = 0.55f, ChairOut = 1.15f;
         /// <summary>The same for the ballroom's small round tables.</summary>
         const float SmallChairOut = 0.75f;
+        /// <summary>
+        /// The ballroom's candlelit tables for two (plan x, z), round the dance floor and clear of its doors, the stage and
+        /// the way in from the court; the north-east one stands in the open past the columns, in view from the middle.
+        /// </summary>
+        static readonly (float x, float z)[] BallroomTables = { (2f, 14.2f), (2f, 17.4f), (13.5f, 14.2f), (13.6f, 20.2f), (12.8f, 24.6f), (2f, 25f) };
         /// <summary>A chair left pushed back from a finished meal: this much further out, turned this far.</summary>
         const float ChairPushedBack = 0.3f, ChairTurned = 25f;
         /// <summary>Pots and boards on the kitchen islands are drawn at this share of KayKit's size (bigger than table-ware).</summary>
@@ -161,9 +217,9 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         static PropSpec Tree(string model, float x, float z, float y = 0f) =>
             Solid(model, x, z, Jitter(x, z, 1) * 360f, Mathf.Lerp(TreeScaleMin, TreeScaleMax, Jitter(x, z, 2)), y);
 
-        /// <summary>A green tree for the court, turned and sized by its spot like <see cref="Tree"/>.</summary>
-        static PropSpec GreenTree(float x, float z) =>
-            new(CourtTree, P(x, z), Jitter(x, z, 1) * 360f, height: Mathf.Lerp(CourtTreeHeightMin, CourtTreeHeightMax, Jitter(x, z, 2)));
+        /// <summary>A small pine (see <see cref="PineShrubScale"/>), turned and sized by its spot like <see cref="Tree"/>.</summary>
+        static PropSpec Shrub(float x, float z) =>
+            Solid(PineSmall, x, z, Jitter(x, z, 1) * 360f, PineShrubScale * Mathf.Lerp(TreeScaleMin, TreeScaleMax, Jitter(x, z, 2)));
 
         /// <summary>A repeatable 0..1 value for a spot on the plan and a salt (<see cref="TreeSeed"/>): moving one tree never reshuffles the others.</summary>
         static float Jitter(float x, float z, int salt) {
@@ -195,15 +251,20 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             return props.ToArray();
         }
 
+        /// <summary>Upholstered seating in <paramref name="cover"/> (see <see cref="Upholstery"/>).</summary>
+        static PropSpec Covered(string model, float x, float z, float yaw, Upholstery cover) => new(model, P(x, z), yaw, cover: cover);
+
+        /// <summary>The lounge's seating is oxblood leather: the lobby next door keeps KayKit's mustard, so the two rooms never read as one.</summary>
+        const Upholstery LoungeCover = Upholstery.Oxblood;
+
         static void Lounge(List<PropSpec> p) {
             for (int i = 0; i < 4; i++) p.Add(Solid("furniture/chair_stool_wood", 5f, 3.4f + i * 1.8f));
-            // Two armchair corners round low tables, and a couch facing the room.
-            p.Add(Flat("furniture/rug_oval_A", 11f, 4f));
+            // Two leather armchairs round a low table, and a leather couch facing the room.
+            // (The rugs under both groups are blocks: RugBlocks.)
             p.Add(Solid("furniture/table_low", 11f, 4f));
-            p.Add(Solid("furniture/armchair_pillows", 9.2f, 4f, 90f));
-            p.Add(Solid("furniture/armchair_pillows", 12.8f, 4f, -90f));
-            p.Add(Flat("furniture/rug_oval_B", 11f, 9f));
-            p.Add(Solid("furniture/couch_pillows", 11f, 10.9f, 180f));
+            p.Add(Covered("furniture/armchair_pillows", 9.2f, 4f, 90f, LoungeCover));
+            p.Add(Covered("furniture/armchair_pillows", 12.8f, 4f, -90f, LoungeCover));
+            p.Add(Covered("furniture/couch_pillows", 11f, 10.9f, 180f, LoungeCover));
             p.Add(Solid("furniture/table_low", 11f, 8.8f));
             p.Add(Lamp("furniture/lamp_standing", 15f, 1f));
             p.Add(Lamp("furniture/lamp_standing", 7.6f, 11.2f));
@@ -212,31 +273,32 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             BackBarBottles(p);
         }
 
-        /// <summary>Bottles along the back bar's cabinet top and both shelves, a few spots left empty.</summary>
+        /// <summary>Bottles along the back bar's cabinet top and both shelves, a few spots left empty, each a hashed model nudged off its spot.</summary>
         static void BackBarBottles(List<PropSpec> p) {
             int count = Mathf.FloorToInt(BackBarLength / BottleSpacing);
             float first = BackBarZ - (count - 1) * BottleSpacing * 0.5f;
-            int n = 0;
             foreach (float top in new[] { BackBarCabinetHeight, BackBarShelfLow, BackBarShelfHigh })
-                for (int i = 0; i < count; i++, n++) {
-                    float x = BackBarWall + BottleIn, z = first + i * BottleSpacing;
-                    if (Jitter(z, top, 3) < BottleGapShare)
+                for (int i = 0; i < count; i++) {
+                    float spot = first + i * BottleSpacing;
+                    if (Jitter(spot, top, 3) < BottleGapShare)
                         continue;
-                    float height = BottleHeight + (Jitter(z, top, 4) * 2f - 1f) * BottleHeightJitter;
-                    p.Add(new PropSpec(BottleModels[n % BottleModels.Length], P(x, top, z), Jitter(z, top, 5) * 360f, solid: false, height: height));
+                    float x = BackBarWall + BottleIn + (Jitter(spot, top, 6) * 2f - 1f) * BottleDepthJitter;
+                    float z = spot + (Jitter(spot, top, 7) * 2f - 1f) * BottleAlongJitter;
+                    float height = BottleHeight + (Jitter(spot, top, 4) * 2f - 1f) * BottleHeightJitter;
+                    string model = BottleModels[Mathf.Min(Mathf.FloorToInt(Jitter(spot, top, 8) * BottleModels.Length), BottleModels.Length - 1)];
+                    p.Add(new PropSpec(model, P(x, top, z), Jitter(spot, top, 5) * 360f, solid: false, height: height));
                 }
         }
 
         static void Lobby(List<PropSpec> p) {
-            // Waiting area east of the front door: two couches over a rug.
-            p.Add(Flat("furniture/rug_rectangle_A", 34f, 6f, 90f, 1.4f));
+            // Waiting area east of the front door: two couches over a rug (RugBlocks).
             p.Add(Solid("furniture/couch_pillows", 34f, 3.4f));
             p.Add(Solid("furniture/couch_pillows", 34f, 8.6f, 180f));
             p.Add(Solid("furniture/table_low", 34f, 6f));
             p.Add(Solid("furniture/armchair", 37.8f, 6f, -90f));
-            // Plants either side of the door, and the desk lamp.
-            p.Add(Solid("furniture/cactus_medium_A", 25.4f, 1f));
-            p.Add(Solid("furniture/cactus_medium_B", 30.6f, 1f));
+            // Console tables against the front wall either side of the door (KayKit's only plants are cacti), and the desk lamp.
+            p.Add(AgainstWall("furniture/cabinet_small", 25.4f, ExteriorFace, FacesNorth));
+            p.Add(AgainstWall("furniture/cabinet_small", 30.6f, ExteriorFace, FacesNorth));
             p.Add(Lamp("furniture/lamp_table", 21f, 9.6f, 0f, DeskHeight + StoneTop));
             p.Add(Lamp("furniture/lamp_standing", 17f, 1f));
             p.Add(Lamp("furniture/lamp_standing", 39f, 1f));
@@ -280,12 +342,9 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         }
 
         static void Ballroom(List<PropSpec> p) {
-            // Two warm runners end to end down the dance floor, between the columns (the striped ones read as blue gym mats).
-            p.Add(Flat("furniture/rug_rectangle_A", 8f, 17.4f, 90f, 1.4f));
-            p.Add(Flat("furniture/rug_rectangle_A", 8f, 20.6f, 90f, 1.4f));
-            // Candlelit tables for two round the dance floor; the north-east one stands in the open past the
-            // columns, in view from the middle of the room.
-            foreach (var (x, z) in new[] { (2f, 14.2f), (12.8f, 24.6f), (2f, 25f) }) {
+            // A parquet dance floor round the columns (DanceFloorBlocks) under chandeliers (the room's fills), and
+            // candlelit tables for two round it.
+            foreach (var (x, z) in BallroomTables) {
                 p.Add(Solid("restaurant/table_round_A_small", x, z));
                 p.Add(OnTable("halloween/candle_triple", x, z));
                 p.Add(Solid("restaurant/chair_A", x, z - SmallChairOut));
@@ -311,18 +370,23 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             p.Add(Solid("city/bench", 28f, 27.6f, 180f));
             p.Add(Solid("city/bench", 18.3f, 21f, 90f));
             p.Add(Solid("city/bench", 37.7f, 21f, -90f));
+            // A small pine in each corner. None stands mid-court: seen through the lobby's window, one looked as if it stood
+            // on the reception desk.
             foreach (var (x, z) in new[] { (17.2f, 13.2f), (38.8f, 13.2f), (17.2f, 28.8f), (38.8f, 28.8f) })
-                p.Add(Solid("city/bush", x, z));
-            p.Add(GreenTree(20f, 21f));
-            p.Add(GreenTree(36f, 21f));
+                p.Add(Shrub(x, z));
             p.Add(Lamp("halloween/lantern_standing", 22.4f, 17.9f));
             p.Add(Lamp("halloween/lantern_standing", 33.6f, 24.1f));
         }
 
         static void Kitchen(List<PropSpec> p) {
-            // Counters along the north wall (left of the linen-room door), the cooking line on the east wall.
-            for (int i = 0; i < 4; i++) p.Add(Solid("restaurant/kitchencounter_straight_A_backsplash", 41.4f + i * 2f, 25.2f, 180f));
-            p.Add(Solid("restaurant/kitchencounter_sink_backsplash", 49.4f, 25.2f, 180f));
+            // Counters along the north wall (left of the linen-room door), mixed modules with cupboards over some and
+            // things left on the worktops; the cooking line on the east wall.
+            for (int i = 0; i < KitchenCounterRun.Length; i++)
+                p.Add(Solid(KitchenCounterRun[i], KitchenCounterX + i * KitchenCounterStep, KitchenCounterZ, FacesSouth));
+            foreach (var (counter, model) in KitchenWallCupboards)
+                p.Add(new PropSpec(model, P(KitchenCounterX + counter * KitchenCounterStep, KitchenNorthFace), FacesSouth, solid: false, backed: true));
+            foreach (var (counter, model, along) in KitchenCounterClutter)
+                p.Add(Flat(model, KitchenCounterX + counter * KitchenCounterStep + along, KitchenCounterZ + ClutterBack, FacesSouth, CookwareScale, CounterTop));
             p.Add(Solid("restaurant/stove_multi", 55.2f, 13.5f, -90f));
             p.Add(Solid("restaurant/oven", 55.2f, 15.6f, -90f));
             p.Add(Solid("restaurant/fridge_A", 55.2f, 22.6f, -90f));
@@ -357,12 +421,13 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             p.Add(Lamp("furniture/lamp_table", DeskLampX, DeskLampZ, 0f, TableTop, DeskLampScale));
             p.Add(AgainstWall("furniture/cabinet_medium", OfficeCabinetX, 26f + InteriorFace, FacesNorth));
             p.Add(AgainstWall("furniture/cabinet_medium_decorated", 47f, 30f - InteriorFace, FacesSouth));
-            // The corridor: a console table with a lamp at the west end, plants between the doors.
-            p.Add(Solid("furniture/cabinet_small_decorated", 0.6f, 32f, 90f));
+            // The corridor: a console table with a lamp at the west end, and a low cabinet between each pair of guest room
+            // doors, one under the corridor's painting (BuildPaintings); KayKit's only plants are cacti.
+            // Plain, not KayKit's decorated one: that carries a potted cactus, under the lamp.
+            p.Add(Solid("furniture/cabinet_small", 0.6f, 32f, 90f));
             p.Add(Lamp("furniture/lamp_table", 0.6f, 32f, 0f, 0.8f));
-            // Between the guest room doors: a plant on each wall, one under the corridor's painting (BuildPaintings).
             foreach (float wall in CorridorPaintingXs())
-                p.Add(Solid("furniture/cactus_small_A", wall, 33.5f));
+                p.Add(AgainstWall("furniture/cabinet_small", wall, CorridorNorthWall - InteriorFace, FacesSouth));
         }
 
         static void GuestRooms(List<PropSpec> p) {
@@ -370,7 +435,6 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 float cx = GuestRoomCentres[i];
                 float bed = cx - BedOffset;
                 p.Add(Solid(i % 2 == 0 ? "furniture/bed_double_A" : "furniture/bed_double_B", bed, BedZ, 180f));
-                p.Add(Flat("furniture/rug_oval_A", bed, BedZ - 3f));
                 // A painting over the bed (BuildPaintings) and a nightstand with a lamp either side of it.
                 foreach (float side in new[] { -NightstandGap, NightstandGap }) {
                     p.Add(Solid("furniture/cabinet_small", bed + side, NightstandZ, 180f));
@@ -440,7 +504,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             // The drive: a taxi at the door, a car parked, lantern posts down to the gate, each arm reaching over the drive.
             p.Add(Solid("city/car_taxi", 21f, -5f, 90f));
             p.Add(Solid("city/car_sedan", 38f, -8f, -90f));
-            p.Add(Tree("halloween/tree_pine_orange_medium", 28f, -14f, 0.9f));
+            p.Add(Tree(PineMedium, 28f, -14f, 0.9f));
             foreach (float x in DriveLanternXs)
             foreach (float z in DriveLanternZs)
                 p.Add(Lamp("halloween/post_lantern", x, z, x < 28f ? FacesEast : FacesWest));
@@ -456,11 +520,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 p.Add(Lamp("halloween/post_lantern", GroundsWest + SidePathLampIn, z, FacesEast));
                 p.Add(Lamp("halloween/post_lantern", GroundsEast - SidePathLampIn, z, FacesWest));
             }
-            // Hedges along the front, trees round the gardens, lanterns along the back.
+            // Small pines along the front, big ones round the gardens, lanterns along the back.
             foreach (float x in new[] { 2f, 8f, 14f, 42f, 48f, 54f })
-                p.Add(Solid("city/bush", x, -1.2f));
+                p.Add(Shrub(x, -1.2f));
             foreach (var (x, z) in new[] { (-8f, -10f), (64f, -10f), (-8f, 10f), (64f, 8f), (-8f, 34f), (64f, 40f), (8f, 49f), (30f, 49f), (50f, 49f) })
-                p.Add(Tree("halloween/tree_pine_orange_large", x, z));
+                p.Add(Tree(PineLarge, x, z));
             foreach (var (x, z) in new[] { (-7f, 0f), (-7f, 24f), (-7f, 46f), (63f, 0f), (63f, 26f), (63f, 46f), (20f, 47f), (40f, 47f) })
                 p.Add(Lamp("halloween/lantern_standing", x, z));
             p.Add(Solid("city/bench", -9f, 21f, 90f));

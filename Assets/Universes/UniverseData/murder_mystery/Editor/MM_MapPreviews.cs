@@ -15,6 +15,13 @@ namespace Universes.UniverseData.murder_mystery.Editor {
     /// sees it: under its own night and sky, with the HUD's post-processing look (<see cref="MM_Authoring.HudMood"/>)
     /// and dithering. Run it from a client (non-server) Editor after moving a view or changing a map (Light Mansion
     /// renders the mansion's again itself).
+    /// <para>
+    /// The mansion's picture used to come out bright, with white walls, though the map plays dark: the start scene has
+    /// no baked lighting, so outside Play mode Unity shades with its default ambient probe and reflection (a daytime
+    /// sky), whatever the map's night says. The night's trilight ambient is now put into the ambient probe for the
+    /// render (<see cref="TrilightProbe"/>), and the shared night (<see cref="MM_MapWiring.ApplySharedNight"/>) keeps the
+    /// default reflection faint, so the picture is lit as the map is in play.
+    /// </para>
     /// </summary>
     public static class MM_MapPreviews {
         public const string ViewName = "Preview View";
@@ -25,6 +32,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const float FarClip = 3000f;
         /// <summary>The look's volume wins over any other global volume in the scene while a preview is drawn.</summary>
         const float MoodPriority = 100f;
+        /// <summary>Where the ambient probe is matched to the trilight: straight up (sky), level (equator) and straight down (ground).</summary>
+        static readonly Vector3[] TrilightDirections = { Vector3.up, Vector3.forward, Vector3.down };
 
         [MenuItem("Ryan/Murder Mystery/Render Map Previews")]
         public static void RenderAll() {
@@ -63,10 +72,13 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             GameObject cameraObject = new("MM Preview Camera") { hideFlags = HideFlags.HideAndDontSave };
             GameObject moodObject = new("MM Preview Mood") { hideFlags = HideFlags.HideAndDontSave };
             RenderTexture target = RenderTexture.GetTemporary(Width, Height, 24);
+            SphericalHarmonicsL2 ambientBefore = RenderSettings.ambientProbe;
             try {
                 foreach (MM_MapSite other in sites)
                     other.gameObject.SetActive(other == site);
                 site.ApplyNight();
+                MM_MapWiring.ApplySharedNight();
+                RenderSettings.ambientProbe = TrilightProbe(site.ambientSky, site.ambientEquator, site.ambientGround);
                 Camera camera = cameraObject.AddComponent<Camera>();
                 camera.transform.SetPositionAndRotation(view.position, view.rotation);
                 camera.fieldOfView = FieldOfView;
@@ -90,6 +102,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 site.preview = SaveSprite(target, $"{Folder}/{site.id}.png");
                 EditorUtility.SetDirty(site);
             } finally {
+                RenderSettings.ambientProbe = ambientBefore;
                 RenderTexture.ReleaseTemporary(target);
                 Object.DestroyImmediate(cameraObject);
                 Object.DestroyImmediate(moodObject);
@@ -99,6 +112,48 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 if (shown != null)
                     shown.ApplyNight();
             }
+        }
+
+        /// <summary>
+        /// The ambient probe of a trilight night (sRGB colours, as <see cref="MM_MapSite"/> keeps them): a flat ambient and
+        /// a light from straight above and one from straight below, mixed so the probe gives exactly
+        /// <paramref name="sky"/> facing up, <paramref name="equator"/> facing level and <paramref name="ground"/> facing
+        /// down. The mix is solved from Unity's own evaluation of each part, so it holds whatever scale and direction
+        /// convention <see cref="SphericalHarmonicsL2"/> uses.
+        /// </summary>
+        static SphericalHarmonicsL2 TrilightProbe(Color sky, Color equator, Color ground) {
+            var parts = new SphericalHarmonicsL2[3];
+            parts[0].AddAmbientLight(Color.white);
+            parts[1].AddDirectionalLight(Vector3.up, Color.white, 1f);
+            parts[2].AddDirectionalLight(Vector3.down, Color.white, 1f);
+            // m[d, p]: what part p gives facing direction d.
+            var m = new float[TrilightDirections.Length, parts.Length];
+            var results = new Color[TrilightDirections.Length];
+            for (int p = 0; p < parts.Length; p++) {
+                parts[p].Evaluate(TrilightDirections, results);
+                for (int d = 0; d < results.Length; d++)
+                    m[d, p] = results[d].r;
+            }
+            Color[] wanted = { sky.linear, equator.linear, ground.linear };
+            var probe = new SphericalHarmonicsL2();
+            for (int channel = 0; channel < 3; channel++) {
+                Vector3 weights = Solve(m, new Vector3(wanted[0][channel], wanted[1][channel], wanted[2][channel]));
+                for (int coefficient = 0; coefficient < 9; coefficient++)
+                    probe[channel, coefficient] = weights.x * parts[0][channel, coefficient] + weights.y * parts[1][channel, coefficient]
+                        + weights.z * parts[2][channel, coefficient];
+            }
+            return probe;
+        }
+
+        /// <summary>The x solving m x = b for a 3 x 3 <paramref name="m"/> (Cramer's rule).</summary>
+        static Vector3 Solve(float[,] m, Vector3 b) {
+            float Det(float a, float bb, float c, float d, float e, float f, float g, float h, float i) =>
+                a * (e * i - f * h) - bb * (d * i - f * g) + c * (d * h - e * g);
+            float det = Det(m[0, 0], m[0, 1], m[0, 2], m[1, 0], m[1, 1], m[1, 2], m[2, 0], m[2, 1], m[2, 2]);
+            return new Vector3(
+                Det(b.x, m[0, 1], m[0, 2], b.y, m[1, 1], m[1, 2], b.z, m[2, 1], m[2, 2]) / det,
+                Det(m[0, 0], b.x, m[0, 2], m[1, 0], b.y, m[1, 2], m[2, 0], b.z, m[2, 2]) / det,
+                Det(m[0, 0], m[0, 1], b.x, m[1, 0], m[1, 1], b.y, m[2, 0], m[2, 1], b.z) / det);
         }
 
         static MM_MapSite[] Sites(Scene scene) =>

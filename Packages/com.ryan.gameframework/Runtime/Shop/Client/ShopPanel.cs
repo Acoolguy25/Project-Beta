@@ -57,6 +57,8 @@ namespace RyanAssets.Shop.Client {
         [SerializeField, Min(1)] int maxVisibleRows = 2;
         [Tooltip("Share of the next row shown when a tab has more rows than fit, so it plainly scrolls.")]
         [SerializeField, Range(0f, 0.9f)] float peekRow = 0.4f;
+        [Tooltip("A tab with fewer items than one row widens its cards up to this many times their width, so two cards fill the window instead of floating in its middle.")]
+        [SerializeField, Range(1f, 2f)] float shortRowStretch = 1.6f;
         [Tooltip("Fade over the grid's bottom edge, shown while a row is cut by it.")]
         [SerializeField] GameObject bottomFade;
 
@@ -313,6 +315,7 @@ namespace RyanAssets.Shop.Client {
                     goldSprite, lockSprite, checkSprite, Buy, Equip);
             }
             for (int i = used; i < cards.Count; i++) cards[i].gameObject.SetActive(false);
+            StretchShortRow(used);
             CentreLastRow(used);
             FitWindow(used);
             RefreshGold();
@@ -327,6 +330,27 @@ namespace RyanAssets.Shop.Client {
             bool atEnd = scroll != null && scroll.content != null && scroll.viewport != null
                 && scroll.content.rect.height > scroll.viewport.rect.height + 1f && scroll.verticalNormalizedPosition <= 0.01f;
             bottomFade.SetActive(moreBelow && !atEnd);
+        }
+
+        Vector2 authoredCellSize;
+
+        /// <summary>
+        /// A tab with fewer items than a full row widens its cards (up to <see cref="shortRowStretch"/>) across the
+        /// grid's width; a full tab keeps the authored size.
+        /// </summary>
+        void StretchShortRow(int items) {
+            if (gridRoot == null || !gridRoot.TryGetComponent(out GridLayoutGroup grid)) return;
+            if (authoredCellSize == Vector2.zero) authoredCellSize = grid.cellSize;
+            int columns = grid.constraint == GridLayoutGroup.Constraint.FixedColumnCount ? Mathf.Max(1, grid.constraintCount) : 4;
+            Vector2 cell = authoredCellSize;
+            // The window is authored to hold exactly one full row, so that row's width is the room to fill
+            // (the grid's own rect has no size yet the first time a closed shop fills its cards).
+            float width = columns * authoredCellSize.x + (columns - 1) * grid.spacing.x;
+            if (items > 0 && items < columns) {
+                float fill = (width - (items - 1) * grid.spacing.x) / items;
+                cell.x = Mathf.Clamp(fill, authoredCellSize.x, authoredCellSize.x * shortRowStretch);
+            }
+            grid.cellSize = cell;
         }
 
         /// <summary>

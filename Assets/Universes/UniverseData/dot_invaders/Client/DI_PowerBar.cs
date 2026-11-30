@@ -131,7 +131,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 segment.title = yours ? $"{teamName(team)}  <color=#{label}>· {youSuffix}</color>" : teamName(team);
                 string speedNote = speedBases == 1 ? "1 speed base" : $"{speedBases} speed bases";
                 segment.details =
-                    $"<color=#{label}>Power</color><pos=46%>{power.Power:N0}  <color=#{note}>{share * 100f:0.#}%</color>\n" +
+                    $"<color=#{label}>Power</color><pos=46%>{power.Power:N0}  <color=#{note}>{DI_Rules.FormatShare(share * 100f, decimals)}%</color>\n" +
                     $"<color=#{label}>Troops</color><pos=46%>{power.troops:N0}\n" +
                     $"<color=#{label}>Bases</color><pos=46%>{power.bases}\n" +
                     $"<color=#{label}>Move speed</color><pos=46%>×{teamSpeed / Mathf.Max(0.01f, state.moveSpeed):0.##}  <color=#{note}>{speedNote}</color>\n" +

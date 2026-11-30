@@ -25,6 +25,13 @@ namespace Universes.UniverseData.murder_mystery.Editor {
     public static class MM_Authoring {
         public const string Root = "Assets/Universes/UniverseData/murder_mystery";
         const string HudPath = Root + "/Prefabs/MM_HUD.prefab";
+        /// <summary>The caption before the odds chips (the theme's caption style sets its case).</summary>
+        const string OddsCaption = "Next round";
+        const string NameTagMaterialPath = Root + "/Materials/MM_NameTag.mat";
+        /// <summary>The name tags' soft dark backing: dark enough to lift white text off a lit window, soft enough not to read as a box.</summary>
+        static readonly Color NameTagUnderlay = new(0f, 0f, 0f, 0.6f);
+        /// <summary>How far the backing spreads past the glyphs, and how soft its edge is (TMP SDF units).</summary>
+        const float NameTagUnderlayDilate = 0.85f, NameTagUnderlaySoftness = 0.6f;
         const string ThrownKnifePath = Root + "/Prefabs/MM_ThrownKnife.prefab";
         const string TrailMaterialPath = Root + "/Materials/MM_KnifeTrail.mat";
         // The dagger the murderers carry, as a standalone model (blade along +Y).
@@ -94,6 +101,11 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const float CornerStackGap = 16f;
         /// <summary>The E prompt's bottom edge above the screen's bottom (the hotbar takes the ~100 below it).</summary>
         const float ThrowPromptHeight = 116f;
+        /// <summary>
+        /// The win confetti's size (GameFx scale). At 0.6 it rose as a narrow column; at 1.8 its pieces were cards 40-80 px
+        /// across on screen, a clump over the timer pill. At this it is paper-sized and still spreads past the winner.
+        /// </summary>
+        const float WinConfettiScale = 0.8f;
         /// <summary>The results card is one name column wide: the row icon carries the role.</summary>
         const float ResultsCardWidth = 540f;
         const string StartScene = Root + "/murder_mystery_start.unity";
@@ -133,18 +145,23 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         // per object and no additional-light shadows. So point lights cast no shadows (they are set to None
         // rather than claiming soft shadows that never render), the fill nearest each lamp is switched off
         // so a room does not stack lights on one floor mesh, and the only shadows come from the moonlight.
-        static readonly Color FogColor = new(0.045f, 0.052f, 0.07f);
-        const float FogDensity = 0.011f;
+        // The fog was a near-black blue (#0B0D12) at 0.011: over the mansion's tall halls (3x scale) it swallowed
+        // everything past a room, ceilings first, so the lamps hung under a black lid and the walls went blue-grey. It is
+        // now a dark warm brown, and thinner, so the far end of a hall dims into the house rather than into night.
+        static readonly Color FogColor = new(0.14f, 0.115f, 0.095f);
+        const float FogDensity = 0.006f;
         // The ground term keeps the darkest walls a deep blue rather than black (black walls showed the
         // renderer's banding as blotches). The ambient is the only light most of a wall gets: the map's walls
         // and floors are a few huge meshes, and URP gives each object only its 8 most important lights, so a
         // wall far from those reads black (it looked like a hole in the house) unless the ambient lifts it.
-        // About a fifth above the first tuning, and the horizon and ground a touch warmer: under the HUD's ACES grade
-        // the halls between lamps read murky rather than moody, and the lighter floors and plaster of Light Mansion
-        // only show where some light reaches them. The lamp pools still stand out against it.
-        static readonly Color AmbientSky = new(0.38f, 0.42f, 0.54f);
-        static readonly Color AmbientEquator = new(0.36f, 0.35f, 0.38f);
-        static readonly Color AmbientGround = new(0.26f, 0.25f, 0.28f);
+        // Warm, not moonlit: a blue sky term (0.38, 0.42, 0.54) beat the taupe plaster, so the walls between lamps read
+        // #393E53. Now a dusky mauve from above (the hue of #2A2430), lamp-brown at the horizon (#3A3028) and a warm ground
+        // term, which is what lights the ceilings (they face down), so they read as plaster, not a void. Under the HUD's ACES
+        // grade the halls between lamps still read murky (lit plaster #23150D, ceilings #030000), so the level and ground
+        // terms (walls and ceilings) are lifted by about a third more; the lamp pools still stand out.
+        static readonly Color AmbientSky = new(0.42f, 0.36f, 0.46f);
+        static readonly Color AmbientEquator = new(0.56f, 0.46f, 0.37f);
+        static readonly Color AmbientGround = new(0.52f, 0.43f, 0.34f);
         static readonly Color TungstenLight = new(1f, 0.74f, 0.45f);
         // The fills are a bounce, not a source: almost white, so characters keep their own colours.
         static readonly Color FillLight = new(1f, 0.93f, 0.84f);
@@ -165,16 +182,20 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const float CeilingLightRange = 24f;
         const float CeilingLightIntensity = 18f;
         const string VisibilityFillName = "Global Visibility Fill";
-        // Cool moonlight. It is the one light that can cast shadows here (the main light).
-        static readonly Color VisibilityFillColor = new(0.62f, 0.72f, 0.95f);
-        const float VisibilityFillIntensity = 0.8f;
+        // Moonlight: the one light that can cast shadows here (the main light). Past the shadow distance it reaches
+        // indoor walls too, so it is a pale silver rather than blue, and softer than the hotel's open-air moon.
+        static readonly Color VisibilityFillColor = new(0.76f, 0.78f, 0.88f);
+        const float VisibilityFillIntensity = 0.55f;
 
         // Standing lamps, placed from the room lights: each ceiling light and room fill marks a spot inside
         // a room, and a lamp goes against the nearest wall there unless another lamp is already close.
         const string LampModelPath = "Assets/ThirdParty/KayKit/FurnitureBits/Models/lamp_standing.fbx";
         const string FurnitureModels = "Assets/ThirdParty/KayKit/FurnitureBits/Models/";
         const string LampPrefabPath = Root + "/Prefabs/MM_StandingLamp.prefab";
-        const string LampCornerPrefabPath = Root + "/Prefabs/MM_LampCorner.prefab";
+        /// <summary>The corner groups are saved one prefab per variant (<see cref="CornerVariants"/>), named with this and the variant's name.</summary>
+        const string LampCornerPrefabPrefix = Root + "/Prefabs/MM_LampCorner_";
+        /// <summary>The single corner prefab every lamp used to share (the same armchair, cabinet and oval rug each time): removed.</summary>
+        const string LegacyLampCornerPrefabPath = Root + "/Prefabs/MM_LampCorner.prefab";
         const string LampGlowMaterialPath = Root + "/Materials/MM_LampGlow.mat";
         const string LampsRoot = "MM_Lamps";
         // The model is 2.5 m tall; the robots are 5.6 m, so furniture at 2.2x is in proportion.
@@ -206,11 +227,13 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const float StoreyHeight = 6f;
         // The room fill nearest a new lamp, if this close, is switched off: the lamp replaces it.
         const float FillReplaceRadius = 10f;
-        // Corner group: an armchair and a cabinet either side of the lamp and a rug in front, placed only
-        // where this box (lamp at the origin, wall behind along -Z) is clear: the group itself plus about
-        // 5 m of floor in front of it, so a group never narrows a corridor or a doorway.
+        // Corner group: furniture either side of the lamp (CornerVariants), placed only where this box (lamp at
+        // the origin, wall behind along -Z) is clear: the group itself plus about 5 m of floor in front of it, so
+        // a group never narrows a corridor or a doorway.
         static readonly Vector3 CornerFootprintCentre = new(0f, 1.8f, 2f);
         static readonly Vector3 CornerFootprintHalfSize = new(4.6f, 1.4f, 4.5f);
+        /// <summary>No corner variant is used again within this distance (world units, same storey), so two groups in one hall never match.</summary>
+        const float CornerRepeatDistance = 45f;
         // Walkable spots with no room light above them (world positions, a little above the floor) and how far
         // from the wall that lamp stands: the landing at the top of the Secret Room stairs, whose room behind is
         // not built and has no lights, and the 30 m ramp corridor between Workshop 1 and the room south of it
@@ -249,8 +272,9 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         public static void ApplyAtmosphere() {
             EnsureFolders();
             GameObject lampPrefab = BuildLampPrefab();
-            GameObject cornerPrefab = BuildLampCornerPrefab(lampPrefab);
+            GameObject[] cornerPrefabs = CornerVariants.Select(variant => BuildLampCornerPrefab(lampPrefab, variant)).ToArray();
             EditInStartScene(scene => {
+                MM_MapWiring.ApplySharedNight();
                 // The mansion's night travels with its root (MM_MapSite), since another map may be shown first.
                 Transform mansion = MM_MapWiring.MansionRoot(scene);
                 MM_MapSite site = mansion.GetComponent<MM_MapSite>();
@@ -309,7 +333,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                     fill.color = FillLight;
                     fill.shadows = LightShadows.None;
                 }
-                List<Transform> lamps = PlaceLamps(mansion, physics, lampPrefab, cornerPrefab, ceilingLights, fills);
+                List<Transform> lamps = PlaceLamps(mansion, physics, lampPrefab, cornerPrefabs, ceilingLights, fills);
                 ReplaceNearestFills(lamps, fills);
                 AddExtraFills(mansion.Find(LampsRoot));
                 PlaceBackdrop(mansion);
@@ -318,6 +342,9 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                     mansion.gameObject.SetActive(false);
                 return true;
             });
+            // The scene's lamps were the last users of the old shared corner.
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(LegacyLampCornerPrefabPath) != null)
+                AssetDatabase.DeleteAsset(LegacyLampCornerPrefabPath);
         }
 
         /// <summary>The standing lamp: KayKit model with a glowing shade, its tungsten bulb and a thin collider.</summary>
@@ -391,28 +418,94 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             }
         }
 
-        // Armchair to the lamp's right, turned a little towards the room; a cabinet to its left, back to the
-        // wall; a rug in front (walkable, no collider).
-        static readonly CornerPiece[] CornerPieces = {
-            new("armchair_pillows", new Vector3(2.7f, 0f, -0.6f), -25f, true),
-            new("cabinet_medium_decorated", new Vector3(-2.9f, 0f, -1.4f), 0f, true),
-            new("rug_oval_A", new Vector3(0.6f, 0.02f, 1.2f), 0f, false),
+        /// <summary>
+        /// Something small stood on one of a corner's pieces (books, a picture frame): KayKit model name, which piece
+        /// (index into its variant's pieces) it stands on, where across that piece's top (a share of its width from the
+        /// middle, right is +) and its yaw. No collider: its host's covers it.
+        /// </summary>
+        readonly struct CornerTop {
+            public readonly string model;
+            public readonly int host;
+            public readonly float across, yaw;
+            public CornerTop(string model, int host, float across, float yaw) { this.model = model; this.host = host; this.across = across; this.yaw = yaw; }
+        }
+
+        /// <summary>One way to furnish a lamp's corner: its name (and prefab's), its pieces and what stands on them.</summary>
+        readonly struct CornerVariant {
+            public readonly string name;
+            public readonly CornerPiece[] pieces;
+            public readonly CornerTop[] tops;
+            public CornerVariant(string name, CornerPiece[] pieces, params CornerTop[] tops) { this.name = name; this.pieces = pieces; this.tops = tops; }
+        }
+
+        // Each variant keeps the wall (LampWallGap behind the lamp) at its back and stays inside the corner footprint.
+        // No rug: KayKit's flat yellow ovals read as yoga mats on the stone. No decorated cabinet: KayKit dresses those
+        // with a potted cactus, which reads wrong in a house; the plain ones carry books and a frame instead. Light
+        // Mansion reads the pieces' names to keep its own groups from matching a corner nearby (MM_MansionLighting.TryFamilyOf).
+        static readonly CornerVariant[] CornerVariants = {
+            // An armchair to the lamp's right, turned a little towards the room; a cabinet to its left, back to the wall,
+            // with books and a standing photograph on it.
+            new("Lounge", new[] {
+                    new CornerPiece("armchair_pillows", new Vector3(2.7f, 0f, -0.6f), -25f, true),
+                    new CornerPiece("cabinet_medium", new Vector3(-2.9f, 0f, -1.4f), 0f, true),
+                },
+                new CornerTop("book_set", 1, -0.22f, 0f), new CornerTop("pictureframe_standing_A", 1, 0.25f, -12f)),
+            // A plain armchair to the lamp's left and a side table to its right, a book left on it.
+            new("Reading", new[] {
+                    new CornerPiece("armchair", new Vector3(-2.7f, 0f, -0.7f), 20f, true),
+                    new CornerPiece("table_small", new Vector3(2.3f, 0f, -1.3f), 8f, true),
+                },
+                new CornerTop("book_single", 1, 0f, 30f)),
+            // A low cabinet with a wooden chair beside it, as if someone writes letters there: books stacked on it.
+            new("Writing", new[] {
+                    new CornerPiece("cabinet_small", new Vector3(2.4f, 0f, -1.4f), 0f, true),
+                    new CornerPiece("chair_A_wood", new Vector3(-2.4f, 0f, -1.2f), 15f, true),
+                },
+                new CornerTop("book_set", 0, 0f, 6f)),
         };
 
-        /// <summary>A lamp between an armchair and a cabinet, with a rug in front: a lived-in corner of a room.</summary>
-        static GameObject BuildLampCornerPrefab(GameObject lampPrefab) {
-            GameObject root = new("MM_LampCorner");
+        /// <summary>A lamp with one variant's furniture round it: a lived-in corner of a room.</summary>
+        static GameObject BuildLampCornerPrefab(GameObject lampPrefab, CornerVariant variant) {
+            GameObject root = new($"MM_LampCorner_{variant.name}");
             try {
                 PrefabUtility.InstantiatePrefab(lampPrefab, root.transform);
-                foreach (CornerPiece piece in CornerPieces)
-                    AddFurniture(root.transform, piece.model, piece.position, piece.yaw, piece.solid);
-                return PrefabUtility.SaveAsPrefabAsset(root, LampCornerPrefabPath);
+                Transform[] pieces = variant.pieces.Select(piece => AddFurniture(root.transform, piece.model, piece.position, piece.yaw, piece.solid)).ToArray();
+                foreach (CornerTop top in variant.tops) {
+                    // On the host's top, across its width (KayKit's small pieces stand on their origin).
+                    Bounds host = Hotel.MM_HotelBuilder.LocalBounds(pieces[top.host], root.transform);
+                    AddFurniture(root.transform, top.model, new Vector3(host.center.x + top.across * host.size.x, host.max.y, host.center.z), top.yaw, false);
+                }
+                return PrefabUtility.SaveAsPrefabAsset(root, LampCornerPrefabPrefix + variant.name + ".prefab");
             } finally {
                 Object.DestroyImmediate(root);
             }
         }
 
-        static void AddFurniture(Transform parent, string model, Vector3 position, float yaw, bool solid) {
+        /// <summary>
+        /// The corner variant for a lamp at <paramref name="spot"/>: the next in turn after the last one placed, stepping
+        /// past any variant already used within <see cref="CornerRepeatDistance"/> on the same storey (or, when every
+        /// one is, the one used furthest away).
+        /// </summary>
+        static int PickCorner(Vector3 spot, List<(Vector3 at, int variant)> placed) {
+            int start = placed.Count % CornerVariants.Length, best = start;
+            float bestDistance = -1f;
+            for (int k = 0; k < CornerVariants.Length; k++) {
+                int variant = (start + k) % CornerVariants.Length;
+                float nearest = float.MaxValue;
+                foreach (var (at, used) in placed)
+                    if (used == variant && SameStorey(at, spot))
+                        nearest = Mathf.Min(nearest, HorizontalDistance(at, spot));
+                if (nearest >= CornerRepeatDistance)
+                    return variant;
+                if (nearest > bestDistance) {
+                    bestDistance = nearest;
+                    best = variant;
+                }
+            }
+            return best;
+        }
+
+        static Transform AddFurniture(Transform parent, string model, Vector3 position, float yaw, bool solid) {
             string path = FurnitureModels + model + ".fbx";
             GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (asset == null)
@@ -422,7 +515,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             piece.transform.SetLocalPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
             piece.transform.localScale = Vector3.one * FurnitureScale;
             if (!solid)
-                return;
+                return piece.transform;
             // A box round the model (its own axes), so nobody walks through the furniture.
             Bounds bounds = new();
             bool first = true;
@@ -439,6 +532,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             box.center = bounds.center;
             box.size = bounds.size;
             AddObstacle(piece, bounds.center, bounds.size, NavMeshObstacleShape.Box);
+            return piece.transform;
         }
 
         static IEnumerable<Vector3> Corners(Bounds b) {
@@ -469,7 +563,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// is room, the lamp comes with its corner furniture. Re-running replaces the set.
         /// </summary>
         static List<Transform> PlaceLamps(Transform mansion, PhysicsScene physics, GameObject lampPrefab,
-            GameObject cornerPrefab, List<Light> ceilingLights, List<Light> fills) {
+            GameObject[] cornerPrefabs, List<Light> ceilingLights, List<Light> fills) {
             Transform oldLamps = mansion.Find(LampsRoot);
             if (oldLamps != null)
                 Undo.DestroyObjectImmediate(oldLamps.gameObject);
@@ -479,7 +573,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
             List<Transform> lamps = new();
             Collider[] footprintHits = new Collider[1];
-            int corners = 0;
+            var corners = new List<(Vector3 at, int variant)>();
             var anchors = ceilingLights.Concat(fills).Select(l => (name: l.name, position: l.transform.position, wallGap: LampWallGap, context: (Object)l))
                 .Concat(ExtraLampAnchors.Select(a => (name: $"Anchor {a.position}", a.position, a.wallGap, context: (Object)null)));
             int skipped = 0;
@@ -510,17 +604,18 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 Quaternion facing = Quaternion.LookRotation(-towardWall);
                 bool roomForCorner = anchor.wallGap >= LampWallGap
                     && physics.OverlapBox(spot + facing * CornerFootprintCentre, CornerFootprintHalfSize, footprintHits, facing, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) == 0;
-                GameObject lamp = (GameObject)PrefabUtility.InstantiatePrefab(roomForCorner ? cornerPrefab : lampPrefab, lampsRoot.transform);
-                lamp.name = $"Lamp {lamps.Count + 1:00} - {anchor.name}";
+                int variant = roomForCorner ? PickCorner(spot, corners) : -1;
+                GameObject lamp = (GameObject)PrefabUtility.InstantiatePrefab(roomForCorner ? cornerPrefabs[variant] : lampPrefab, lampsRoot.transform);
+                lamp.name = roomForCorner ? $"Lamp {lamps.Count + 1:00} ({CornerVariants[variant].name}) - {anchor.name}" : $"Lamp {lamps.Count + 1:00} - {anchor.name}";
                 lamp.transform.SetPositionAndRotation(spot, facing);
                 lamps.Add(lamp.transform);
                 if (roomForCorner)
-                    corners++;
+                    corners.Add((spot, variant));
                 // Later footprint checks see this group.
                 Physics.SyncTransforms();
             }
             Undo.RegisterCreatedObjectUndo(lampsRoot, "Place murder mystery lamps");
-            Debug.Log($"[MM] {lamps.Count} lamps placed, {corners} with corner furniture; {skipped} spots without a wall skipped.");
+            Debug.Log($"[MM] {lamps.Count} lamps placed, {corners.Count} with corner furniture; {skipped} spots without a wall skipped.");
             return lamps;
         }
 
@@ -563,6 +658,39 @@ namespace Universes.UniverseData.murder_mystery.Editor {
 
         /// <summary>The map's Cement2 wall material, tiled for the first backdrop panel (there is one; a panel of
         /// another size would want its own material).</summary>
+        /// <summary>
+        /// The name tags' material for <paramref name="font"/>: its outline plus a soft dark underlay, so a white name
+        /// still reads over a lit window or lamp. Saved as an asset so the HUD prefab can reference it.
+        /// </summary>
+        static Material BuildNameTagMaterial(TMP_FontAsset font, float outlineWidth, Color outlineColor) {
+            if (font == null)
+                return null;
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(NameTagMaterialPath);
+            if (material == null) {
+                material = new Material(font.material);
+                AssetDatabase.CreateAsset(material, NameTagMaterialPath);
+            } else {
+                material.shader = font.material.shader;
+                material.CopyPropertiesFromMaterial(font.material);
+            }
+            material.shaderKeywords = font.material.shaderKeywords;
+            material.SetColor(ShaderUtilities.ID_FaceColor, Color.white);
+            material.EnableKeyword(ShaderUtilities.Keyword_Outline);
+            material.SetFloat(ShaderUtilities.ID_OutlineWidth, outlineWidth);
+            material.SetColor(ShaderUtilities.ID_OutlineColor, outlineColor);
+            // The outline eats into the face; dilating keeps thin letters from turning into smudges.
+            material.SetFloat(ShaderUtilities.ID_FaceDilate, outlineWidth * 0.8f);
+            material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
+            material.SetColor(ShaderUtilities.ID_UnderlayColor, NameTagUnderlay);
+            material.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0f);
+            material.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, 0f);
+            material.SetFloat(ShaderUtilities.ID_UnderlayDilate, NameTagUnderlayDilate);
+            material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, NameTagUnderlaySoftness);
+            ShaderUtilities.UpdateShaderRatios(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
         static Material BuildBackdropMaterial() {
             Material source = AssetDatabase.LoadAllAssetsAtPath(MapModelPath).OfType<Material>().FirstOrDefault(m => m.name == BackdropSourceMaterial);
             if (source == null)
@@ -1025,6 +1153,9 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             hud.murdererIcon = HudKit.Icon("assassin");
             hud.spectatorIcon = HudKit.Icon("visibility");
             hud.diedIcon = HudKit.Icon("skull");
+            hud.winConfettiScale = WinConfettiScale;
+            hud.tagFont = UIThemeAssets.Theme.boldFont;
+            hud.tagMaterial = BuildNameTagMaterial(hud.tagFont, hud.tagNameOutline, hud.tagOutlineColor);
             hud.gunIcon = HudKit.Icon("pistol");
             hud.survivorIcon = HudKit.Icon("person");
             hud.mistakeIcon = HudKit.Icon("warning");
@@ -1244,11 +1375,14 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         }
 
         /// <summary>
-        /// Next round's odds as two icon chips in a row: a dagger with the murderer chance and a badge with the
-        /// sheriff chance, each number in its role's colour. No words: the icons are the roles' own.
+        /// Next round's odds as two icon chips in a row after a short caption: a dagger with the murderer chance and a
+        /// badge with the sheriff chance, each number in its role's colour.
         /// <paramref name="parent"/> lays them out (a row).
         /// </summary>
         static void OddsChips(RectTransform parent, float height, out HudChip murderer, out HudChip sheriff) {
+            // A quiet caption first, so the two percentages never read as unlabelled numbers.
+            TextMeshProUGUI caption = UIKit.Text(parent, "Caption", OddsCaption, UIText.Caption, UIColorRole.TextMuted);
+            caption.textWrappingMode = TextWrappingModes.NoWrap;
             murderer = OddsChip(parent, "Murderer", "dagger", RoleColor(MM_Role.Murderer), height);
             sheriff = OddsChip(parent, "Sheriff", "sheriff", RoleColor(MM_Role.Sheriff), height);
         }

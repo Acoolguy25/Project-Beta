@@ -25,8 +25,12 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public static readonly Vector3 Origin = new(860f, 12f, 1500f);
         /// <summary>The NavMesh area given to the pool, roof, walls and furniture (<see cref="MM_HotelBuilder.NotWalkable"/>), so NPCs, coins and spawns stay on the floors.</summary>
         const int NotWalkableArea = 1;
-        /// <summary>The map vote picture's camera, in plan metres: above the drive, looking down at the lantern-lit front and its arch.</summary>
-        static readonly Vector3 PreviewFrom = new(28f, 9f, -13f), PreviewAt = new(28f, 2f, 4f);
+        /// <summary>
+        /// The map vote picture's camera, in plan metres: at a player's eye height on the turning circle, west of the planter,
+        /// looking north-east along the lantern-lit front past the taxi to the open arch, with the moon in the sky over the
+        /// roof line. From above the drive (y 9) the flat roof filled the top third of the card.
+        /// </summary>
+        static readonly Vector3 PreviewFrom = new(19.5f, 2.4f, -12.5f), PreviewAt = new(31.5f, 2.6f, 0f);
 
         [MenuItem("Ryan/Murder Mystery/Build Hotel")]
         public static void Build() {

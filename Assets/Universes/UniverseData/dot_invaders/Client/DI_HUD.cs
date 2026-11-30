@@ -287,22 +287,23 @@ namespace Universes.UniverseData.dot_invaders.Client {
             float ShareOf(int teamId) =>
                 total > 0 && power.TryGetValue(teamId, out DI_TeamPower team) ? team.Power * 100f / total : 0f;
 
+            // The same precision as the power bar and standings, so the banner never quotes another number.
+            var shares = new System.Collections.Generic.List<float>(power.Count);
+            foreach (DI_TeamPower team in power.Values)
+                shares.Add(total > 0 ? team.Power * 100f / total : 0f);
+            int decimals = DI_Rules.ShareDecimals(shares);
+
             if (state.winningTeamId < 0) {
                 long best = 0;
                 foreach (DI_TeamPower team in power.Values)
                     best = Math.Max(best, team.Power);
-                return string.Format(drawReasonFormat, total > 0 ? Mathf.RoundToInt(best * 100f / total) : 0);
+                return string.Format(drawReasonFormat, DI_Rules.FormatShare(total > 0 ? best * 100f / total : 0f, decimals));
             }
             // Only the team's name: a bot's tier ("Purple bot  ·  Rookie") reads as clutter in one line.
             string winner = won ? yourTeamName : teamNameOf(state.winningTeamId).Split(NameDetailSeparator)[0];
             string named = $"<color=#{ColorUtility.ToHtmlStringRGB(teamColor(state.winningTeamId))}>{winner}</color>";
             if (state.secondsRemaining > 0)
                 return string.Format(lastStandingReasonFormat, named);
-            // The same precision as the power bar and standings, so the banner never quotes another number.
-            var shares = new System.Collections.Generic.List<float>(power.Count);
-            foreach (DI_TeamPower team in power.Values)
-                shares.Add(total > 0 ? team.Power * 100f / total : 0f);
-            int decimals = DI_Rules.ShareDecimals(shares);
             float winnerShare = ShareOf(state.winningTeamId);
             if (won || state.yourTeamId < 0)
                 return string.Format(timeUpReasonFormat, named, DI_Rules.FormatShare(winnerShare, decimals));

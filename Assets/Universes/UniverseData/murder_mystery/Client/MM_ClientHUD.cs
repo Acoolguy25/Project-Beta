@@ -8,6 +8,7 @@ using RyanAssets.Characters.Client;
 using RyanAssets.Client.ClientUI.Chat;
 using RyanAssets.Client.ClientUI.NameTag;
 using RyanAssets.Client.ClientUI.Spectate;
+using RyanAssets.Client.ClientUI.Topbar;
 using RyanAssets.Characters.Shared;
 using RyanAssets.GameFeel;
 using RyanAssets.Input;
@@ -125,6 +126,10 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Range(0f, 0.5f)] public float tagNameOutline = 0.3f;
         [Tooltip("Colour of that outline.")]
         public Color tagOutlineColor = new(0f, 0f, 0f, 0.9f);
+        [Tooltip("The names' face (the theme's bold). With it, tagMaterial draws the outline and a soft dark backing instead of tagNameOutline.")]
+        public TMP_FontAsset tagFont;
+        [Tooltip("Ready-styled material for tagFont: outline plus a soft dark underlay, so a name reads over a lit window. Made by Rebuild HUD.")]
+        public Material tagMaterial;
         [Tooltip("Walls, pillars and props on these layers hide a name behind them, instead of slicing it.")]
         public LayerMask tagOccluders = (1 << 0) | (1 << 14); // Default, Structure
         [Tooltip("Largest share of the screen height a name may cover, so a name next to the camera stays small.")]
@@ -247,9 +252,9 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Tooltip("A second announcement this soon after \"sheriff shot an innocent\" (the sheriff falling) adds to it instead of replacing it.")]
         [Min(0f)] public float mistakeMergeSeconds = 2f;
         [Tooltip("Confetti burst over your character when your side wins.")]
-        [Min(0f)] public float winConfettiScale = 0.6f;
+        [Min(0f)] public float winConfettiScale = 0.8f;
         [Tooltip("How high over your character's feet the confetti bursts (world units): above the head, so it falls past the body instead of clinging to it.")]
-        [Min(0f)] public float winConfettiHeight = 7f;
+        [Min(0f)] public float winConfettiHeight = 5f;
 
         ClientManager manager;
         MM_StateBroadcast state;
@@ -257,6 +262,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
         MM_ResultsBroadcast lastResults;
         float resultsUntil;
         int resultsShownRound = -1;
+        /// <summary>Your disguise when the results card opened: a different one means the next round is under way.</summary>
+        string resultsAlias;
         int revealShownRound = -1;
         float revealUntil;
         bool revealIsHero;
@@ -347,6 +354,10 @@ namespace Universes.UniverseData.murder_mystery.Client {
             tagView.NameOutlineWidth = tagNameOutline;
             tagView.NameOutlineColor = tagOutlineColor;
             tagView.NameOccluders = tagOccluders;
+            // One hit decides everything here; a health bar would only be an unlabelled orange line.
+            ClientHealthbar.Suppressed = true;
+            tagView.NameFont = tagFont;
+            tagView.NameMaterial = tagFont != null ? tagMaterial : null;
         }
 
         void OnDisable() {
@@ -357,6 +368,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
             tagView?.Dispose();
             tagView = null;
             RestoreChat();
+            ClientHealthbar.Suppressed = false;
             ClearDroppedGun();
             gunOnFloor = false;
             BannerQueue.Clear();
@@ -591,6 +603,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         /// <summary>The reveal arrives once per round; the top bar counts down to the next one.</summary>
         void OnResults(MM_ResultsBroadcast next, Channel channel) {
             lastResults = next;
+            resultsAlias = hasState ? state.alias : null;
             // Gone by the time the next round's top bar starts counting (state broadcasts can trail it by half a second).
             resultsUntil = Time.unscaledTime + next.secondsLeft - 0.25f;
             smoke.Clear();
@@ -741,6 +754,12 @@ namespace Universes.UniverseData.murder_mystery.Client {
             // A new round (a role reveal or a hunt) always clears the last round's card, even if it came early.
             if (hasState && (state.phase == MM_Phase.RoleReveal || state.phase == MM_Phase.Hunt) && state.round > resultsShownRound)
                 resultsUntil = 0f;
+            // The next round's vote opens in the card's place: the two must never stack.
+            if (VoteShowing())
+                resultsUntil = 0f;
+            // A new disguise means a new round has begun, even if its first state came before the card's timer ran out.
+            if (hasState && resultsUntil > 0f && !string.IsNullOrEmpty(state.alias) && state.alias != resultsAlias)
+                resultsUntil = 0f;
             // The last kill of a round ends it at once: let "KILLED" play out before the card covers it.
             results.SetVisible(now < resultsUntil && now >= deathTextUntil);
             // The spectate bar sits where the results card's table ends; the card wins.
@@ -858,12 +877,17 @@ namespace Universes.UniverseData.murder_mystery.Client {
                     chipHero = state.hero;
                     chipAlias = state.alias;
                     string name = MM_Text.RoleName(state.role, state.hero);
-                    // The fake name others see over you stays in view after the role card has gone.
+                    // The fake name others see over you stays in view after the role card has gone; "as" so it
+                    // never reads as the name of the murderer.
                     if (!string.IsNullOrEmpty(state.alias))
-                        name = $"{name} <size=80%><color=#{hintHex}>{state.alias}</color></size>";
-                    // Dead: only the emblem greys out (skull); the name stays readable.
+                        name = $"{name} <size=80%><color=#{hintHex}>· as {state.alias}</color></size>";
+                    // Dead: the emblem turns to a skull and the name goes quiet, still readable.
+                    if (!state.alive && state.role != MM_Role.Spectator)
+                        name += $" <size=80%><color=#{hintHex}>· out</color></size>";
                     roleChipName.text = name;
-                    roleChipName.color = Color.Lerp(MM_Text.RoleColor(state.role, state.hero), Color.white, 0.35f);
+                    roleChipName.color = state.alive || state.role == MM_Role.Spectator
+                        ? Color.Lerp(MM_Text.RoleColor(state.role, state.hero), Color.white, 0.35f)
+                        : hintTextColor;
                 }
                 coinChip.SetVisible(state.role != MM_Role.Spectator);
                 SetCoinChip();
@@ -942,6 +966,23 @@ namespace Universes.UniverseData.murder_mystery.Client {
             resultsMore.gameObject.SetActive(hidden > 0);
         }
 
+        RyanAssets.Client.ClientUI.Vote.ClientVote vote;
+        CanvasGroup voteGroup;
+        float nextVoteSearch;
+
+        /// <summary>Whether the shared vote window is on screen (found once it spawns, then read from its fade).</summary>
+        bool VoteShowing() {
+            if (vote == null && Time.unscaledTime >= nextVoteSearch) {
+                nextVoteSearch = Time.unscaledTime + toolbarSearchSeconds;
+                vote = FindAnyObjectByType<RyanAssets.Client.ClientUI.Vote.ClientVote>();
+                voteGroup = vote != null ? vote.GetComponent<CanvasGroup>() : null;
+            }
+            return voteGroup != null && voteGroup.alpha > VoteShownAlpha;
+        }
+
+        /// <summary>The vote window's fade above which it counts as on screen.</summary>
+        const float VoteShownAlpha = 0.05f;
+
         /// <summary>After your own name in the results, in <see cref="hintTextColor"/>.</summary>
         string YouTag => $"  <size=85%><color=#{hintHex}>you</color></size>";
 
@@ -952,6 +993,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
 
         ClientChat quietedChat;
         float chatIdleAlphaBefore;
+        bool chatWakeBefore = true;
 
         /// <summary>Lets idle chat lines fade while this game runs (the chat may spawn after the HUD).</summary>
         void QuietChat() {
@@ -961,12 +1003,17 @@ namespace Universes.UniverseData.murder_mystery.Client {
             RestoreChat();
             quietedChat = chat;
             chatIdleAlphaBefore = chat.IdleMessagesAlpha;
+            chatWakeBefore = chat.SystemMessagesWake;
             chat.IdleMessagesAlpha = idleChatAlpha;
+            // A level-up or join line must not pop the chat open over a round: only players' messages, a hover or "/" do.
+            chat.SystemMessagesWake = false;
         }
 
         void RestoreChat() {
-            if (quietedChat != null)
+            if (quietedChat != null) {
                 quietedChat.IdleMessagesAlpha = chatIdleAlphaBefore;
+                quietedChat.SystemMessagesWake = chatWakeBefore;
+            }
             quietedChat = null;
         }
 

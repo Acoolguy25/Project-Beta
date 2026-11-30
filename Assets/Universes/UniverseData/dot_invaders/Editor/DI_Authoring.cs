@@ -50,7 +50,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         static readonly Vector2 CommanderAnchor = new(1f, 0f);
         static readonly Vector2 CommanderOffset = new(-16f, 16f);
         const float CommanderChipHeight = 40f;
-        const float PerkPanelWidth = 480f;
+        const float PerkPanelWidth = 380f;
         const float PerkStatusWidth = 104f;
         // Above the commander cluster: three chip rows (Overdrive, send amount, perks and rank) and their spacing.
         static readonly Vector2 PerkPanelOffset = new(-16f, 168f);
@@ -127,7 +127,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const float RolePlateDepth = 0.05f;
         const int RolePlateSortingOrder = 2;
         const float CapacityLabelFontSize = 15f;
-        static readonly Color CapacityLabelColor = new(0.85f, 0.88f, 0.93f);
+        static readonly Color CapacityLabelColor = new(0.97f, 0.98f, 1f);
 
         [MenuItem("Ryan/Dot Invaders/Rebuild HUD and Board")]
         public static void BuildAll() {
@@ -347,17 +347,17 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                     plate.sortingOrder = RolePlateSortingOrder;
                     plate.size = Vector2.one;
                     role.GetComponent<Renderer>().sortingOrder = RolePlateSortingOrder + 1;
-                    // "MAX" under the count of a full base (the two-bar icon it replaces read as "paused").
+                    // "FULL" under the count of a base at its cap (MAX beside 395 read as the cap) (the two-bar icon it replaces read as "paused").
                     if (root.transform.Find("CapacityLabel") is { } oldCapacity)
                         Object.DestroyImmediate(oldCapacity.gameObject);
                     TextMeshPro capacity = Object.Instantiate(role, root.transform);
                     capacity.name = "CapacityLabel";
                     if (capacity.transform.Find("Plate") is { } capacityPlate)
                         Object.DestroyImmediate(capacityPlate.gameObject);
-                    capacity.text = "MAX";
+                    capacity.text = "FULL";
                     capacity.fontSize = CapacityLabelFontSize;
                     capacity.fontStyle = FontStyles.Bold;
-                    capacity.characterSpacing = 4f;
+                    capacity.characterSpacing = 1f;
                     capacity.color = CapacityLabelColor;
                     capacity.rectTransform.sizeDelta = new Vector2(8f, 2f);
                     capacity.gameObject.SetActive(false);
@@ -1102,8 +1102,8 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             HudKit.Glass(rule, 14f, 0.85f);
             UIKit.Row(rule.gameObject, 8f, new RectOffset(14, 14, 0, 0), TextAnchor.MiddleCenter);
             UIKit.FitContent(rule.gameObject, true, false);
-            UIKit.Icon(rule, "timer", 16f, UIColorRole.TextSecondary);
-            UIKit.Text(rule, "Text", "Most power when time runs out wins", UIText.Small, UIColorRole.TextSecondary);
+            UIKit.Icon(rule, "emoji_events", 16f, UIColorRole.TextSecondary);
+            UIKit.Text(rule, "Text", "Most power wins · ties: most bases", UIText.Small, UIColorRole.TextSecondary);
             HudPopup rulePopup = HudKit.Popup(rule, false);
 
             RectTransform card = HudKit.Card(root, "PowerDetails", new Vector2(0.5f, 1f), new Vector2(0f, -152f), new Vector2(380f, 170f), popup: false);

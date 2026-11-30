@@ -27,14 +27,30 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         const float ParapetHeight = 0.6f, ParapetThickness = 0.25f;
         /// <summary>The stucco coping on parapets and garden walls: its height, and how far it overhangs each face.</summary>
         const float CopingHeight = 0.08f, CopingOverhang = 0.04f;
+        /// <summary>
+        /// Skylights on the roof (plan x, z of their middles, over the lobby, the ballroom and the kitchen): a curb this
+        /// big and this tall, under a pane of lit glass, so from above the roof shows the warm rooms under it.
+        /// </summary>
+        static readonly Vector2[] Skylights = { new(22f, 6f), new(34f, 6f), new(8f, 21f), new(48f, 19f) };
+        const float SkylightSize = 1.8f, SkylightCurb = 0.35f, SkylightCurbWidth = 0.15f, SkylightPane = 0.04f;
+        /// <summary>
+        /// Plant on the roof over the back of house and the guest wing (plan x, z of their middles, and their footprint
+        /// along x and z): boxy housings, each under a darker grille, so the roof is a working roof, not a slab.
+        /// </summary>
+        static readonly (Vector2 at, Vector2 size)[] RoofUnits = {
+            (new(6f, 37.5f), new(2.2f, 1.4f)), (new(30f, 38f), new(1.6f, 1.6f)), (new(51f, 37f), new(2.4f, 1.5f)), (new(52f, 28f), new(1.4f, 1.4f)),
+        };
+        const float RoofUnitHeight = 1.1f, RoofUnitGrilleInset = 0.15f, RoofUnitGrilleHeight = 0.04f;
         /// <summary>Brick piers along the garden wall, about this far apart, with a stucco cap.</summary>
         const float PierSpacing = 8f, PierWidth = 0.8f, PierHeight = 3.6f, PierCapWidth = 0.9f, PierCapHeight = 0.1f;
         /// <summary>
         /// The dark meadow beyond the garden wall, so the night past it is ground, not a black void: how far it reaches
         /// out from the wall, and the band next to the wall (within reach of the garden's lamps) that is cut into
         /// lawn-sized tiles for the per-object light limit; past it, no light reaches and the field is a few big pieces.
+        /// It reaches far enough that the fog (<see cref="MM_HotelLighting.FogDensity"/>) has fully hidden its edge, so the
+        /// ground meets the sky's haze instead of ending in a hard line under it.
         /// </summary>
-        const float FieldReach = 100f, FieldLitBand = 8f;
+        const float FieldReach = 220f, FieldLitBand = 8f;
         /// <summary>The field's top (just under the lawn's, which meets it under the garden wall) and its thickness.</summary>
         const float FieldTop = -0.03f, FieldThickness = 0.04f;
 
@@ -61,6 +77,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// one (<see cref="RoomSpec.dado"/>). Each stands less proud than a casing, so the casing covers its ends.
         /// </summary>
         const float SkirtingHeight = 0.12f, SkirtingProud = 0.015f;
+        /// <summary>
+        /// The warm plaster skin (<see cref="Finish.CourtPlaster"/>) on every face that looks into the open pool court: how
+        /// far it stands proud of the wall (less than a casing, so the casings cover its ends).
+        /// </summary>
+        const float CourtSkin = 0.01f;
         const float DadoHeight = 1f, DadoRailHeight = 0.06f, DadoProud = 0.02f;
         /// <summary>How far past a face the room it looks into is looked up, and the shortest trim worth a box.</summary>
         const float FaceProbe = 0.05f, MinTrim = 0.01f;
@@ -68,6 +89,10 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         static readonly int[] Sides = { 1, -1 };
 
         readonly MM_HotelMaterials materials;
+        /// <summary>The pines' dark green (<see cref="MM_HotelFoliage"/>), made once per build when the first pine is placed.</summary>
+        Material pineMaterial;
+        /// <summary>The re-covered seating's material per cover (<see cref="MM_HotelUpholstery"/>), made once per build when the first such piece is placed.</summary>
+        readonly Dictionary<Upholstery, Material> covers = new();
         readonly float scale;
         readonly Transform root;
         Transform structure, glazing, furniture, lighting, grounds;
@@ -268,7 +293,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             for (int iz = 0; iz < nz; iz++) {
                 Vector3 at = new(a.xMin + a.width * (ix + 0.5f) / nx, y, a.yMin + a.height * (iz + 0.5f) / nz);
                 PointLight($"{room.name} Fill", at, MM_HotelLighting.FillColor, MM_HotelLighting.FillRange, MM_HotelLighting.FillIntensity * room.fill);
-                CeilingFixture(group, at.x, at.z);
+                // A chandelier's bowl hangs just over the fill (MM_Chandelier.DefaultDrop), so its light has a source too.
+                if (room.chandeliers)
+                    MM_Chandelier.Hang(group, new Vector3(at.x, MM_HotelPlan.StoreyHeight, at.z), MM_Chandelier.DefaultDrop, 1f, materials);
+                else
+                    CeilingFixture(group, at.x, at.z);
             }
         }
 
@@ -299,6 +328,27 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             Parapet("Parapet", roof, outer, top);
             // Round the court the parapet stands on the roof, its inner face flush with the roof's edge.
             Parapet("Court Parapet", roof, Grow(court, ParapetThickness), top);
+            RoofFeatures(roof, top);
+        }
+
+        /// <summary>The roof's skylights and plant housings (<see cref="Skylights"/>, <see cref="RoofUnits"/>) standing on <paramref name="top"/>. No colliders: nobody gets up there.</summary>
+        void RoofFeatures(Transform roof, float top) {
+            foreach (Vector2 at in Skylights) {
+                // The curb as four sides round the pane, so its lit glass shows from above.
+                Rect outer = new(at.x - SkylightSize * 0.5f, at.y - SkylightSize * 0.5f, SkylightSize, SkylightSize);
+                foreach (Rect side in Ring(outer, SkylightCurbWidth))
+                    skipLightCheck.Add(Box("Skylight Curb", roof, new Vector3(side.center.x, top + SkylightCurb * 0.5f, side.center.y),
+                        new Vector3(side.width, SkylightCurb, side.height), Finish.RoofUnit, collider: false).GetComponent<Renderer>());
+                float pane = SkylightSize - 2f * SkylightCurbWidth;
+                Box("Skylight", roof, new Vector3(at.x, top + SkylightCurb - SkylightPane * 0.5f, at.y), new Vector3(pane, SkylightPane, pane), Finish.LitGlass, collider: false, shadows: false);
+            }
+            foreach (var (at, size) in RoofUnits) {
+                skipLightCheck.Add(Box("Roof Unit", roof, new Vector3(at.x, top + RoofUnitHeight * 0.5f, at.y), new Vector3(size.x, RoofUnitHeight, size.y), Finish.RoofUnit, collider: false)
+                    .GetComponent<Renderer>());
+                Vector2 grille = size - Vector2.one * (2f * RoofUnitGrilleInset);
+                skipLightCheck.Add(Box("Roof Unit Grille", roof, new Vector3(at.x, top + RoofUnitHeight + RoofUnitGrilleHeight * 0.5f, at.y),
+                    new Vector3(grille.x, RoofUnitGrilleHeight, grille.y), Finish.DarkPlanks, collider: false).GetComponent<Renderer>());
+            }
         }
 
         /// <summary>A brick parapet standing on <paramref name="top"/> just inside <paramref name="edge"/>, under a stucco coping.</summary>
@@ -440,6 +490,10 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// </summary>
         void Strip(WallFrame w, float u0, float u1, float y0, float y1, Finish finish, bool trims) {
             Run("Wall", w, u0, u1, y0, y1, 0f, w.thickness, finish, collider: true, shadows: true);
+            foreach (int side in Sides)
+            foreach (RoomSpec room in MM_HotelPlan.Rooms)
+                if (!room.indoor && FaceSpan(w, side, room.area, u0, u1, out float s0, out float s1))
+                    Run("Court Plaster", w, s0, s1, y0, y1, side * (w.Face(side) + CourtSkin * 0.5f), CourtSkin, Finish.CourtPlaster, shadows: true);
             if (w.skin)
                 Run("Brick", w, u0, u1, y0, y1, w.Face(1) - BrickSkin * 0.5f, BrickSkin, Finish.Brick, shadows: true);
             if (trims)
@@ -568,7 +622,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             model.transform.localRotation = Quaternion.Euler(0f, spec.yaw, 0f);
             model.transform.localScale = Vector3.one * (MM_HotelProps.PackScale(spec.model) * spec.scale);
             if (spec.height > 0f) {
-                // Sized to stand spec.height tall: packs drawn at no fixed scale (bottles, the green trees).
+                // Sized to stand spec.height tall: packs drawn at no fixed scale (the dungeon's bottles).
                 model.transform.localScale = Vector3.one;
                 float native = LocalBounds(model.transform, model.transform).size.y;
                 model.transform.localScale = Vector3.one * (spec.height / Mathf.Max(native, 0.001f));
@@ -577,6 +631,17 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             }
             foreach (Collider existing in model.GetComponentsInChildren<Collider>())
                 Object.DestroyImmediate(existing);
+            if (spec.cover != Upholstery.Pack)
+                foreach (MeshRenderer renderer in model.GetComponentsInChildren<MeshRenderer>()) {
+                    if (!covers.TryGetValue(spec.cover, out Material cover))
+                        covers[spec.cover] = cover = MM_HotelUpholstery.For(spec.cover, MM_HotelAssets.MaterialFolder, renderer.sharedMaterial);
+                    renderer.sharedMaterial = cover;
+                }
+            if (MM_HotelFoliage.IsPine(spec.model))
+                foreach (MeshRenderer renderer in model.GetComponentsInChildren<MeshRenderer>()) {
+                    pineMaterial ??= MM_HotelFoliage.PineMaterial(MM_HotelAssets.MaterialFolder, renderer.sharedMaterial);
+                    renderer.sharedMaterial = pineMaterial;
+                }
             GameObjectUtility.SetStaticEditorFlags(model, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic);
             Bounds local = LocalBounds(model.transform, model.transform);
             if (spec.backed) {
