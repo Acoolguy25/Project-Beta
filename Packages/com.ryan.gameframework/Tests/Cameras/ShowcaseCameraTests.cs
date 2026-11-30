@@ -1,9 +1,87 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 
 namespace RyanAssets.Cameras.Tests {
     /// <summary>Where the results shot sits on its circle.</summary>
     public class ShowcaseCameraTests {
+        readonly List<GameObject> made = new();
+
+        [TearDown]
+        public void CleanUp() {
+            for (int i = made.Count - 1; i >= 0; i--)
+                if (made[i] != null) Object.DestroyImmediate(made[i]);
+            made.Clear();
+        }
+
+        Camera LiveCamera(string name = "Live") {
+            var go = new GameObject(name) { tag = "MainCamera" };
+            made.Add(go);
+            return go.AddComponent<Camera>();
+        }
+
+        static void Message(ShowcaseCamera showcase, string name) =>
+            typeof(ShowcaseCamera).GetMethod(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(showcase, null);
+
+        ShowcaseCamera Showcase() {
+            var go = new GameObject("Showcase");
+            made.Add(go);
+            return go.AddComponent<ShowcaseCamera>();
+        }
+
+        [Test]
+        public void ShowMutesTheLiveCameraAndTakesItsTag() {
+            Camera live = LiveCamera();
+            ShowcaseCamera showcase = Showcase();
+            showcase.Show(Vector3.zero, Vector3.forward);
+            Assert.IsTrue(showcase.Showing);
+            Assert.IsFalse(live.enabled);
+            Assert.AreSame(showcase.Shot, Camera.main, "billboards and confetti follow Camera.main");
+        }
+
+        [Test]
+        public void HideHandsTheViewAndTagBack() {
+            Camera live = LiveCamera();
+            ShowcaseCamera showcase = Showcase();
+            showcase.Show(Vector3.zero, Vector3.forward);
+            showcase.Hide();
+            Assert.IsFalse(showcase.Showing);
+            Assert.IsTrue(live.enabled);
+        }
+
+        [Test]
+        public void DisablingTheComponentRestoresAndEnablingShowsAgain() {
+            Camera live = LiveCamera();
+            ShowcaseCamera showcase = Showcase();
+            showcase.Show(Vector3.zero, Vector3.forward);
+            // EditMode does not send OnDisable/OnEnable to a plain MonoBehaviour: send them as Unity would.
+            Message(showcase, "OnDisable");
+            Assert.IsTrue(live.enabled);
+            Message(showcase, "OnEnable");
+            Assert.IsFalse(live.enabled);
+            Assert.AreSame(showcase.Shot, Camera.main);
+        }
+
+        [Test]
+        public void ASecondShowKeepsOneShotAndRestoresOnHide() {
+            Camera live = LiveCamera();
+            ShowcaseCamera showcase = Showcase();
+            showcase.Show(Vector3.zero, Vector3.forward);
+            showcase.Show(Vector3.one, Vector3.right);
+            showcase.Hide();
+            Assert.IsTrue(live.enabled);
+            Assert.AreEqual("MainCamera", live.tag);
+        }
+
+        [Test]
+        public void ShowingWithNoLiveCameraStillWorks() {
+            ShowcaseCamera showcase = Showcase();
+            showcase.Show(Vector3.zero, Vector3.forward);
+            Assert.IsTrue(showcase.Showing);
+            showcase.Hide();
+            Assert.IsFalse(showcase.Showing);
+        }
+
         [Test]
         public void TheHeadingFollowsTheFlattenedDirection() {
             Assert.AreEqual(0f, ShowcaseCamera.HeadingOf(new Vector3(0f, 9f, 3f)), 1e-3f);

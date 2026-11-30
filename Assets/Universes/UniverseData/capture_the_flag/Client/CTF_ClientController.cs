@@ -112,6 +112,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("The clock's slot at the result.")]
         public string finalText = "FINAL";
         [Min(6f)] public float finalTextSize = 18f;
+        [Tooltip("The clock's slot between matches, while the lobby fills (an empty slot read as broken).")]
+        public string warmUpText = "WARM-UP";
         [Tooltip("Sudden death's centre text.")]
         public Color suddenDeathColor = new(1f, 0.45f, 0.2f);
 
@@ -303,7 +305,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             beacons.Init(map.transform);
             for (int i = 0; i < 2; i++) {
                 if (map.flagPrefabs[i] == null) continue;
-                views[i] = Instantiate(map.flagPrefabs[i], map.flagStands[i].position, Quaternion.identity, map.transform).GetComponent<CTF_FlagView>();
+                // The cloth runs along the flag's local x: face the field so it shows broadside, not edge-on.
+                views[i] = Instantiate(map.flagPrefabs[i], map.flagStands[i].position, FacingField((CTF_Team)i), map.transform).GetComponent<CTF_FlagView>();
                 shown[i] = map.flagStands[i].position;
             }
             MoodVolume.Apply(mood, moodFadeSeconds);
@@ -315,6 +318,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             beacons.StopAll();
             MoodVolume.Clear(moodFadeSeconds);
             ClientTopbar.HideGameName = false;
+            if (resultsLayout) ClientHealthbar.Suppressed = false;
             ScreenFx.SetSpeedLines(0f);
             ScreenFx.CancelCountdown();
             ScreenFx.ClearDanger();
@@ -373,10 +377,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             int left = final ? -3 : !clock ? -2 : state.phase == CTF_Phase.Playing ? Mathf.Max(0, state.secondsLeft - (int)(Time.unscaledTime - stateAt)) : state.secondsLeft;
             if (left != shownLeft) {
                 shownLeft = left;
-                // At the result the clock's slot says the score is final (a blank slot read as missing); between
-                // matches it is blank: the top bar counts to the next one.
-                timerLabel.text = final ? finalText : clock ? RoundFormat.Clock(left) : "";
-                timerLabel.fontSize = final ? finalTextSize : timerSize;
+                // The clock's slot always says something: FINAL at the result, WARM-UP between matches (the top
+                // bar counts to the next one), the clock otherwise.
+                timerLabel.text = final ? finalText : clock ? RoundFormat.Clock(left) : warmUpText;
+                timerLabel.fontSize = clock ? timerSize : finalTextSize;
             }
             if (state.suddenDeath != shownSuddenDeath) {
                 shownSuddenDeath = state.suddenDeath;
@@ -692,12 +696,14 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                         Celebrate(message.flag);
                         break;
                     }
-                    banner.Show(won || !hasTeam ? victoryIcon : defeatIcon, won || !hasTeam ? CTF_Rules.Color(message.flag) : defeatColor,
+                    // Spectators see the winners' side of it; only a player on the losing team gets the defeat.
+                    bool cheer = won || !hasTeam;
+                    banner.Show(cheer ? victoryIcon : defeatIcon, cheer ? CTF_Rules.Color(message.flag) : defeatColor,
                         !hasTeam ? $"{CTF_Rules.Name(message.flag)} WINS" : won ? "VICTORY!" : "DEFEAT",
                         $"{ScoreLine(message)}{MvpLine(message)}", winBannerSeconds);
-                    GameSfx.Play(won || !hasTeam ? SfxCue.Win : SfxCue.Lose);
-                    // Only winners and spectators get the confetti: over a DEFEAT card it read as a party for the loss.
-                    if (won || !hasTeam) Celebrate(message.flag);
+                    GameSfx.Play(cheer ? SfxCue.Win : SfxCue.Lose);
+                    // No confetti for the losers: over a DEFEAT card it read as a party for the loss.
+                    if (cheer) Celebrate(message.flag);
                     if (won) ConfettiAhead(CTF_Rules.Color(message.flag));
                     break;
                 }
@@ -791,6 +797,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             resultsLayout = results;
             if (loadout != null) loadout.suppressed = results;
             if (resultsScrim != null) resultsScrim.SetVisible(results);
+            // The health pill has nothing to say at the result and sat between the clock and the cards.
+            ClientHealthbar.Suppressed = results;
             if (resultsShot != null) {
                 if (results) ShowResultsShot();
                 else resultsShot.Hide();
@@ -828,10 +836,17 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (toolbarCanvas.enabled != shown) toolbarCanvas.enabled = shown;
         }
 
+        /// <summary>A rotation whose forward points from the team's stand across the field (flat).</summary>
+        Quaternion FacingField(CTF_Team team) {
+            Vector3 across = map.Stand(CTF_Rules.Other(team)) - map.Stand(team);
+            across.y = 0f;
+            return across.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(across, Vector3.up) : Quaternion.identity;
+        }
+
         static T Pick<T>(T red, T blue, CTF_Team team) => team == CTF_Team.Red ? red : blue;
 
-        /// <summary>Two team-colour confetti bursts in front of the team's stand and a ring on it; with <paramref name="feel"/>, a screen flash and a shake too.</summary>
-        void Celebrate(CTF_Team team, bool feel = true) {
+        /// <summary>Two team-colour confetti bursts in front of the team's stand, a ring on it, a screen flash and a shake.</summary>
+        void Celebrate(CTF_Team team) {
             Color color = CTF_Rules.Color(team);
             Vector3 stand = map.Stand(team);
             Vector3 field = map.Stand(CTF_Rules.Other(team)) - stand;
@@ -842,7 +857,6 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             GameFx.Play(FxKind.Confetti, front + side * captureConfettiOffset.z, color, captureConfettiScale);
             GameFx.Play(FxKind.Confetti, front - side * captureConfettiOffset.z, color, captureConfettiScale);
             GameFx.Play(FxKind.ShockwaveRing, stand, color, captureRingScale);
-            if (!feel) return;
             CameraShake.Kick(captureShake, captureShakeSeconds);
             ScreenFx.Flash(new Color(color.r, color.g, color.b, captureFlashAlpha));
         }

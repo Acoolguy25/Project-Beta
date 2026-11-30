@@ -34,6 +34,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const string RingTexture = "CrosshairRing";
         /// <summary>The respawn card: just the count, the killer and two short lines.</summary>
         const float RespawnCardWidth = 260f;
+        /// <summary>Starting height of the respawn card; it fits its lines from there.</summary>
+        const float RespawnCardHeight = 120f;
         /// <summary>Share of the theme scrim drawn over the world at the result.</summary>
         const float ResultsScrimOpacity = 1f;
         /// <summary>
@@ -92,6 +94,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
 
             // Flag toasts on the right, below the kit's toasts (top right, under the player list).
             hud.toasts = HudKit.ToastFeed(root, "Feed", new Vector2(1f, FlagFeedHeight), new Vector2(-20f, 0f), 420f, solidRows: true);
+            hud.toasts.maxVisible = FlagFeedRows;
             // The big banner is for the result (and its MVP line); a capture during play gets a smaller one, higher
             // up but below the bots and twist chips (try 1: at 230 it covered both), above the respawn card.
             hud.banner = HudKit.Banner(root, "Banner", new Vector2(0.5f, 0.5f), new Vector2(0f, ResultBannerY), RosterWidth, "flying_flag", new Color(1f, 0.79f, 0.24f), 84f);
@@ -144,6 +147,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// the fourth covered a flag toast), and the kill feed starts below four flag toasts.
         /// </summary>
         const float FlagFeedHeight = 0.5f, KillFeedHeight = 0.31f;
+        /// <summary>Rows each right-hand feed shows at once: five in all, so the column never runs down the screen.</summary>
+        const int FlagFeedRows = 2, KillFeedRows = 3;
 
         // ---------------------------------------------------------------- retention kit
         /// <summary>
@@ -571,9 +576,10 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
 
             // Kill feed: right side, under the flag toasts.
             combat.killFeed = HudKit.ToastFeed(root, "KillFeed", new Vector2(1f, KillFeedHeight), new Vector2(-20f, 0f), 380f, 34f, solidRows: true);
+            combat.killFeed.maxVisible = KillFeedRows;
 
             // Respawn card: centre, below the banner.
-            RectTransform card = HudKit.Card(root, "RespawnCard", RespawnCardAnchor, Vector2.zero, new Vector2(RespawnCardWidth, 120f));
+            RectTransform card = HudKit.Card(root, "RespawnCard", RespawnCardAnchor, Vector2.zero, new Vector2(RespawnCardWidth, RespawnCardHeight));
             UIKit.Column(card.gameObject, 2f, new RectOffset(24, 24, 18, 20), TextAnchor.UpperCenter);
             UIKit.FitContent(card.gameObject, false, true);
             HudKit.AccentStripe(card, new Color(1f, 0.3f, 0.25f));

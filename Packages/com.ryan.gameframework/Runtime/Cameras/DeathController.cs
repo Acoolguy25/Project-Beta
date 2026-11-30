@@ -22,7 +22,7 @@ namespace RyanAssets.Cameras {
         [SerializeField, Min(0.05f)] float clearance = 0.4f;
         [Tooltip("What the camera may not pass through.")]
         [SerializeField] LayerMask blockers = Physics.DefaultRaycastLayers;
-        [Tooltip("Most the view tips down towards the body (degrees). Steep enough to keep a body on the floor in frame from the raised spot (20 left it at the bottom edge).")]
+        [Tooltip("Most the view tips down towards the body (degrees); steep enough to keep a body on the floor in frame from the raised spot.")]
         [SerializeField, Range(0f, 89f)] float maxPitch = 55f;
         [Tooltip("Closer than this (metres, along the ground) to the body, the camera is boxed in: it goes up over the body instead.")]
         [SerializeField, Min(0f)] float crampedDistance = 1.5f;
@@ -30,8 +30,8 @@ namespace RyanAssets.Cameras {
         [SerializeField, Min(0f)] float crampedRise = 5f;
         [Tooltip("Boxed in: metres it also backs off along the roomiest side, so the view is not straight down.")]
         [SerializeField, Min(0f)] float crampedPullBack = 1.5f;
-        [Tooltip("Boxed in: most the view tips down towards the body (degrees). Usually at least maxPitch, since the camera is right over the body.")]
-        [SerializeField, Range(0f, 89f)] float crampedMaxPitch = 55f;
+        [Tooltip("Boxed in: most the view tips down towards the body (degrees). Steeper than maxPitch, since the camera is right over the body.")]
+        [SerializeField, Range(0f, 89f)] float crampedMaxPitch = 70f;
         [Tooltip("A side with room for this share of the pull-back is good enough; otherwise the roomiest side wins.")]
         [SerializeField, Range(0.1f, 1f)] float roomyShare = 0.7f;
         [Tooltip("The placement starts at least this high (metres) over the ground under the body, so a body on the floor does not put the camera at floor level.")]
@@ -107,8 +107,18 @@ namespace RyanAssets.Cameras {
         /// of its visible meshes, or a point under the anchor (head height) when none is drawn.
         /// </summary>
         Vector3 BodyCentre() {
-            foreach (SkinnedMeshRenderer skin in skins)
-                if (skin != null && skin.rootBone != null && skin.gameObject.activeInHierarchy) return skin.rootBone.position;
+            // The largest skinned mesh is the body; a first-person arms or held-item mesh is smaller.
+            SkinnedMeshRenderer body = null;
+            float bodySize = 0f;
+            foreach (SkinnedMeshRenderer skin in skins) {
+                if (skin == null || skin.rootBone == null || !skin.gameObject.activeInHierarchy) continue;
+                float size = skin.localBounds.size.sqrMagnitude;
+                if (size > bodySize) {
+                    body = skin;
+                    bodySize = size;
+                }
+            }
+            if (body != null) return body.rootBone.position;
             bool any = false;
             Bounds bounds = default;
             foreach (Renderer part in bodyRenderers) {

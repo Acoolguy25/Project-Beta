@@ -2682,7 +2682,7 @@ MonoBehaviour:
   crampedDistance: 1.5
   crampedRise: 5
   crampedPullBack: 1.5
-  crampedMaxPitch: 55
+  crampedMaxPitch: 70
   roomyShare: 0.7
   minHeight: 2.5
   followBody: 1

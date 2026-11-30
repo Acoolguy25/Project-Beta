@@ -57,9 +57,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("A shot's muzzle within this many metres of a gun's muzzle is that gun's shot.")]
         [Min(0.01f)] public float muzzleMatch = 0.25f;
         [Tooltip("A tracer never starts closer than this (metres) to the camera: your own shots, and others' that pass by the lens, were drawn as thick bars across the screen.")]
-        [Min(0f)] public float tracerCameraClearance = 3f;
-        [Tooltip("Tracer width where it starts (the muzzle, or 3 m past the camera), as a share of its width at the far end.")]
-        [Range(0.05f, 1f)] public float tracerStartWidthShare = 0.35f;
+        [Min(0f)] public float tracerCameraClearance = 6f;
+        [Tooltip("Tracer width where it starts (the muzzle, or the clearance past the camera), as a share of its width at the far end.")]
+        [Range(0.05f, 1f)] public float tracerStartWidthShare = 0.25f;
+        [Tooltip("Tracer opacity where it starts, as a share of its colour's: a streak that fades in from the near end reads as light, not as a solid bar.")]
+        [Range(0f, 1f)] public float tracerStartAlphaShare = 0.3f;
         [Tooltip("A worn tracer skin (Gold Tracers at level 27, or one bought in the shop): the colour every shot of that player draws, on every client.")]
         public Color goldTracerColor = new(1f, 0.78f, 0.18f, 1f);
         [Tooltip("Gold Tracers: width multiplier over the gun's own tracer.")]
@@ -336,7 +338,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             // perspective made a full-width start read as a thick bar across the screen.
             line.startWidth = width * tracerStartWidthShare;
             line.endWidth = width;
-            line.startColor = line.endColor = color;
+            line.startColor = new Color(color.r, color.g, color.b, color.a * tracerStartAlphaShare);
+            line.endColor = color;
             tracers.Add((line, Time.time, Time.time + look.tracerSeconds * (skinned ? goldTracerLife : 1f), color));
         }
 
@@ -356,8 +359,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 }
                 float k = 1f - Mathf.InverseLerp(start, end, now);
                 var c = new Color(color.r, color.g, color.b, color.a * k);
-                line.startColor = c;
-                line.endColor = new Color(c.r, c.g, c.b, c.a * 0.4f);
+                // Same shape as when fired: faint at the near end, full at the far end, all fading together.
+                line.startColor = new Color(c.r, c.g, c.b, c.a * tracerStartAlphaShare);
+                line.endColor = c;
             }
         }
 

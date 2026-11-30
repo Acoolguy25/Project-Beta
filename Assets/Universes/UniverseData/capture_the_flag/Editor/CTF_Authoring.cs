@@ -96,7 +96,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             var view = root.AddComponent<CTF_FlagView>();
             var pole = Kit.Mat("FlagPole", new Color(0.85f, 0.85f, 0.88f), smoothness: 0.6f, metallic: 0.6f);
             var cloth = Kit.Mat($"Flag{team}", CTF_Rules.Color(team), emission: 0.35f);
-            var glow = GlowMat($"Glow{team}", CTF_Rules.Color(team), HomeGlowEmission, GlowDiscAlpha);
+            var glow = GlowMat($"Glow{team}", CTF_Rules.Color(team), HomeGlowBrightness, GlowDiscAlpha);
             Primitive(PrimitiveType.Cylinder, "Pole", root.transform, new Vector3(0f, 2.2f, 0f), new Vector3(0.14f, 2.2f, 0.14f), pole, false);
             Primitive(PrimitiveType.Sphere, "Finial", root.transform, new Vector3(0f, 4.5f, 0f), Vector3.one * 0.32f, pole, false);
             var hinge = Empty("ClothHinge", root.transform, new Vector3(0f, 3.75f, 0f));
@@ -129,24 +129,62 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// as hard neon pucks and octagons (try-5 review).
         /// </summary>
         static void BuildGlowDisc() {
-            const float rim = 0.44f, rimWidth = 0.035f, fill = 0.22f;
+            // Radii are in texture units (the disc's edge is at 0.5); the outer feather keeps the rim off the quad's edge.
+            const float rim = 0.4f, rimWidth = 0.045f, fill = 0.22f, outerFeather = 0.08f;
             Kit.SaveTexture(GlowDiscTexture, (u, v) => {
                 float d = Vector2.Distance(new Vector2(u, v), new Vector2(0.5f, 0.5f));
                 if (d >= 0.5f) return Color.clear;
                 float ring = Mathf.Exp(-Mathf.Pow((d - rim) / rimWidth, 2f));
                 float body = fill * Mathf.SmoothStep(0f, 1f, d / rim);
-                float fade = Mathf.Clamp01((0.5f - d) / 0.02f);
-                return new Color(1f, 1f, 1f, Mathf.Clamp01(ring + body) * fade);
+                float fade = Mathf.Clamp01((0.5f - d) / outerFeather);
+                // Colour carries the mask too: the texture doubles as the emission map, which ignores alpha,
+                // so a white square here glowed as a hard slab round the disc (try-6 review).
+                float a = Mathf.Clamp01(ring + body) * fade;
+                return new Color(a, a, a, a);
             }, 256);
             var importer = (TextureImporter)AssetImporter.GetAtPath($"{Root}/Textures/{GlowDiscTexture}.png");
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.alphaIsTransparency = true;
             importer.SaveAndReimport();
+            glowDisc = null;
         }
 
-        /// <summary>A glow material over <see cref="BuildGlowDisc"/>'s texture.</summary>
-        static Material GlowMat(string name, Color color, float emission, float alpha) =>
-            Kit.Mat(name, color, AssetDatabase.LoadAssetAtPath<Texture2D>($"{Root}/Textures/{GlowDiscTexture}.png"), emission: emission, alpha: alpha);
+        /// <summary>
+        /// A glow material over <see cref="BuildGlowDisc"/>'s texture: unlit and alpha-blended, so only the disc
+        /// shows. A Lit transparent material kept its specular and emission over the whole quad, which drew a hard
+        /// pale square or octagon round every glow (try-6 review). <paramref name="brightness"/> lifts the colour
+        /// over 1 so bloom catches the rim.
+        /// </summary>
+        static Material GlowMat(string name, Color color, float brightness, float alpha) {
+            if (glowDisc == null) glowDisc = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Root}/Textures/{GlowDiscTexture}.png");
+            string path = $"{Root}/Materials/{name}.mat";
+            Shader unlit = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null) {
+                mat = new Material(unlit);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.shader = unlit;
+            mat.shaderKeywords = new string[0];
+            mat.SetTexture("_BaseMap", glowDisc);
+            Color tint = color * Mathf.Max(1f, brightness);
+            tint.a = alpha;
+            mat.SetColor("_BaseColor", tint);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            mat.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        static Texture2D glowDisc;
 
         /// <summary>A flat soft glow on the ground, <paramref name="diameter"/> metres across.</summary>
         static GameObject GlowDisc(string name, Transform parent, Vector3 position, float diameter, Material glow) {
@@ -165,8 +203,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         static readonly Color32 WorldTextEdge = new(10, 12, 18, 200);
         /// <summary>Letter spacing (TMP units): a touch open, as signage.</summary>
         const float WorldTextTracking = 2f;
-        /// <summary>Glow of the flag stand ring (2 blew out to white on the deck, try-4 review).</summary>
-        const float HomeGlowEmission = 0.9f;
+        /// <summary>Colour lift of the flag stand glow over the team colour (enough for bloom to catch the rim, not to blow out the deck).</summary>
+        const float HomeGlowBrightness = 1.4f;
 
         /// <summary>
         /// The cloth: strips set on a frozen wave (a flat slab read as a placeholder, try-3 review), a darker
@@ -228,7 +266,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const int StrutCount = 4;
         static readonly Color CapColor = new(0.17f, 0.18f, 0.22f);
         /// <summary>Ring glow: bright enough to read in daylight, low enough that bloom keeps its colour.</summary>
-        const float PowerUpRingEmission = 0.9f;
+        const float PowerUpRingBrightness = 1.3f;
 
         internal static string PowerUpIcon(CTF_PowerUpKind kind) => kind switch {
             CTF_PowerUpKind.Health => "favorite",
@@ -253,7 +291,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             var plinth = Kit.Mat("LaunchPadPlinth", new Color(0.2f, 0.21f, 0.25f), smoothness: 0.5f, metallic: 0.5f);
             // Low emission: at 1.2 bloom turned the plate white and hid the white chevrons (first live look).
             var plate = Kit.Mat("LaunchPadPlate", LaunchPadColor, emission: 0.35f);
-            var glow = GlowMat("GlowLaunchPad", LaunchPadColor, PowerUpRingEmission, GlowDiscAlpha);
+            var glow = GlowMat("GlowLaunchPad", LaunchPadColor, PowerUpRingBrightness, GlowDiscAlpha);
             float d = LaunchPadRadius * 2f;
             Primitive(PrimitiveType.Cylinder, "Plinth", root.transform, new Vector3(0f, 0.08f, 0f), new Vector3(d, 0.08f, d), plinth, false);
             var visual = Empty("Visual", root.transform, new Vector3(0f, 0.16f, 0f));
@@ -305,7 +343,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             }
             var visual = Empty("Visual", root.transform);
             spot.visual = visual;
-            GlowDisc("Ring", visual.transform, new Vector3(0f, 0.12f, 0f), CTF_Rules.PowerUpRange * 2f, GlowMat($"Glow{kind}", color, PowerUpRingEmission, GlowDiscAlpha));
+            GlowDisc("Ring", visual.transform, new Vector3(0f, 0.12f, 0f), CTF_Rules.PowerUpRange * 2f, GlowMat($"Glow{kind}", color, PowerUpRingBrightness, GlowDiscAlpha));
             var spinner = Empty("Spinner", visual.transform, new Vector3(0f, CanisterLift, 0f));
             spot.spinner = spinner.transform;
             BuildCanister(kind, color, spinner.transform);

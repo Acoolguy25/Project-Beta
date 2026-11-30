@@ -8,11 +8,14 @@ namespace RyanAssets.Cameras {
     /// place of whichever <see cref="CameraController"/> mode is live, so the result cards are not drawn over
     /// whatever wall or crate the player happened to face when the match ended. Each mode is its own camera
     /// (there is no Cinemachine brain), so this one copies the live camera's look and mutes it while showing,
-    /// including a mode camera that turns on mid-result (a respawn). <see cref="Hide"/> hands the view back.
+    /// including a mode camera that turns on mid-result (a respawn). The shot also takes the MainCamera tag for
+    /// that time, so everything reading <see cref="Camera.main"/> (billboards, confetti, shake) follows it.
+    /// <see cref="Hide"/> hands the view and the tag back.
     /// The placement maths is in the static helpers, which the EditMode tests cover.
     /// </summary>
     public sealed class ShowcaseCamera : MonoBehaviour {
         const float FlatEpsilon = 1e-4f;
+        const string MainTag = "MainCamera", UntaggedTag = "Untagged";
 
         [Tooltip("Vertical field of view of the shot (degrees).")]
         [SerializeField, Range(20f, 90f)] float fieldOfView = 50f;
@@ -21,7 +24,7 @@ namespace RyanAssets.Cameras {
         [Tooltip("Metres above the focus point the camera sits.")]
         [SerializeField, Min(0f)] float height = 12f;
         [Tooltip("Metres above the focus point the shot looks at; looking above the focus sinks it below result cards in the middle of the screen.")]
-        [SerializeField, Range(-5f, 20f)] float lookHeight = 8f;
+        [SerializeField, Range(-5f, 20f)] float lookHeight = 10f;
         [Tooltip("How fast the camera circles the focus (degrees per second; 0 holds still, negative turns the other way).")]
         [SerializeField, Range(-30f, 30f)] float orbitSpeed = 2f;
         [Tooltip("How fast the camera eases in and out when a wall cuts the circle short (higher is snappier).")]
@@ -35,11 +38,14 @@ namespace RyanAssets.Cameras {
 
         readonly List<Camera> muted = new();
         Camera shot;
-        bool copied;
+        bool copied, wanted;
         Vector3 focus;
         float heading;
 
-        public bool Showing => shot != null && shot.gameObject.activeSelf;
+        public bool Showing => shot != null && shot.gameObject.activeInHierarchy;
+
+        /// <summary>The shot's own camera (null until the first <see cref="Show"/>).</summary>
+        public Camera Shot => shot;
 
         /// <summary>The heading (degrees about y, 0 along +z) of <paramref name="from"/> flattened; 0 when it is vertical or zero.</summary>
         public static float HeadingOf(Vector3 from) {
@@ -57,15 +63,33 @@ namespace RyanAssets.Cameras {
             focus = point;
             heading = HeadingOf(from);
             copied = false;
-            Place(true);
-            shot.gameObject.SetActive(true);
-            TakeOver();
+            wanted = true;
+            Begin();
         }
 
         public void Hide() {
-            if (shot != null) shot.gameObject.SetActive(false);
-            foreach (Camera live in muted)
-                if (live != null) live.enabled = true;
+            wanted = false;
+            End();
+        }
+
+        void Begin() {
+            Place(true);
+            shot.gameObject.SetActive(true);
+            TakeOver();
+            shot.gameObject.tag = MainTag;
+        }
+
+        /// <summary>Hands the view and the MainCamera tag back to the cameras it muted.</summary>
+        void End() {
+            if (shot != null) {
+                shot.gameObject.tag = UntaggedTag;
+                shot.gameObject.SetActive(false);
+            }
+            foreach (Camera live in muted) {
+                if (live == null) continue;
+                live.gameObject.tag = MainTag;
+                live.enabled = true;
+            }
             muted.Clear();
         }
 
@@ -79,15 +103,16 @@ namespace RyanAssets.Cameras {
 
         /// <summary>
         /// Copies the first live camera it meets (a late joiner may have none at <see cref="Show"/>) and mutes
-        /// every live one, so the scene is drawn once and a mode switching on mid-result cannot cover the shot.
+        /// every other enabled main camera, so the scene is drawn once and a mode switching on mid-result cannot
+        /// cover the shot. Muted cameras lose the MainCamera tag until <see cref="End"/>.
         /// </summary>
         void TakeOver() {
-            Camera live = Camera.main;
-            while (live != null && live != shot) {
+            foreach (Camera live in Camera.allCameras) {
+                if (live == shot || !live.CompareTag(MainTag)) continue;
                 if (!copied) Copy(live);
                 live.enabled = false;
+                live.gameObject.tag = UntaggedTag;
                 muted.Add(live);
-                live = Camera.main;
             }
         }
 
@@ -126,10 +151,18 @@ namespace RyanAssets.Cameras {
             shot.transform.SetPositionAndRotation(wanted, Quaternion.LookRotation(look - wanted, Vector3.up));
         }
 
-        void OnDisable() => Hide();
+        // A HUD switched off and on mid-result keeps its shot: End hands the view back, Begin takes it again.
+        void OnDisable() => End();
+
+        void OnEnable() {
+            if (wanted && shot != null) Begin();
+        }
 
         void OnDestroy() {
-            if (shot != null) Destroy(shot.gameObject);
+            End();
+            if (shot == null) return;
+            if (Application.isPlaying) Destroy(shot.gameObject);
+            else DestroyImmediate(shot.gameObject);
         }
     }
 }
