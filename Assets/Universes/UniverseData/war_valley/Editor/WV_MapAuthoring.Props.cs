@@ -237,27 +237,25 @@ namespace Universes.UniverseData.war_valley.Editor {
                 for (int x = 0; x < size; x++) {
                     float u = (x + 0.5f) / size * 2f - 1f, v = (y + 0.5f) / size * 2f - 1f;
                     float angle = Mathf.Atan2(v, u);
-                    // A ragged outline: two octaves of noise round the rim, so it reads as a burn, not a disc.
-                    // Three octaves, the coarse one strong enough to throw tongues of burn out from the
-                    // centre, so no two rotations of the mark read as the same round blot.
-                    // Kept inside 0.9 of the texture's half-width, so the square's edge never clips it.
+                    // A ragged outline from three octaves of noise sampled round the rim. Each axis gets its
+                    // own offset: with one shared offset the noise is symmetric about the diagonal and the
+                    // burn reads as a star. Kept inside 0.9 of the half-width so the square never clips it.
+                    float cos = Mathf.Cos(angle), sin = Mathf.Sin(angle);
                     float edge = 0.34f
-                        + 0.32f * Mathf.PerlinNoise(Mathf.Cos(angle) * 1.6f + 5f, Mathf.Sin(angle) * 1.6f + 5f)
-                        + 0.14f * Mathf.PerlinNoise(Mathf.Cos(angle) * 5f + 11f, Mathf.Sin(angle) * 5f + 11f)
-                        + 0.05f * Mathf.PerlinNoise(Mathf.Cos(angle) * 14f + 23f, Mathf.Sin(angle) * 14f + 23f);
+                        + 0.32f * Mathf.PerlinNoise(cos * 1.6f + 5.3f, sin * 1.6f + 41.7f)
+                        + 0.14f * Mathf.PerlinNoise(cos * 5f + 11.9f, sin * 5f + 73.1f)
+                        + 0.05f * Mathf.PerlinNoise(cos * 14f + 23.4f, sin * 14f + 97.6f);
                     float r = Mathf.Sqrt(u * u + v * v) / edge;
                     float grain = Mathf.PerlinNoise(x * 0.045f, y * 0.045f);
-                    // Mathf.SmoothStep interpolates between its first two arguments, so the edge falloff
-                    // is eased over 0..1 of the band between 0.6 and 1 of the radius: a solid core.
+                    // The edge eases out over the last fifth of the radius.
                     float falloff = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.78f, 1f, r));
                     // Ash flecks scattered past the rim, thinning outwards.
                     float fleck = Mathf.PerlinNoise(x * 0.14f + 3f, y * 0.14f + 7f);
                     float flecks = r > 0.9f && fleck > 0.68f && u * u + v * v < 0.92f ? Mathf.Clamp01(1.6f - r) * 0.8f : 0f;
                     float alpha = Mathf.Max((1f - falloff) * Mathf.Lerp(0.75f, 1f, grain), flecks);
-                    // Charred black at the rim, a little lighter ash in the middle where it burned out.
                     // A hard charred core: the inner half is solid soot, then grey ash streaks toward the rim.
                     float core = r < 0.5f ? 1f : 0f;
-                    float streak = Mathf.PerlinNoise(Mathf.Cos(angle) * 9f + 31f, r * 6f) > 0.62f ? 1f : 0f;
+                    float streak = Mathf.PerlinNoise(cos * 9f + 31f, sin * 9f + r * 6f + 57f) > 0.62f ? 1f : 0f;
                     float shade = Mathf.Lerp(Mathf.Lerp(10f, 22f, grain), 46f, streak * (1f - core) * 0.7f);
                     if (core > 0f)
                         alpha = 1f;

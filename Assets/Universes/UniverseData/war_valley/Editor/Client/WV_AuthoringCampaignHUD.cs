@@ -86,12 +86,8 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             WV_TierChoicePanel tierChoice = BuildTierChoice(root, icons);
             tierChoice.transform.SetAsLastSibling();
 
-            // The wave arrows ride just above the folded doctrine pill, near the true bottom edge, so an
-            // arrow pointing south reads as pinned to the screen's edge rather than floating mid-field.
-            // An open hand is one of the arrows' occluders: an arrow under it hides instead.
             if (hud.WaveDrama != null) {
                 var drama = new SerializedObject(hud.WaveDrama);
-                drama.FindProperty("bottomMargin").floatValue = doctrineBottom + PillHeight + ArrowClearance;
                 drama.ApplyModifiedPropertiesWithoutUndo();
                 Wire(hud.WaveDrama, ("icons", icons));
             }

@@ -76,9 +76,11 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         const float HealthBarHeight = 6f;
         const float ArrowSize = 64f;
         const float ArrowCaptionSize = 18f;
-        const float BannerWidth = 640f;
-        const float BannerEmblemSize = 48f;
-        const float BannerStarSize = 40f;
+        const float BannerWidth = 440f;
+        const float BannerEmblemSize = 34f;
+        const float BannerStarSize = 28f;
+        /// <summary>The wave card's title size: a heading, not a poster, so the field stays the subject.</summary>
+        const float BannerTitleSize = 30f;
         /// <summary>The banner hangs this far below the top edge, under the shared top bar's message pill.</summary>
         const float BannerTopOffset = 58f;
         const float AlarmTopOffset = 64f;
@@ -306,10 +308,26 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         }
 
         /// <summary>The panels the wave drama's approach arrows hide under rather than draw across.</summary>
-        static readonly string[] ArrowOccluderPaths = { "DoctrinePanel/Hand", "StructurePanel", "BuildMenu", "CampaignCard" };
+        static readonly string[] ArrowOccluderPaths = {
+            "DoctrinePanel/Hand", "DoctrinePanel/Pill", "Hint", "EconomyPanel", "AbilityBar",
+            "StructurePanel", "BuildMenu", "CampaignCard"
+        };
+
+        /// <summary>Gap between a pinned approach arrow and the screen edge it points past (canvas pixels).</summary>
+        const float ArrowEdgeInset = 24f;
+        /// <summary>The top bar's height: arrows pinned to the top edge sit just under it.</summary>
+        const float TopBarClearance = 64f;
 
         static void WireArrowOccluders(Transform root) {
             var drama = root.GetComponentInChildren<WV_WaveDrama>(true);
+            // The arrows hug the real screen edges: the bottom one rides just above the command bar,
+            // and any HUD piece in the way (doctrine pill, alerts, wallet) hides the arrow instead of
+            // the arrow being pushed into the middle of the field.
+            var margins = new SerializedObject(drama);
+            margins.FindProperty("edgeMargin").floatValue = ArrowEdgeInset;
+            margins.FindProperty("topMargin").floatValue = TopBarClearance;
+            margins.FindProperty("bottomMargin").floatValue = Margin + BarHeight + ArrowEdgeInset;
+            margins.ApplyModifiedPropertiesWithoutUndo();
             var occluders = new System.Collections.Generic.List<Object>();
             foreach (string path in ArrowOccluderPaths) {
                 Transform panel = FindDeep(root, path);
@@ -429,10 +447,20 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             HudBanner banner = HudKit.Banner(layerObject.transform, "WaveBanner", new Vector2(0.5f, 1f),
                 new Vector2(0f, -BannerTopOffset), BannerWidth, "crossed_swords", WaveAccent, BannerEmblemSize, kicker: "WAR VALLEY");
             if (banner.kicker != null) {
-                banner.kicker.fontSize = 15f;
-                banner.kicker.characterSpacing = 4f;
+                banner.kicker.fontSize = 13f;
+                banner.kicker.characterSpacing = 3f;
                 banner.kicker.fontStyle = FontStyles.Bold;
             }
+            // The kit's banner is sized for a full-screen announcement; War Valley's sits over a live
+            // battle, so it is a compact card: tighter padding, a heading-sized title, no spacer.
+            var bannerColumn = banner.GetComponent<VerticalLayoutGroup>();
+            bannerColumn.padding = new RectOffset(20, 20, 12, 14);
+            bannerColumn.spacing = 2f;
+            banner.title.fontSize = BannerTitleSize;
+            banner.subtitle.fontSize = 15f;
+            Transform bannerGap = banner.transform.Find("Gap");
+            if (bannerGap != null)
+                Object.DestroyImmediate(bannerGap.gameObject);
             // The result's stars, as icons under the title that fill one by one.
             RectTransform starRow = UIKit.Node(banner.transform, "Stars");
             UIKit.Row(starRow.gameObject, 10f, new RectOffset(0, 0, 2, 2), TextAnchor.MiddleCenter, controlWidth: false, controlHeight: false);

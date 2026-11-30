@@ -59,6 +59,11 @@ namespace Universes.UniverseData.war_valley.Client {
         [SerializeField, Min(0f)] float autoFoldSeconds = 12f;
         [Tooltip("Seconds between the folded pill's pulses.")]
         [SerializeField, Min(0.5f)] float pillPulseSeconds = 2.5f;
+        [Tooltip("A pill left folded this long stops pulsing and shrinks to its icon and key, so a hand the " +
+                 "commander is saving never nags over the whole round. 0 keeps it full size.")]
+        [SerializeField, Min(0f)] float pillQuietSeconds = 20f;
+        [Tooltip("Width of the quiet pill: its icon, key cap and arrow, without the caption.")]
+        [SerializeField, Min(40f)] float quietPillWidth = 120f;
 
         [Header("Text")]
         [SerializeField] string titleFormat = "Pick a doctrine";
@@ -81,6 +86,9 @@ namespace Universes.UniverseData.war_valley.Client {
         float padding, cardWidth, cardStep, rerollRow;
         bool folded;
         float nextPulse;
+        float foldedAt;
+        bool quiet;
+        float pillWidth = -1f;
 
         // The flight of a picked card.
         WV_DoctrineCard flying;
@@ -254,11 +262,25 @@ namespace Universes.UniverseData.war_valley.Client {
                 hand.gameObject.SetActive(!folded);
             if (pill != null) {
                 pill.gameObject.SetActive(folded);
+                SetQuiet(false);
                 if (folded) {
                     Punch.Pop(pill);
-                    nextPulse = Time.unscaledTime + pillPulseSeconds;
+                    foldedAt = Time.unscaledTime;
+                    nextPulse = foldedAt + pillPulseSeconds;
                 }
             }
+        }
+
+        /// <summary>Shrinks the folded pill to its icon and key (or restores its caption).</summary>
+        void SetQuiet(bool value) {
+            if (pill == null || quiet == value)
+                return;
+            if (pillWidth < 0f)
+                pillWidth = pill.sizeDelta.x;
+            quiet = value;
+            pill.sizeDelta = new Vector2(value ? quietPillWidth : pillWidth, pill.sizeDelta.y);
+            if (pillLabel != null)
+                pillLabel.gameObject.SetActive(!value);
         }
 
         /// <summary>
@@ -355,9 +377,13 @@ namespace Universes.UniverseData.war_valley.Client {
                 Punch.Pop(cards[i].transform, popFrom, popSeconds);
             }
 
-            if (Folded && now >= nextPulse) {
-                nextPulse = now + pillPulseSeconds;
-                Punch.Pop(pill, 0.9f, 0.3f);
+            if (Folded && !quiet) {
+                if (pillQuietSeconds > 0f && now - foldedAt >= pillQuietSeconds)
+                    SetQuiet(true);
+                else if (now >= nextPulse) {
+                    nextPulse = now + pillPulseSeconds;
+                    Punch.Pop(pill, 0.9f, 0.3f);
+                }
             }
 
             if (flying != null)

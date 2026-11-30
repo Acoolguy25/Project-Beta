@@ -57,6 +57,9 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// </summary>
         public static WV_DifficultyProfile Active { get; set; } = new();
 
+        /// <summary>Puts <see cref="Active"/> back to the default profile: a round reset, or a test's clean slate.</summary>
+        public static void ResetActive() => Active = new WV_DifficultyProfile();
+
         public WV_DifficultyProfile() { }
 
         public WV_DifficultyProfile(string displayName, string description, float strength, float health,

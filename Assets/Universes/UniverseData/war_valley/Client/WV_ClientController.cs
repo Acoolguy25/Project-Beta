@@ -457,6 +457,7 @@ namespace Universes.UniverseData.war_valley.Client {
 
         void Update() {
             RegisterBroadcasts();
+            battle?.Tick(Time.deltaTime);
             // The panel registers after this controller wakes; fit it once it exists.
             if (playerListForCompany == null)
                 FitPlayerList(null);

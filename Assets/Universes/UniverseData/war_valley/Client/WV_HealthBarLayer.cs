@@ -405,10 +405,11 @@ namespace Universes.UniverseData.war_valley.Client {
             Vector3 screen = camera.WorldToScreenPoint(new Vector3(position.x, top + headroom, position.z));
             if (screen.z <= 0f)
                 return false;
-            // From the commander's steep camera a building's roof centre lands inside its silhouette, so
-            // its bar cut across the model. Buildings hang their bar just above the top of their outline.
+            // From the commander's steep camera a building's roof centre lands inside its silhouette (its
+            // bar cut across the model) or far above it (its name drifted onto the next building). Buildings
+            // pin their bar a fixed gap above the top of their own outline on screen, whatever the angle.
             if (entry.Kind == Kind.Structure && entry.Body != null)
-                screen.y = Mathf.Max(screen.y, ScreenTop(camera, entry.Body.bounds) + structureBarGap * scaleFactor);
+                screen.y = ScreenTop(camera, entry.Body.bounds) + structureBarGap * scaleFactor;
 
             Vector2 canvasPosition = new Vector2(screen.x, screen.y) / scaleFactor;
             // From the top-down camera the flag's cloth lies where its bar would be; lift the bar clear of it.
@@ -439,9 +440,11 @@ namespace Universes.UniverseData.war_valley.Client {
                 color = Color.Lerp(color, Color.Lerp(tint, Color.white, 0.35f), Mathf.Clamp01(boost * 1.5f));
             bar.SetHealth(health, color);
             // A boss's name is white on a dark plate: its big orange bar already says "boss", and orange text
-            // over a red swarm could not be read.
+            // over a red swarm could not be read. Building names sit on the same plate, since they are
+            // drawn over roofs and terrain of every shade.
             bar.SetName(named ? GetLabel(entry) : null,
-                entry.Kind == Kind.Flag ? flagColor : entry.IsBoss ? Color.white : nameColor, plated: entry.IsBoss);
+                entry.Kind == Kind.Flag ? flagColor : entry.IsBoss ? Color.white : nameColor,
+                plated: entry.IsBoss || entry.Kind == Kind.Structure, emphasised: entry.IsBoss);
             return true;
         }
 
@@ -488,7 +491,6 @@ namespace Universes.UniverseData.war_valley.Client {
             return Color.Lerp(TeamConfig.TeamToColor(team.displayTeam), Color.white, allyColorSoftening);
         }
 
-        /// <summary>Whatever this layer draws a bar for under the pointer, unless the pointer is on the HUD.</summary>
         /// <summary>The highest screen y of the eight corners of <paramref name="bounds"/>.</summary>
         static float ScreenTop(Camera camera, Bounds bounds) {
             Vector3 min = bounds.min, max = bounds.max;
@@ -500,6 +502,7 @@ namespace Universes.UniverseData.war_valley.Client {
             return top;
         }
 
+        /// <summary>Whatever this layer draws a bar for under the pointer, unless the pointer is on the HUD.</summary>
         EntityBase FindHovered(Camera camera) {
             Mouse mouse = Mouse.current;
             if (mouse == null || !Application.isFocused)

@@ -21,9 +21,19 @@ namespace Universes.UniverseData.war_valley.Tests {
         }
 
         [Test]
-        public void FormationSpacing_KeepsOwnMarkerRingsApart() {
-            // Neighbouring slots stand FormationSpacing apart; the rings under them must not touch.
-            Assert.That(WV_Rules.FormationSpacing, Is.GreaterThanOrEqualTo(1.2f * WV_Rules.OwnMarkerMaxDiameter));
+        public void FormationSlots_AtTheRealSpacing_KeepOwnMarkerRingsApart() {
+            // A full squad (the largest a building musters, and then some) laid out at the game's own
+            // spacing: no two troops' rings, at their largest, may touch or overlap.
+            const int squad = 19;
+            const float ringGap = 0.5f;
+            var slots = new Vector3[squad];
+            for (int i = 0; i < squad; i++)
+                slots[i] = WV_Rules.FormationOffset(i, WV_Rules.FormationSpacing);
+            for (int a = 0; a < squad; a++) {
+                for (int b = a + 1; b < squad; b++)
+                    Assert.That(Vector3.Distance(slots[a], slots[b]), Is.GreaterThanOrEqualTo(WV_Rules.OwnMarkerMaxDiameter + ringGap),
+                        $"the rings of slots {a} and {b} touch");
+            }
         }
 
         [Test]

@@ -218,6 +218,8 @@ namespace Universes.UniverseData.war_valley.Server {
             roundLive = false;
             preparing = false;
             difficultyChosen = false;
+            // Until the next round's tier is settled, combat reads the default profile, not the last round's.
+            WV_DifficultyProfile.ResetActive();
         }
 
         /// <summary>

@@ -4,6 +4,10 @@ using Universes.UniverseData.war_valley.Shared;
 namespace Universes.UniverseData.war_valley.Tests {
     /// <summary>How hard soldiers hit buildings, so the first waves cannot raze a base before its squad arrives.</summary>
     public sealed class WV_StructureDamageTests {
+        // Rules read the round's active profile; every test starts and ends on the default one.
+        [SetUp, TearDown]
+        public void ResetProfile() => WV_DifficultyProfile.ResetActive();
+
         [Test]
         public void SoldierHit_OnABuilding_IsScaledDown() {
             Assert.That(WV_Combat.ScaleForTarget(100, infantryAttacker: true, structureTarget: true, structureShare: 0.2f), Is.EqualTo(20));
