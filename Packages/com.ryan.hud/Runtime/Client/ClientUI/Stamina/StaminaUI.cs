@@ -95,8 +95,9 @@ namespace RyanAssets.Client.ClientUI.Stamina {
         }
 
         void ApplyVisible() {
+            // Suppressed means another screen owns the bottom of the view now: go at once, not over its first frames.
             if (canvasGroupController != null)
-                canvasGroupController.SetVisible(wantVisible && !suppressed, visibilityFadeDuration);
+                canvasGroupController.SetVisible(wantVisible && !suppressed, suppressed ? 0f : visibilityFadeDuration);
         }
         void OnStaminaChanged(float newStamina) {
             OnStaminaChanged(false);

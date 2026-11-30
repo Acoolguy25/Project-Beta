@@ -42,6 +42,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Half a marker's width with its distance label, in pixels: a marker moved off a feed is centred this far left " +
                  "of the padded rows, so its edge (not its centre) clears them.")]
         [Min(0f)] public float markerHalfWidth = 40f;
+        [Tooltip("How far (pixels) a marker reaches below its centre with the distance pill, and above it with the arrow: " +
+                 "a feed row that close above or below counts as under the marker.")]
+        [Min(0f)] public float markerHalfHeight = 36f;
 
         [Header("Crosshair clearance")]
         [Tooltip("Within this distance of the screen centre (share of the screen height) a marker fades so the crosshair stays readable.")]
@@ -55,6 +58,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Min(0f)] public float stackGap = 64f;
 
         Camera cam;
+        Camera[] cameras = new Camera[8];
         readonly Vector3[] corners = new Vector3[4];
         readonly Vector2[] placed = new Vector2[4];
         int placedCount, placedFrame = -1;
@@ -87,14 +91,16 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             && Mathf.Abs(point.x - screen.x * 0.5f) < screen.x * zone.x * 0.5f
             && Mathf.Abs(point.y - screen.y * 0.5f) < screen.y * zone.y * 0.5f;
 
+        /// <summary>Rotation (degrees, counter-clockwise) that turns the arrow sprite, which points up, along <paramref name="direction"/>.</summary>
+        public static float ArrowDegrees(Vector2 direction) => Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f;
+
         /// <summary>
         /// Puts <paramref name="marker"/> over <paramref name="target"/>, or on the safe-area edge with an arrow when it is off
         /// screen. An on-screen marker inside <paramref name="avoidCentre"/> (see <see cref="InCentreZone"/>) moves to the nearer
         /// side edge, its arrow pointing back in at the target; <paramref name="hideOnScreen"/> drops it while on screen.
         /// </summary>
         void Place(CTF_WaypointMarker marker, bool show, Vector3 target, Sprite icon, Color color, Vector2 avoidCentre, bool hideOnScreen) {
-            // The player switches between camera modes, each its own Camera: follow the live one.
-            if (cam == null || !cam.isActiveAndEnabled) cam = Camera.main;
+            cam = ViewCamera();
             if (!show || cam == null) {
                 marker.Hide();
                 return;
@@ -130,20 +136,25 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 float scaleX = Mathf.Abs(direction.x) > 0.001f ? (inner.width * 0.5f) / Mathf.Abs(direction.x) : float.PositiveInfinity;
                 float scaleY = Mathf.Abs(direction.y) > 0.001f ? (inner.height * 0.5f) / Mathf.Abs(direction.y) : float.PositiveInfinity;
                 point = centre + direction * Mathf.Min(scaleX, scaleY);
-                // The arrow sprite points up.
-                arrowDegrees = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f;
+                arrowDegrees = ArrowDegrees(direction);
             }
             if (!offScreen && hideOnScreen) {
                 marker.Hide();
                 return;
             }
-            if (!offScreen && InCentreZone(point, new Vector2(w, h), avoidCentre)) {
-                // Out to the nearer side edge, its arrow pointing back in at the target (the sprite points up, so -90
-                // points right): the marker stays readable, off the body in the middle.
-                bool left = point.x < w * 0.5f;
-                point.x = left ? inner.xMin : inner.xMax;
-                offScreen = true;
-                arrowDegrees = left ? -90f : 90f;
+            if (InCentreZone(point, new Vector2(w, h), avoidCentre)) {
+                if (offScreen) {
+                    // Already an edge arrow (the top edge crosses the zone): slide along the edge out of the zone, keeping its aim.
+                    float half = w * avoidCentre.x * 0.5f + markerHalfWidth;
+                    point.x = point.x < w * 0.5f ? w * 0.5f - half : w * 0.5f + half;
+                } else {
+                    // Out to the nearer side edge, its arrow pointing back in at the target: the marker stays readable, off
+                    // the body in the middle.
+                    Vector2 onTarget = point;
+                    point.x = point.x < w * 0.5f ? inner.xMin : inner.xMax;
+                    offScreen = true;
+                    arrowDegrees = ArrowDegrees(onTarget - point);
+                }
             }
             point = KeepClear(point, inner);
             // Unstacking moves a marker up or down, which can land it back on a feed: clear it again after.
@@ -155,6 +166,22 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             }
             RectTransformUtility.ScreenPointToLocalPointInRectangle(area, point, null, out Vector2 local);
             marker.Show(local, offScreen, arrowDegrees, Mathf.RoundToInt(metres), icon, color, alpha);
+        }
+
+        /// <summary>
+        /// The camera whose picture is on screen: the enabled one with the highest depth that draws to the display. The
+        /// player's camera modes (play, death, results) are separate Cameras, so markers follow whichever is shown.
+        /// </summary>
+        Camera ViewCamera() {
+            if (cameras.Length < Camera.allCamerasCount) cameras = new Camera[Camera.allCamerasCount * 2];
+            int count = Camera.GetAllCameras(cameras);
+            Camera best = null;
+            for (int i = 0; i < count; i++) {
+                Camera c = cameras[i];
+                if (c.targetTexture != null || !c.isActiveAndEnabled) continue;
+                if (best == null || c.depth > best.depth) best = c;
+            }
+            return best != null ? best : Camera.main;
         }
 
         /// <summary>Whether <paramref name="target"/> (world) is in front of the camera and inside a <paramref name="w"/> x <paramref name="h"/> view.</summary>
@@ -195,6 +222,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                     r = Rect.MinMaxRect(r.xMin - keepClearPadding, r.yMin - keepClearPadding, r.xMax + keepClearPadding, r.yMax + keepClearPadding);
                     // The marker's own width counts: a centre just outside the rows still drew it over them.
                     r.xMin -= markerHalfWidth;
+                    r.yMin -= markerHalfHeight;
+                    r.yMax += markerHalfHeight;
                     if (r.Contains(point)) point.x = Mathf.Max(inner.xMin, r.xMin);
                 }
             return point;

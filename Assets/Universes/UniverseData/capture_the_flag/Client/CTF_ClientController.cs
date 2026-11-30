@@ -202,6 +202,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         readonly Vector3[] shown = new Vector3[2];
         /// <summary>Each flag's carrier this frame (null while it is not carried), found once by <see cref="PlaceFlag"/>.</summary>
         readonly Transform[] carriers = new Transform[2];
+        readonly GameCharacter[] carrierCharacters = new GameCharacter[2];
+        /// <summary>The announcement on <see cref="Announcements"/>, as a toast: where it goes if you are downed while it shows.</summary>
+        string announcedToast;
+        Color announcedColor;
         // What the HUD shows now, so text is rebuilt only when it changes (not every frame).
         readonly int[] chipKeys = { -1, -1 };
         bool infoChipsShown = true, resultsLayout;
@@ -387,8 +391,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 speedLinesUntil = 0f;
                 ScreenFx.SetSpeedLines(0f);
             }
-            // A capture banner still up when you go down would hang over your body in the death view; the score has the point.
-            if (!Alive && captureBanner != null && captureBanner.Visible) captureBanner.Hide();
+            // An announcement still up when you go down would hang over your body in the death view: it moves to the toast feed.
+            if (!Alive && captureBanner != null && captureBanner.Visible) {
+                captureBanner.Popup.HideImmediate();
+                toasts.Push(flagIcon, announcedColor, announcedToast, flagToastSeconds);
+            }
             if (!hasState) return;
             overcharge.Tick(bodyOf, MyId);
             PlaceFlag(0, state.redFlag);
@@ -413,7 +420,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 // Sudden death is said once on the capture banner, then the clock stays in its colour.
                 timerLabel.color = shownSuddenDeath ? suddenDeathColor : timerColor;
                 if (shownSuddenDeath) {
-                    (captureBanner != null ? captureBanner : banner).Show(flagIcon, suddenDeathColor, "SUDDEN DEATH", "Next capture wins", captureBannerSeconds);
+                    Announce(suddenDeathColor, "SUDDEN DEATH", "Next capture wins", "Sudden death · Next capture wins");
                     GameSfx.Play(SfxCue.Horn);
                 }
             }
@@ -513,10 +520,14 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         }
 
         void PlaceFlag(int i, CTF_FlagSnap snap) {
+            Transform carrier = snap.state == CTF_FlagState.Carried ? ActorBody(snap.carrierId) : null;
+            if (carrier != carriers[i]) {
+                carriers[i] = carrier;
+                carrierCharacters[i] = carrier != null ? carrier.GetComponent<GameCharacter>() : null;
+            }
             var view = views[i];
             if (view == null) return;
             Vector3 target = snap.position;
-            Transform carrier = carriers[i] = snap.state == CTF_FlagState.Carried ? ActorBody(snap.carrierId) : null;
             if (carrier != null) target = carrier.position + carrier.up * carriedHeight - CarryBack(carrier, snap.carrierId == MyId);
             float follow = snap.state == CTF_FlagState.Carried ? carriedFollow : looseFollow;
             shown[i] = (shown[i] - target).sqrMagnitude > snapDistance * snapDistance ? target : Vector3.Lerp(shown[i], target, 1f - Mathf.Exp(-follow * Time.deltaTime));
@@ -579,8 +590,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         void RefreshWaypoints() {
             if (waypoints == null) return;
-            // In play only: during the countdown the big 3-2-1 has the centre. Not while dead: the markers sat on your
-            // own body in the death view (the killer's skull marker is the respawn card's, and stays). Not under a panel either.
+            // In play only: during the countdown the big 3-2-1 has the centre. Not while dead, when the death view frames
+            // your body in the middle (the killer's skull marker is the respawn card's, and stays), nor under a panel.
             bool live = hasTeam && Alive && !PanelOpen && state.phase == CTF_Phase.Playing;
             bool carrying = false;
             for (int i = 0; i < 2; i++) {
@@ -598,7 +609,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 // A carried flag's marker sits over the carrier (the waypoints add their own height), not over the flag,
                 // which rides high on the carrier's back; on screen, it gives way to the carrier's name whenever that is drawn.
                 Transform carrier = carriers[i];
-                bool named = carrier != null && NameTagManager.IsNameShown(carrier.GetComponent<GameCharacter>());
+                bool named = NameTagManager.IsNameShown(carrierCharacters[i]);
                 waypoints.SetFlag(i, show, carrier != null ? carrier.position : shown[i], icon, CTF_Rules.Color(team), named);
             }
             waypoints.SetHome(carrying, carrying ? map.Stand(myTeam) : Vector3.zero, homeIcon, CTF_Rules.Color(myTeam));
@@ -765,14 +776,25 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 return;
             }
             GameSfx.Play(ours ? SfxCue.Alarm : SfxCue.LevelUp);
-            // While dead it is a toast: the banner hung over your body's head in the death view.
+            Announce(scorerColor, ours ? "FLAG LOST" : "FLAG CAPTURED", subtitle, $"{(ours ? "Flag lost" : "Flag captured")} · {subtitle}");
+            Celebrate(scorer, screenFeedback: Alive);
+        }
+
+        /// <summary>The banner under the flag chips that carries captures and sudden death (the main banner when there is none).</summary>
+        HudBanner Announcements => captureBanner != null ? captureBanner : banner;
+
+        /// <summary>
+        /// A capture or sudden death: on the banner under the flag chips while you play, or as <paramref name="toastText"/> in the
+        /// toast feed while you are dead (a banner would hang over your body in the death view).
+        /// </summary>
+        void Announce(Color color, string title, string subtitle, string toastText) {
             if (!Alive) {
-                toasts.Push(flagIcon, scorerColor, $"{(ours ? "Flag lost" : "Flag captured")} · {subtitle}", flagToastSeconds);
-                Celebrate(scorer, screenFeedback: false);
+                toasts.Push(flagIcon, color, toastText, flagToastSeconds);
                 return;
             }
-            (captureBanner != null ? captureBanner : banner).Show(flagIcon, scorerColor, ours ? "FLAG LOST" : "FLAG CAPTURED", subtitle, captureBannerSeconds);
-            Celebrate(scorer, screenFeedback: true);
+            Announcements.Show(flagIcon, color, title, subtitle, captureBannerSeconds);
+            announcedColor = color;
+            announcedToast = toastText;
         }
 
         /// <summary>

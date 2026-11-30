@@ -124,7 +124,7 @@ namespace RyanAssets.Cameras {
         public enum Follow {
             /// <summary>Stay put and turn after the body.</summary>
             Turn,
-            /// <summary>The body came to rest out of range or out of frame (a slide, a fall, or under the camera): place the camera again over it.</summary>
+            /// <summary>The body came to rest out of range or below the view (a slide, a fall, or under the camera): place the camera again over it.</summary>
             Replace,
             /// <summary>The character is alive again, or its body jumped faster than anything falls (a respawn): stop following, the camera is about to switch.</summary>
             Stop,
@@ -138,17 +138,17 @@ namespace RyanAssets.Cameras {
         /// covers a body moved before the revive arrives. A body further than
         /// <paramref name="followRange"/> from where the camera was placed gets it placed again only once it moves slower
         /// than <paramref name="settleSpeed"/>, so a long fall is one cut when it lands, not one every few frames. A body the
-        /// view cannot tip down far enough to frame (<paramref name="outOfFrame"/>, e.g. one that slid under the camera) is
+        /// view cannot tip down far enough to frame (<paramref name="belowView"/>, e.g. one that slid under the camera) is
         /// placed again the same way.
         /// </summary>
-        public static Follow NextFollow(Vector3 placedFor, Vector3 previous, Vector3 now, float deltaTime, bool revived, bool outOfFrame,
+        public static Follow NextFollow(Vector3 placedFor, Vector3 previous, Vector3 now, float deltaTime, bool revived, bool belowView,
             float followRange, float teleportSpeed, float settleSpeed) {
             if (revived) return Follow.Stop;
             float step = Vector3.Distance(previous, now);
             float speed = deltaTime > 0f ? step / deltaTime : 0f;
             if (speed > teleportSpeed) return Follow.Stop;
             bool outOfRange = (now - placedFor).sqrMagnitude > followRange * followRange;
-            return (outOfRange || outOfFrame) && speed < settleSpeed ? Follow.Replace : Follow.Turn;
+            return (outOfRange || belowView) && speed < settleSpeed ? Follow.Replace : Follow.Turn;
         }
 
         static bool IsIgnored(in RaycastHit hit, Transform ignoreRoot) => ignoreRoot != null && hit.transform.root == ignoreRoot;
