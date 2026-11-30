@@ -65,8 +65,8 @@ namespace Universes.UniverseData.tycoon.Client {
         [Min(0f)] public float confettiHeight = 1f;
 
         [Header("Lucky bricks")]
-        [Tooltip("Body, glow and sparkle colour of a Gold, Diamond and Cosmic brick. Gold is kept paler than the top brick stage's yellow, so a Gold brick never passes for a plain one.")]
-        public Color luckyGold = new(1f, 0.95f, 0.62f), luckyDiamond = new(0.45f, 0.92f, 1f), luckyCosmic = new(0.82f, 0.42f, 1f);
+        [Tooltip("Body, glow and sparkle colour of a Gold, Diamond and Cosmic brick. A Gold brick is the gold stage's metal in the same gold; its light pillar, sparkles and glow pulse set it apart.")]
+        public Color luckyGold = new(1f, 0.76f, 0.2f), luckyDiamond = new(0.45f, 0.92f, 1f), luckyCosmic = new(0.82f, 0.42f, 1f);
         [Tooltip("Size of the sparkle bursts a riding lucky brick throws off (rarer tiers get a little more).")]
         [Min(0f)] public float luckySparkleScale = 0.5f;
         [Tooltip("Size of the light pillar that rises from a lucky brick as it rides (the gold coin's beacon, scaled down).")]

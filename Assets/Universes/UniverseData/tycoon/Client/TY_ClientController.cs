@@ -44,12 +44,13 @@ namespace Universes.UniverseData.tycoon.Client {
 
         [Header("Lucky bricks")]
         [Tooltip("Size of a lucky brick against a plain one at the same stage.")]
-        [SerializeField, Min(1f)] float luckyScale = 1.15f;
+        [SerializeField, Min(1f)] float luckyScale = 1.05f;
         [Tooltip("Degrees a lucky brick turns per second as it rides.")]
         [SerializeField] float luckySpinSpeed = 120f;
-        [Tooltip("How much a lucky brick swells and shrinks as it rides (0.1 = ±10%), so it throbs among the plain ones.")]
-        [SerializeField, Range(0f, 0.3f)] float luckyPulse = 0.06f;
-        [Tooltip("Swells of a lucky brick per second.")]
+        [Tooltip("How much a lucky brick's glow swells and fades as it rides (0.5 = ±50% of luckyEmission), so it throbs among the plain ones. "
+            + "Its size stays put: a swelling body puffed the studs into a pillow.")]
+        [SerializeField, Range(0f, 1f)] float luckyPulse = 0.5f;
+        [Tooltip("Glow pulses of a lucky brick per second.")]
         [SerializeField, Min(0.1f)] float luckyPulseRate = 2.5f;
         [Tooltip("Seconds between the sparkle bursts a lucky brick throws off as it rides.")]
         [SerializeField, Min(0.05f)] float luckySparkleSeconds = 0.35f;
@@ -591,7 +592,8 @@ namespace Universes.UniverseData.tycoon.Client {
         void AnimateLucky(Ore ore, Transform plot) {
             float time = Time.time;
             ore.t.rotation = plot.rotation * Quaternion.Euler(0f, ore.distance / TY_Catalog.BeltSpeed * luckySpinSpeed, 0f);
-            ore.t.localScale = Vector3.one * (ore.scale * luckyScale * (1f + luckyPulse * Mathf.Sin(time * luckyPulseRate * 2f * Mathf.PI)));
+            Color tint = feedback.LuckyColor(ore.lucky);
+            SetBodyColor(ore, tint, tint * (luckyEmission * (1f + luckyPulse * Mathf.Sin(time * luckyPulseRate * 2f * Mathf.PI))));
             if (time < ore.sparkleAt) return;
             ore.sparkleAt = time + luckySparkleSeconds;
             feedback.LuckySparkle(ore.t.position, ore.lucky);
@@ -695,16 +697,19 @@ namespace Universes.UniverseData.tycoon.Client {
             return tint;
         }
 
-        [Tooltip("Stage material a lucky brick is drawn with (tinted to its tier): the fired stage, a solid non-metallic plastic. The metallic gold stage tinted purple or blue read as see-through jelly.")]
+        [Tooltip("Stage material a Diamond or Cosmic brick is drawn with (tinted to its tier): the fired stage, a solid non-metallic plastic. The metallic gold stage tinted purple or blue read as see-through jelly.")]
         [SerializeField, Min(0)] int luckyMaterialStage = 1;
-        [Tooltip("How strongly a lucky brick glows in its tier's colour.")]
-        [SerializeField, Range(0f, 2f)] float luckyEmission = 0.6f;
+        [Tooltip("How strongly a lucky brick glows in its tier's colour (low: brighter, the pale tiers bloomed until the studs melted into a pillow).")]
+        [SerializeField, Range(0f, 2f)] float luckyEmission = 0.25f;
 
         /// <summary>The look of a lucky brick: its tier's colour on a solid stage material, its own glow and a bigger body, with no light pool under it. Returns its tint.</summary>
         Color StyleLucky(Ore ore) {
             Color tint = feedback.LuckyColor(ore.lucky);
-            if (map.oreMaterials != null && map.oreMaterials.Length > 0)
-                ore.view.body.sharedMaterial = map.oreMaterials[Mathf.Min(luckyMaterialStage, map.oreMaterials.Length - 1)];
+            if (map.oreMaterials != null && map.oreMaterials.Length > 0) {
+                // A Gold brick is the gold stage's metal; Diamond and Cosmic are solid plastic in their colour.
+                int stage = ore.lucky == TY_LuckyTier.Gold ? map.oreMaterials.Length - 1 : luckyMaterialStage;
+                ore.view.body.sharedMaterial = map.oreMaterials[Mathf.Min(stage, map.oreMaterials.Length - 1)];
+            }
             SetBodyColor(ore, tint, tint * luckyEmission);
             ore.t.localScale = Vector3.one * (ore.scale * luckyScale);
             // The brick glows by itself: a tinted pool under it read as a puddle on the belt.
