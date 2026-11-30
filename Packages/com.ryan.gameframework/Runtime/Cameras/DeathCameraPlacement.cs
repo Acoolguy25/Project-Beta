@@ -121,18 +121,21 @@ namespace RyanAssets.Cameras {
             Turn,
             /// <summary>The body came to rest out of range (a slide or a fall): place the camera again over it.</summary>
             Replace,
-            /// <summary>The body jumped faster than anything falls (a respawn teleport): stop following, the camera is about to switch.</summary>
+            /// <summary>The character is alive again, or its body jumped faster than anything falls (a respawn): stop following, the camera is about to switch.</summary>
             Stop,
         }
 
         /// <summary>
         /// The death camera's next step for a body at <paramref name="now"/> that was at <paramref name="previous"/> one frame
         /// (<paramref name="deltaTime"/> seconds) ago, with the camera placed for a body at <paramref name="placedFor"/>.
-        /// A step faster than <paramref name="teleportSpeed"/> is a respawn, not a fall. A body further than
+        /// A <paramref name="revived"/> character, or a step faster than <paramref name="teleportSpeed"/>, is a respawn, not a
+        /// fall: the alive check is the one to trust (a respawn on a slow frame can look like a fall); the speed check
+        /// covers a body moved before the revive arrives. A body further than
         /// <paramref name="followRange"/> from where the camera was placed gets it placed again only once it moves slower
         /// than <paramref name="settleSpeed"/>, so a long fall is one cut when it lands, not one every few frames.
         /// </summary>
-        public static Follow NextFollow(Vector3 placedFor, Vector3 previous, Vector3 now, float deltaTime, float followRange, float teleportSpeed, float settleSpeed) {
+        public static Follow NextFollow(Vector3 placedFor, Vector3 previous, Vector3 now, float deltaTime, bool revived, float followRange, float teleportSpeed, float settleSpeed) {
+            if (revived) return Follow.Stop;
             float step = Vector3.Distance(previous, now);
             float speed = deltaTime > 0f ? step / deltaTime : 0f;
             if (speed > teleportSpeed) return Follow.Stop;

@@ -110,14 +110,14 @@ namespace Universes.UniverseData.capture_the_flag {
         public int newcomerEnemyShort;
     }
 
+    /// <summary>What a bot holding ground does in a fight: walk at its target, sidestep, or stand and shoot.</summary>
+    public enum CTF_FightMove { CloseIn, Strafe, Hold }
+
     /// <summary>
     /// Pure rules for bots: how many each team needs, which tier plays, which role each slot takes and
     /// how a bot aims. The server's <c>CTF_BotSquad</c> and <c>CTF_Bot</c> use them; EditMode tests
     /// cover them.
     /// </summary>
-    /// <summary>What a bot holding ground does in a fight: walk at its target, sidestep, or stand and shoot.</summary>
-    public enum CTF_FightMove { CloseIn, Strafe, Hold }
-
     public static class CTF_BotRules {
         /// <summary>
         /// Bots on a team with <paramref name="humans"/> players so that it fields

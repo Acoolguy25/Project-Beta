@@ -255,7 +255,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             ScreenFx.Flash(new Color(killColor.r, killColor.g, killColor.b, deathFlashAlpha));
             string by = hasKiller
                 ? Name(message.killerName, message.killerTeam, false)
-                : message.cause == CTF_KillCause.Fall ? "Fell" : "Eliminated";
+                : message.cause == CTF_KillCause.Fall ? "You fell" : "You went down";
             bool enemy = RememberKiller(message, hasKiller);
             respawnBy.text = enemy ? by + PaybackNudge(message.killerId) : by;
             respawnAt = Time.unscaledTime + message.respawnSeconds;

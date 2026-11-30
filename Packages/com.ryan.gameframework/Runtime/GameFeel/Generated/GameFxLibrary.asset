@@ -46,4 +46,10 @@ MonoBehaviour:
   - kind: 10
     prefab: {fileID: 662623615602399472, guid: 331256511fb4de515bb1caf2c3509274, type: 3}
     poolSize: 6
+  - kind: 11
+    prefab: {fileID: 6022274168740384565, guid: f2c64a74e6d5704c4be0e0d873779c65, type: 3}
+    poolSize: 6
+  - kind: 12
+    prefab: {fileID: 5591272065138917154, guid: 4b91d8dcc3990f88291d5f122e90c30d, type: 3}
+    poolSize: 6
   loopingPlaySeconds: 2

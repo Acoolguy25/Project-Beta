@@ -8,8 +8,10 @@ using RyanAssets.Characters.Client;
 using RyanAssets.Cameras;
 using RyanAssets.Characters.Shared;
 using RyanAssets.Client.ClientUI.NameTag;
+using RyanAssets.Client.ClientUI.Stamina;
 using RyanAssets.Client.ClientUI.Topbar;
 using RyanAssets.GameFeel;
+using RyanAssets.Input;
 using RyanAssets.Platformer;
 using RyanAssets.Retention.Client;
 using RyanAssets.Rounds;
@@ -289,7 +291,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         /// <summary>A jump pad threw you: a whoosh, a ring on the pad and a moment of speed lines.</summary>
         void OnLaunched(LaunchPad pad, CharacterMovement movement) {
             GameSfx.Play(SfxCue.Whoosh);
-            GameFx.Play(FxKind.ShockwaveRing, pad.transform.position, launchColor, launchRingScale);
+            GameFx.Play(FxKind.ShockwaveRingFarFade, pad.transform.position, launchColor, launchRingScale);
             if (launchLinesSeconds <= 0f) return;
             ScreenFx.SetSpeedLines(speedLines);
             speedLinesUntil = Mathf.Max(speedLinesUntil, Time.time + launchLinesSeconds);
@@ -337,7 +339,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             ClientTopbar.HideGameName = false;
             if (resultsLayout) {
                 ClientHealthbar.Suppressed = false;
-                RyanAssets.Client.ClientUI.Stamina.StaminaUI.Suppressed = false;
+                StaminaUI.Suppressed = false;
             }
             ScreenFx.SetSpeedLines(0f);
             ScreenFx.CancelCountdown();
@@ -455,8 +457,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             _ => (int)snap.state,
         };
 
-        /// <summary>A dropped flag's return progress in whole tens of percent (0 while nobody is returning it).</summary>
-        static int ReturnPercent(CTF_FlagSnap snap) => Mathf.FloorToInt(Mathf.Clamp01(snap.returnProgress) * 10f) * 10;
+        /// <summary>A dropped flag's return progress in whole tens of percent, 0 while nobody is returning it and at most 90 (at 100 it is already home).</summary>
+        static int ReturnPercent(CTF_FlagSnap snap) => Mathf.Min(90, Mathf.FloorToInt(Mathf.Clamp01(snap.returnProgress) * 10f) * 10);
 
         CTF_FlagSnap Snap(CTF_Team team) => team == CTF_Team.Red ? state.redFlag : state.blueFlag;
 
@@ -604,7 +606,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                     CTF_FlagState.Dropped => droppedIcon,
                     _ => flagIcon
                 };
-                waypoints.SetFlag(i, show, shown[i], icon, CTF_Rules.Color(team));
+                // A carried flag's marker sits over the carrier (the waypoints add their own height): the flag itself
+                // rides high on the back, and its marker floated well above and beside the robot.
+                Transform carrier = snap.state == CTF_FlagState.Carried ? ActorBody(snap.carrierId) : null;
+                waypoints.SetFlag(i, show, carrier != null ? carrier.position : shown[i], icon, CTF_Rules.Color(team));
             }
             waypoints.SetHome(carrying, carrying ? map.Stand(myTeam) : Vector3.zero, homeIcon, CTF_Rules.Color(myTeam));
         }
@@ -612,11 +617,15 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         /// <summary>A full panel is open over the play view: the shop, the roster board or the challenges.</summary>
         bool PanelOpen => (shop != null && shop.IsOpen) || (rosterBoard != null && rosterBoard.IsOpen) || (Retention != null && Retention.ChallengesOpen);
 
-        /// <summary>The shop's window and the Esc menu reach up over the scoreboard, so it steps aside while either is open.</summary>
+        /// <summary>
+        /// The shop's window and the Esc menu reach up over the scoreboard, so it steps aside while either is open; the
+        /// health pill above it goes too under the menu (it floated alone over the modal), and at the result.
+        /// </summary>
         void RefreshScoreboard() {
+            bool menuOpen = InputService.IsInputScreenActive(InputScreen.GameSettings);
+            ClientHealthbar.Suppressed = resultsLayout || menuOpen;
             if (scoreboard == null) return;
-            bool covered = (shop != null && shop.IsOpen) || RyanAssets.Input.InputService.IsInputScreenActive(RyanAssets.Input.InputScreen.GameSettings);
-            float alpha = covered ? 0f : 1f;
+            float alpha = (shop != null && shop.IsOpen) || menuOpen ? 0f : 1f;
             if (scoreboard.alpha != alpha) scoreboard.alpha = alpha;
         }
 
@@ -709,7 +718,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 case CTF_EventKind.Taken:
                     Toast(carriedIcon, flagColor, $"{who} took it", ours ? SfxCue.Alarm : SfxCue.Pickup);
                     if (ours && Alive) ScreenFx.DangerFlash(dangerColor, dangerFlashSeconds, dangerFlashMaxAlpha);
-                    GameFx.Play(FxKind.ShockwaveRing, map.Stand(message.flag), flagColor, takenRingScale);
+                    GameFx.Play(FxKind.ShockwaveRingFarFade, map.Stand(message.flag), flagColor, takenRingScale);
                     break;
                 case CTF_EventKind.Dropped:
                     Toast(droppedIcon, flagColor, $"{who} dropped it", SfxCue.Whoosh);
@@ -718,7 +727,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                     // No player: the flag lay on the ground long enough to go home by itself.
                     bool byItself = message.playerId < 0;
                     Toast(homeIcon, flagColor, byItself ? "Home" : $"{who} returned it", SfxCue.Coin);
-                    GameFx.Play(FxKind.ShockwaveRing, map.Stand(message.flag), flagColor, takenRingScale);
+                    GameFx.Play(FxKind.ShockwaveRingFarFade, map.Stand(message.flag), flagColor, takenRingScale);
                     break;
                 case CTF_EventKind.Captured:
                     OnCaptured(message, ours, who);
@@ -847,7 +856,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (resultsScrim != null) resultsScrim.SetVisible(results);
             // The health pill and stamina bar have nothing to say at the result (they sat between the clock and the cards, and on the bottom edge).
             ClientHealthbar.Suppressed = results;
-            RyanAssets.Client.ClientUI.Stamina.StaminaUI.Suppressed = results;
+            StaminaUI.Suppressed = results;
             if (resultsShot != null) {
                 if (results) ShowResultsShot();
                 else resultsShot.Hide();
@@ -898,7 +907,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             Vector3 front = stand + field * captureConfettiOffset.x + Vector3.up * captureConfettiOffset.y;
             GameFx.Play(FxKind.Confetti, front + side * captureConfettiOffset.z, color, captureConfettiScale);
             GameFx.Play(FxKind.Confetti, front - side * captureConfettiOffset.z, color, captureConfettiScale);
-            GameFx.Play(FxKind.ShockwaveRing, stand, color, captureRingScale);
+            GameFx.Play(FxKind.ShockwaveRingFarFade, stand, color, captureRingScale);
             CameraShake.Kick(captureShake, captureShakeSeconds);
             ScreenFx.Flash(new Color(color.r, color.g, color.b, captureFlashAlpha));
         }
@@ -921,7 +930,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             var spot = map.powerUps[message.index];
             spot.SetAvailable(false);
             Color color = PowerUpColor(message.kind);
-            GameFx.Play(message.kind == CTF_PowerUpKind.Health ? FxKind.Heal : FxKind.ShockwaveRing, spot.Position, color, powerUpFxScale);
+            GameFx.Play(message.kind == CTF_PowerUpKind.Health ? FxKind.Heal : FxKind.ShockwaveRingFarFade, spot.Position, color, powerUpFxScale);
             GameSfx.PlayAt(SfxCue.Pickup, spot.Position);
             if (message.kind == CTF_PowerUpKind.Radar) {
                 OnRadar(message, color);

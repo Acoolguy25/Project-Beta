@@ -234,6 +234,8 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             Vector3 destination;
             // A bot with a flag to take, carry, return or chase shoots on the move; only one holding ground stops to fight.
             bool engaged = target != null && !CTF_BotRules.ShootsOnTheMove(goal);
+            // Out of the fight, the next one starts from the standoff rule's outer edge.
+            if (!engaged || !world.Fighting) closingIn = false;
             if (engaged && world.Fighting) {
                 Vector3 toTarget = target.transform.position - transform.position;
                 toTarget.y = 0f;
@@ -332,6 +334,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
                 float current = Vector3.Distance(transform.position, target.transform.position);
                 if (bestDistance > current * brain.switchTargetCloser) return;
             }
+            if (best != target) closingIn = false;
             target = best;
             targetSince = now;
             targetSeenAt = now;

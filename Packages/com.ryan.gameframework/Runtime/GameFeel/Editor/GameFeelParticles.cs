@@ -16,19 +16,20 @@ namespace RyanAssets.GameFeel.Editor {
 
         // Additive materials are only for glows layered on top of something else: additive alone vanishes
         // on bright scenes (white obby floors, snow, sky), so every effect's body is alpha blended.
-        static Material dotAdd, dotAlpha, trailAlpha, smokeAlpha, fireAlpha, ringAlpha, crossAlpha, paperAlpha, coinAlpha, beamAlpha;
+        static Material dotAdd, dotAlpha, farTrailAlpha, smokeAlpha, fireAlpha, ringAlpha, farRingAlpha, crossAlpha, paperAlpha, coinAlpha, beamAlpha;
 
         public static Dictionary<FxKind, ParticleSystem> BuildAll() {
             System.IO.Directory.CreateDirectory(PrefabFolder);
             System.IO.Directory.CreateDirectory(MaterialFolder);
             dotAdd = FxMaterial("FxDotAdd", GameFeelTextures.SoftDot, true);
             dotAlpha = FxMaterial("FxDotAlpha", GameFeelTextures.SoftDot, false);
-            // Trails, rings and beams sweep past the lens as wide bands (a carrier running by the camera), so they fade
-            // out further away than the small bursts, which must still read at arm's length.
-            trailAlpha = FxMaterial("FxTrailAlpha", GameFeelTextures.SoftDot, false, NearFade.Long);
+            // The FarFade kinds (and the beam) sweep past the lens as wide bands (a flag carrier running by the camera), so
+            // they fade out further away; the rest, own-body trails and rings included, must still read at arm's length.
+            farTrailAlpha = FxMaterial("FxTrailAlpha", GameFeelTextures.SoftDot, false, NearFade.Long);
             smokeAlpha = FxMaterial("FxSmokeAlpha", GameFeelTextures.Smoke, false);
             fireAlpha = FxMaterial("FxFireAlpha", GameFeelTextures.Smoke, false);
-            ringAlpha = FxMaterial("FxRingAlpha", GameFeelTextures.Ring, false, NearFade.Long);
+            ringAlpha = FxMaterial("FxRingAlpha", GameFeelTextures.Ring, false);
+            farRingAlpha = FxMaterial("FxRingFarFadeAlpha", GameFeelTextures.Ring, false, NearFade.Long);
             crossAlpha = FxMaterial("FxCrossAlpha", GameFeelTextures.Cross, false);
             // Confetti and coins burst round the camera on purpose (a win, a pickup), so they keep drawing up close.
             paperAlpha = FxMaterial("FxPaperAlpha", GameFeelTextures.Paper, false, NearFade.None);
@@ -45,8 +46,10 @@ namespace RyanAssets.GameFeel.Editor {
                 [FxKind.Smoke] = Save(Smoke()),
                 [FxKind.Heal] = Save(Heal()),
                 [FxKind.ShockwaveRing] = Save(Shockwave("FxShockwaveRing", null, 7f, 0.5f)),
+                [FxKind.ShockwaveRingFarFade] = Save(Shockwave("FxShockwaveRingFarFade", null, 7f, 0.5f, farRingAlpha)),
                 [FxKind.BeaconBeam] = Save(Beacon()),
-                [FxKind.Trail] = Save(Trail()),
+                [FxKind.Trail] = Save(Trail("FxTrail", dotAlpha)),
+                [FxKind.TrailFarFade] = Save(Trail("FxTrailFarFade", farTrailAlpha)),
             };
         }
 
@@ -267,8 +270,8 @@ namespace RyanAssets.GameFeel.Editor {
 
         const float RingLift = 0.25f;
 
-        static ParticleSystem Shockwave(string name, Transform parent, float size, float life) {
-            ParticleSystem ps = New(name, parent, ringAlpha, 0.2f, false, 2);
+        static ParticleSystem Shockwave(string name, Transform parent, float size, float life, Material material = null) {
+            ParticleSystem ps = New(name, parent, material != null ? material : ringAlpha, 0.2f, false, 2);
             var main = ps.main;
             main.startLifetime = life;
             main.startSize = size;
@@ -360,8 +363,8 @@ namespace RyanAssets.GameFeel.Editor {
             return ps;
         }
 
-        static ParticleSystem Trail() {
-            ParticleSystem ps = New("FxTrail", null, trailAlpha, 1f, true, 200);
+        static ParticleSystem Trail(string name, Material material) {
+            ParticleSystem ps = New(name, null, material, 1f, true, 200);
             var main = ps.main;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.6f);
             main.startSize = new ParticleSystem.MinMaxCurve(0.45f, 0.6f);
@@ -522,6 +525,7 @@ namespace RyanAssets.GameFeel.Editor {
             if (nearFade != NearFade.None) CameraFade(material, nearFade == NearFade.Long ? LongFade : ShortFade);
             else {
                 material.SetFloat("_CameraFadingEnabled", 0f);
+                material.SetVector("_CameraFadeParams", Vector4.zero);
                 material.DisableKeyword("_FADING_ON");
             }
             EditorUtility.SetDirty(material);
@@ -534,7 +538,7 @@ namespace RyanAssets.GameFeel.Editor {
             None,
             /// <summary><see cref="ShortFade"/>: small bursts (a first-person heal, dash dust, a hit spark) still read at arm's length.</summary>
             Short,
-            /// <summary><see cref="LongFade"/>: trails, rings and beams that pass the lens would otherwise draw a screen-wide band.</summary>
+            /// <summary><see cref="LongFade"/>: the beam and the FarFade trail and ring, which pass the lens as a screen-wide band.</summary>
             Long,
         }
 

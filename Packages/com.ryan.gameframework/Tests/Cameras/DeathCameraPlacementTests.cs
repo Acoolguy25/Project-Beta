@@ -115,8 +115,8 @@ namespace RyanAssets.Cameras.Tests {
             Assert.AreEqual(20f, pitch, 0.01f);
         }
 
-        static DeathCameraPlacement.Follow Step(Vector3 previous, Vector3 now, float deltaTime = 1f / 60f) =>
-            DeathCameraPlacement.NextFollow(Vector3.zero, previous, now, deltaTime, followRange: 8f, teleportSpeed: 120f, settleSpeed: 2f);
+        static DeathCameraPlacement.Follow Step(Vector3 previous, Vector3 now, float deltaTime = 1f / 60f, bool revived = false) =>
+            DeathCameraPlacement.NextFollow(Vector3.zero, previous, now, deltaTime, revived, followRange: 8f, teleportSpeed: 120f, settleSpeed: 2f);
 
         [Test]
         public void ABodyInRangeIsOnlyTurnedTowards() =>
@@ -135,6 +135,14 @@ namespace RyanAssets.Cameras.Tests {
             // A 6 m jump in one frame is a respawn beside the base, not a slide, though it is still inside the follow range.
             Assert.AreEqual(DeathCameraPlacement.Follow.Stop, Step(Vector3.zero, new Vector3(6f, 0f, 0f)));
             Assert.AreEqual(DeathCameraPlacement.Follow.Stop, Step(Vector3.zero, new Vector3(40f, 0f, 0f)));
+        }
+
+        [Test]
+        public void ARespawnOnAHitchStopsFollowingOnceTheCharacterIsAlive() {
+            // 12 m in a 0.2 s hitch reads as a 60 m/s fall, and the next frame the body is still and out of range...
+            Assert.AreNotEqual(DeathCameraPlacement.Follow.Stop, Step(Vector3.zero, new Vector3(12f, 0f, 0f), 0.2f));
+            // ...but it is alive, so the camera does not cut to the respawned body.
+            Assert.AreEqual(DeathCameraPlacement.Follow.Stop, Step(new Vector3(12f, 0f, 0f), new Vector3(12f, 0f, 0f), revived: true));
         }
 
         [Test]

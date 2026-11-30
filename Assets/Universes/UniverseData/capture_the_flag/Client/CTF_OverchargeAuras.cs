@@ -23,7 +23,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                  "Strong enough to read over the low-health edge (at 0.5 x 0.22 it was lost against it), but not a grade over " +
                  "the whole view: the crosshair's ring already counts the time down.")]
         [Range(0f, 1f)] public float edgeStrength = 0.75f;
-        [Range(0f, 1f)] public float edgeMaxAlpha = 0.28f;
+        [Range(0f, 1f)] public float edgeMaxAlpha = 0.2f;
         [Tooltip("The edge's own colour: a deeper orange than the embers, so it does not read as the pink of a warm sky or the low-health red.")]
         public Color edgeColor = new(1f, 0.42f, 0f);
         [Min(0f)] public float edgePulsesPerSecond = 0.8f;

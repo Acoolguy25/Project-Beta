@@ -26,5 +26,12 @@ namespace RyanAssets.GameFeel {
         BeaconBeam = 9,
         /// <summary>Looping glowing particle trail behind a moving object. Use <see cref="GameFx.Attach"/>.</summary>
         Trail = 10,
+        /// <summary>
+        /// <see cref="Trail"/> that fades out from 5 m to 1.5 m from the camera, for a trail other players' bodies drag past
+        /// the lens (a flag carrier). The plain trail keeps drawing up close, for your own cosmetic trail.
+        /// </summary>
+        TrailFarFade = 11,
+        /// <summary><see cref="ShockwaveRing"/> that fades out from 5 m to 1.5 m from the camera, for a ring that can go off under you (a launch pad).</summary>
+        ShockwaveRingFarFade = 12,
     }
 }

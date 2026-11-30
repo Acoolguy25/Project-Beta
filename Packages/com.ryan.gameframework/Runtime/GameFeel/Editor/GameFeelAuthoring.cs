@@ -89,6 +89,7 @@ namespace RyanAssets.GameFeel.Editor {
             FxKind.Confetti => 3,
             FxKind.BeaconBeam => 4,
             FxKind.Trail => 6,
+            FxKind.TrailFarFade => 6,
             _ => 6,
         };
 

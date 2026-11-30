@@ -64,8 +64,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 if (trailTargets[index] == carrier && trailBlazing[index] == blazing && trailTints[index] == blazeTint && trails[index].IsPlaying) return;
                 trails[index].Stop();
                 trails[index] = blazing
-                    ? GameFx.Attach(FxKind.Trail, carrier, trailOffset, Blaze(color, blazeTint), blazeScale)
-                    : GameFx.Attach(FxKind.Trail, carrier, trailOffset, color, trailScale);
+                    ? GameFx.Attach(FxKind.TrailFarFade, carrier, trailOffset, Blaze(color, blazeTint), blazeScale)
+                    : GameFx.Attach(FxKind.TrailFarFade, carrier, trailOffset, color, trailScale);
                 trailTargets[index] = carrier;
                 trailBlazing[index] = blazing;
                 trailTints[index] = blazeTint;

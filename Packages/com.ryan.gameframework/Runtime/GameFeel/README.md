@@ -164,16 +164,16 @@ them to a surface or a custom gravity.
 | `GameFx.ExplosionEffectFeedback` (bool, default true) | shared `ExplosionEffect` blasts get camera shake, plus `SfxCue.Explosion`/`ExplosionLarge` when the prefab authors no sound (GameFeelSettings > Shared Explosions). Set false for a game with its own blast feedback. |
 
 Kinds: `DustPuff, Sparks, Confetti, CoinBurst, ExplosionSmall, ExplosionLarge, Smoke, Heal,
-ShockwaveRing, BeaconBeam (looping), Trail (looping)`. Sizes at scale 1 suit a 1-3 m object; the
+ShockwaveRing, BeaconBeam (looping), Trail (looping), TrailFarFade (looping), ShockwaveRingFarFade`. Sizes at scale 1 suit a 1-3 m object; the
 robot is about 5.6 m tall (scale 3), so scale effects on characters up (the character feel uses
 `0.22 * character scale` for dust), or use `GameFx.Poof` for whole-body smoke. Dust puffs emit 0.3 m
 (times scale) above their position so the camera-facing quads do not cut into the floor.
 
-Effects fade out as they near the camera (URP camera fading, set by `GameFeelParticles`), so nothing
-passing through the lens is drawn as a screen-wide band. Trail, ShockwaveRing and BeaconBeam fade
-between 5 m and 1.5 m; the small bursts (dust, sparks, smoke, heal, explosions) only between 1.5 m and
-0.3 m, so they still read at arm's length. Confetti and coins burst round the camera on purpose and
-never fade.
+Effects fade out as they near the camera (URP camera fading, set by `GameFeelParticles`): most only
+between 1.5 m and 0.3 m, so a heal, dust or your own cosmetic trail still reads at arm's length.
+`BeaconBeam`, `TrailFarFade` and `ShockwaveRingFarFade` fade between 5 m and 1.5 m: use them for a
+trail or ring that other bodies can drag through the lens (a flag carrier, a launch pad going off
+under you), where the plain kinds draw a screen-wide band. Confetti and coins never fade.
 
 ## Moods: `MoodVolume`, `MoodPreset`
 

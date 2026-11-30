@@ -68,6 +68,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const float TrimEmission = 0f;
         /// <summary>How far the trim's team colour is darkened (0 is the pure, neon team colour).</summary>
         const float TrimDarken = 0.45f;
+        /// <summary>How far the back wall's team banners are darkened from the team colour (they are big: at full colour they read as neon panels).</summary>
+        const float WallBannerDarken = 0.3f;
         /// <summary>Width (metres) of the trim strips along the base platform's edges: a thin kerb, not a stripe.</summary>
         const float TrimWidth = 0.5f;
         /// <summary>How far the base walls are tinted from grey stucco toward the team colour: a hint of the side, not a coral slab.</summary>
@@ -265,7 +267,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
                 m.floor[t] = Surface($"BaseFloor{team}", "cobblestone_floor_01", Color.Lerp(Color.white, color, BaseFloorTint), BaseDepth / BaseFloorTileMetres, BaseWidth / BaseFloorTileMetres, concrete);
                 m.parapet[t] = Surface($"Parapet{team}", "white_stucco", Color.Lerp(new Color(0.62f, 0.62f, 0.62f), color, ParapetTint), 4f, 1f, concrete);
                 m.trim[t] = kit.Mat($"Team{team}", Color.Lerp(color, Color.black, TrimDarken), emission: TrimEmission);
-                m.banner[t] = kit.Mat($"Flag{team}", color, emission: 0.35f);
+                // Its own matte cloth, not the glowing flag material: lit by the sun, the glow read as a neon panel.
+                m.banner[t] = kit.Mat($"WallBanner{team}", Color.Lerp(color, Color.black, WallBannerDarken), smoothness: 0.1f);
             }
             return m;
         }

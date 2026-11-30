@@ -37,18 +37,22 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// <summary>The results shot: degrees per second it circles the stand (0 holds still), and metres above the stand it looks at.</summary>
         const float ResultsShotOrbitSpeed = 0f, ResultsShotLookHeight = 8.5f;
         /// <summary>
-        /// The in-play capture banner hangs this far (pixels) below the score bar's bottom edge, so the two read as
+        /// The in-play capture banner hangs this far (pixels) below the flag chips under the score bar, so they read as
         /// separate blocks; it is a compact card (small emblem, tight padding, a smaller white title).
         /// </summary>
         const float CaptureBannerGap = 16f, CaptureBannerWidth = 340f, CaptureBannerEmblem = 30f, CaptureBannerTitleSize = 30f;
         static readonly RectOffset CaptureBannerPadding = new(28, 28, 14, 16);
+        /// <summary>Pixels between the capture banner's emblem, title and subtitle.</summary>
+        const float CaptureBannerSpacing = 2f;
+        /// <summary>The banners' authored accent (Show recolours it per message).</summary>
+        static readonly Color BannerGold = new(1f, 0.79f, 0.24f);
         /// <summary>Starting height of the respawn card; it fits its lines from there.</summary>
         const float RespawnCardHeight = 120f;
         /// <summary>Share of the theme scrim drawn over the world at the result.</summary>
         const float ResultsScrimOpacity = 1f;
         /// <summary>
         /// Lower third, in the objective pill's place (the pill hides while you are dead): the death camera keeps
-        /// your body in the middle, and the upper third belongs to the capture banner (the card covered it).
+        /// your body in the middle, so the card stays clear of it.
         /// </summary>
         static readonly Vector2 RespawnCardAnchor = new(0.5f, 0.13f);
         internal const string PrefabPath = CTF_Authoring.Root + "/Prefabs/FlagWarsHUD.prefab";
@@ -73,14 +77,15 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// team's colour does not read as good news; the stripe and emblem carry the team colour.
         /// </summary>
         static HudBanner BuildCaptureBanner(RectTransform root) {
-            float top = BoardTop - BoardHeight - CaptureBannerGap;
+            // Below the flag chips' row ("Bolt has it"), which it covered while a flag was out.
+            float top = BoardTop - BoardHeight - ChipGap - FlagChipHeight - CaptureBannerGap;
             HudBanner banner = HudKit.Banner(root, "CaptureBanner", new Vector2(0.5f, 1f), new Vector2(0f, top), CaptureBannerWidth, "flying_flag",
-                new Color(1f, 0.79f, 0.24f), CaptureBannerEmblem);
+                BannerGold, CaptureBannerEmblem);
             banner.titleAccent = 0f;
             banner.title.fontSize = CaptureBannerTitleSize;
             var column = banner.GetComponent<VerticalLayoutGroup>();
             column.padding = CaptureBannerPadding;
-            column.spacing = 2f;
+            column.spacing = CaptureBannerSpacing;
             return banner;
         }
 #endif
@@ -123,9 +128,9 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             // Flag toasts on the right, below the kit's toasts (top right, under the player list).
             hud.toasts = HudKit.ToastFeed(root, "Feed", new Vector2(1f, FlagFeedHeight), new Vector2(-20f, 0f), 420f, solidRows: true);
             hud.toasts.maxVisible = FlagFeedRows;
-            // The big banner is for the result (and its MVP line); a capture during play gets a smaller one, higher
-            // up but below the bots and twist chips (at 230 it covered both), above the respawn card.
-            hud.banner = HudKit.Banner(root, "Banner", new Vector2(0.5f, 0.5f), new Vector2(0f, ResultBannerY), RosterWidth, "flying_flag", new Color(1f, 0.79f, 0.24f), 84f);
+            // The big banner is for the result (and its MVP line); a capture during play gets the compact one under
+            // the score bar.
+            hud.banner = HudKit.Banner(root, "Banner", new Vector2(0.5f, 0.5f), new Vector2(0f, ResultBannerY), RosterWidth, "flying_flag", BannerGold, 84f);
             hud.captureBanner = BuildCaptureBanner(root);
 
             var gunFeel = root.gameObject.AddComponent<CTF_GunFeel>();
@@ -542,6 +547,9 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             return waypoints;
         }
 
+        /// <summary>The waypoint distance pill: its height, backing opacity and how many points larger than a caption its text is.</summary>
+        const float MarkerLabelHeight = 18f, MarkerLabelOpacity = 0.8f, MarkerLabelFontBoost = 1f;
+
         /// <summary>A disc with an icon, the distance under it, and an arrow ring that points off screen.</summary>
         static CTF_WaypointMarker Marker(RectTransform area, string name, string icon, Color color) {
             const float disc = 40f;
@@ -572,13 +580,15 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             label.anchorMin = label.anchorMax = new Vector2(0.5f, 0f);
             label.pivot = new Vector2(0.5f, 1f);
             label.anchoredPosition = new Vector2(0f, -2f);
-            label.sizeDelta = new Vector2(90f, 20f);
+            label.sizeDelta = new Vector2(48f, MarkerLabelHeight);
+            // A dark pill fitted to the text: bare white digits vanished on light ground and sky.
+            UIKit.Rounded(label, UIColorRole.SurfaceRaised, MarkerLabelHeight * 0.5f, MarkerLabelOpacity, raycast: false);
+            UIKit.Row(label.gameObject, 0f, new RectOffset(7, 7, 0, 0), TextAnchor.MiddleCenter);
+            UIKit.FitContent(label.gameObject, true, false);
             marker.distance = UIKit.Text(label, "Text", "0 m", UIText.Caption, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
-            UIKit.Stretch(marker.distance.rectTransform);
             marker.distance.characterSpacing = 0f;
             marker.distance.fontStyle = FontStyles.Bold;
-            marker.distance.outlineWidth = 0.2f;
-            marker.distance.outlineColor = new Color32(0, 0, 0, 200);
+            marker.distance.fontSize += MarkerLabelFontBoost;
             return marker;
         }
 

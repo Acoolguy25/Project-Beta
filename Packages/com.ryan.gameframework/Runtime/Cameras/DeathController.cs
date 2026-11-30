@@ -51,7 +51,16 @@ namespace RyanAssets.Cameras {
         [Tooltip("A body moving faster than this (metres per second) was teleported by a respawn, not knocked: the camera stops following it.")]
         [SerializeField, Min(1f)] float teleportSpeed = 120f;
 
+        void OnValidate() {
+            // A body has to be able to settle without counting as teleported, and re-placing inside the cramped range
+            // would re-place the camera every frame.
+            settleSpeed = Mathf.Min(settleSpeed, teleportSpeed * 0.5f);
+            followRange = Mathf.Max(followRange, crampedDistance + 0.5f);
+        }
+
         Transform anchor, character;
+        /// <summary>The dead character: once it is alive again (respawned) the camera stops following it.</summary>
+        GameCharacter body;
         readonly System.Collections.Generic.List<SkinnedMeshRenderer> skins = new();
         readonly System.Collections.Generic.List<Renderer> bodyRenderers = new();
         Vector3 fellAt, lastSeen;
@@ -67,11 +76,13 @@ namespace RyanAssets.Cameras {
             if (!holdStill) {
                 anchor = null;
                 character = null;
+                body = null;
                 base.SetTarget(target);
                 return;
             }
             anchor = target != null ? target.CharacterCamera : null;
             character = target != null ? target.transform : null;
+            body = target;
             foreach (var cinemachine in GetComponentsInChildren<CinemachineCamera>(true))
                 cinemachine.LookAt = cinemachine.Follow = null;
         }
@@ -147,12 +158,13 @@ namespace RyanAssets.Cameras {
 
         /// <summary>
         /// Turns after the ragdoll as it falls (the camera itself stays put); a body that comes to rest out of range gets
-        /// the camera placed again over it, and one a respawn teleported is left alone (see <see cref="DeathCameraPlacement.NextFollow"/>).
+        /// the camera placed again over it, and one that is alive again (or was teleported) is left alone (see <see cref="DeathCameraPlacement.NextFollow"/>).
         /// </summary>
         void LateUpdate() {
             if (!followBody || !placed || anchor == null || !anchor.gameObject.activeInHierarchy) return;
             Vector3 now = anchor.position;
-            DeathCameraPlacement.Follow step = DeathCameraPlacement.NextFollow(fellAt, lastSeen, now, Time.deltaTime, followRange, teleportSpeed, settleSpeed);
+            bool revived = body != null && !body.IsDead;
+            DeathCameraPlacement.Follow step = DeathCameraPlacement.NextFollow(fellAt, lastSeen, now, Time.deltaTime, revived, followRange, teleportSpeed, settleSpeed);
             lastSeen = now;
             if (step == DeathCameraPlacement.Follow.Stop) {
                 placed = false;
