@@ -77,14 +77,14 @@ namespace Universes.UniverseData.classic_horror.Editor {
             public const float FoldSpacing = 0.19f, FoldShade = 0.09f;
             /// <summary>How far the folds wander from even spacing (a share of a fold) and how quickly (cycles per metre).</summary>
             public const float FoldWander = 0.45f, FoldWanderScale = 2.3f;
-            /// <summary>How far the flood came up the frontal (metres from the floor), and how thick the cloth is.</summary>
-            public const float TideHeight = 0.35f, Cloth = 0.012f, RunnerOverhang = 0.18f, RunnerWidth = 0.42f;
+            /// <summary>How far the flood came up the frontal (metres from the floor), how thick the cloth is, and how far the runner hangs down each end and how wide it is.</summary>
+            public const float TideHeight = 0.35f, Cloth = 0.012f, RunnerDrop = 0.18f, RunnerWidth = 0.42f;
             public const float CandlestickHeight = 0.34f, CandleHeight = 0.22f, CandlestickInset = 0.16f, CandlestickMetallic = 0.75f, CandlestickSmoothness = 0.3f;
             /// <summary>Old, darkened brass: the padlocks' bright brass on a stick's end caps read as glowing orange discs.</summary>
             public static readonly Color CandlestickBrass = new(0.34f, 0.26f, 0.14f);
             /// <summary>The fallen candlestick lies on its side this high (its base's radius), this far back and turned this far (degrees).</summary>
             public const float FallenLift = 0.035f, FallenBack = 0.05f, FallenTurn = 30f;
-            /// <summary>The fringe's threads: how much of each step is thread, how much shorter the shortest is, and the noise seed of their lengths.</summary>
+            /// <summary>The fringe's threads: how much of each step is thread, how much shorter the shortest is, the seed of their hashed lengths, and the alpha cut-off.</summary>
             public const float ThreadFill = 0.45f, ThreadRagged = 0.3f, ThreadSeed = 40f, FringeCutoff = 0.5f;
         }
 
@@ -129,8 +129,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
             float runnerLength = width + AltarDress.Cloth * 2f;
             Shape("Runner", PrimitiveType.Cube, dress, new Vector3(0f, top + AltarDress.Cloth * 0.5f, 0f), new Vector3(runnerLength, AltarDress.Cloth, AltarDress.RunnerWidth), linen);
             foreach (float end in new[] { -1f, 1f })
-                Shape("Runner end", PrimitiveType.Cube, dress, new Vector3(end * (width * 0.5f + AltarDress.Cloth), top - AltarDress.RunnerOverhang * 0.5f, 0f),
-                    new Vector3(AltarDress.Cloth, AltarDress.RunnerOverhang, AltarDress.RunnerWidth), linen);
+                Shape("Runner end", PrimitiveType.Cube, dress, new Vector3(end * (width * 0.5f + AltarDress.Cloth), top - AltarDress.RunnerDrop * 0.5f, 0f),
+                    new Vector3(AltarDress.Cloth, AltarDress.RunnerDrop, AltarDress.RunnerWidth), linen);
             // Duller than the padlocks' brass: polished caps on a lying stick mirrored the chapel's green sky as lime spots.
             Material brass = Metal("CandlestickBrass", AltarDress.CandlestickBrass, AltarDress.CandlestickMetallic, AltarDress.CandlestickSmoothness);
             float x = width * 0.5f - AltarDress.CandlestickInset;
@@ -187,12 +187,13 @@ namespace Universes.UniverseData.classic_horror.Editor {
             return material;
         }
 
+        /// <summary>A repeatable value in [0, 1) for <paramref name="index"/>: unrelated between neighbours, unlike Perlin noise.</summary>
+        static float Hash01(int index, float seed) => Mathf.Repeat(Mathf.Sin(index * 12.9898f + seed * 78.233f) * 43758.5453f, 1f);
+
         /// <summary>
         /// The fringe under the superfrontal, <paramref name="width"/> metres long: gold threads of uneven length on a
         /// cut-out texture (alpha-clipped), so it is one quad, not a box per thread.
         /// </summary>
-        static float Hash01(int index, float seed) => Mathf.Repeat(Mathf.Sin(index * 12.9898f + seed * 78.233f) * 43758.5453f, 1f);
-
         static Material Fringe(float width) {
             string texturePath = Root + "/Materials/AltarFringe.png";
             int wide = Mathf.Clamp(Mathf.RoundToInt(width * AltarDress.TexelsPerMetre), AltarDress.MinTexels, AltarDress.MaxTexels);

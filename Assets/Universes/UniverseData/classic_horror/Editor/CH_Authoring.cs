@@ -180,13 +180,13 @@ namespace Universes.UniverseData.classic_horror.Editor {
         static readonly Color LanternTin = new(0.3f, 0.29f, 0.28f);
         const float LanternTinSmoothness = 0.3f, FlameMinSaturation = 0.45f, FlameMinValue = 0.45f, FlameHueMin = 0.03f, FlameHueMax = 0.17f;
         /// <summary>
-        /// The atlas's pale, unsaturated texels are the lantern's glass panes: they glow too, dimmer than the flame, so the
-        /// glass reads as lit from within rather than as milky white catching the lantern's own light.
+        /// The atlas's pale, unsaturated texels are the lantern's glass panes: they glow with the flame (at GlassGlow of its
+        /// strength), so the glass reads as lit from within rather than as milky white catching the lantern's own light.
         /// </summary>
         const float GlassMaxSaturation = 0.25f, GlassMinValue = 0.7f, GlassGlow = 1f;
         const string LanternFlameMaskPath = Root + "/Materials/SearchLanternFlameMask.png";
 
-        /// <summary>A copy of <paramref name="atlas"/> that is white where it is flame-coloured, grey on the glass, and black elsewhere.</summary>
+        /// <summary>A copy of <paramref name="atlas"/> that is white where it is flame-coloured, GlassGlow on the glass, and black elsewhere.</summary>
         static Texture2D FlameMask(Texture2D atlas) {
             // Read back through the GPU: the atlas may be embedded in its model and not CPU-readable.
             var target = RenderTexture.GetTemporary(atlas.width, atlas.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
