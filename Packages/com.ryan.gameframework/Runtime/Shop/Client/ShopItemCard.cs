@@ -34,6 +34,12 @@ namespace RyanAssets.Shop.Client {
         public Color equipColor = new(0.25f, 0.5f, 0.95f);
         public Color wornColor = new(0.2f, 0.65f, 0.4f);
         public Color mutedText = new(0.72f, 0.74f, 0.8f);
+        [Tooltip("Side of a picture icon (ShopItem.IconIsPicture), as a share of the swatch.")]
+        [Range(0.3f, 1f)] public float pictureShare = 0.9f;
+        [Tooltip("The equip button's text on the item being worn.")]
+        public string equippedText = "Equipped";
+
+        Vector2 glyphSize;
 
         public string ItemId { get; private set; }
         public RectTransform Rect => (RectTransform)transform;
@@ -46,35 +52,51 @@ namespace RyanAssets.Shop.Client {
             swatch.color = item.Tint;
             glyph.sprite = icons.Get(item.icon);
             glyph.enabled = glyph.sprite != null && !string.IsNullOrEmpty(item.icon);
-            glyph.color = Luminance(item.Tint) > 0.55f ? new Color(0.1f, 0.1f, 0.14f) : Color.white;
-            // A card that prints its description needs no tooltip repeating it.
-            if (hover != null) hover.SetText(descriptionLabel != null ? null : item.description);
+            if (glyphSize == Vector2.zero) glyphSize = glyph.rectTransform.sizeDelta;
+            if (item.IconIsPicture) {
+                // The swatch's authored size: a card copied this frame has not been laid out yet.
+                float width = swatch.TryGetComponent(out LayoutElement size) && size.preferredWidth > 0f ? size.preferredWidth : swatch.rectTransform.rect.width;
+                float side = width * pictureShare;
+                glyph.rectTransform.sizeDelta = side > 0f ? new Vector2(side, side) : glyphSize;
+                glyph.color = Color.white;
+            } else {
+                glyph.rectTransform.sizeDelta = glyphSize;
+                glyph.color = Luminance(item.Tint) > 0.55f ? new Color(0.1f, 0.1f, 0.14f) : Color.white;
+            }
+            int price = item.NextPrice(rank);
+            // An owned item that can still rank up shows both its buy and equip buttons; the card has room for only one
+            // more row, so its description moves into the hover tooltip instead of pushing the buttons out of the card.
+            bool equippable = rank > 0 && !item.AlwaysActive;
+            bool twoButtons = price >= 0 && equippable;
+            bool printDescription = descriptionLabel != null && !twoButtons && !string.IsNullOrEmpty(item.description);
             if (descriptionLabel != null) {
                 descriptionLabel.text = item.description ?? string.Empty;
-                descriptionLabel.gameObject.SetActive(!string.IsNullOrEmpty(item.description));
+                descriptionLabel.gameObject.SetActive(printDescription);
             }
+            // A card that prints its description needs no tooltip repeating it.
+            if (hover != null) hover.SetText(printDescription ? null : item.description);
 
-            rankLabel.gameObject.SetActive(item.Ranked && rank > 0);
-            if (item.Ranked) rankLabel.text = $"{rank}/{item.MaxRank}";
+            // The rank line always takes its row (empty for a one-off item), so every card's buttons line up.
+            rankLabel.text = !item.Ranked ? "" : rank > 0 ? $"Rank {rank} of {item.MaxRank}" : $"{item.MaxRank} ranks";
 
-            int price = item.NextPrice(rank);
             bool locked = level < item.MinLevel;
             buyButton.gameObject.SetActive(price >= 0);
             buyButton.interactable = !locked && gold >= (ulong)Mathf.Max(0, price);
             buyBackground.color = buyButton.interactable ? affordableColor : brokeColor;
             buyIcon.sprite = locked ? lockIcon : goldIcon;
-            buyLabel.text = locked ? $"Lv {item.MinLevel}" : price.ToString();
+            // An owned item's next purchase is a rank-up, not a second copy: the button says so.
+            buyLabel.text = locked ? $"Lv {item.MinLevel}" : rank > 0 ? $"Upgrade  {price}" : price.ToString();
             buyLabel.color = buyButton.interactable || locked ? new Color(0.14f, 0.1f, 0.02f) : mutedText;
             if (locked) buyLabel.color = mutedText;
             buyButton.onClick.RemoveAllListeners();
             buyButton.onClick.AddListener(() => buy(item));
 
-            equipButton.gameObject.SetActive(rank > 0);
+            equipButton.gameObject.SetActive(equippable);
             equipButton.interactable = !equipped;
             equipBackground.color = equipped ? wornColor : equipColor;
             equipIcon.sprite = equipped ? checkIcon : null;
             equipIcon.enabled = equipped;
-            equipLabel.text = equipped ? string.Empty : "Equip";
+            equipLabel.text = equipped ? equippedText : "Equip";
             equipButton.onClick.RemoveAllListeners();
             equipButton.onClick.AddListener(() => equip(item));
         }

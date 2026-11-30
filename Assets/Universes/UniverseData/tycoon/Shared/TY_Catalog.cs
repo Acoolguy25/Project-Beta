@@ -69,11 +69,11 @@ namespace Universes.UniverseData.tycoon {
         public string Effect => kind switch {
             TY_ItemKind.Dropper => $"+${value / interval:0.#}/s",
             TY_ItemKind.Upgrader => $"Bricks x{value:0.##}",
-            TY_ItemKind.Building => $"+{value * 100:0}%",
+            TY_ItemKind.Building => $"+{value * 100:0}% income",
             TY_ItemKind.Utility => IsAutoCollector ? "Auto" : $"Holds ${TY_Catalog.Money(value)}",
             TY_ItemKind.Rebirth => "More income",
-            TY_ItemKind.Landmark => $"x{value:0.##} forever",
-            TY_ItemKind.Invest => $"+{value * 100:0}% forever",
+            TY_ItemKind.Landmark => $"x{value:0.##} income",
+            TY_ItemKind.Invest => $"+{value * 100:0}% income",
             TY_ItemKind.Decor => "",
             _ => "",
         };
@@ -399,7 +399,10 @@ namespace Universes.UniverseData.tycoon {
         /// <summary>Distance along the belt (from its start) where an item sits, for brick upgrades on clients.</summary>
         public static float BeltDistance(Vector3 plotPosition) => plotPosition.x - BeltStartX;
 
-        /// <summary>"8,150", "12.5K", "3.25M": the shared short format, with grouped digits below 10K so every amount on screen reads alike.</summary>
+        /// <summary>
+        /// Money everywhere (wallet, cards, world tags, toasts): "8,150" below 10,000, then "12.5K", "3.25M", the
+        /// same rule as the player list, so one amount never reads two ways on screen.
+        /// </summary>
         public static string Money(double amount) => System.Math.Abs(amount) < 10_000
             ? ((long)amount).ToString("#,0", System.Globalization.CultureInfo.InvariantCulture)
             : RyanAssets.Rounds.RoundFormat.Money(amount);

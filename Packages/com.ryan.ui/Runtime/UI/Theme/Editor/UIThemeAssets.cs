@@ -86,7 +86,10 @@ namespace RyanAssets.UI.Editor {
             return sprite != null ? sprite : ImportSprite(path, 0);
         }
 
-        /// <summary>Material that draws <paramref name="font"/> with a soft drop shadow, for text straight over the game.</summary>
+        /// <summary>
+        /// Material that draws <paramref name="font"/> with a tight dark halo and a small drop, for text straight over
+        /// the game: the earlier soft, wide shadow left pale text (chat system lines) unreadable over a bright sky.
+        /// </summary>
         public static Material ShadowMaterial(TMP_FontAsset font) {
             string path = $"{Root}/Fonts/{font.name} Shadow.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -96,10 +99,10 @@ namespace RyanAssets.UI.Editor {
             }
             material.SetTexture("_MainTex", font.atlasTexture);
             material.EnableKeyword("UNDERLAY_ON");
-            material.SetColor("_UnderlayColor", new Color(0f, 0f, 0f, 0.85f));
-            material.SetFloat("_UnderlayOffsetX", 0.25f);
-            material.SetFloat("_UnderlayOffsetY", -0.35f);
-            material.SetFloat("_UnderlayDilate", 0.25f);
+            material.SetColor("_UnderlayColor", new Color(0.02f, 0.03f, 0.05f, 1f));
+            material.SetFloat("_UnderlayOffsetX", 0.04f);
+            material.SetFloat("_UnderlayOffsetY", -0.08f);
+            material.SetFloat("_UnderlayDilate", 0.7f);
             material.SetFloat("_UnderlaySoftness", 0.45f);
             EditorUtility.SetDirty(material);
             return material;

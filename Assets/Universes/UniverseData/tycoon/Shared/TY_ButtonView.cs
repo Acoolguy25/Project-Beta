@@ -36,6 +36,8 @@ namespace Universes.UniverseData.tycoon {
         public Color affordablePrice = new(0.45f, 1f, 0.55f);
         public Color expensivePrice = new(1f, 0.55f, 0.5f);
         public Color mutedPrice = new(0.8f, 0.82f, 0.86f);
+        [Tooltip("The price tag's price while the owner is still saving up for the item.")]
+        public Color savingTagPrice = new(0.95f, 0.96f, 0.98f);
         [Tooltip("Picture tint while the item is locked or on someone else's plot.")]
         public Color mutedPicture = new(0.55f, 0.55f, 0.6f);
         [Tooltip("Lock badge over the picture while the item is locked (another item must be built first).")]
@@ -79,8 +81,13 @@ namespace Universes.UniverseData.tycoon {
                 _ => mutedPrice,
             };
             if (compactPrice != null) {
-                compactPrice.text = price.text;
-                compactPrice.color = price.color;
+                // The tag is read from afar: short money, and plain white while saving up (red on black blurs at that size).
+                compactPrice.text = itemPrice > 0 ? $"${TY_Catalog.Money(itemPrice)}" : "FREE";
+                compactPrice.color = state switch {
+                    TY_ButtonLook.Affordable => affordablePrice,
+                    TY_ButtonLook.Expensive => savingTagPrice,
+                    _ => mutedPrice,
+                };
             }
             if (!nearSet) SetNear(false);
             if (picture != null) {

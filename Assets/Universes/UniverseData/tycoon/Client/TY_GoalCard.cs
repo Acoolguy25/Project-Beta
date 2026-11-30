@@ -24,22 +24,25 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("How fast the bar follows the progress (fraction per second).")]
         [Min(0.1f)] public float fillSpeed = 2.5f;
         [Tooltip("{0} = goal number (1-based).")]
-        public string numberFormat = "{0}";
+        public string numberFormat = "Goal {0}";
+        [Tooltip("A cash reward worth less than this many seconds of the player's income is not shown: \"+$25\" means nothing to a millionaire.")]
+        [Min(0f)] public float smallCashSeconds = 10f;
         [Tooltip("{0} = progress, {1} = target.")]
         public string progressFormat = "{0} / {1}";
 
         int shownIndex = -1;
-        long shownProgress = -1, shownReward = -1;
+        long shownProgress = -1, shownReward = -1, shownIncome = -1;
         float fillTarget;
 
-        /// <summary>Shows goal <paramref name="index"/> at <paramref name="value"/> of its target, paying <paramref name="cash"/>.</summary>
-        public void Show(int index, long value, long cash) {
-            if (index == shownIndex && value == shownProgress && cash == shownReward) return;
+        /// <summary>Shows goal <paramref name="index"/> at <paramref name="value"/> of its target, paying <paramref name="cash"/> to a player earning <paramref name="income"/>/s.</summary>
+        public void Show(int index, long value, long cash, long income) {
+            if (index == shownIndex && value == shownProgress && cash == shownReward && income == shownIncome) return;
             TY_Goal goal = TY_Goals.Get(index);
             bool newGoal = index != shownIndex;
             shownIndex = index;
             shownProgress = value;
             shownReward = cash;
+            shownIncome = income;
             if (newGoal) {
                 number.text = string.Format(numberFormat, index + 1);
                 text.text = goal.Describe();
@@ -53,7 +56,9 @@ namespace Universes.UniverseData.tycoon.Client {
             progress.text = string.Format(progressFormat, goal.Format(clamped), goal.Format(goal.target));
             fillTarget = goal.target > 0 ? Mathf.Clamp01((float)((double)clamped / goal.target)) : 1f;
             // The cash it pays now, in the wallet's own format; seconds of income only before the server sends the amount.
-            reward.text = cash > 0 ? $"+${TY_Catalog.Money(cash)}"
+            bool smallCash = cash > 0 && cash < income * smallCashSeconds;
+            reward.text = smallCash ? ""
+                : cash > 0 ? $"+${TY_Catalog.Money(cash)}"
                 : goal.PaysIncomeSeconds ? $"+{goal.incomeSeconds:0}s" : goal.tokens > 0 ? "" : $"+{goal.xp} XP";
             if (rewardPill != null) rewardPill.SetActive(reward.text.Length > 0);
             if (tokenBadge != null) tokenBadge.SetActive(goal.tokens > 0);

@@ -43,7 +43,7 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("The collector's divider, bar and amount: hidden while an Auto-Collector banks straight to the wallet.")]
         public GameObject collectorGroup;
         public Image collectorFill;
-        public TMP_Text collectorText, collectorState;
+        public TMP_Text collectorText;
         public Color collectorNormal = new(0.3f, 0.75f, 1f), collectorFull = new(1f, 0.35f, 0.35f);
 
         [Header("Build list")]
@@ -166,6 +166,30 @@ namespace Universes.UniverseData.tycoon.Client {
             var keyboard = Keyboard.current;
             if (keyboard != null && keyboard[perksKey].wasPressedThisFrame && !TextFieldFocused()) TogglePerks();
             if (keyboard != null && keyboard[planKey].wasPressedThisFrame && !TextFieldFocused() && buildPanel.activeSelf) TogglePlan();
+            KeepOneWindowOpen();
+        }
+
+        bool perksWasOpen, shopWasOpen, menuWasOpen;
+
+        /// <summary>Whether a full window (perks, shop or pause menu) is open; world cards stay folded meanwhile.</summary>
+        public bool WindowOpen => perksWasOpen || shopWasOpen || menuWasOpen;
+
+        /// <summary>
+        /// The perk shop, the item shop and the pause menu are full windows: the one opened last stays, the others
+        /// close, so two never sit on top of each other and show through.
+        /// </summary>
+        void KeepOneWindowOpen() {
+            bool perks = perksPanel.activeSelf;
+            bool shop = shopPanel != null && shopPanel.IsOpen;
+            bool menu = RyanAssets.UI.HudPanel.IsVisible(RyanAssets.UI.HudPanelId.GameMenu);
+            if (perks && !perksWasOpen) { CloseShop(); CloseMenu(); shop = menu = false; }
+            else if (shop && !shopWasOpen) { ClosePerks(); CloseMenu(); perks = menu = false; }
+            else if (menu && !menuWasOpen) { ClosePerks(); CloseShop(); perks = shop = false; }
+            perksWasOpen = perks; shopWasOpen = shop; menuWasOpen = menu;
+
+            void ClosePerks() { if (perksPanel.activeSelf) perksPanel.SetActive(false); }
+            void CloseShop() { if (shopPanel != null && shopPanel.IsOpen) shopPanel.Close(); }
+            void CloseMenu() => RyanAssets.UI.HudPanel.Hide(RyanAssets.UI.HudPanelId.GameMenu);
         }
 
         void TogglePlan() => SetPlanOpen(!planBody.activeSelf);
@@ -256,10 +280,11 @@ namespace Universes.UniverseData.tycoon.Client {
             if (perksButtonTokenPill != null) perksButtonTokenPill.SetActive(w.tokens > 0);
             RefreshPerks();
             goalCard.gameObject.SetActive(true);
-            goalCard.Show(w.goalIndex, w.goalProgress, w.goalReward);
+            goalCard.Show(w.goalIndex, w.goalProgress, w.goalReward, (long)w.income);
 
             if (w.plot < 0 || plot == null) {
                 income.text = "";
+                SetIncomeRowShown(false);
                 multiplierPill.SetActive(false);
                 collectorGroup.SetActive(false);
                 buildPanel.SetActive(false);
@@ -269,6 +294,7 @@ namespace Universes.UniverseData.tycoon.Client {
 
             TY_PlotState p = plot.Value;
             income.text = $"+${TY_Catalog.Money(w.income)}/s";
+            SetIncomeRowShown(true);
             multiplierPill.SetActive(w.multiplier > 1.001f);
             multiplier.text = $"x{w.multiplier:0.##}";
 
@@ -278,10 +304,15 @@ namespace Universes.UniverseData.tycoon.Client {
             collectorFill.fillAmount = p.capacity > 0 ? Mathf.Clamp01((float)p.bank / p.capacity) : 0f;
             collectorFill.color = full ? collectorFull : collectorNormal;
             collectorText.text = $"${TY_Catalog.Money(p.bank)} / ${TY_Catalog.Money(p.capacity)}";
-            collectorState.text = full ? "FULL" : "";
 
             RefreshBuildList(p, map);
             RefreshHint(p, auto, full);
+        }
+
+        /// <summary>The income line (icon and "+$/s") only shows once there is a plot earning: an icon with no value reads as a gap.</summary>
+        void SetIncomeRowShown(bool shown) {
+            GameObject row = income.transform.parent != null ? income.transform.parent.gameObject : income.gameObject;
+            if (row.activeSelf != shown) row.SetActive(shown);
         }
 
         void RefreshBuildList(in TY_PlotState p, TY_Map map) {
@@ -321,7 +352,10 @@ namespace Universes.UniverseData.tycoon.Client {
                 if (cheapest < 0 || price < cheapestPrice) { cheapest = i; cheapestPrice = price; }
             }
             // A gold coin has its beam, its toast and often the goal card: the pill stays on the next build.
-            if (full) SetHint("Collector full!", iconFull);
+            // While the first goal ("Collect at the blue pad") is up, it is the next step: the pill would only repeat it
+            // or point somewhere else.
+            if (wallet.goalIndex == TY_Goals.CollectGoal) SetHint("", null);
+            else if (full) SetHint("Collector full  ·  collect at the blue pad", iconFull);
             else if (cheapest < 0) SetHint("", null);
             else if (wallet.cash >= cheapestPrice)
                 SetHint($"Build {TY_Catalog.Items[cheapest].name}", hintBuild);
@@ -349,6 +383,9 @@ namespace Universes.UniverseData.tycoon.Client {
         public void ShowEvent(in TY_EventBroadcast e) {
             // A rush hour's start already has the banner and the top pill: no toast as well.
             if (e.kind == TY_EventKind.RushHour) return;
+            // A full collector already shows in the hint pill and the wallet's bar; a rebirth has its banner and
+            // the summary card: a toast would only say the same thing a third time.
+            if (e.kind is TY_EventKind.CollectorFull or TY_EventKind.Rebirth) return;
             // A hatch already names the pet and its bonus over the crate (or in a banner, TY_Feedback.PetHatched): no toast as well.
             if (e.kind == TY_EventKind.PetHatched) return;
             // A lucky brick's pay pops up over the furnace; only the rare Cosmic one is worth a toast as well.

@@ -28,7 +28,7 @@ namespace Universes.UniverseData.tycoon.Client {
         [Min(0.1f)] public float registerResetSeconds = 1.2f;
         [Tooltip("Height of '+$' popups above the pad they come from.")]
         public float popupHeight = 2.4f;
-        [Min(0.1f)] public float popupSize = 1.4f;
+        [Min(0.1f)] public float popupSize = 1.05f;
         [Tooltip("Size of the small popups an auto-collector shows.")]
         [Min(0.1f)] public float autoPopupSize = 0.9f;
         [Tooltip("An auto-collector's popup rings the register only every this many popups, so the late game does not nag.")]
@@ -84,6 +84,8 @@ namespace Universes.UniverseData.tycoon.Client {
         public Rect calloutViewport = Rect.MinMaxRect(0.3f, 0.15f, 0.7f, 0.8f);
         [Tooltip("How far past the screen's edge (share of the view) a lucky brick may be and still get its callout.")]
         [Range(0f, 1f)] public float calloutReach = 0.15f;
+        [Tooltip("Metres from the camera past which a lucky brick gets no callout: from across the map the word would land on whatever stands in between (the gate board, another plot).")]
+        [Min(1f)] public float calloutMaxDistance = 40f;
         [Tooltip("Size of the burst when a lucky brick falls into the furnace.")]
         [Min(0f)] public float luckyBurstScale = 1.2f;
         [Tooltip("Pitch of the owner's chime when their lucky brick drops, per tier above the pickup cue (Gold, Diamond, Cosmic).")]
@@ -96,8 +98,9 @@ namespace Universes.UniverseData.tycoon.Client {
 
         [Header("Gold coin")]
         [Tooltip("Tint of the light pillar over your gold coin, so you can find it.")]
-        public Color beaconColor = new(1f, 0.68f, 0.12f);
-        [Min(0f)] public float beaconScale = 1.6f;
+        // A pale gold, slim pillar: the old saturated orange one smeared across every view of the plot.
+        public Color beaconColor = new(1f, 0.87f, 0.55f);
+        [Min(0f)] public float beaconScale = 0.9f;
         [Min(0f)] public float coinBurstScale = 1.8f;
         [Tooltip("Size of the sparkle when a coin appears.")]
         [Min(0f)] public float coinAppearBurstScale = 0.9f;
@@ -114,6 +117,8 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Screen flash colour; alpha is the peak opacity.")]
         public Color rebirthFlash = new(1f, 0.42f, 0.84f, 0.65f);
         public Color rebirthColor = new(1f, 0.42f, 0.84f);
+        [Tooltip("Colour of a banner's second line (what a rebirth gives).")]
+        public Color bannerSubtitleColor = new(1f, 0.96f, 0.9f);
         [Min(0.05f)] public float rebirthFlashSeconds = 0.6f;
         [Tooltip("Size of the shockwave ring over the plot.")]
         [Min(0f)] public float shockwaveScale = 9f;
@@ -252,7 +257,30 @@ namespace Universes.UniverseData.tycoon.Client {
         }
 
         // In the wallet's format ("+$2,959", "+$12.5K"), so the popup and the HUD read the same.
-        void MoneyPopup(Vector3 at, long amount, float size) => FloatingText.Money(at + Vector3.up * popupHeight, amount, TY_Catalog.Money, size);
+        void MoneyPopup(Vector3 at, long amount, float size) {
+            // Off screen, a popup pulled into the view would float over unrelated things: the toast or wallet says it.
+            if (KeptInView(at + Vector3.up * popupHeight, out Vector3 shown))
+                FloatingText.Money(shown, amount, TY_Catalog.Money, size);
+        }
+
+        [Tooltip("Part of the view (0-1 across and up) a \"+$\" popup's centre is kept inside, so a big payout is never cut by the screen's edge.")]
+        public Rect popupViewport = Rect.MinMaxRect(0.15f, 0.12f, 0.85f, 0.85f);
+
+        /// <summary>
+        /// False when <paramref name="at"/> is off screen; otherwise <paramref name="shown"/> is <paramref name="at"/>
+        /// moved at the same depth into <see cref="popupViewport"/>.
+        /// </summary>
+        bool KeptInView(Vector3 at, out Vector3 shown) {
+            shown = at;
+            Camera view = Camera.main;
+            if (view == null) return true;
+            Vector3 point = view.WorldToViewportPoint(at);
+            if (point.z <= 0f || point.z > calloutMaxDistance || point.x < 0f || point.x > 1f || point.y < 0f || point.y > 1f) return false;
+            point.x = Mathf.Clamp(point.x, popupViewport.xMin, popupViewport.xMax);
+            point.y = Mathf.Clamp(point.y, popupViewport.yMin, popupViewport.yMax);
+            shown = view.ViewportToWorldPoint(point);
+            return true;
+        }
 
         IEnumerator RegisterRun(Vector3 at, int coins) {
             var wait = new WaitForSeconds(registerCoinSpacing);
@@ -316,7 +344,7 @@ namespace Universes.UniverseData.tycoon.Client {
 
         /// <summary>
         /// Whether a callout over <paramref name="brick"/> belongs on screen: the brick is in view or just past its edge
-        /// (<see cref="calloutReach"/>). <paramref name="at"/> is the callout's spot, moved at the same depth into the
+        /// (<see cref="calloutReach"/>) and no farther than <see cref="calloutMaxDistance"/>. <paramref name="at"/> is the callout's spot, moved at the same depth into the
         /// middle of the view (<see cref="calloutViewport"/>) so a word for a brick at the edge is read whole.
         /// </summary>
         bool NearView(Vector3 brick, out Vector3 at) {
@@ -324,7 +352,7 @@ namespace Universes.UniverseData.tycoon.Client {
             Camera view = Camera.main;
             if (view == null) return true;
             Vector3 point = view.WorldToViewportPoint(at);
-            if (point.z <= 0f || point.x < -calloutReach || point.x > 1f + calloutReach || point.y < -calloutReach || point.y > 1f + calloutReach) return false;
+            if (point.z <= 0f || point.z > calloutMaxDistance || point.x < -calloutReach || point.x > 1f + calloutReach || point.y < -calloutReach || point.y > 1f + calloutReach) return false;
             point.x = Mathf.Clamp(point.x, calloutViewport.xMin, calloutViewport.xMax);
             point.y = Mathf.Clamp(point.y, calloutViewport.yMin, calloutViewport.yMax);
             at = view.ViewportToWorldPoint(point);
@@ -526,7 +554,10 @@ namespace Universes.UniverseData.tycoon.Client {
         /// <summary>The rebirthing player's own screen: flash, banner and fanfare.</summary>
         public void RebirthScreen(int rebirths) {
             ScreenFx.Flash(rebirthFlash, rebirthFlashSeconds);
-            Banner($"REBIRTH {rebirths}!", rebirthColor, bannerSeconds, bannerSize);
+            // The headline, and under it what the reset bought: the reason it was worth it.
+            string reward = $"x{TY_Catalog.RebirthMultiplier(rebirths):0.#} income, kept forever";
+            Banner($"REBIRTH {rebirths}!\n<size=42%><color=#{ColorUtility.ToHtmlStringRGB(bannerSubtitleColor)}>{reward}</color></size>",
+                rebirthColor, bannerSeconds + 0.6f, bannerSize);
             GameSfx.Play(SfxCue.Win);
         }
 

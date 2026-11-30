@@ -62,7 +62,7 @@ namespace Universes.UniverseData.tycoon.Server {
         [SerializeField, Min(1f)] float fullReminder = 25f;
 
         const string CashColumn = "Cash";
-        // Short titles: the shared player list gives every stat column the same narrow fixed width.
+        // Short titles: the shared player list gives every stat column the same narrow fixed width ("Rebirths" is cut off).
         const string RebirthColumn = "Reb.";
 
         sealed class Plot {
@@ -378,7 +378,7 @@ namespace Universes.UniverseData.tycoon.Server {
             // A tycoon's "match" runs from claiming a plot (or the last rebirth) to the next rebirth.
             retention.BeginMatch(connection);
             Event(connection, TY_EventKind.Claimed, index, -1, 0, "Plot claimed!");
-            ServerChat.SendSystemMessage(new($"{PlayerData.GetPlayerName(connection)} claimed tycoon #{index + 1}.", SystemMessageSource.CustomMessage));
+            ServerChat.SendSystemMessage(new($"{PlayerData.GetPlayerName(connection)} claimed Plot {index + 1}.", SystemMessageSource.CustomMessage));
             SendWallet(connection);
         }
 
@@ -494,6 +494,8 @@ namespace Universes.UniverseData.tycoon.Server {
             CompleteMetGoals(connection, t, MaxGoalsAtRebirth, rebirthLines);
             retention.FinishMatch(connection, $"Rebirth {t.rebirths}!", rebirthLines);
             retention.BeginMatch(connection);
+            // The player list shows the new rebirth count and the reset cash at once, not on the next earning tick.
+            if (PlayerData.TryGetPlayerData(connection, out var player)) WriteLeaderboard(player);
         }
 
         /// <summary>Most goals a rebirth completes at once (a veteran's tail goals can line up).</summary>

@@ -15,9 +15,16 @@ namespace Universes.UniverseData.tycoon.Editor {
     /// </summary>
     public static class TY_AbilityBarAuthoring {
         const string BarName = "AbilityBar";
-        const float SlotSize = 64f, SlotGap = 10f, Radius = 16f;
-        /// <summary>Size of the level badge in the tile's bottom-right corner, opposite the key cap.</summary>
-        static readonly Vector2 BadgeSize = new(30f, 16f);
+        // The gap leaves room for the name pills over the tiles ("Brick Dash", "Overdrive") to sit side by side.
+        const float SlotSize = 64f, SlotGap = 26f, Radius = 16f;
+        /// <summary>Size of the level badge on the tile's bottom edge.</summary>
+        static readonly Vector2 BadgeSize = new(40f, 20f);
+        /// <summary>Height of the level badge's centre over the tile's bottom edge: it straddles the edge, below the icon.</summary>
+        const float BadgeLift = 2f;
+        /// <summary>Side of the key cap on the tile's top-left corner.</summary>
+        const float KeyCapSize = 24f;
+        /// <summary>Height of the name pill above each tile, and its gap to the tile.</summary>
+        const float NamePillHeight = 22f, NamePillGap = 6f;
         /// <summary>Gap between the wallet card's right edge and the bar.</summary>
         const float GapFromStack = 14f;
 
@@ -56,14 +63,29 @@ namespace Universes.UniverseData.tycoon.Editor {
             active.gameObject.SetActive(false);
             TextMeshProUGUI timer = Label(UIKit.Fill(face, "Timer"), "", UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Center, 24f);
 
-            RectTransform cap = UIKit.Pinned(face, "Key", new Vector2(0f, 1f), new Vector2(5f, -5f), new Vector2(20f, 20f));
-            UIKit.Rounded(cap, UIColorRole.SurfaceInset, 6f, 1f, raycast: false);
-            TextMeshProUGUI keyLabel = Label(UIKit.Fill(cap, "Label"), key, UIText.Caption, UIColorRole.TextPrimary, TextAlignmentOptions.Center, 12f);
+            // The key cap and the level badge sit on the tile's corner and bottom edge, half outside it, so neither
+            // covers the icon (inside the tile, the level badge hid half the bolt and the flame).
+            RectTransform cap = UIKit.Pinned(face, "Key", new Vector2(0f, 1f), new Vector2(-KeyCapSize * 0.3f, KeyCapSize * 0.3f), new Vector2(KeyCapSize, KeyCapSize));
+            UIKit.Rounded(cap, UIColorRole.Accent, 6f, 1f, raycast: false);
+            TextMeshProUGUI keyLabel = Label(UIKit.Fill(cap, "Label"), key, UIText.Strong, UIColorRole.OnAccent, TextAlignmentOptions.Center, 15f);
 
-            // The level sits on its own inset badge inside the tile: bare text under it vanished over the pale floor.
-            RectTransform badge = UIKit.Pinned(face, "Level", new Vector2(1f, 0f), new Vector2(-5f, 5f), BadgeSize);
-            UIKit.Rounded(badge, UIColorRole.SurfaceInset, 6f, 1f, raycast: false);
-            TextMeshProUGUI level = Label(UIKit.Fill(badge, "Label"), "Lv 1", UIText.Caption, UIColorRole.TextPrimary, TextAlignmentOptions.Center, 11f);
+            RectTransform badge = UIKit.Pinned(face, "Level", new Vector2(0.5f, 0f), new Vector2(0f, BadgeLift), BadgeSize);
+            badge.pivot = new Vector2(0.5f, 0.5f);
+            UIKit.Rounded(badge, UIColorRole.SurfaceRaised, BadgeSize.y * 0.5f, 1f, raycast: false);
+            TextMeshProUGUI level = Label(UIKit.Fill(badge, "Label"), "Lv 1", UIText.Small, UIColorRole.TextPrimary, TextAlignmentOptions.Center, 13f);
+            level.font = UIKit.Theme.semiBoldFont;
+
+            // What the key does, on an opaque pill over the tile: an icon alone never said "Dash" or "Overdrive".
+            RectTransform name = UIKit.Pinned(slot, "Name", new Vector2(0.5f, 1f), new Vector2(0f, NamePillGap + NamePillHeight * 0.5f), new Vector2(0f, NamePillHeight));
+            name.pivot = new Vector2(0.5f, 0.5f);
+            UIKit.Rounded(name, UIColorRole.SurfaceRaised, NamePillHeight * 0.5f, 1f, raycast: false);
+            UIKit.Row(name.gameObject, 0f, UIKit.Pad(10, 0), TextAnchor.MiddleCenter);
+            UIKit.FitContent(name.gameObject, true, false);
+            TextMeshProUGUI nameLabel = UIKit.Text(name, "Label", ability.name, UIText.Small, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            nameLabel.font = UIKit.Theme.semiBoldFont;
+            nameLabel.fontSize = 13f;
+            nameLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            nameLabel.raycastTarget = false;
 
             SerializedFields.Set(view, "icon", icon);
             SerializedFields.Set(view, "cooldownFill", cooldown);

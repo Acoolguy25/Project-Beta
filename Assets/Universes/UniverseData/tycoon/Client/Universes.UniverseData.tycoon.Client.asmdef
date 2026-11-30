@@ -12,6 +12,8 @@
         "FishNet.Runtime",
         "Unity.TextMeshPro",
         "Unity.ugui",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
         "Unity.InputSystem", "RyanAssets.Input",
         "RyanAssets.UI",
         "RyanAssets.Retention", "RyanAssets.Shop", "RyanAssets.Shop.Client",

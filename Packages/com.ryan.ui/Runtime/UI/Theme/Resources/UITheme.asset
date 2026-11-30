@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a117624febce3bb93a20e64482bd01ea, type: 3}
   m_Name: UITheme
   m_EditorClassIdentifier: RyanAssets.UI::RyanAssets.UI.UITheme
-  surface: {r: 0.05882353, g: 0.07058824, b: 0.09411765, a: 0.72}
-  surfaceRaised: {r: 0.08235294, g: 0.09803922, b: 0.13333334, a: 0.97}
-  overlay: {r: 0.05882353, g: 0.07058824, b: 0.09411765, a: 0.45}
+  surface: {r: 0.05882353, g: 0.07058824, b: 0.09411765, a: 0.95}
+  surfaceRaised: {r: 0.08235294, g: 0.09803922, b: 0.13333334, a: 1}
+  overlay: {r: 0.05882353, g: 0.07058824, b: 0.09411765, a: 1}
   surfaceInset: {r: 1, g: 1, b: 1, a: 0.06}
   surfaceHover: {r: 1, g: 1, b: 1, a: 0.12}
   stroke: {r: 1, g: 1, b: 1, a: 0.09}

@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using RyanAssets.Characters.Client;
 using TMPro;
 using UnityEngine;
@@ -41,6 +43,10 @@ namespace Universes.UniverseData.tycoon.Client {
         [SerializeField, Min(0.5f)] float playerHeight = 2.2f;
         [Tooltip("Extra room (pixels) around the open sign within which other pads' price tags fold away.")]
         [SerializeField, Min(0f)] float tagClearancePixels = 12f;
+        [Tooltip("Room (pixels) kept between two shown price tags; the later of two that would touch folds away.")]
+        [SerializeField, Min(0f)] float tagGapPixels = 6f;
+        [Tooltip("Camera distance (metres) beyond which another plot's price tags hide: from across the map they only crowd the view.")]
+        [SerializeField, Min(1f)] float foreignTagDistance = 34f;
 
         [Header("Price tags")]
         [Tooltip("Camera distance (metres) up to which a pad's small price tag keeps its authored size; farther away it grows, so the price stays readable zoomed out.")]
@@ -67,17 +73,42 @@ namespace Universes.UniverseData.tycoon.Client {
         static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
         const int GhostQueueLead = 10;
 
+        /// <summary>
+        /// A small world tag that folds away where it would collide: a pad's price tag (the player's own plot or another's)
+        /// or a plot sign such as the pet crate's. <see cref="pad"/> is null for a plain sign.
+        /// </summary>
+        sealed class Tag {
+            public TY_ButtonView pad;
+            public GameObject sign;
+            public SpriteRenderer back;
+            public bool hidden;
+        }
+
         Material template;
         Slot[] slots;
+        readonly List<Tag> tags = new();
         bool cardsReadable;
         TY_HudMask hud;
+        Func<bool> windowOpen;
 
         /// <param name="hudMask">The HUD panels and screen edges the open sign and the price tags keep clear of.</param>
-        public void Setup(Material ghostTemplate, int lanes, TY_HudMask hudMask) {
+        /// <param name="anyWindowOpen">Whether a full UI window is open; no pad card opens meanwhile.</param>
+        public void Setup(Material ghostTemplate, int lanes, TY_HudMask hudMask, Func<bool> anyWindowOpen) {
             template = ghostTemplate;
             hud = hudMask;
+            windowOpen = anyWindowOpen;
             slots = new Slot[lanes];
             for (int i = 0; i < lanes; i++) slots[i] = new Slot();
+        }
+
+        /// <summary>Starts folding <paramref name="pad"/>'s price tag away while the HUD or the open sign covers it.</summary>
+        public void TrackTag(TY_ButtonView pad) {
+            if (pad != null) tags.Add(new Tag { pad = pad, back = Back(pad.compactSign) });
+        }
+
+        /// <summary>Starts folding a plain world sign (a "Sign" with a "Back" sprite, like the pet crate's) by the same rules as the price tags.</summary>
+        public void TrackSign(GameObject sign) {
+            if (sign != null) tags.Add(new Tag { sign = sign, back = Back(sign) });
         }
 
         /// <summary>
@@ -132,7 +163,8 @@ namespace Universes.UniverseData.tycoon.Client {
             Camera view = Camera.main;
             float reach = signReadDistance + (cardsReadable ? signReadMargin : -signReadMargin);
             cardsReadable = view != null && player != null
-                && (view.transform.position - player.position).sqrMagnitude < reach * reach;
+                && (view.transform.position - player.position).sqrMagnitude < reach * reach
+                && (windowOpen == null || !windowOpen());
             if (cardsReadable)
                 foreach (Slot slot in slots) {
                     if (slot.pad == null) continue;
@@ -157,19 +189,56 @@ namespace Universes.UniverseData.tycoon.Client {
             CoverTags(nearest);
         }
 
-        /// <summary>Folds away every other pad's price tag that the open sign of <paramref name="open"/> (null: none) overlaps on screen.</summary>
+        /// <summary>
+        /// Folds away every pad's price tag (other plots' too) that a HUD panel, the open sign of
+        /// <paramref name="open"/> (null: none), another shown tag or a nearer world plate overlaps on screen.
+        /// </summary>
         void CoverTags(Slot open) {
             Camera view = Camera.main;
-            Rect sign = default;
-            bool hasSign = open != null && TY_HudMask.ScreenRect(view, open.signBack, out sign);
-            if (hasSign) sign = TY_HudMask.Grow(sign, tagClearancePixels);
-            foreach (Slot slot in slots) {
-                if (slot.view == null || slot == open) continue;
-                bool covered = false;
-                if (TY_HudMask.ScreenRect(view, slot.tagBack, out Rect tag))
-                    covered = (hasSign && tag.Overlaps(sign)) || (hud != null && hud.Covers(tag));
-                slot.view.SetTagCovered(covered);
-            }
+            shownTags.Clear();
+            if (open != null && TY_HudMask.ScreenRect(view, open.signBack, out Rect sign)) shownTags.Add(TY_HudMask.Grow(sign, tagClearancePixels));
+            // The player's own plot claims its room first; another plot's tag shows only up close and where it is clear.
+            for (int pass = 0; pass < 2; pass++)
+                foreach (Tag tag in tags) {
+                    bool own = tag.pad == null || IsOwnPad(tag.pad);
+                    if (own != (pass == 0)) continue;
+                    GameObject root = tag.pad != null ? tag.pad.gameObject : tag.sign.transform.parent.gameObject;
+                    if (root == null || !root.activeInHierarchy || (open != null && tag.pad == open.view)) continue;
+                    bool covered = true;
+                    if (TY_HudMask.ScreenRect(view, tag.back, out Rect rect)
+                        && (own || (view.transform.position - tag.back.transform.position).sqrMagnitude < foreignTagDistance * foreignTagDistance)) {
+                        float distance = Vector3.Distance(view.transform.position, tag.back.transform.position);
+                        covered = (hud != null && hud.Covers(rect)) || OverlapsShown(TY_HudMask.Grow(rect, tagGapPixels * 0.5f))
+                            || (plates != null && plates.CoveredByNearerPlate(rect, distance));
+                        if (!covered) shownTags.Add(TY_HudMask.Grow(rect, tagGapPixels * 0.5f));
+                    }
+                    SetCovered(tag, covered);
+                }
+        }
+
+        readonly List<Rect> shownTags = new();
+        TY_PlateMask plates;
+
+        /// <summary>Lets the price tags give way to nearer world plates (the plaza board, a dropper's rate).</summary>
+        public void UsePlates(TY_PlateMask plateMask) => plates = plateMask;
+
+        bool OverlapsShown(Rect rect) {
+            foreach (Rect shown in shownTags)
+                if (shown.Overlaps(rect)) return true;
+            return false;
+        }
+
+        bool IsOwnPad(TY_ButtonView pad) {
+            foreach (Slot slot in slots)
+                if (slot.view == pad) return true;
+            return false;
+        }
+
+        static void SetCovered(Tag tag, bool covered) {
+            if (tag.pad != null) { tag.pad.SetTagCovered(covered); return; }
+            if (tag.hidden == covered) return;
+            tag.hidden = covered;
+            tag.sign.SetActive(!covered);
         }
 
         /// <summary>The dark backing sprite ("Back") of a pad sign, which spans the whole sign.</summary>
@@ -228,7 +297,7 @@ namespace Universes.UniverseData.tycoon.Client {
             if (hud == null || !TY_HudMask.ScreenRect(view, slot.signBack, out Rect rect) || rect.width <= 0f) return;
             Vector2 pixels = hud.IntoScreen(rect);
             if (pixels == Vector2.zero) return;
-            float metresPerPixel = slot.signBack.sprite.bounds.size.x * Mathf.Abs(slot.signBack.transform.lossyScale.x) / rect.width;
+            float metresPerPixel = TY_HudMask.WorldSize(slot.signBack).x / rect.width;
             slot.view.fullSign.transform.position += (view.transform.right * pixels.x + view.transform.up * pixels.y) * metresPerPixel;
         }
 

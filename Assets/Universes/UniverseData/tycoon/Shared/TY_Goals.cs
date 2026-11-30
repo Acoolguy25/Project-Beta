@@ -96,6 +96,9 @@ namespace Universes.UniverseData.tycoon {
         public const int TailRebirthTokens = 1, TailRebirthXp = 150, TailLifetimeXp = 120;
         public const float TailIncomeSeconds = 120f;
 
+        /// <summary>Index of the goal that asks for a collect at the blue pad (the HUD's hint does not repeat it).</summary>
+        public const int CollectGoal = 0;
+
         static readonly TY_Goal[] Chain = {
             /* 0*/ new(TY_GoalStat.Collects, 1, "Collect at the blue pad", cash: 25, xp: 15),
             /* 1*/ new(TY_GoalStat.Droppers, 2, "Build {0} droppers", cash: 40, xp: 15),

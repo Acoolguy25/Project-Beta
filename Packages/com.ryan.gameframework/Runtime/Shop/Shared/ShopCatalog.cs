@@ -43,6 +43,11 @@ namespace RyanAssets.Shop {
         public readonly int[] prices;
         /// <summary>The swatch or icon colour of the card.</summary>
         public Color Tint { get; set; } = Color.white;
+        /// <summary>
+        /// The icon is a full-colour picture of the item (a game's own render), not a theme glyph: the card shows it
+        /// large and untinted over the <see cref="Tint"/> swatch.
+        /// </summary>
+        public bool IconIsPicture { get; set; }
         /// <summary>Player level (the game's own level track) needed to buy it; 0 = none.</summary>
         public int MinLevel { get; set; }
         /// <summary>
@@ -50,6 +55,11 @@ namespace RyanAssets.Shop {
         /// item of every one-item slot, which is always worn when nothing else is.
         /// </summary>
         public bool EquippedByDefault { get; set; }
+        /// <summary>
+        /// Works as soon as it is owned, with nothing to equip (an ability bound to a fixed key): its card shows no
+        /// equip button.
+        /// </summary>
+        public bool AlwaysActive { get; set; }
 
         public ShopItem(string id, string slot, string title, string description, string icon, params int[] prices) {
             this.id = id;

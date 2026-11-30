@@ -125,7 +125,8 @@ namespace Universes.UniverseData.tycoon.Client {
             var filter = view != null && view.body != null ? view.body.GetComponent<MeshFilter>() : null;
             if (filter == null || filter.sharedMesh == null) return 0f;
             var body = view.body.transform;
-            return filter.sharedMesh.bounds.extents.y * body.localScale.y - body.localPosition.y;
+            // From the mesh's lowest point (the studded body is not centred on its pivot: the studs stand above it).
+            return -(filter.sharedMesh.bounds.min.y * body.localScale.y + body.localPosition.y);
         }
 
         [Tooltip("The HUD panels and screen edges that world signs (pad cards, price tags, item plates) keep clear of.")]
@@ -142,10 +143,13 @@ namespace Universes.UniverseData.tycoon.Client {
         void Start() {
             // Tycoon places nothing: the shared Build menu would also open on B, the shop's key.
             RyanAssets.Input.StructureControls.onToggleStructureMenuEvent = null;
+            gameObject.AddComponent<TY_CameraPost>();
             preview = gameObject.AddComponent<TY_BuildPreview>();
-            preview.Setup(map.ghostMaterial, PadLanes.Length, hudMask);
+            preview.Setup(map.ghostMaterial, PadLanes.Length, hudMask, () => hud != null && hud.WindowOpen);
             plates = gameObject.AddComponent<TY_PlateMask>();
             plates.Setup(hudMask);
+            preview.UsePlates(plates);
+            if (map.landmark != null) plates.Track(map.landmark);
             pets = gameObject.AddComponent<TY_PetFollowers>();
             pets.Setup(map, feedback);
             trails = gameObject.AddComponent<TY_TrailFollowers>();
@@ -162,6 +166,7 @@ namespace Universes.UniverseData.tycoon.Client {
                     go.transform.localRotation = Quaternion.identity;
                     go.name = $"Pad {TY_Lanes.Title(PadLanes[lane])}";
                     v.pads[lane] = go.GetComponent<TY_ButtonView>();
+                    preview.TrackTag(v.pads[lane]);
                     go.SetActive(false);
                 }
                 if (map.goldCoinPrefab != null) {
@@ -180,6 +185,8 @@ namespace Universes.UniverseData.tycoon.Client {
                     crate.transform.localPosition = TY_Catalog.CratePosition;
                     crate.transform.localRotation = Quaternion.identity;
                     v.crate = crate.GetComponent<TY_CrateView>();
+                    // The crate's price sign folds away under the pad cards and the HUD like a pad's price tag.
+                    if (v.crate.label != null) preview.TrackSign(v.crate.label.transform.parent.gameObject);
                     crate.SetActive(false);
                 }
                 ApplyPlot(i, new TY_PlotState { plot = (byte)i, ownerId = -1, pet = -1 }, false);
@@ -339,10 +346,11 @@ namespace Universes.UniverseData.tycoon.Client {
             bool reborn = live && owned && !ownerChanged && state.rebirths > previous.rebirths;
             bool animate = live && owned && (!ownerChanged || claimed);
             if (view.claimPad != null && view.claimPad.activeSelf == owned) view.claimPad.SetActive(!owned);
-            if (view.ownerLabel != null)
-                view.ownerLabel.text = owned
-                    ? state.ownerName + (state.rebirths > 0 ? $"  <size=70%><color=#FF9CF2>R{state.rebirths}</color></size>" : "")
-                    : "FREE PLOT";
+            string owner = owned
+                ? state.ownerName + (state.rebirths > 0 ? $"  <size=70%><color=#FF9CF2>R{state.rebirths}</color></size>" : "")
+                : "FREE PLOT";
+            if (view.ownerLabel != null) view.ownerLabel.text = owner;
+            if (view.ownerLabelInside != null) view.ownerLabelInside.text = owner;
             if (reborn) {
                 feedback.RebirthWorld(map.World(index, Vector3.zero));
                 // The server drops lucky bricks still riding when the plot rebirths: they belong to the old run.

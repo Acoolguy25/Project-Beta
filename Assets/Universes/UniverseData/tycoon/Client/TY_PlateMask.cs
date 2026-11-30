@@ -4,22 +4,32 @@ using UnityEngine;
 namespace Universes.UniverseData.tycoon.Client {
     /// <summary>
     /// Hides the plated world labels of built items (a dropper's "$4/s", an upgrader's "x1.5", a landmark's name) while
-    /// they would show behind or between the HUD's panels, so no plate draws half under the leaderboard or the wallet.
+    /// they would show behind or between the HUD's panels, so no plate draws half under the leaderboard or the wallet, and
+    /// while a nearer plate already shows on the same spot of the screen (a far plate, such as the plaza board, never
+    /// draws through a dropper's rate).
     /// A plate is a "Sign" with a "Back" sprite (see TY_Authoring.DarkSign); the pads' own tags are handled by
     /// <see cref="TY_BuildPreview"/>.
     /// </summary>
     public sealed class TY_PlateMask : MonoBehaviour {
         [Tooltip("Seconds between checks of every plate against the HUD (plates move only with the camera).")]
         [SerializeField, Min(0.02f)] float checkSeconds = 0.1f;
+        [Tooltip("Screen pixels kept clear around a shown plate before a farther plate counts as overlapping it.")]
+        [SerializeField, Min(0f)] float gapPixels = 4f;
 
         sealed class Plate {
             public GameObject owner;
             public SpriteRenderer back;
             public Renderer[] renderers;
             public bool hidden;
+            public bool onScreen;
+            public Rect rect;
+            public float distance;
         }
 
         readonly List<Plate> plates = new();
+        readonly List<Plate> byDistance = new();
+        readonly List<Rect> shown = new();
+        readonly List<float> shownDistance = new();
         TY_HudMask hud;
         float checkAt;
 
@@ -39,15 +49,47 @@ namespace Universes.UniverseData.tycoon.Client {
             if (hud == null || Time.unscaledTime < checkAt) return;
             checkAt = Time.unscaledTime + checkSeconds;
             Camera view = Camera.main;
+            byDistance.Clear();
             for (int i = plates.Count - 1; i >= 0; i--) {
                 Plate plate = plates[i];
                 if (plate.owner == null || plate.back == null) { plates.RemoveAt(i); continue; }
-                bool hide = view != null && TY_HudMask.ScreenRect(view, plate.back, out Rect rect) && hud.Covers(rect);
+                plate.onScreen = view != null && TY_HudMask.ScreenRect(view, plate.back, out plate.rect);
+                plate.distance = view != null ? Vector3.Distance(view.transform.position, plate.back.transform.position) : 0f;
+                byDistance.Add(plate);
+            }
+            // Nearest first, so a plate gives way only to plates in front of it.
+            byDistance.Sort((a, b) => a.distance.CompareTo(b.distance));
+            shown.Clear();
+            shownDistance.Clear();
+            foreach (Plate plate in byDistance) {
+                bool hide = plate.onScreen && (hud.Covers(plate.rect) || Overlaps(plate.rect));
+                if (plate.onScreen && !hide) {
+                    shown.Add(Grow(plate.rect, gapPixels * 0.5f));
+                    shownDistance.Add(plate.distance);
+                }
                 if (hide == plate.hidden) continue;
                 plate.hidden = hide;
                 foreach (Renderer renderer in plate.renderers)
                     if (renderer != null) renderer.enabled = !hide;
             }
         }
+
+        /// <summary>
+        /// True when a shown plate nearer to the camera than <paramref name="distance"/> overlaps the screen rect: a
+        /// pad's price tag behind the plaza board gives way to it instead of drawing through it.
+        /// </summary>
+        public bool CoveredByNearerPlate(Rect rect, float distance) {
+            for (int i = 0; i < shown.Count; i++)
+                if (shownDistance[i] < distance && shown[i].Overlaps(rect)) return true;
+            return false;
+        }
+
+        bool Overlaps(Rect rect) {
+            foreach (Rect other in shown)
+                if (other.Overlaps(rect)) return true;
+            return false;
+        }
+
+        static Rect Grow(Rect rect, float by) => new(rect.x - by, rect.y - by, rect.width + by * 2f, rect.height + by * 2f);
     }
 }

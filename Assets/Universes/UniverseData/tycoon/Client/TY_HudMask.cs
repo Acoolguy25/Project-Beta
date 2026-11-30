@@ -71,15 +71,24 @@ namespace Universes.UniverseData.tycoon.Client {
             rect = default;
             if (view == null || back == null || back.sprite == null) return false;
             Vector3 center = back.transform.position;
-            Vector3 scale = back.transform.lossyScale;
-            Vector3 extents = back.sprite.bounds.extents;
-            Vector3 across = view.transform.right * (extents.x * Mathf.Abs(scale.x));
-            Vector3 up = view.transform.up * (extents.y * Mathf.Abs(scale.y));
+            Vector2 half = WorldSize(back) * 0.5f;
+            Vector3 across = view.transform.right * half.x;
+            Vector3 up = view.transform.up * half.y;
             Vector3 a = view.WorldToScreenPoint(center - across - up);
             Vector3 b = view.WorldToScreenPoint(center + across + up);
             if (a.z <= 0f || b.z <= 0f) return false;
             rect = Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
             return true;
+        }
+
+        /// <summary>
+        /// A sprite's drawn width and height in metres: its sliced size when 9-sliced (sign panels), else its
+        /// sprite bounds, times the world scale either way.
+        /// </summary>
+        public static Vector2 WorldSize(SpriteRenderer sprite) {
+            Vector2 local = sprite.drawMode == SpriteDrawMode.Simple ? (Vector2)sprite.sprite.bounds.size : sprite.size;
+            Vector3 scale = sprite.transform.lossyScale;
+            return new Vector2(local.x * Mathf.Abs(scale.x), local.y * Mathf.Abs(scale.y));
         }
 
         public static Rect Grow(Rect rect, float by) => Rect.MinMaxRect(rect.xMin - by, rect.yMin - by, rect.xMax + by, rect.yMax + by);

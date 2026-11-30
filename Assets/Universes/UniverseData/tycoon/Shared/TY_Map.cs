@@ -10,6 +10,8 @@ namespace Universes.UniverseData.tycoon {
         [Tooltip("Plot bases. Each plot's forward axis points at the plaza.")]
         public TY_PlotView[] plots;
         public Transform plazaSpawn;
+        [Tooltip("The plaza's monument; its title board folds away while it would sit under the HUD.")]
+        public GameObject landmark;
         [Min(0f)] public float plazaRadius = 8f;
 
         [Header("Prefabs (client presentation)")]

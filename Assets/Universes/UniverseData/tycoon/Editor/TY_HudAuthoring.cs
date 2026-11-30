@@ -30,6 +30,7 @@ namespace Universes.UniverseData.tycoon.Editor {
         const string IconFolder = TY_Authoring.Root + "/UI/Icons";
         const string SignSpritePath = TY_Authoring.Root + "/UI/SignBack.png";
         const string WhiteSpritePath = TY_Authoring.Root + "/UI/White.png";
+        const string PillSpritePath = TY_Authoring.Root + "/UI/Pill.png";
         const string GlowSpritePath = TY_Authoring.Root + "/UI/Glow.png";
         internal const string PrefabPath = TY_Authoring.Root + "/Prefabs/TycoonHUD.prefab";
 
@@ -38,6 +39,10 @@ namespace Universes.UniverseData.tycoon.Editor {
         const float BackingOpacity = 1f;
         const float LeftStackWidth = 380f;
         const float StackSpacing = 10f;
+        /// <summary>Smallest font size on the tycoon's own cards (about 11 px at 1600x900).</summary>
+        internal const float MinSmallFontSize = 15f;
+        /// <summary>Letter spacing of uppercase captions: the theme's 4 spreads short headers apart.</summary>
+        const float CaptionSpacing = 1.5f;
         const float HintHeight = 44f;
         /// <summary>Gap between the hint pill, the level chip above it and the challenges panel above that.</summary>
         const float CentreGap = 12f;
@@ -52,7 +57,11 @@ namespace Universes.UniverseData.tycoon.Editor {
             if (!File.Exists(SignSpritePath)) WriteRounded(SignSpritePath, 128, 28);
             if (!File.Exists(WhiteSpritePath)) WriteRounded(WhiteSpritePath, 8, 0);
             if (!File.Exists(GlowSpritePath)) WriteGlow(GlowSpritePath, 64);
+            if (!File.Exists(PillSpritePath)) WriteRounded(PillSpritePath, 32, 16);
             ImportSprite(SignSpritePath, new Vector4(32, 32, 32, 32), 128f, fullRect: true);
+            // 0.1 m across with round caps: sliced, it draws a thin accent bar at any length. The borders stop a pixel
+            // short of the middle, so the stretched centre has a solid column to draw (a zero-width centre draws nothing).
+            ImportSprite(PillSpritePath, new Vector4(15, 15, 15, 15), 320f, fullRect: true);
             ImportSprite(WhiteSpritePath, Vector4.zero, 8f);
             ImportSprite(GlowSpritePath, Vector4.zero, 64f, fullRect: true);
         }
@@ -112,6 +121,7 @@ namespace Universes.UniverseData.tycoon.Editor {
 
         public static Sprite SignSprite() => AssetDatabase.LoadAssetAtPath<Sprite>(SignSpritePath);
         public static Sprite WhiteSprite() => AssetDatabase.LoadAssetAtPath<Sprite>(WhiteSpritePath);
+        public static Sprite PillSprite() => AssetDatabase.LoadAssetAtPath<Sprite>(PillSpritePath);
         public static Sprite GlowSprite() => AssetDatabase.LoadAssetAtPath<Sprite>(GlowSpritePath);
         public static TMP_FontAsset Font(bool bold) => bold ? UIKit.Theme.boldFont : UIKit.Theme.semiBoldFont;
         /// <summary>An icon from the shared UI theme (for world signs that need one the tycoon's own set lacks).</summary>
@@ -149,10 +159,11 @@ namespace Universes.UniverseData.tycoon.Editor {
             UIKit.Row(pill.gameObject, 5f, UIKit.Pad(10, 0), TextAnchor.MiddleCenter);
             UIKit.Size(pill, -1f, height, 0f);
             if (!string.IsNullOrEmpty(icon)) TyIcon(pill, icon, height * 0.62f, foreground);
-            var label = Label(pill, "Label", text, UIText.Caption, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            // Small semibold in its own case: a caption's uppercase turned "x3.38" into "X3.38" next to "x2" elsewhere.
+            var label = Label(pill, "Label", text, UIText.Small, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             Object.DestroyImmediate(label.GetComponent<UIThemeColor>());
+            label.font = UIKit.Theme.semiBoldFont;
             label.color = foreground;
-            label.characterSpacing = 1f;
             return label;
         }
 
@@ -180,6 +191,10 @@ namespace Universes.UniverseData.tycoon.Editor {
         static TextMeshProUGUI Label(Transform parent, string name, string text, UIText style, UIColorRole role, TextAlignmentOptions align = TextAlignmentOptions.MidlineLeft) {
             var label = UIKit.Text(parent, name, text, style, role, align);
             label.overflowMode = TextOverflowModes.Overflow;
+            // The theme's small sizes render under 10 px at 1600x900 through the canvas scaler: the tycoon's
+            // cards read at a glance, so its smallest text never goes below MinSmallFontSize.
+            if (style is UIText.Small or UIText.Caption) label.fontSize = Mathf.Max(label.fontSize, MinSmallFontSize);
+            if (style == UIText.Caption) label.characterSpacing = CaptionSpacing;
             return label;
         }
 
@@ -373,8 +388,7 @@ namespace Universes.UniverseData.tycoon.Editor {
             RectTransform collectorHead = HRow(collector, "CollectorHeader", 8f, 22f);
             TyIcon(collectorHead, "account_balance", 18f, hud.collectorNormal);
             hud.collectorText = Label(collectorHead, "CollectorText", "$0 / $400", UIText.Small, UIColorRole.TextSecondary);
-            Spacer(collectorHead);
-            hud.collectorState = Colored(Label(collectorHead, "State", "", UIText.Caption, UIColorRole.Danger, TextAlignmentOptions.MidlineRight), hud.collectorFull);
+            // No "FULL" word: the bar under it turns red when the collector is full.
             hud.collectorFill = Bar(collector, "CollectorBar", 12f, hud.collectorNormal);
 
             RectTransform perkRow = HRow(card, "PerkRow", 8f, 40f);
@@ -612,6 +626,7 @@ namespace Universes.UniverseData.tycoon.Editor {
         public static Sprite IconSprite(string name) => AssetDatabase.LoadAssetAtPath<Sprite>($"{Ui}/Icons/icon_{name}.png");
         public static Sprite SignSprite() => AssetDatabase.LoadAssetAtPath<Sprite>(Ui + "/SignBack.png");
         public static Sprite WhiteSprite() => AssetDatabase.LoadAssetAtPath<Sprite>(Ui + "/White.png");
+        public static Sprite PillSprite() => AssetDatabase.LoadAssetAtPath<Sprite>(Ui + "/Pill.png");
         public static Sprite GlowSprite() => AssetDatabase.LoadAssetAtPath<Sprite>(Ui + "/Glow.png");
         public static TMP_FontAsset Font(bool bold) => null;
         public static Sprite ThemeIcon(string name) => null;

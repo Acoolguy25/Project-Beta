@@ -23,11 +23,17 @@ namespace Universes.UniverseData.tycoon {
         static ShopCatalog Build() {
             var items = new List<ShopItem>();
             foreach (TY_BrickSkin skin in TY_Cosmetics.BrickSkins)
-                items.Add(new ShopItem(skin.id, BrickSlot, skin.name, "Brick look", "", skin.price) { Tint = SwatchOf(skin), EquippedByDefault = skin.price == 0 });
+                // The tab already says these are brick looks: the card shows the brick itself (TY_ShopAuthoring renders it), no caption.
+                items.Add(new ShopItem(skin.id, BrickSlot, skin.name, "", PictureOf(skin), skin.price) {
+                    Tint = PictureBackdrop, IconIsPicture = true, EquippedByDefault = skin.price == 0,
+                });
             foreach (TY_Trail trail in TY_Cosmetics.Trails)
-                items.Add(new ShopItem(trail.id, TrailSlot, trail.name, "Footsteps", "", trail.price) { Tint = trail.tint.a > 0f ? trail.tint : new Color(0.55f, 0.58f, 0.66f), EquippedByDefault = trail.price == 0 });
+                // Each trail shows its own swoosh picture (TY_TrailPictures draws them); "None" keeps a plain cross.
+                items.Add(trail.tint.a > 0f
+                    ? new ShopItem(trail.id, TrailSlot, trail.name, "", PictureOf(trail), trail.price) { Tint = PictureBackdrop, IconIsPicture = true, EquippedByDefault = trail.price == 0 }
+                    : new ShopItem(trail.id, TrailSlot, trail.name, "", "close", trail.price) { Tint = PictureBackdrop, EquippedByDefault = trail.price == 0 });
             foreach (TY_Ability ability in TY_Abilities.All)
-                items.Add(new ShopItem(AbilityItem(ability.id), AbilitySlot, ability.name, Describe(ability), ability.icon, ability.costs) { MinLevel = AbilityLevels[(int)ability.id] });
+                items.Add(new ShopItem(AbilityItem(ability.id), AbilitySlot, ability.name, Describe(ability), ability.icon, ability.costs) { Tint = SkillBackdrop, AlwaysActive = true, MinLevel = AbilityLevels[(int)ability.id] });
             return new ShopCatalog(new[] {
                 new ShopSlot(BrickSlot, "Bricks", "star"),
                 new ShopSlot(TrailSlot, "Trails", "directions_run"),
@@ -35,7 +41,17 @@ namespace Universes.UniverseData.tycoon {
             }, items);
         }
 
-        static Color SwatchOf(TY_BrickSkin skin) => skin.stages.Length > 1 ? skin.stages[1] : new Color(0.85f, 0.45f, 0.3f);
+        /// <summary>The swatch behind a brick picture: a dark tile, so every brick colour (white candy, deep void) stands out.</summary>
+        static readonly Color PictureBackdrop = new(0.13f, 0.15f, 0.2f);
+
+        /// <summary>The swatch behind a skill's glyph: a deep blue tile (white glyph), not the kit's default white square.</summary>
+        static readonly Color SkillBackdrop = new(0.2f, 0.29f, 0.52f);
+
+        /// <summary>Icon name of a brick skin's picture (UI/Pictures/Skins/&lt;name&gt;.png, drawn by TY_ShopAuthoring).</summary>
+        public static string PictureOf(in TY_BrickSkin skin) => "picture_" + skin.id;
+
+        /// <summary>Icon name of a trail's picture (drawn by TY_TrailPictures, beside the brick pictures).</summary>
+        public static string PictureOf(in TY_Trail trail) => "picture_" + trail.id;
 
         static string Describe(TY_Ability ability) => ability.id switch {
             TY_AbilityId.Dash => "Q: speed burst",
