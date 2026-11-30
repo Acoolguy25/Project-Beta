@@ -171,6 +171,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
             UpdateBaseInfo();
         }
 
+        readonly List<Vector2> basesOnScreen = new();
+
         /// <summary>The base card beside the pointer while it rests on a base and nothing else is going on.</summary>
         void UpdateBaseInfo() {
             DI_BaseInfoCard card = hud != null ? hud.BaseInfo : null;
@@ -179,8 +181,21 @@ namespace Universes.UniverseData.dot_invaders.Client {
             Vector2 pointer = Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
             bool show = Mouse.current != null && state.basePositions != null && !state.matchEnded &&
                         dragSource < 0 && !marqueeActive && IsValidBase(hoveredBase) && !hud.ContainsPointer(pointer);
-            if (show)
-                card.Show(hoveredBase, pointer, state, RoleOf(hoveredBase), GetTeamColor, GetTeamName);
+            if (show) {
+                basesOnScreen.Clear();
+                if (boardCamera != null)
+                    for (int i = 0; i < state.basePositions.Length; i++)
+                        if (i != hoveredBase) {
+                            Vector3 p = boardCamera.WorldToScreenPoint(ToWorld(state.basePositions[i], 0f));
+                            basesOnScreen.Add(new Vector2(p.x, p.y));
+                        }
+                // The hovered base's own label too: the card must not cut "×2 defence" in half.
+                if (boardCamera != null && hoveredBase < baseViews.Count && baseViews[hoveredBase].TryGetRoleLabelPosition(out Vector3 label)) {
+                    Vector3 p = boardCamera.WorldToScreenPoint(label);
+                    basesOnScreen.Add(new Vector2(p.x, p.y));
+                }
+                card.Show(hoveredBase, pointer, state, RoleOf(hoveredBase), GetTeamColor, GetTeamName, basesOnScreen);
+            }
             else
                 card.Hide();
         }

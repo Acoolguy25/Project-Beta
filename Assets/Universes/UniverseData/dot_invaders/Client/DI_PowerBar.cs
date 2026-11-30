@@ -55,10 +55,13 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] Color noteColor = new(0.49f, 0.53f, 0.59f);
         [SerializeField] string youSuffix = "you";
         [Tooltip("Last line of the card. {0} power per base.")]
-        [SerializeField] string footerFormat = "Power = troops + {0} per base. Most power when time runs out wins.";
+        [SerializeField] string footerFormat = "Power = troops + {0} per base. Most power when time runs out wins; a tie goes to most bases.";
 
         readonly Dictionary<int, Segment> segments = new();
         readonly List<int> removed = new();
+        readonly List<float> percents = new();
+        [Tooltip("Share text on every segment; dark, since every team colour is bright.")]
+        [SerializeField] Color segmentTextColor = new(0.04f, 0.05f, 0.08f);
 
         void Awake() {
             segmentTemplate.gameObject.SetActive(false);
@@ -82,15 +85,11 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 ruleHint.SetVisible(total > 0 && !state.matchEnded && state.matchElapsed > 0f
                     && (state.matchElapsed < ruleSeconds || state.secondsRemaining <= ruleFinalSeconds));
             string label = ColorUtility.ToHtmlStringRGB(labelColor), note = ColorUtility.ToHtmlStringRGB(noteColor);
-            // One precision for the whole bar: a decimal everywhere when the top two round alike, so the bar never
-            // shows a tie the banner breaks.
-            float top = 0f, second = 0f;
+            // One precision for the whole bar (and the standings, which use the same rule).
+            percents.Clear();
             if (total > 0)
-                foreach (var entry in powers) {
-                    float s = (float)((double)entry.Value.Power / total);
-                    if (s > top) { second = top; top = s; } else if (s > second) second = s;
-                }
-            bool decimals = DI_Rules.FormatShare(top * 100f, second * 100f).Contains('.');
+                foreach (var entry in powers) percents.Add((float)((double)entry.Value.Power / total) * 100f);
+            int decimals = DI_Rules.ShareDecimals(percents);
             float start = 0f;
             foreach (var entry in powers) {
                 int team = entry.Key;
@@ -106,7 +105,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
                         label = fill.GetComponentInChildren<TextMeshProUGUI>(true),
                         youMarker = fill.transform.Find(youMarkerName)?.gameObject,
                     };
-                    segment.label.color = color.grayscale > 0.55f ? new Color(0.04f, 0.05f, 0.08f) : Color.white;
+                    // One text colour on every segment (light and dark ones mixed read as two kinds of label).
+                    segment.label.color = segmentTextColor;
                     segments.Add(team, segment);
                 }
                 float share = total > 0 ? (float)((double)power.Power / total) : 0f;
@@ -115,9 +115,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 segment.rect.offsetMin = new Vector2(segmentGap * 0.5f, 0f);
                 segment.rect.offsetMax = new Vector2(-segmentGap * 0.5f, 0f);
                 bool yours = team == state.yourTeamId;
-                // Only label shares wide enough to read; the hover card covers the rest.
-                segment.label.text = share >= labelMinShare
-                    ? (share * 100f).ToString(decimals ? "0.0" : "0", System.Globalization.CultureInfo.InvariantCulture) + "%" : string.Empty;
+                // Only label shares wide enough to read (the hover card covers the rest), but always your own.
+                segment.label.text = share >= labelMinShare || yours && share > 0f
+                    ? DI_Rules.FormatShare(share * 100f, decimals) + "%" : string.Empty;
                 segment.fill.color = yours ? segment.color : Color.Lerp(segment.color, dimColor, othersDim);
                 if (segment.youMarker != null && segment.youMarker.activeSelf != yours)
                     segment.youMarker.SetActive(yours);

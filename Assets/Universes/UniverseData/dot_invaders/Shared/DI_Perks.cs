@@ -193,7 +193,7 @@ namespace Universes.UniverseData.dot_invaders {
             new(Berserker, "Berserker", $"+{Percent(BerserkerClash)} road clash damage", "dagger", 0,
                 With(e => { e.clash = BerserkerClash; return e; }), 700),
             new(RallyCry, "Rally Cry",
-                $"Every base gains +{Percent(1f + DI_RallyTuning.DefaultGarrisonShare)} troops at once, at least {DI_RallyTuning.DefaultMinimumTroops}. Replaces Overdrive.", "megaphone", 0,
+                $"All bases +{Percent(1f + DI_RallyTuning.DefaultGarrisonShare)} troops, at least {DI_RallyTuning.DefaultMinimumTroops}. Replaces Overdrive.", "megaphone", 0,
                 With(e => { e.ability = DI_AbilityKind.RallyCry; return e; }), 450),
             new(Bulwark, "Bulwark",
                 $"Bases defend ×{DI_BulwarkTuning.DefaultDefence:0.#} for {DI_BulwarkTuning.DefaultSeconds:0}s. Replaces Overdrive.", "shield", 0,

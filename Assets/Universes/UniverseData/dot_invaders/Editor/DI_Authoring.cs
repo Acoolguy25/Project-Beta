@@ -69,16 +69,18 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const int GearTeeth = 8;
         const float GearRadius = 3.2f;
         static readonly Vector3 GearToothSize = new(0.9f, 0.4f, 0.8f);
-        const float FortressHalfSize = 3.25f;
-        const float FortressWallThickness = 0.38f;
+        // Fortress: a closed octagonal wall round the disc (the old square with corner towers read as a
+        // selection box), on the same rim radius as the other role marks.
+        const int FortressSides = 8;
+        const float FortressRadius = 3.3f;
+        const float FortressWallThickness = 0.5f;
         const float FortressWallHeight = 0.35f;
-        const float FortressTowerSize = 1f;
         const float MarkHeight = 0.25f;
-        // Speed base: three chevrons round the rim, all pointing clockwise (the mark turns that way).
-        const int SpeedChevrons = 3;
-        const float SpeedChevronRadius = 3.4f;
-        static readonly Vector3 SpeedChevronBar = new(1.3f, 0.35f, 0.4f);
-        const float SpeedChevronSpread = 0.44f;
+        // Speed base: three short arcs on the rim that spin (DI_BaseView.speedMarkSpin), built from the same
+        // segments as the super base's charge arc so the role marks read as one family.
+        const int SpeedArcs = 3;
+        const int SpeedArcSegments = 3;
+        const float SpeedArcDegrees = 56f;
         // Super base: a charge meter of segments on an arc over the top of the base.
         const int SuperSegments = 8;
         const float SuperArcRadius = 3.3f;
@@ -104,6 +106,11 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         static readonly Vector2 TimelineAnchor = new(1f, 0.5f);
         static readonly Vector2 TimelineOffset = new(-SideGutter, SideColumnTop);
         static readonly Vector2 TimelineGraphSize = new(340f, 120f);
+        // Standings: top right under the players button, where the shared player list sat.
+        static readonly Vector2 StandingsOffset = new(-SideGutter, -64f);
+        const float StandingsWidth = 300f;
+        const float StandingsRowHeight = 30f;
+        const float StandingsDotSize = 12f;
         static readonly Color TimelineAccent = new(0.5f, 0.85f, 1f);
         const int RangeEdgeSegments = 72;
         // Outlined, dark-backed board labels, so counts read over bloom and roads.
@@ -116,7 +123,10 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         static readonly Color RoleLabelUnderlayColor = new(0.02f, 0.03f, 0.05f, 0.95f);
         const float RoleLabelUnderlayDilate = 1f;
         const float RoleLabelUnderlaySoftness = 0.6f;
-        const float CapacityLabelFontSize = 11f;
+        static readonly Color RolePlateColor = new(0.02f, 0.026f, 0.045f, 0.95f);
+        const float RolePlateDepth = 0.05f;
+        const int RolePlateSortingOrder = 2;
+        const float CapacityLabelFontSize = 15f;
         static readonly Color CapacityLabelColor = new(0.85f, 0.88f, 0.93f);
 
         [MenuItem("Ryan/Dot Invaders/Rebuild HUD and Board")]
@@ -325,11 +335,25 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                 if (root.transform.Find("SpeedLabel")?.GetComponent<TextMeshPro>() is { } role) {
                     role.fontSharedMaterial = BuildLabelMaterial(RoleLabelMaterialPath, troops.fontSharedMaterial,
                         RoleLabelUnderlayColor, RoleLabelUnderlayDilate, RoleLabelUnderlaySoftness);
+                    // A rounded dark plate behind the words, sized to the text by DI_BaseView; drawn after the
+                    // roads and before the label (sorting order), so roads pass under it.
+                    GameObject plateObject = Rebuild(role.transform, "Plate");
+                    plateObject.SetActive(true);
+                    plateObject.transform.localPosition = new Vector3(0f, 0f, RolePlateDepth);
+                    var plate = plateObject.AddComponent<SpriteRenderer>();
+                    plate.sprite = UIKit.Theme.roundedSprite;
+                    plate.drawMode = SpriteDrawMode.Sliced;
+                    plate.color = RolePlateColor;
+                    plate.sortingOrder = RolePlateSortingOrder;
+                    plate.size = Vector2.one;
+                    role.GetComponent<Renderer>().sortingOrder = RolePlateSortingOrder + 1;
                     // "MAX" under the count of a full base (the two-bar icon it replaces read as "paused").
                     if (root.transform.Find("CapacityLabel") is { } oldCapacity)
                         Object.DestroyImmediate(oldCapacity.gameObject);
                     TextMeshPro capacity = Object.Instantiate(role, root.transform);
                     capacity.name = "CapacityLabel";
+                    if (capacity.transform.Find("Plate") is { } capacityPlate)
+                        Object.DestroyImmediate(capacityPlate.gameObject);
                     capacity.text = "MAX";
                     capacity.fontSize = CapacityLabelFontSize;
                     capacity.fontStyle = FontStyles.Bold;
@@ -347,25 +371,21 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                 }
 
                 GameObject fortress = Rebuild(root.transform, "FortressMark");
-                float wallLength = FortressHalfSize * 2f;
-                for (int side = 0; side < 4; side++) {
-                    Quaternion turn = Quaternion.Euler(0f, 90f * side, 0f);
-                    MarkPart(fortress.transform, body, turn * new Vector3(0f, MarkHeight, FortressHalfSize), turn,
+                // Each side runs to the octagon's corners (plus the wall's thickness, so the corners close).
+                float wallLength = 2f * FortressRadius * Mathf.Tan(Mathf.PI / FortressSides) + FortressWallThickness * 0.42f;
+                for (int side = 0; side < FortressSides; side++) {
+                    Quaternion turn = Quaternion.Euler(0f, 360f * side / FortressSides + 180f / FortressSides, 0f);
+                    MarkPart(fortress.transform, body, turn * new Vector3(0f, MarkHeight, FortressRadius), turn,
                         new Vector3(wallLength, FortressWallHeight, FortressWallThickness));
-                    MarkPart(fortress.transform, body, turn * new Vector3(FortressHalfSize, MarkHeight, FortressHalfSize), turn,
-                        Vector3.one * FortressTowerSize);
                 }
 
                 GameObject speed = Rebuild(root.transform, "SpeedMark");
-                for (int i = 0; i < SpeedChevrons; i++) {
-                    Quaternion turn = Quaternion.Euler(0f, 360f * i / SpeedChevrons, 0f);
-                    // A ">" along the rim: two bars meeting at their clockwise ends.
-                    Vector3 centre = new(0f, MarkHeight, SpeedChevronRadius);
-                    MarkPart(speed.transform, body, turn * (centre + Vector3.forward * SpeedChevronSpread),
-                        turn * Quaternion.Euler(0f, 45f, 0f), SpeedChevronBar);
-                    MarkPart(speed.transform, body, turn * (centre - Vector3.forward * SpeedChevronSpread),
-                        turn * Quaternion.Euler(0f, -45f, 0f), SpeedChevronBar);
-                }
+                for (int arc = 0; arc < SpeedArcs; arc++)
+                    for (int i = 0; i < SpeedArcSegments; i++) {
+                        float angle = 360f * arc / SpeedArcs - SpeedArcDegrees * 0.5f + SpeedArcDegrees * i / (SpeedArcSegments - 1);
+                        Quaternion turn = Quaternion.Euler(0f, angle, 0f);
+                        MarkPart(speed.transform, body, turn * new Vector3(0f, MarkHeight, SuperArcRadius), turn, SuperSegmentSize);
+                    }
 
                 // Segments ordered left to right as seen from the camera (board -x to +x), lit in that order.
                 GameObject super = Rebuild(root.transform, "SuperMark");
@@ -655,9 +675,15 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             Set(hud, "perkPanel", BuildPerkPanel(root));
             Set(hud, "shopPanel", ShopPanelAuthoring.AddTo(root, DI_Shop.Catalog));
             Set(hud, "timeline", BuildTimeline(root));
+            Set(hud, "standings", BuildStandings(root));
             BuildBoardVote(root, banner);
             // The kit's level chip, challenges, toasts and summary card, at the kit's default placements.
             RetentionHud retention = RetentionHudAuthoring.AddTo(root);
+            // The results card stays up through the vote (the HUD hides it when the next board starts); timing
+            // out after 9 s left a defeat with no results on screen.
+            var retentionSettings = new SerializedObject(retention);
+            retentionSettings.FindProperty("feel.autoHideSeconds").floatValue = 0f;
+            retentionSettings.ApplyModifiedPropertiesWithoutUndo();
             Set(hud, "retention", retention);
             RetentionSummaryCard summaryCard = retention.GetComponentInChildren<RetentionSummaryCard>(true);
             // The banner is gone before the card opens, so the card carries the placement ("3rd of 5") and the
@@ -672,6 +698,16 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             summaryRect.anchoredPosition = new Vector2(SideGutter, SideColumnTop);
             summaryRect.sizeDelta = new Vector2(SummaryCardWidth, summaryRect.sizeDelta.y);
             Set(hud, "summaryCard", summaryCard);
+            // Timeline first: the results card and the vote line their tops up with it.
+            var aligned = new SerializedObject(hud);
+            SerializedProperty tops = aligned.FindProperty("alignedTops");
+            RectTransform[] topCards = {
+                (RectTransform)hud.GetComponentInChildren<DI_MatchTimeline>(true).transform, summaryRect,
+                (RectTransform)root.Find("BoardVote"),
+            };
+            tops.arraySize = topCards.Length;
+            for (int i = 0; i < topCards.Length; i++) tops.GetArrayElementAtIndex(i).objectReferenceValue = topCards[i];
+            aligned.ApplyModifiedPropertiesWithoutUndo();
 
             Set(hud, "teamDisc", teamDisc);
             Set(hud, "teamName", teamName);
@@ -761,6 +797,35 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             Set(hud, "rank", rank);
             Set(hud, "sendAmount", send);
             Set(hud, "sendAmountButton", sendButton);
+        }
+
+        /// <summary>
+        /// Top right, where the shared player list sat: every team ranked by match power, bots included.
+        /// See-through like the other in-play cards; it stays up between matches.
+        /// </summary>
+        static DI_Standings BuildStandings(RectTransform root) {
+            RectTransform card = HudKit.Card(root, "Standings", Vector2.one, StandingsOffset, new Vector2(StandingsWidth, 200f), seeThrough: true);
+            card.pivot = Vector2.one;
+            UIKit.Column(card.gameObject, 2f, new RectOffset(8, 8, 8, 8));
+            UIKit.FitContent(card.gameObject, false, true);
+            HudRows rows = HudKit.Table(card, "Rows", new[] {
+                new HudKit.Column("#", 16f, TextAlignmentOptions.MidlineRight),
+                new HudKit.Column("Standings"),
+                new HudKit.Column("Bases", 44f, TextAlignmentOptions.MidlineRight),
+                new HudKit.Column("Power", 48f, TextAlignmentOptions.MidlineRight),
+            }, StandingsRowHeight);
+            // A plain team-coloured dot leads each row (players and bots alike).
+            Image dot = rows.template.icon;
+            dot.sprite = UIKit.Theme.roundedSprite;
+            dot.type = Image.Type.Sliced;
+            dot.pixelsPerUnitMultiplier = UIThemeAssets.RoundedSpriteRadius / (StandingsDotSize * 0.5f);
+            HudKit.Fixed(dot.rectTransform, StandingsDotSize, StandingsDotSize);
+            foreach (TMP_Text cell in rows.template.cells) cell.fontSize = UIKit.Theme.smallFontSize + 1f;
+
+            DI_Standings standings = card.gameObject.AddComponent<DI_Standings>();
+            Set(standings, "popup", card.GetComponent<HudPopup>());
+            Set(standings, "rows", rows);
+            return standings;
         }
 
         /// <summary>The end-of-match timeline: a card with each team's power share over the match.</summary>
@@ -1038,7 +1103,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             UIKit.Row(rule.gameObject, 8f, new RectOffset(14, 14, 0, 0), TextAnchor.MiddleCenter);
             UIKit.FitContent(rule.gameObject, true, false);
             UIKit.Icon(rule, "timer", 16f, UIColorRole.TextSecondary);
-            UIKit.Text(rule, "Text", "Most power when time runs out wins", UIText.Small, UIColorRole.TextSecondary);
+            UIKit.Text(rule, "Text", "Most power when time runs out wins, then most bases", UIText.Small, UIColorRole.TextSecondary);
             HudPopup rulePopup = HudKit.Popup(rule, false);
 
             RectTransform card = HudKit.Card(root, "PowerDetails", new Vector2(0.5f, 1f), new Vector2(0f, -152f), new Vector2(380f, 170f), popup: false);
