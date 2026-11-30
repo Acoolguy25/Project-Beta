@@ -63,6 +63,10 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const float StandHeight = 0.3f, StandRimWidth = 0.18f, StandRimHeight = 0.2f;
         /// <summary>Glow of the team trim (edge strips, stand rims): an accent, not the brightest thing on screen.</summary>
         const float TrimEmission = 0.3f;
+        /// <summary>How far the trim's team colour is darkened (0 is the pure, neon team colour).</summary>
+        const float TrimDarken = 0.35f;
+        /// <summary>How far the base walls are tinted from grey stucco toward the team colour: a hint of the side, not a coral slab.</summary>
+        const float ParapetTint = 0.25f;
         static readonly float[] SpawnF = { 6f, 10f };
         static readonly float[] SpawnR = { -13f, -4.5f, 4.5f, 13f };
 
@@ -246,7 +250,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
                 // The crates share the medieval palette with rocks, trees and hills, which keep their colour.
                 crate = Atlas("KayKitCrate", NeutralAtlas("CrateNeutral", Medieval + "tiles/base/hexagons_medieval.png", CrateWash)),
                 floor = new Material[2], parapet = new Material[2], trim = new Material[2], banner = new Material[2],
-                standMetal = kit.Mat("StandMetal", new Color(0.16f, 0.17f, 0.19f), smoothness: 0.55f, metallic: 0.7f),
+                standMetal = kit.Mat("StandMetal", new Color(0.3f, 0.31f, 0.34f), smoothness: 0.5f, metallic: 0.45f),
             };
             for (int t = 0; t < 2; t++) {
                 var team = (CTF_Team)t;
@@ -254,8 +258,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
                 // Outdoor pavers tinted toward the team colour. The old high-contrast square tiles read as a
                 // dev checkerboard.
                 m.floor[t] = Surface($"BaseFloor{team}", "cobblestone_floor_01", Color.Lerp(Color.white, color, BaseFloorTint), BaseDepth / BaseFloorTileMetres, BaseWidth / BaseFloorTileMetres, concrete);
-                m.parapet[t] = Surface($"Parapet{team}", "white_stucco", Color.Lerp(new Color(0.62f, 0.62f, 0.62f), color, 0.45f), 4f, 1f, concrete);
-                m.trim[t] = kit.Mat($"Team{team}", color, emission: TrimEmission);
+                m.parapet[t] = Surface($"Parapet{team}", "white_stucco", Color.Lerp(new Color(0.62f, 0.62f, 0.62f), color, ParapetTint), 4f, 1f, concrete);
+                m.trim[t] = kit.Mat($"Team{team}", Color.Lerp(color, Color.black, TrimDarken), emission: TrimEmission);
                 m.banner[t] = kit.Mat($"Flag{team}", color, emission: 0.35f);
             }
             return m;
@@ -509,7 +513,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         // ---------------------------------------------------------------- centre and lanes
         /// <summary>
         /// The bridge over the mid lane: high ground in the middle, the speed power-up on top. No floating
-        /// "FLAG WARS" title over it any more: the critics read it as placeholder world text.
+        /// title text over it: big world-space lettering reads as placeholder.
         /// </summary>
         static void Centre(Transform world, Mats m) {
             var centre = Empty("Centre", world).transform;

@@ -28,6 +28,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
     /// </summary>
     public sealed class CTF_ClientController : MonoBehaviour {
         [Header("Scoreboard")]
+        [Tooltip("The scoreboard's group: hidden while a full panel (the shop) is open over it.")]
+        public CanvasGroup scoreboard;
         public TMP_Text redScoreLabel;
         public TMP_Text blueScoreLabel, timerLabel;
         public HudChip redFlagStatus, blueFlagStatus;
@@ -85,7 +87,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Min(0.1f)] public float powerUpFxScale = 1.5f;
         [Range(0f, 1f)] public float speedLines = 0.6f;
         [Min(0.5f)] public float winBannerSeconds = 8f;
-        [Min(0.5f)] public float captureBannerSeconds = 3.5f;
+        [Min(0.5f)] public float captureBannerSeconds = 2.5f;
         [Min(0.5f)] public float flagToastSeconds = 4f;
         [Min(0.5f)] public float powerUpToastSeconds = 3f;
         [Tooltip("Seconds between state requests while this client has no state or team yet.")]
@@ -145,11 +147,13 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Dark outline around names (share of the glyph); light, since each name sits on a dark chip.")]
         [Range(0f, 0.5f)] public float tagNameOutline = 0.15f;
         [Tooltip("Each name sits on a dark rounded chip (the theme's rounded sprite) of this colour.")]
-        public Color tagChipColor = new(0.05f, 0.06f, 0.08f, 0.72f);
+        public Color tagChipColor = new(0.055f, 0.075f, 0.125f, 0.85f);
+        [Tooltip("Smallest share of the screen a tag covers: far names are scaled up to it, so with tagMaxScreen close by every name reads at one size.")]
+        [Range(0f, 0.2f)] public float tagMinScreen = 0.03f;
         [Tooltip("Names that overlap a nearer one are hidden for that frame, so a crowd never merges into one word.")]
         public bool tagDeclutter = true;
         [Tooltip("How far names are lifted from the team colour toward white, so dark blue reads at range.")]
-        [Range(0f, 1f)] public float tagNameLift = 0.45f;
+        [Range(0f, 1f)] public float tagNameLift = 0.75f;
         [Tooltip("While the roster board is open, no tag draws over it.")]
         public CTF_RosterBoard rosterBoard;
 
@@ -163,7 +167,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Where a carried flag rides, relative to the carrier (world metres along its up/forward).")]
         public float carriedHeight = 2.1f;
         public float carriedBack = 0.4f;
-        [Tooltip("The flag you carry yourself rides this far behind your camera, so it never blocks your own view (its cloth reaches about a metre, and a test run showed 1.5 m let it into the bottom of the view).")]
+        [Tooltip("The flag you carry yourself rides this far behind your camera, so it never blocks your own view (its cloth reaches about a metre, and at 1.5 m it reached into the bottom of the view).")]
         [Min(0f)] public float ownCarriedBack = 3.5f;
         [Range(0.1f, 1f)] public float carriedScale = 0.55f;
         [Min(1f)] public float carriedFollow = 30f;
@@ -223,7 +227,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             }
         }
 
-        [Tooltip("The shared shop window (key B); bound to Flag Wars' catalog and level on start.")]
+        [Tooltip("The shared shop window (key P); bound to Flag Wars' catalog and level on start.")]
         public ShopPanel shop;
 
         NameTagManager.ViewOverride tagView;
@@ -264,6 +268,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             tagView.NameChipSprite = RyanAssets.UI.UITheme.Active.roundedSprite;
             tagView.NameChipColor = tagChipColor;
             tagView.DeclutterNames = tagDeclutter;
+            tagView.MinScreenHeight = tagMinScreen;
             LaunchPad.Launched += OnLaunched;
         }
 
@@ -378,6 +383,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             PlaceFlag(1, state.blueFlag);
             RefreshPowerUps();
             RefreshObjective();
+            RefreshScoreboard();
             RefreshWaypoints();
             RefreshDanger();
             bool clock = state.phase is CTF_Phase.Playing or CTF_Phase.Countdown;
@@ -594,13 +600,24 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             waypoints.SetHome(carrying, carrying ? map.Stand(myTeam) : Vector3.zero, homeIcon, CTF_Rules.Color(myTeam));
         }
 
+        /// <summary>A full panel is open over the play view: the shop, the roster board or the challenges.</summary>
+        bool PanelOpen => (shop != null && shop.IsOpen) || (rosterBoard != null && rosterBoard.IsOpen) || (Retention != null && Retention.ChallengesOpen);
+
+        /// <summary>The shop's window reaches up over the scoreboard, so the scoreboard steps aside while it is open.</summary>
+        void RefreshScoreboard() {
+            if (scoreboard == null) return;
+            float alpha = shop != null && shop.IsOpen ? 0f : 1f;
+            if (scoreboard.alpha != alpha) scoreboard.alpha = alpha;
+        }
+
         /// <summary>The local character is spawned and not dead.</summary>
         static bool Alive => LocalPlayer.Character != null && !LocalPlayer.Character.IsDead;
 
         void RefreshObjective() {
             // In play only: during the countdown the loadout card's G/H keys say what to do. Not while dead
             // either: the respawn card has the word then, and the pill sat over your body in the death view.
-            bool show = hasTeam && Alive && state.phase == CTF_Phase.Playing;
+            // Not while a panel (shop, roster, challenges) is open either: the pill sat under or beside it.
+            bool show = hasTeam && Alive && state.phase == CTF_Phase.Playing && !PanelOpen;
             // A death cuts the pill at once: its fade-out sat over the body in the death view's first frames.
             if (!show && !Alive) objective.HideImmediate();
             else objective.SetVisible(show);

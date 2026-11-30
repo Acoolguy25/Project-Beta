@@ -102,6 +102,15 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             public Color NameChipColor = new(0.05f, 0.06f, 0.08f, 0.7f);
             /// <summary>Space round the name inside its chip, as a share of the name's height (x: each side, y: top and bottom).</summary>
             public Vector2 NameChipPadding = new(0.45f, 0.18f);
+            /// <summary>With a chip: the health bar's height under it, as a share of the chip's height.</summary>
+            public float ChipHealthBarHeight = 0.14f;
+            /// <summary>With a chip: the gap between the chip and the health bar under it, as a share of the chip's height.</summary>
+            public float ChipHealthBarGap = 0.08f;
+            /// <summary>
+            /// Smallest share of the screen height a tag covers: a further tag is scaled up to it, so (with
+            /// <see cref="MaxScreenHeight"/> close to it) every name reads at one size. 0 lets far tags shrink.
+            /// </summary>
+            public float MinScreenHeight;
 
             internal ViewOverride() { }
 
@@ -200,6 +209,12 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             public NameStyle? Style;
             /// <summary>The backing chip behind <see cref="Name"/>, made on first use.</summary>
             public UnityEngine.UI.Image Chip;
+            /// <summary>The health bar's backing (shown while hurt); with a chip it is docked under it at the chip's width.</summary>
+            public RectTransform HealthBar;
+            /// <summary>The name text, override and font size the chip was last fitted to (refit only when one changes).</summary>
+            public string ChipText;
+            public ViewOverride ChipView;
+            public float ChipFontSize;
         }
 
         /// <summary>One world entity's tag, and how far above the entity's root it floats.</summary>
@@ -324,6 +339,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                 gameCharater.OnRevive += OnCharacterRevived;
             }
             tag.Name = displayNameText;
+            tag.HealthBar = HealthBarBacking as RectTransform;
             gameCharater.DisplayNameSync.OnChange += OnPlayerNameChanged;
 
             gameCharater.Health.OnChange += OnPlayerHealthChanged;
@@ -376,6 +392,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             NameStyle style = CurrentNameStyle;
             if (tag.Style.HasValue && tag.Style.Value.Equals(style)) return;
             tag.Style = style;
+            tag.ChipText = null; // a new font or outline changes the glyph bounds the chip wraps
             if (plainNameMaterial == null) {
                 plainNameMaterial = tag.Name.fontSharedMaterial;
                 plainNameFont = tag.Name.font;
@@ -429,40 +446,78 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         }
 
         /// <summary>
-        /// Sizes the name's backing chip to the rendered name (names differ in length), or hides it when
-        /// no override asks for one. The chip is the name's sibling just behind it, so it shares its scale.
+        /// Sizes the name's backing chip to the rendered name (names differ in length) and docks the health bar under it,
+        /// or hides the chip when no override asks for one. The chip is the name's sibling just behind it, so it shares its
+        /// parent; it is refitted only when the name, the override or the font size changes.
         /// </summary>
         void FitChip(CharacterTag tag) {
             if (tag.Name == null) return;
             ViewOverride view = ViewOverrides.Count > 0 ? ViewOverrides[^1] : null;
-            bool want = view != null && view.NameChipSprite != null && tag.Name.text.Length > 0;
-            if (!want) {
+            if (view == null || view.NameChipSprite == null) {
                 if (tag.Chip != null && tag.Chip.enabled) tag.Chip.enabled = false;
+                tag.ChipView = null;
                 return;
             }
-            if (tag.Chip == null) {
-                var holder = new GameObject("NameChip", typeof(RectTransform));
-                holder.transform.SetParent(tag.Name.transform.parent, false);
-                holder.transform.SetSiblingIndex(tag.Name.transform.GetSiblingIndex());
-                tag.Chip = holder.AddComponent<UnityEngine.UI.Image>();
-                tag.Chip.raycastTarget = false;
-                tag.Chip.type = UnityEngine.UI.Image.Type.Sliced;
+            string text = tag.Name.text;
+            if (tag.Chip != null && tag.ChipView == view && tag.ChipText == text && tag.ChipFontSize == tag.Name.fontSize) return;
+            // The mesh must match the text before its bounds are read (a new or renamed tag has none yet).
+            tag.Name.ForceMeshUpdate();
+            if (!ChipLayout(tag.Name.textBounds, tag.Name.textInfo.characterCount, view.NameChipPadding, out Vector2 centre, out Vector2 size)) {
+                if (tag.Chip != null) tag.Chip.enabled = false;
+                return;
             }
+            if (tag.Chip == null) tag.Chip = CreateChip(tag.Name.rectTransform);
             UnityEngine.UI.Image chip = tag.Chip;
             chip.enabled = true;
             chip.sprite = view.NameChipSprite;
             chip.color = view.NameChipColor;
-            Bounds glyphs = tag.Name.textBounds;
             RectTransform rect = chip.rectTransform, name = tag.Name.rectTransform;
-            float pad = glyphs.size.y;
+            Transform parent = rect.parent;
+            Vector3 middle = parent.InverseTransformPoint(name.TransformPoint(centre));
+            rect.localPosition = middle;
+            rect.sizeDelta = size;
+            // Sliced corners are authored in sprite pixels; scaled to the chip's height they stay round, not squashed.
+            float cornerPixels = view.NameChipSprite.border.y > 0f ? view.NameChipSprite.border.y : view.NameChipSprite.rect.height * 0.5f;
+            float multiplier = cornerPixels / Mathf.Max(0.01f, size.y * 0.5f);
+            if (!Mathf.Approximately(chip.pixelsPerUnitMultiplier, multiplier)) chip.pixelsPerUnitMultiplier = multiplier;
+            if (tag.HealthBar != null && tag.HealthBar.parent == parent) {
+                RectTransform bar = tag.HealthBar;
+                bar.anchorMin = bar.anchorMax = bar.pivot = new Vector2(0.5f, 0.5f);
+                float barHeight = size.y * view.ChipHealthBarHeight;
+                bar.sizeDelta = new Vector2(size.x, barHeight);
+                bar.localPosition = middle + Vector3.down * (size.y * 0.5f + size.y * view.ChipHealthBarGap + barHeight * 0.5f);
+            }
+            tag.ChipText = text;
+            tag.ChipView = view;
+            tag.ChipFontSize = tag.Name.fontSize;
+        }
+
+        static UnityEngine.UI.Image CreateChip(RectTransform name) {
+            var holder = new GameObject("NameChip", typeof(RectTransform));
+            holder.transform.SetParent(name.parent, false);
+            holder.transform.SetSiblingIndex(name.GetSiblingIndex());
+            var chip = holder.AddComponent<UnityEngine.UI.Image>();
+            chip.raycastTarget = false;
+            chip.type = UnityEngine.UI.Image.Type.Sliced;
+            RectTransform rect = chip.rectTransform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
             rect.localScale = name.localScale;
             rect.localRotation = name.localRotation;
-            rect.sizeDelta = new Vector2(glyphs.size.x + pad * view.NameChipPadding.x * 2f, glyphs.size.y + pad * view.NameChipPadding.y * 2f);
-            rect.position = name.TransformPoint(glyphs.center);
-            // Sliced corners are authored in sprite pixels; scaled to the chip's height they stay round, not squashed.
-            float cornerPixels = view.NameChipSprite.border.y > 0f ? view.NameChipSprite.border.y : view.NameChipSprite.rect.height * 0.5f;
-            chip.pixelsPerUnitMultiplier = cornerPixels / Mathf.Max(0.01f, rect.sizeDelta.y * 0.5f);
+            return chip;
+        }
+
+        /// <summary>
+        /// The chip round a name whose glyphs span <paramref name="glyphs"/> (the text's local space): centred on them,
+        /// <paramref name="padding"/> (shares of the glyph height) wider each side and taller top and bottom. False when
+        /// there is nothing drawn to wrap: TextMeshPro reports huge negative bounds for an empty or not yet built mesh.
+        /// </summary>
+        public static bool ChipLayout(Bounds glyphs, int characterCount, Vector2 padding, out Vector2 centre, out Vector2 size) {
+            centre = glyphs.center;
+            size = default;
+            if (characterCount <= 0 || glyphs.size.x <= 0f || glyphs.size.y <= 0f || glyphs.size.x > 1e5f) return false;
+            float pad = glyphs.size.y;
+            size = new Vector2(glyphs.size.x + pad * padding.x * 2f, glyphs.size.y + pad * padding.y * 2f);
+            return true;
         }
 
         /// <summary>
@@ -471,13 +526,14 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         /// shrink naturally with perspective until they fade.
         /// </summary>
         void FitToView(Canvas canvas, CanvasGroup group, Vector3 baseScale, float worldHeight, Camera camera) {
-            float fadeStartDistance = this.fadeStartDistance, fadeEndDistance = this.fadeEndDistance, maxScreenHeight = this.maxScreenHeight;
+            float fadeStartDistance = this.fadeStartDistance, fadeEndDistance = this.fadeEndDistance, maxScreenHeight = this.maxScreenHeight, minScreenHeight = 0f;
             if (ViewOverrides.Count > 0) {
                 ViewOverride view = ViewOverrides[^1];
                 fadeStartDistance = Mathf.Max(0f, view.FadeStartDistance);
                 fadeEndDistance = Mathf.Max(fadeStartDistance, view.FadeEndDistance);
                 if (view.MaxScreenHeight > 0f)
                     maxScreenHeight = Mathf.Min(1f, view.MaxScreenHeight);
+                minScreenHeight = Mathf.Clamp(view.MinScreenHeight, 0f, maxScreenHeight);
             }
             float scale = 1f, alpha = 1f;
             if (camera != null) {
@@ -492,6 +548,8 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                 float share = viewHeight > 0f ? worldHeight / viewHeight : 0f;
                 if (share > maxScreenHeight)
                     scale = maxScreenHeight / share;
+                else if (minScreenHeight > 0f && share > 0f && share < minScreenHeight)
+                    scale = minScreenHeight / share;
             }
             canvas.transform.localScale = baseScale * scale;
             if (group != null)
@@ -722,7 +780,8 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             keptNameRects.Clear();
             float left = Screen.width * edgeMargin, right = Screen.width * (1f - edgeMargin);
             foreach ((CharacterTag tag, float _) in declutterOrder) {
-                Rect rect = ScreenRect(tag.Name, camera, out bool inFront);
+                // A shown chip is the name's footprint: two chips that only clear each other's glyphs still merge into one pill.
+                Rect rect = tag.Chip != null && tag.Chip.enabled ? ScreenRect(tag.Chip.rectTransform, camera, out bool inFront) : ScreenRect(tag.Name, camera, out inFront);
                 // Grown by half the gap on every side, so two kept names are at least the gap apart.
                 rect = new Rect(rect.x - gap * 0.5f, rect.y - gap * 0.5f, rect.width + gap, rect.height + gap);
                 bool clear = inFront && rect.xMin >= left && rect.xMax <= right && (occluders == 0 || InClearView(eye, occluders));
@@ -733,7 +792,6 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                     keptNameRects.Add(rect);
                 else
                     tag.Group.alpha = 0f;
-                // The chip is part of the name's footprint, so a hidden name takes its chip with it (same group).
             }
         }
 
@@ -747,6 +805,12 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                 && !Physics.Linecast(eye, rightEnd, occluders, QueryTriggerInteraction.Ignore);
         }
 
+        /// <summary>The screen rectangle of a UI rectangle in a world-space tag.</summary>
+        Rect ScreenRect(RectTransform rect, Camera camera, out bool inFront) {
+            rect.GetWorldCorners(nameCorners);
+            return ScreenBounds(camera, out inFront);
+        }
+
         /// <summary>The screen rectangle of the text's rendered glyphs.</summary>
         Rect ScreenRect(TMPro.TMP_Text text, Camera camera, out bool inFront) {
             Bounds local = text.textBounds;
@@ -755,6 +819,11 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             nameCorners[1] = t.TransformPoint(new Vector3(local.max.x, local.min.y));
             nameCorners[2] = t.TransformPoint(new Vector3(local.min.x, local.max.y));
             nameCorners[3] = t.TransformPoint(new Vector3(local.max.x, local.max.y));
+            return ScreenBounds(camera, out inFront);
+        }
+
+        /// <summary>The screen rectangle round <see cref="nameCorners"/> (world points); false in front when any is behind the camera.</summary>
+        Rect ScreenBounds(Camera camera, out bool inFront) {
             float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
             inFront = true;
             foreach (Vector3 corner in nameCorners) {

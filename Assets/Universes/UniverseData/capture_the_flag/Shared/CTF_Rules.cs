@@ -37,7 +37,7 @@ namespace Universes.UniverseData.capture_the_flag {
         public const float DropReturnSeconds = 20f;
         /// <summary>
         /// Seconds one defender must stand on a dropped flag to send it home. A touch-return made every
-        /// drop at the stand an instant reset (live run: 40 grabs, 1 capture in 8 minutes), so a fight over
+        /// drop at the stand an instant reset (40 grabs, 1 capture in 8 minutes of play), so a fight over
         /// a dropped flag now lasts long enough for the attackers to pick it up again.
         /// </summary>
         public const float DefaultReturnHoldSeconds = 1.6f;

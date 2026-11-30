@@ -26,16 +26,37 @@ namespace RyanAssets.Shared.Combat {
 #pragma warning restore CS0414
 
         /// <summary>
-        /// Whether <see cref="Play"/> draws the kit's plain tracer. A game that draws its own tracers from
-        /// <see cref="ShotShown"/> turns this off while its effect is live, so each shot shows one streak,
-        /// not two; the impact spark is drawn either way.
+        /// Whether <see cref="Play"/> draws the kit's plain tracer: true unless something holds a
+        /// <see cref="SuppressDefaultTracer"/> claim. The impact spark is drawn either way.
         /// </summary>
-        public static bool DrawDefaultTracer { get; set; } = true;
+        public static bool DrawDefaultTracer => tracerClaims == 0;
+
+        static int tracerClaims;
+
+        /// <summary>
+        /// For a game that draws its own tracers from <see cref="ShotShown"/>: turns the kit's plain tracer off
+        /// until the returned claim is disposed, so each shot shows one streak, not two. Claims are counted, so
+        /// two owners never switch it back on under each other; disposing a claim twice does nothing.
+        /// </summary>
+        public static System.IDisposable SuppressDefaultTracer() {
+            tracerClaims++;
+            return new TracerClaim();
+        }
+
+        sealed class TracerClaim : System.IDisposable {
+            bool released;
+
+            public void Dispose() {
+                if (released) return;
+                released = true;
+                tracerClaims = Mathf.Max(0, tracerClaims - 1);
+            }
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() {
             ShotShown = null;
-            DrawDefaultTracer = true;
+            tracerClaims = 0;
         }
 
         /// <summary>

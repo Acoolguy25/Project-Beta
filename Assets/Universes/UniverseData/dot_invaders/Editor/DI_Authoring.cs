@@ -1103,7 +1103,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             UIKit.Row(rule.gameObject, 8f, new RectOffset(14, 14, 0, 0), TextAnchor.MiddleCenter);
             UIKit.FitContent(rule.gameObject, true, false);
             UIKit.Icon(rule, "timer", 16f, UIColorRole.TextSecondary);
-            UIKit.Text(rule, "Text", "Most power when time runs out wins, then most bases", UIText.Small, UIColorRole.TextSecondary);
+            UIKit.Text(rule, "Text", "Most power when time runs out wins", UIText.Small, UIColorRole.TextSecondary);
             HudPopup rulePopup = HudKit.Popup(rule, false);
 
             RectTransform card = HudKit.Card(root, "PowerDetails", new Vector2(0.5f, 1f), new Vector2(0f, -152f), new Vector2(380f, 170f), popup: false);

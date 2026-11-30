@@ -243,7 +243,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             string line = hasKiller
                 ? $"{Name(message.killerName, message.killerTeam, message.killerId == me)}  <color={verbHex}>{verb}</color>  {victim}"
                 // No killer (a fall, or the server's own kill): the row still says what happened.
-                : $"{victim}  <color={verbHex}>{(message.cause == CTF_KillCause.Fall ? "fell" : "is down")}</color>";
+                : $"{victim}  <color={verbHex}>{(message.cause == CTF_KillCause.Fall ? "fell" : "went down")}</color>";
             killFeed.Push(KillIcon(message), CTF_Rules.Color(hasKiller ? message.killerTeam : message.victimTeam), line, killFeedSeconds);
 
             if (hasKiller && message.killerId == me) {
@@ -256,20 +256,25 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             string by = hasKiller
                 ? Name(message.killerName, message.killerTeam, false)
                 : message.cause == CTF_KillCause.Fall ? "Fell" : "Eliminated";
-            respawnBy.text = by + PaybackNudge(message, hasKiller);
+            bool enemy = RememberKiller(message, hasKiller);
+            respawnBy.text = enemy ? by + PaybackNudge(message.killerId) : by;
             respawnAt = Time.time + message.respawnSeconds;
             shownSeconds = -1;
             respawnCard.Show();
         }
 
-        /// <summary>"  ·  Payback +15" after an enemy killer's name (empty otherwise); also marks the killer for the skull marker.</summary>
-        string PaybackNudge(in CTF_KillBroadcast message, bool hasKiller) {
+        /// <summary>Remembers who eliminated you for the skull marker; true when it was an enemy (a Payback is on offer).</summary>
+        bool RememberKiller(in CTF_KillBroadcast message, bool hasKiller) {
             bool enemy = hasKiller && message.killerId >= 0 && message.killerId != MyId && !IsMyTeam(message.killerTeam);
             killerId = enemy ? message.killerId : -1;
             killerTeam = message.killerTeam;
-            if (!enemy) return "";
+            return enemy;
+        }
+
+        /// <summary>"  ·  Payback +15" to follow an enemy killer's name on the respawn card.</summary>
+        string PaybackNudge(int enemyId) {
             // Everyone spawns with the same health, so your own max stands in for theirs.
-            string line = CTF_DeathRecap.PaybackLine(recap.Get(message.killerId), knownMaxHealth, nearlyShare, CTF_MedalTracker.Get(CTF_Medal.Payback).xp);
+            string line = CTF_DeathRecap.PaybackLine(recap.Get(enemyId), knownMaxHealth, nearlyShare, CTF_MedalTracker.Get(CTF_Medal.Payback).xp);
             return $"  <color={verbHex}>·</color>  <color=#{ColorUtility.ToHtmlStringRGB(paybackColor)}>{line}</color>";
         }
 

@@ -88,7 +88,7 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             Assert.That(rules.Track.IsUnlocked(2, CTF_Retention.UnlockSecondWind), Is.True);
             Assert.That(rules.Track.IsUnlocked(12, CTF_Retention.UnlockMarksman), Is.False);
             Assert.That(rules.Track.IsUnlocked(13, CTF_Retention.UnlockMarksman), Is.True);
-            // Try 1 ended the track at level 20 on day 3: the last unlocks now sit past level 20.
+            // A track that ended at level 20 ran out on day 3: the last unlocks sit past level 20.
             Assert.That(CTF_Retention.LevelOf(CTF_Retention.UnlockFlagTrail), Is.GreaterThan(20));
             Assert.That(CTF_Retention.LevelOf(CTF_Retention.UnlockFlagLegend), Is.EqualTo(CTF_Retention.MaxLevel));
         }

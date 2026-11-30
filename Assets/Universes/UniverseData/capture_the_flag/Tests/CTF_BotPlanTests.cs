@@ -1,7 +1,7 @@
 using NUnit.Framework;
 
 namespace Universes.UniverseData.capture_the_flag.Tests {
-    /// <summary>Try 2: the bots' tier moves with results, new players get help, and the solo side is random.</summary>
+    /// <summary>The bots' tier moves with results, new players get help, and the solo side is random.</summary>
     public sealed class CTF_BotPlanTests {
         static readonly CTF_BotPlanTuning Tuning = new() {
             skillLevels = new[] { 1, 4, 9, 15 }, assistBelowLevel = 6, assistAfterLosses = 2, newcomerEnemyShort = 1,

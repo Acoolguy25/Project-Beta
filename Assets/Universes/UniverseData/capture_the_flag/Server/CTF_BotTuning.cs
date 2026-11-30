@@ -75,6 +75,9 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         public Vector2 strafeSeconds = new(0.7f, 1.4f);
         [Tooltip("Guns shorter than this (metres) close in on their target instead of sidestepping.")]
         [Min(0f)] public float closeInBelowRange = 35f;
+        [Tooltip("A bot closing in stops this many metres short of its target and sidesteps from there: walking into the " +
+                 "target left two robots hugging, bodies through each other, on the flag stand.")]
+        [Min(0f)] public float closeInStandoff = 5f;
         [Tooltip("A hurt bot detours to a ready health power-up within this many metres.")]
         [Min(0f)] public float healthSearchRange = 45f;
         [Tooltip("A midfielder detours to a ready overcharge power-up within this many metres (0 = never), so players are not the only ones who take it.")]

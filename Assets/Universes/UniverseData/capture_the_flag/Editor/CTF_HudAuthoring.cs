@@ -34,6 +34,10 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const string RingTexture = "CrosshairRing";
         /// <summary>The respawn card: just the count, the killer and two short lines.</summary>
         const float RespawnCardWidth = 300f;
+        /// <summary>The results shot: degrees per second it circles the stand (0 holds still), and metres above the stand it looks at.</summary>
+        const float ResultsShotOrbitSpeed = 0f, ResultsShotLookHeight = 8.5f;
+        /// <summary>The in-play capture banner's centre above the screen centre: high, under the score bar, clear of the crosshair and a body in the death view.</summary>
+        const float CaptureBannerY = 250f;
         /// <summary>Starting height of the respawn card; it fits its lines from there.</summary>
         const float RespawnCardHeight = 120f;
         /// <summary>Share of the theme scrim drawn over the world at the result.</summary>
@@ -86,9 +90,12 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             RectTransform scrim = UIKit.Fill(root, "ResultsScrim");
             UIKit.Rounded(scrim, UIColorRole.Scrim, 0f, ResultsScrimOpacity, raycast: false);
             hud.resultsScrim = HudKit.Popup(scrim, false);
-            // The slow shot over the winners' base behind the result cards; its framing is tuned on this component.
+            // The shot over the winners' base behind the result cards: held still and looking low enough that the
+            // stand's ring stays in frame under the cards (a slow orbit swung walls in and cut the ring off).
             hud.resultsShot = hud.GetComponent<ShowcaseCamera>();
             if (hud.resultsShot == null) hud.resultsShot = hud.gameObject.AddComponent<ShowcaseCamera>();
+            SerializedFields.Set(hud.resultsShot, "orbitSpeed", ResultsShotOrbitSpeed);
+            SerializedFields.Set(hud.resultsShot, "lookHeight", ResultsShotLookHeight);
             BuildScoreboard(root, hud);
             BuildObjective(root, hud);
 
@@ -98,7 +105,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             // The big banner is for the result (and its MVP line); a capture during play gets a smaller one, higher
             // up but below the bots and twist chips (at 230 it covered both), above the respawn card.
             hud.banner = HudKit.Banner(root, "Banner", new Vector2(0.5f, 0.5f), new Vector2(0f, ResultBannerY), RosterWidth, "flying_flag", new Color(1f, 0.79f, 0.24f), 84f);
-            hud.captureBanner = HudKit.Banner(root, "CaptureBanner", new Vector2(0.5f, 0.5f), new Vector2(0f, 160f), 420f, "flying_flag", new Color(1f, 0.79f, 0.24f), 54f);
+            hud.captureBanner = HudKit.Banner(root, "CaptureBanner", new Vector2(0.5f, 0.5f), new Vector2(0f, CaptureBannerY), 380f, "flying_flag", new Color(1f, 0.79f, 0.24f), 44f);
 
             var gunFeel = root.gameObject.AddComponent<CTF_GunFeel>();
             // Each gun's held model, sound, tracer and flash, and its name on the hotbar (every gun was the pistol).
@@ -417,6 +424,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// </summary>
         static void BuildScoreboard(RectTransform root, CTF_ClientController hud) {
             RectTransform board = UIKit.Pinned(root, "Scoreboard", new Vector2(0.5f, 1f), new Vector2(0f, BoardTop), new Vector2(420f, BoardHeight));
+            hud.scoreboard = board.gameObject.AddComponent<CanvasGroup>();
             HudKit.Glass(board, 18f);
             UIKit.Row(board.gameObject, 0f, new RectOffset(6, 6, 6, 6), TextAnchor.MiddleCenter);
 
