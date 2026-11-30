@@ -60,9 +60,8 @@ namespace Universes.UniverseData.tower_defense.Client {
             Show(sellRow, false);
             targetKeyCap.Set("", false);
             ShowChoices(false);
-            if (targetLabel != null) targetLabel.text = $"<color=#B4BCC8>Target</color>  {TD_Targeting.Name(TD_Targeting.Default(kind))}";
             if (recordLabel != null) recordLabel.text = "";
-            ShowRecord(true);
+            ShowRecord(false); // targeting is a built tower's setting: an unbuilt one has none to show
             Fit();
             fader.Set(true);
         }

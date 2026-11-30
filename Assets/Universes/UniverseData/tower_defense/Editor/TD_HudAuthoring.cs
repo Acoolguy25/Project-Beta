@@ -200,7 +200,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
                     new TD_FxTuning.EnemyFx { largeExplosion = false, explosionScale = 1.6f, shake = 0.12f, debrisScale = 1f },   // Raider
                     new TD_FxTuning.EnemyFx { largeExplosion = true, explosionScale = 2.2f, shake = 0.7f, debrisScale = 2.6f },    // Juggernaut
                     new TD_FxTuning.EnemyFx { largeExplosion = true, explosionScale = 2.2f, shake = 0.4f, debrisScale = 2f },      // Gunship
-                    new TD_FxTuning.EnemyFx { largeExplosion = true, explosionScale = 3.2f, shake = 1f, debrisScale = 3.4f },      // Sky Fortress (the final boss)
+                    new TD_FxTuning.EnemyFx { largeExplosion = true, explosionScale = 3.2f, shake = 1f, debrisScale = 2f },      // Sky Fortress (the final boss)
                 },
                 shieldBreakSound = Sound(0.6f, 1.45f, 1f, 0.08f, Numbered(KitAudio, "hit", 5)),
                 // A bounce off a shield: the hit sound pitched way up and quiet, a thin "tink" (rate-limited: many Gunners fire 5 times a second).

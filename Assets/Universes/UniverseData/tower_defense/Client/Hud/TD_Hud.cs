@@ -84,7 +84,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Tooltip("Opacity of a locked ability's key, icon, name and level (the backdrop stays opaque).")]
         [Range(0f, 1f)] public float abilityLockedAlpha = 0.5f;
         [Tooltip("A usable pill's background leans this far from the dark surface toward the ability's colour.")]
-        [Range(0f, 1f)] public float abilityReadyTint = 0.4f;
+        [Range(0f, 1f)] public float abilityReadyTint = 0.22f;
         [Tooltip("Background alpha of every pill (the theme surface alone is see-through).")]
         [Range(0f, 1f)] public float abilityBackAlpha = 0.96f;
 
@@ -267,7 +267,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                 baseLabel.text = $"{Mathf.Max(0, state.baseHealth)}<size=80%><color=#B4BCC8> / {TD_Rules.BaseHealth}</color></size>";
             }
             // Red from critical down to the defeat itself (a lost base doesn't flip back to a calm white icon).
-            SetBaseCritical(state.baseHealth <= TD_Rules.BaseCriticalHealth && state.phase is TD_Phase.Build or TD_Phase.Wave or TD_Phase.Defeat);
+            SetBaseCritical(state.baseHealth <= TD_Rules.BaseCriticalHealth && state.phase is TD_Phase.Build or TD_Phase.Wave or TD_Phase.Victory or TD_Phase.Defeat);
 
             int titleWave = state.phase is TD_Phase.Waiting or TD_Phase.Vote ? 0 : state.wave;
             // After the last wave the counter has moved one past it: never show "WAVE 5 / 4".
@@ -280,7 +280,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                     : $"WAVE {titleWave}<size=65%><color=#B4BCC8> / {state.waveCount}</color></size>";
             }
             if (modeLabel != null) {
-                bool showMode = state.phase is not (TD_Phase.Waiting or TD_Phase.Vote); // the vote cards show the modes
+                bool showMode = state.phase is TD_Phase.Build or TD_Phase.Wave; // the vote and result cards show the mode themselves
                 string day = TD_Daily.Get(state.modifier).name;
                 modeLabel.text = showMode ? ModeTag(state.mode, state.modifier) : "";
                 modeLabel.color = TD_Palette.Mode(state.mode);

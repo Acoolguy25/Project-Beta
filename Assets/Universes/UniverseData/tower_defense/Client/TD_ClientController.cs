@@ -650,6 +650,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (hasState && state.phase is not (TD_Phase.Build or TD_Phase.Wave)) hud.ClearFocus();
             else if (focusedSlot < 0 && placing && hasState) hud.ShowPlaceHint((TD_TowerKind)selected);
             else if (focusedSlot < 0 || !hasState) hud.ClearFocus();
+            else if (towerViews[focusedSlot] == null && !placing) hud.ClearFocus(); // an empty cell with nothing in hand: nothing to offer
             else if (towerViews[focusedSlot] != null)
                 hud.ShowFocusTower(towerSnaps[focusedSlot], state.cash, sellKey.ToString(), targetKey.ToString(), CanSell(towerSnaps[focusedSlot]), Perks.upgradeDiscount,
                     TD_Retention.Owns(Level, TD_Retention.EliteUnlock));
@@ -1190,29 +1191,29 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (cam == null) return;
             Vector3 eye = cam.transform.position;
             float near = tuning.badgeHideDistance * tuning.badgeHideDistance;
+            float bannerMargin = hud != null && hud.BannerShowing ? tuning.barBannerMargin : 0f;
             for (int i = 0; i < towerViews.Length; i++) {
                 var tower = towerViews[i];
                 if (tower == null || tower.badge == null) continue;
                 Vector3 at = tower.badge.position;
                 Vector3 v = cam.WorldToViewportPoint(at);
-                bool show = v.z > 0f && (at - eye).sqrMagnitude > near && v.y < tuning.badgeMaxViewportY
-                    && v.x > tuning.badgeEdgeMargin && v.x < 1f - tuning.badgeEdgeMargin;
+                bool show = (at - eye).sqrMagnitude > near && tuning.MarkerVisible(v, bannerMargin);
                 if (tower.badge.gameObject.activeSelf != show) tower.badge.gameObject.SetActive(show);
             }
         }
 
         /// <summary>
-        /// Enemy bars follow the tower badges' rule: none in the HUD band at the top (status bar, pills, banner)
-        /// or against the screen edges, so world bars never poke through the interface.
+        /// Enemy bars follow the tower badges' rule (<see cref="TD_FxTuning.MarkerVisible"/>): none in the HUD band at
+        /// the top, under the ability column or against the screen edges, so world bars never poke through the interface.
         /// </summary>
         void UpdateEnemyBars() {
             var cam = Camera.main;
             if (cam == null) return;
-            float maxY = tuning.badgeMaxViewportY - (hud != null && hud.BannerShowing ? tuning.barBannerMargin : 0f);
+            float bannerMargin = hud != null && hud.BannerShowing ? tuning.barBannerMargin : 0f;
             foreach (var view in enemyViews.Values) {
                 if (view.healthFill == null) continue;
                 Vector3 v = cam.WorldToViewportPoint(view.healthFill.parent.position);
-                bool inView = v.z > 0f && v.y < maxY && v.x > tuning.badgeEdgeMargin && v.x < 1f - tuning.badgeEdgeMargin;
+                bool inView = tuning.MarkerVisible(v, bannerMargin);
                 if (inView == view.barInView) continue;
                 view.barInView = inView;
                 ShowHealthBar(view);

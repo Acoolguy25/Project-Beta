@@ -264,8 +264,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
             var paint = TD_Authoring.Tinted("BasePaint", "Assets/CartoonMilitaryModelPack/Textures/Building_Texture/MilitaryBase_Texture.png", BaseTint);
             foreach (var r in baseModel.GetComponentsInChildren<Renderer>()) {
                 r.sharedMaterials = r.sharedMaterials.Select(_ => paint).ToArray();
-                // The pack's dozen wire antennas render as stray black hairlines from the play camera: keep two masts.
-                if (r.name.StartsWith("Antena") && r.name != "Antena" && r.name != "Antena 1") r.enabled = false;
+                // The pack's wire antennas render as stray black lattices from the play camera: none of them.
+                if (r.name.StartsWith("Antena")) r.enabled = false;
             }
             // A stone apron under the base, in the tunnel's stone, so it stands on a yard like the village houses.
             var apronBounds = new Bounds(baseModel.transform.position, Vector3.zero);
@@ -381,7 +381,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             Part("WallRight", new Vector3(half + wall * 0.5f, height * 0.5f, -length * 0.5f), new Vector3(wall, height, length), stone);
             // The roof is turf (the hills sit on it), so no bare paving shows between them.
             // Flat turf: the hex-tile atlas would stretch into stripes over a plain box.
-            Part("Roof", new Vector3(0f, height + wall * 0.5f, -length * 0.5f), new Vector3(width + wall * 2f, wall, length), TD_Authoring.Kit.Mat("TunnelTurf", new Color(0.42f, 0.56f, 0.3f), smoothness: 0.05f));
+            Part("Roof", new Vector3(0f, height + wall * 0.5f, -length * 0.5f), new Vector3(width + wall * 2f, wall, length), TD_Authoring.Kit.Mat("TunnelTurf", new Color(0.47f, 0.55f, 0.26f), smoothness: 0.05f));
             Part("Back", new Vector3(0f, height * 0.5f, -length - wall * 0.5f), new Vector3(width + wall * 2f, height + wall, wall), stone);
             const float Lining = 0.12f;
             Part("LiningLeft", new Vector3(-half + Lining * 0.5f, height * 0.5f, -length * 0.5f), new Vector3(Lining, height, length), dark);
@@ -408,17 +408,17 @@ namespace Universes.UniverseData.tower_defense.Editor {
             // backdrop terraces instead of reading as tiles dropped at random angles.
             float gridYaw = root.transform.eulerAngles.y;
             for (int i = 0; i < mounds.Length; i++)
-                Kay(Nature + hills[random.Next(hills.Length)], root.transform, mounds[i] + Vector3.down * 1.5f, 14f + i % 3 * 3f, 60f * random.Next(6) - gridYaw);
+                Kay(Nature + hills[random.Next(hills.Length)], root.transform, mounds[i] + Vector3.down * 4.5f, 14f + i % 3 * 3f, 60f * random.Next(6) - gridYaw);
             // A wooded hill sunk onto the roof, so only the portal shows and trees break the outline.
-            float roofHill = Mathf.Max(width + wall * 2f + 8f, length * 0.55f);
-            Kay(Nature + "hills_A_trees", root.transform, new Vector3(0f, height + wall - 5f, -length * 0.3f), roofHill, -gridYaw);
-            Kay(Nature + "hills_B_trees", root.transform, new Vector3(0f, height + wall - 5f, -length * 0.78f), roofHill, 60f - gridYaw);
+            float roofHill = Mathf.Max(width + wall * 2f + 6f, length * 0.48f);
+            Kay(Nature + "hills_A_trees", root.transform, new Vector3(0f, height + wall - 6.5f, -length * 0.3f), roofHill, -gridYaw);
+            Kay(Nature + "hills_B_trees", root.transform, new Vector3(0f, height + wall - 6.5f, -length * 0.78f), roofHill, 60f - gridYaw);
             // A darker plinth course where the walls meet the grass.
             var plinth = TD_Authoring.Kit.Mat("TunnelPlinth", new Color(0.43f, 0.41f, 0.38f), smoothness: 0.05f);
             Part("PlinthLeft", new Vector3(-half - wall * 0.5f, 0.2f, -length * 0.5f), new Vector3(wall + 0.3f, 0.4f, length + 0.3f), plinth);
             Part("PlinthRight", new Vector3(half + wall * 0.5f, 0.2f, -length * 0.5f), new Vector3(wall + 0.3f, 0.4f, length + 0.3f), plinth);
-            // A wooded mountain behind it, so the road visibly comes out of the hills.
-            Kay(Nature + "mountain_B_grass_trees", root.transform, new Vector3(0f, 0f, -length - 20f), 46f, 30f);
+            // A low wooded hill behind it, so the road visibly comes out of the hills without a dark mountain over the spawn.
+            Kay(Nature + "hills_C_trees", root.transform, new Vector3(0f, -1.5f, -length - 14f), 20f, 60f * random.Next(6) - gridYaw);
         }
 
         static float Yaw(Vector3 dir) => Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;

@@ -71,7 +71,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Tooltip("Debris colour multiplied into the spark burst of a wreck.")]
         public Color debrisTint = new(0.45f, 0.42f, 0.38f);
         [Tooltip("Colour of the smoke a wreck leaves (dark, so it reads as burning metal, not cotton).")]
-        public Color smokeTint = new(0.46f, 0.43f, 0.4f);
+        public Color smokeTint = new(0.62f, 0.6f, 0.58f);
         [Tooltip("Height above a wreck at which the \"+$\" popup appears.")]
         [Min(0f)] public float rewardPopupHeight = 3f;
         [Tooltip("Callouts (SHIELD DOWN, carrier burst) sit this far above the money popups, so the two never print on top of each other.")]
@@ -82,8 +82,8 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Min(0.1f)] public float rewardPopupSmallSize = 0.5f;
         [Min(1)] public int rewardPopupSmallReward = 6;
         [Tooltip("Popup size for rewardPopupLargeReward and above (a boss).")]
-        [Min(0.1f)] public float rewardPopupLargeSize = 1.4f;
-        [Min(1)] public int rewardPopupLargeReward = 250;
+        [Min(0.1f)] public float rewardPopupLargeSize = 1.1f;
+        [Min(1)] public int rewardPopupLargeReward = 400;
         [Tooltip("Kills this close together (metres) within rewardMergeSeconds share one popup that shows the sum.")]
         [Min(0f)] public float rewardMergeRadius = 6f;
         [Tooltip("How long a popup waits for more kills nearby before it shows the summed reward.")]
@@ -115,7 +115,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Tooltip("Burst when a shield breaks (shield colour) and its callout.")]
         [Min(0f)] public float shieldBreakScale = 2.2f;
         public string shieldBreakText = "SHIELD DOWN";
-        [Min(0.1f)] public float shieldBreakTextSize = 0.6f;
+        [Min(0.1f)] public float shieldBreakTextSize = 0.42f;
         [Tooltip("Shields that break together (an EMP, a Tesla chain) share one callout: no new one for this many seconds.")]
         [Min(0f)] public float shieldBreakTextGap = 0.8f;
         public SfxSound shieldBreakSound = new();
@@ -189,6 +189,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Tooltip("Kills above this height (flyers, the Sky Fortress) count as airborne: smaller blast, smoke on the ground.")]
         [Min(0f)] public float airborneKillHeight = 6f;
         [Range(0.1f, 1f)] public float airborneBlastScale = 0.6f;
+        [Range(0.1f, 1f)] public float airborneSmokeScale = 0.4f;
         [Range(0f, 1f)] public float bossDownShake = 0.7f;
         [Tooltip("A short white flash over the screen as the boss goes.")]
         public Color bossDownFlash = new(1f, 0.95f, 0.85f, 0.55f);
@@ -203,7 +204,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Tooltip("The banner's subtitle while enemies of the wave are still on the road.")]
         public string bossDownMopUpSubtitle = "Mop up the rest of the wave";
         [Tooltip("The boss-down smoke's tint (lighter than wreck smoke, so it never reads as a dark blot behind the banner).")]
-        public Color bossDownSmokeTint = new(0.5f, 0.47f, 0.44f);
+        public Color bossDownSmokeTint = new(0.7f, 0.68f, 0.66f);
         [Tooltip("How much of slowTint a slowed boss takes (0 = none), so it keeps its own colour.")]
         [Range(0f, 1f)] public float bossSlowTint = 0.3f;
 
@@ -294,6 +295,14 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Range(0f, 0.4f)] public float barBannerMargin = 0.15f;
         [Tooltip("Badges hide this close to the left or right screen edge (viewport fraction).")]
         [Range(0f, 0.3f)] public float badgeEdgeMargin = 0.04f;
+        [Tooltip("Viewport area of the ability column (right side): tower stars and enemy bars never show under it.")]
+        public Rect abilityColumnViewport = new(0.85f, 0.5f, 0.15f, 0.5f);
+
+        /// <summary>Whether a world marker at this viewport point stays on screen, clear of the HUD's top band, edges and ability column.</summary>
+        public bool MarkerVisible(Vector3 viewport, float topMargin = 0f) =>
+            viewport.z > 0f && viewport.y < badgeMaxViewportY - topMargin
+            && viewport.x > badgeEdgeMargin && viewport.x < 1f - badgeEdgeMargin
+            && !abilityColumnViewport.Contains(new Vector2(viewport.x, viewport.y));
 
         static readonly TowerFx SilentTower = new();
         static readonly EnemyFx PlainEnemy = new();

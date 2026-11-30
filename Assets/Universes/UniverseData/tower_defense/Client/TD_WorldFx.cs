@@ -180,7 +180,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             GameFx.Play(fx.largeExplosion ? FxKind.ExplosionLarge : FxKind.ExplosionSmall, position, fx.explosionScale * (airborne ? tuning.airborneBlastScale : 1f));
             if (fx.debrisScale > 0f) {
                 GameFx.Play(FxKind.Sparks, position, tuning.debrisTint, fx.debrisScale);
-                GameFx.Play(FxKind.Smoke, airborne ? new Vector3(position.x, tuning.bossDownSmokeLift, position.z) : position, tuning.smokeTint, fx.debrisScale);
+                GameFx.Play(FxKind.Smoke, airborne ? new Vector3(position.x, tuning.bossDownSmokeLift, position.z) : position, tuning.smokeTint, fx.debrisScale * (airborne ? tuning.airborneSmokeScale : 1f));
             }
             GameSfx.PlayAt(fx.largeExplosion ? SfxCue.ExplosionLarge : SfxCue.Explosion, position);
             if (fx.shake > 0f) CameraShake.Explosion(position, tuning.shakeRadius, fx.shake);
