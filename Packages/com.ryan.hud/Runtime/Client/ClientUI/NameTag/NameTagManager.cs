@@ -35,11 +35,22 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         /// </summary>
         public static Func<EntityBase, bool> EntityTagFilter;
 
+        static readonly HashSet<GameCharacter> NamesShown = new();
+
+        /// <summary>
+        /// Whether <paramref name="character"/>'s name was drawn last frame: up, faded in, on screen, and not hidden by the
+        /// declutter rules or a wall. Lets a game drop its own marker for a character whose name already marks it.
+        /// </summary>
+        public static bool IsNameShown(GameCharacter character) => character != null && NamesShown.Contains(character);
+
+        void OnDisable() => NamesShown.Clear();
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetFilter() {
             CharacterTagFilter = null;
             EntityTagFilter = null;
             ViewOverrides.Clear();
+            NamesShown.Clear();
         }
 
         /// <summary>
@@ -758,6 +769,11 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             }
             if (ViewOverrides.Count > 0 && ViewOverrides[^1].DeclutterNames && mainCamera != null)
                 DeclutterNames(mainCamera, ViewOverrides[^1]);
+            NamesShown.Clear();
+            foreach (CharacterTag tag in nameTags)
+                if (tag.Canvas != null && tag.Canvas.enabled && tag.Canvas.gameObject.activeSelf && (tag.Group == null || tag.Group.alpha > 0f)
+                    && InView(tag.Canvas.transform.position, mainCamera))
+                    NamesShown.Add(tag.Character);
 
             for (int i = entityNameTags.Count - 1; i >= 0; i--) {
                 EntityTag tag = entityNameTags[i];
@@ -841,6 +857,13 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                 && !Physics.Linecast(eye, rightEnd, occluders, QueryTriggerInteraction.Ignore);
         }
 
+        /// <summary>Whether <paramref name="point"/> (world) is in front of <paramref name="camera"/> and inside its view.</summary>
+        static bool InView(Vector3 point, Camera camera) {
+            if (camera == null) return false;
+            Vector3 v = camera.WorldToViewportPoint(point);
+            return v.z > 0f && v.x >= 0f && v.x <= 1f && v.y >= 0f && v.y <= 1f;
+        }
+
         /// <summary>The screen rectangle of a UI rectangle in a world-space tag.</summary>
         Rect ScreenRect(RectTransform rect, Camera camera, out bool inFront) {
             // GetWorldCorners runs clockwise from bottom-left; nameCorners is bottom row then top row, left to right.
@@ -885,6 +908,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             foreach (CharacterTag tag in nameTags)
                 tag.Unbind?.Invoke();
             nameTags.Clear();
+            NamesShown.Clear();
             foreach (EntityTag tag in entityNameTags) {
                 if (tag.Entity != null)
                     tag.Unbind?.Invoke();

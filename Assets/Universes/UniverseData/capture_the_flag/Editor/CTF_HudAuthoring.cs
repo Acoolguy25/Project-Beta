@@ -585,6 +585,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             UIKit.Rounded(label, UIColorRole.SurfaceRaised, MarkerLabelHeight * 0.5f, MarkerLabelOpacity, raycast: false);
             UIKit.Row(label.gameObject, 0f, new RectOffset(7, 7, 0, 0), TextAnchor.MiddleCenter);
             UIKit.FitContent(label.gameObject, true, false);
+            marker.distancePill = label.gameObject;
             marker.distance = UIKit.Text(label, "Text", "0 m", UIText.Caption, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             marker.distance.characterSpacing = 0f;
             marker.distance.fontStyle = FontStyles.Bold;
