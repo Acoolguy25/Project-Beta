@@ -77,8 +77,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] GameObject speedMark;
         [Tooltip("Charge meter of a super base: arc segments over the base, lit left to right (children authored by DI_Authoring).")]
         [SerializeField] GameObject superMark;
-        [Tooltip("Degrees per second a held speed base's chevrons turn.")]
-        [SerializeField] float speedMarkSpin = 40f;
+        [Tooltip("Degrees per second a held speed base's chevrons turn round the base (0: the \">>\" stays on top, where it reads best from the tilted camera).")]
+        [SerializeField] float speedMarkSpin = 0f;
         [Tooltip("Unlit segments of the super charge arc.")]
         [SerializeField] Color superDimColor = new(0.16f, 0.32f, 0.28f);
         [Tooltip("Brightness of lit super segments; above 1 blooms.")]
@@ -145,7 +145,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [Tooltip("Base units under the count that the FULL tag sits, below the ring.")]
         [SerializeField, Min(0f)] float capacityLabelOffset = 3.3f;
         [Tooltip("Base units between the ring's outer edge and the FULL tag's centre.")]
-        [SerializeField, Min(0f)] float capacityRingGap = 0.9f;
+        [SerializeField, Min(0f)] float capacityRingGap = 1.6f;
 
         [Header("Troop count")]
         [Tooltip("Font scale for a three-digit count, so 100+ fits inside the body with the margin two digits have.")]
@@ -331,7 +331,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (roleLabel != null && !bounty && (baseRole != shownRole || multiplier != roleMultiplier)) {
                 shownRole = baseRole;
                 roleMultiplier = multiplier;
-                roleLabel.gameObject.SetActive(style != null && !labelCrowded);
+                roleLabel.gameObject.SetActive(style != null && !labelCrowded && !labelsSuppressed);
                 if (style != null) {
                     // Rebuilt only when the role or multiplier changes, so the format's allocation is rare.
                     roleLabel.SetText(string.Format(style.label, FormatMultiplier(multiplier)));
@@ -385,10 +385,28 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (crowded == labelCrowded)
                 return;
             labelCrowded = crowded;
+            RefreshLabelVisibility();
+        }
+
+        bool labelsSuppressed;
+
+        /// <summary>
+        /// Hides the role label and super meter while the match-end banner and cards are up: they sit over the
+        /// board then, and a label cut in half at their edge ("fence") reads as a glitch.
+        /// </summary>
+        public void SuppressLabels(bool suppress) {
+            if (suppress == labelsSuppressed)
+                return;
+            labelsSuppressed = suppress;
+            RefreshLabelVisibility();
+        }
+
+        void RefreshLabelVisibility() {
+            bool hidden = labelCrowded || labelsSuppressed;
             if (!bounty && roleLabel != null)
-                roleLabel.gameObject.SetActive(Style(role) != null && !crowded);
+                roleLabel.gameObject.SetActive(Style(role) != null && !hidden);
             if (productionLabel != null)
-                productionLabel.gameObject.SetActive(isSuperBase && !crowded);
+                productionLabel.gameObject.SetActive(isSuperBase && !hidden);
         }
 
         /// <summary>Half the role label's size in board units (its current text, or room kept for a bounty clock).</summary>
@@ -601,7 +619,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 productionLabel.alignment = TextAlignmentOptions.Center;
             }
             if (productionLabel == null) return;
-            productionLabel.gameObject.SetActive(isSuperProducer && !labelCrowded);
+            productionLabel.gameObject.SetActive(isSuperProducer && !labelCrowded && !labelsSuppressed);
             if (!isSuperProducer) return;
             int filled = active ? Mathf.RoundToInt(Mathf.Clamp01(charge) * superMeterSegments) : 0;
             // The text only rebuilds when it would read differently.

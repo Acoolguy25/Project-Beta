@@ -95,10 +95,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
             // Your segment always carries its label, so it never draws narrower than a label needs ("4.9%" in 27 px
             // read ".9%"); the others give up that width in proportion. The text still says the true share.
             float yourShare = total > 0 && powers.TryGetValue(state.yourTeamId, out DI_TeamPower own) ? (float)((double)own.Power / total) : 0f;
-            float yourWidth = yourShare > 0f ? Mathf.Max(yourShare, labelMinShare, OwnLabelShare(state.yourTeamId, yourShare, decimals)) : 0f;
+            float yourWidth = yourShare > 0f ? Mathf.Max(yourShare, labelMinShare, OwnLabelShare(yourShare, decimals)) : 0f;
             float othersScale = yourShare < 1f ? (1f - yourWidth) / (1f - yourShare) : 1f;
             float start = 0f;
-            // (yourWidth is a share of the bar; the others shrink to make room.)
             foreach (var entry in powers) {
                 int team = entry.Key;
                 DI_TeamPower power = entry.Value;
@@ -155,7 +154,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
              tooltip.gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(tooltip, position));
 
         /// <summary>The share of the bar your segment needs to show its label in full, with a little air.</summary>
-        float OwnLabelShare(int team, float share, int decimals) {
+        float OwnLabelShare(float share, int decimals) {
             float barWidth = bar != null ? bar.rect.width : 0f;
             TextMeshProUGUI label = segmentTemplate != null ? segmentTemplate.GetComponentInChildren<TextMeshProUGUI>(true) : null;
             if (barWidth <= 0f || label == null) return 0f;

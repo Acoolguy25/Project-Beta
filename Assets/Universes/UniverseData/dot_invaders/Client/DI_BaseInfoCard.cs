@@ -156,7 +156,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 }
             }
             // Every corner hides something (cost past the corner tie-break): dock beside the board instead.
-            if (bestCost >= 4 && boardFrame != null && Dock(parent, local, bounds, size))
+            if (bestCost >= CoveredBaseCost && boardFrame != null && Dock(parent, local, bounds, size))
                 return;
             bool x = (bestCorner & 1) != 0, y = (bestCorner & 2) != 0;
             card.pivot = new Vector2(x ? 1f : 0f, y ? 0f : 1f);
@@ -164,13 +164,14 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 y ? -pointerOffset.y : pointerOffset.y);
         }
 
-        /// <summary>In the margin beside <paramref name="board"/> on the pointer's side, top level with the pointer.</summary>
         // Placement costs: a corner off the board or over the hovered base's own label is never taken while
         // another fits; covering other bases is next worst; the corner index only breaks ties.
         const int OffBoardCost = 10000, OwnLabelCost = 5000, CoveredBaseCost = 100;
 
         DI_Standings standings;
+        readonly Vector3[] standingsCorners = new Vector3[4];
 
+        /// <summary>In the margin beside <paramref name="board"/> on the pointer's side, top level with the pointer.</summary>
         bool Dock(RectTransform parent, Vector2 local, Rect board, Vector2 size) {
             Rect screen = parent.rect;
             bool right = local.x >= board.center.x;
@@ -178,17 +179,19 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (x < screen.xMin || x + size.x > screen.xMax)
                 return false;
             float top = Mathf.Clamp(local.y + size.y * 0.5f, board.yMin + size.y, board.yMax);
-            // Keep under the standings card that shares the right margin.
-            if (standings == null) standings = FindAnyObjectByType<DI_Standings>();
+            // On the right it takes a fixed slot under the standings card, on its left edge, so it reads as part
+            // of that column rather than a card floating in the margin.
+            if (standings == null) standings = FindAnyObjectByType<DI_Standings>(FindObjectsInactive.Include);
             if (right && standings != null && standings.isActiveAndEnabled) {
-                var standingsRect = (RectTransform)standings.transform;
-                Vector3[] corners = new Vector3[4];
-                standingsRect.GetWorldCorners(corners);
-                Vector2 bottom = parent.InverseTransformPoint(corners[0]);
-                var dockRect = new Rect(x, top - size.y, size.x, size.y);
-                var other = Rect.MinMaxRect(bottom.x, bottom.y, parent.InverseTransformPoint(corners[2]).x, parent.InverseTransformPoint(corners[2]).y);
-                if (dockRect.Overlaps(other))
-                    top = bottom.y - dockGap;
+                ((RectTransform)standings.transform).GetWorldCorners(standingsCorners);
+                Vector2 bottomLeft = parent.InverseTransformPoint(standingsCorners[0]);
+                Vector2 topRight = parent.InverseTransformPoint(standingsCorners[2]);
+                // A closed standings card (Tab) leaves its rect behind: dock level with the board's top then.
+                bool shown = standings.IsShown;
+                x = bottomLeft.x;
+                top = shown ? bottomLeft.y - dockGap : Mathf.Min(board.yMax, topRight.y);
+                if (x + size.x > screen.xMax)
+                    x = screen.xMax - size.x;
             }
             card.pivot = new Vector2(0f, 1f);
             card.anchoredPosition = new Vector2(x, top) - parent.rect.center;
