@@ -50,7 +50,11 @@ namespace RyanAssets.UI {
         public void TweenAlpha(float newAlpha, float duration = 0f) {
             if (canvasGroup == null)
                 Awake();
-            if (newAlpha == targetAlpha || gameObject == null) // Ignore same set
+            if (gameObject == null)
+                return;
+            // The same target again is ignored, unless it asks to get there sooner than the running fade (a hide that
+            // must be instant while a slow fade-out is under way): then it restarts from here with the shorter time.
+            if (newAlpha == targetAlpha && duration >= targetTime - timer)
                 return;
             startAlpha = canvasGroup.alpha;
             targetAlpha = newAlpha;
