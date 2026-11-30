@@ -110,7 +110,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
 
         [Header("Text")]
         [Tooltip("Secondary words inside a line (\"Disguised as\", your \"you\" tag in the results).")]
-        public Color hintTextColor = new Color32(0x7D, 0x87, 0x96, 0xFF);
+        public Color hintTextColor = new Color32(0xB4, 0xBC, 0xC8, 0xFF);
 
         [Header("Chat")]
         [Tooltip("How visible chat lines stay once the chat goes idle while this game runs: 0 lets them fade, so an old line (a team from the last mode) never sits over a new round.")]
@@ -125,6 +125,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Range(0f, 0.5f)] public float tagNameOutline = 0.3f;
         [Tooltip("Colour of that outline.")]
         public Color tagOutlineColor = new(0f, 0f, 0f, 0.9f);
+        [Tooltip("Walls, pillars and props on these layers hide a name behind them, instead of slicing it.")]
+        public LayerMask tagOccluders = (1 << 0) | (1 << 14); // Default, Structure
         [Tooltip("Largest share of the screen height a name may cover, so a name next to the camera stays small.")]
         [Range(0.01f, 0.2f)] public float tagMaxScreenHeight = 0.035f;
 
@@ -246,6 +248,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Min(0f)] public float mistakeMergeSeconds = 2f;
         [Tooltip("Confetti burst over your character when your side wins.")]
         [Min(0f)] public float winConfettiScale = 0.6f;
+        [Tooltip("How high over your character's feet the confetti bursts (world units): above the head, so it falls past the body instead of clinging to it.")]
+        [Min(0f)] public float winConfettiHeight = 7f;
 
         ClientManager manager;
         MM_StateBroadcast state;
@@ -309,6 +313,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         // What the role chip's name currently shows (None until the first state).
         MM_Role chipRole;
         bool chipAlive, chipHero;
+        string chipAlias;
 
         MM_MapPresenter maps;
         NameTagManager.ViewOverride tagView;
@@ -341,7 +346,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
             tagView.DeclutterNames = true;
             tagView.NameOutlineWidth = tagNameOutline;
             tagView.NameOutlineColor = tagOutlineColor;
-            hintHex = ColorUtility.ToHtmlStringRGB(hintTextColor);
+            tagView.NameOccluders = tagOccluders;
         }
 
         void OnDisable() {
@@ -847,11 +852,15 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 roleChipDisc.color = state.alive ? color : Color.Lerp(color, Muted, 0.7f);
                 roleChipIcon.sprite = state.alive ? RoleIcon(state.role, state.hero) : diedIcon;
                 // The name only changes with the role or a death; the state arrives twice a second.
-                if (state.role != chipRole || state.alive != chipAlive || state.hero != chipHero) {
+                if (state.role != chipRole || state.alive != chipAlive || state.hero != chipHero || state.alias != chipAlias) {
                     chipRole = state.role;
                     chipAlive = state.alive;
                     chipHero = state.hero;
+                    chipAlias = state.alias;
                     string name = MM_Text.RoleName(state.role, state.hero);
+                    // The fake name others see over you stays in view after the role card has gone.
+                    if (!string.IsNullOrEmpty(state.alias))
+                        name = $"{name} <size=80%><color=#{hintHex}>{state.alias}</color></size>";
                     // Dead: only the emblem greys out (skull); the name stays readable.
                     roleChipName.text = name;
                     roleChipName.color = Color.Lerp(MM_Text.RoleColor(state.role, state.hero), Color.white, 0.35f);
@@ -936,8 +945,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
         /// <summary>After your own name in the results, in <see cref="hintTextColor"/>.</summary>
         string YouTag => $"  <size=85%><color=#{hintHex}>you</color></size>";
 
-        /// <summary><see cref="hintTextColor"/> as rich-text hex, set in OnEnable.</summary>
-        string hintHex = "7D8796";
+        /// <summary><see cref="hintTextColor"/> as rich-text hex (read once a round, so no caching).</summary>
+        string hintHex => ColorUtility.ToHtmlStringRGB(hintTextColor);
 
         // ---------- chat ----------
 
@@ -984,7 +993,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 GameSfx.Play(r.youWon ? SfxCue.Win : SfxCue.Lose);
                 LocalCharacter character = LocalPlayer.Character;
                 if (r.youWon && winConfettiScale > 0f && character != null)
-                    GameFx.Play(FxKind.Confetti, character.transform.position + Vector3.up * killFxHeight, winConfettiScale);
+                    GameFx.Play(FxKind.Confetti, character.transform.position + Vector3.up * winConfettiHeight, winConfettiScale);
             }
         }
 

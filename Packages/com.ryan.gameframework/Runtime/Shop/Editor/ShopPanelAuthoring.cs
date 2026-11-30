@@ -338,11 +338,11 @@ namespace RyanAssets.Shop.Editor {
             SerializedFields.Set(card, "hover", hover);
             SerializedFields.Set(card, "descriptionLabel", description);
             SetColor(card, "affordableColor", Theme.currency);
-            SetColor(card, "brokeColor", Theme.surfaceHover);
+            SetColor(card, "brokeColor", Theme.surface);
             SetColor(card, "equipColor", Theme.accent);
             SetColor(card, "equipTextColor", Theme.onAccent);
             SetColor(card, "wornColor", Theme.success);
-            SetColor(card, "mutedText", Theme.textMuted);
+            SetColor(card, "mutedText", Theme.textSecondary);
             return card;
         }
 

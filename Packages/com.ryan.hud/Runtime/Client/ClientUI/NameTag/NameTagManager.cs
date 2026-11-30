@@ -87,6 +87,12 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             /// <see cref="NameOutlineWidth"/> is not used: null draws the font's own plain material.
             /// </summary>
             public Material NameMaterial;
+            /// <summary>
+            /// With <see cref="DeclutterNames"/>: geometry on these layers hides a name it stands in front of (both ends
+            /// of the name must be in clear view), so a name is never sliced by a pillar or door frame. Nothing (0) keeps
+            /// names drawn through the world as before.
+            /// </summary>
+            public LayerMask NameOccluders;
 
             internal ViewOverride() { }
 
@@ -610,7 +616,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                     PlaceCharacterTag(tag, mainCamera);
             }
             if (ViewOverrides.Count > 0 && ViewOverrides[^1].DeclutterNames && mainCamera != null)
-                DeclutterNames(mainCamera, ViewOverrides[^1].ScreenEdgeMargin, ViewOverrides[^1].NameGap);
+                DeclutterNames(mainCamera, ViewOverrides[^1]);
 
             for (int i = entityNameTags.Count - 1; i >= 0; i--) {
                 EntityTag tag = entityNameTags[i];
@@ -654,7 +660,9 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         /// Nearest names first: each one that overlaps (or comes within <paramref name="gap"/> pixels of) a name already kept, or reaches into the screen's side
         /// margins, is faded to nothing for this frame (its canvas stays up, so it returns the moment it is clear).
         /// </summary>
-        void DeclutterNames(Camera camera, float edgeMargin, float gap) {
+        void DeclutterNames(Camera camera, ViewOverride view) {
+            float edgeMargin = view.ScreenEdgeMargin, gap = view.NameGap;
+            int occluders = view.NameOccluders;
             declutterOrder.Clear();
             Vector3 eye = camera.transform.position;
             foreach (CharacterTag tag in nameTags)
@@ -668,7 +676,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                 Rect rect = ScreenRect(tag.Name, camera, out bool inFront);
                 // Grown by half the gap on every side, so two kept names are at least the gap apart.
                 rect = new Rect(rect.x - gap * 0.5f, rect.y - gap * 0.5f, rect.width + gap, rect.height + gap);
-                bool clear = inFront && rect.xMin >= left && rect.xMax <= right;
+                bool clear = inFront && rect.xMin >= left && rect.xMax <= right && (occluders == 0 || InClearView(eye, occluders));
                 for (int i = 0; clear && i < keptNameRects.Count; i++)
                     if (keptNameRects[i].Overlaps(rect))
                         clear = false;
@@ -677,6 +685,16 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                 else
                     tag.Group.alpha = 0f;
             }
+        }
+
+        /// <summary>
+        /// Whether both ends of the name last measured by <see cref="ScreenRect"/> (the middles of its left and right
+        /// edges) can be seen from <paramref name="eye"/> past <paramref name="occluders"/>.
+        /// </summary>
+        bool InClearView(Vector3 eye, int occluders) {
+            Vector3 leftEnd = (nameCorners[0] + nameCorners[2]) * 0.5f, rightEnd = (nameCorners[1] + nameCorners[3]) * 0.5f;
+            return !Physics.Linecast(eye, leftEnd, occluders, QueryTriggerInteraction.Ignore)
+                && !Physics.Linecast(eye, rightEnd, occluders, QueryTriggerInteraction.Ignore);
         }
 
         /// <summary>The screen rectangle of the text's rendered glyphs.</summary>

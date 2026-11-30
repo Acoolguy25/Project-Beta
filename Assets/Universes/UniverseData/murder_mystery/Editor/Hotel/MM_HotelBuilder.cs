@@ -155,7 +155,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             renderer.sharedMaterial = materials.For(finish, size);
             if (!shadows)
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
-            if (finish is Finish.Glass or Finish.FrostedGlass or Finish.LitGlass or Finish.Water or Finish.Glow)
+            if (finish is Finish.Glass or Finish.FrostedGlass or Finish.LitGlass or Finish.NightGlass or Finish.Water or Finish.Glow)
                 skipLightCheck.Add(renderer);
             if (!collider)
                 Object.DestroyImmediate(shape.GetComponent<Collider>());
@@ -407,18 +407,25 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
 
         /// <summary>
         /// The pane in a window from <paramref name="u0"/> to <paramref name="u1"/> along the wall. An outside window
-        /// looks at the garden wall's brick a few metres off, so it is warm lit glass under a wooden cross (from the
-        /// garden, a lamp-lit room behind a blind); a window between rooms is frosted, so a body moving past still
-        /// shows as a shape but the room behind does not read through.
+        /// looks at the garden wall's brick a few metres off, so it is two leaves under a wooden cross: warm lit glass
+        /// on the garden side (from outside, a lamp-lit room behind a blind) and dark night glass on the room side
+        /// (from inside, the night beyond, with a faint reflection of the lamps, not a pane glowing like daylight).
+        /// A window between rooms is frosted, so a body moving past still shows as a shape but the room behind does
+        /// not read through.
         /// </summary>
         void Glaze(WallFrame w, float u0, float u1, Gap g) {
-            bool outside = w.spec.kind == WallKind.Exterior;
             Vector2 mid = w.At((u0 + u1) * 0.5f);
             float middle = g.bottom + g.height * 0.5f;
-            Box("Window", glazing, new Vector3(mid.x, middle, mid.y), Oriented(w.along, u1 - u0, g.height, PaneThickness),
-                outside ? Finish.LitGlass : Finish.FrostedGlass, shadows: false);
-            if (!outside)
+            if (w.spec.kind != WallKind.Exterior) {
+                Box("Window", glazing, new Vector3(mid.x, middle, mid.y), Oriented(w.along, u1 - u0, g.height, PaneThickness), Finish.FrostedGlass, shadows: false);
                 return;
+            }
+            // The two leaves share the pane's depth, meeting at the wall's centre line.
+            float leaf = PaneThickness * 0.5f;
+            foreach ((int side, Finish finish) in new[] { (1, Finish.LitGlass), (-1, Finish.NightGlass) }) {
+                Vector2 at = mid + w.normal * (side * leaf * 0.5f);
+                Box(side > 0 ? "Window" : "Window Inside", glazing, new Vector3(at.x, middle, at.y), Oriented(w.along, u1 - u0, g.height, leaf), finish, shadows: false);
+            }
             // The cross: an upright the full height, and a transom either side of it (so no two bars overlap and flicker).
             float centre = (u0 + u1) * 0.5f, half = MullionWidth * 0.5f;
             Run("Mullion", w, centre - half, centre + half, g.bottom, g.bottom + g.height, 0f, MullionDepth, Finish.Wood);

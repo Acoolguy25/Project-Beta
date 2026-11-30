@@ -12,7 +12,9 @@
         "RyanAssets.UI.Editor",
         "RyanAssets.GameFeel",
         "Unity.AI.Navigation",
-        "RyanAssets.Shared.Declarations"
+        "RyanAssets.Shared.Declarations",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"

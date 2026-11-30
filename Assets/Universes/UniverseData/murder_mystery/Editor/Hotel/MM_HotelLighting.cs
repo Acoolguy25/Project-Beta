@@ -24,7 +24,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
     /// </summary>
     public static class MM_HotelLighting {
         // ---- the night (MM_MapSite applies these when the hotel is shown)
-        public static readonly Color FogColor = new(0.04f, 0.055f, 0.09f);
+        /// <summary>
+        /// The fog is the sky's horizon haze (<see cref="MM_MapWiring.NightHaze"/>): the meadow and the far garden wall
+        /// fade into the horizon rather than into a darker band under it.
+        /// </summary>
+        public static readonly Color FogColor = MM_MapWiring.NightHaze;
         /// <summary>Exponential squared fog density in world units: the far garden wall fades, the court does not.</summary>
         public const float FogDensity = 0.0055f;
         // Close to the mansion's: the robots' colours and the walls far from a lamp must still read.
