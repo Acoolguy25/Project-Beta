@@ -264,7 +264,7 @@ namespace Universes.UniverseData.tycoon.Client {
         }
 
         [Tooltip("Part of the view (0-1 across and up) a \"+$\" popup's centre is kept inside: the middle half, so a payout reads as part of the action, never as a stray number by the player list.")]
-        public Rect popupViewport = Rect.MinMaxRect(0.25f, 0.2f, 0.75f, 0.62f);
+        public Rect popupViewport = Rect.MinMaxRect(0.3f, 0.2f, 0.65f, 0.62f);
         /// <summary>
         /// False when <paramref name="at"/> is off screen; otherwise <paramref name="shown"/> is <paramref name="at"/>
         /// moved at the same depth into <see cref="popupViewport"/>.

@@ -176,9 +176,10 @@ namespace Universes.UniverseData.tycoon.Editor {
                 // plastic, no texture: these are toy bricks, and a mortar texture on a studded brick reads as mud.
                 oreMats = new[] {
                     Kit.Mat("Ore0", RawBrickColor, smoothness: 0.6f),
-                    Kit.Mat("Ore1", new Color(1f, 0.55f, 0.15f), emission: 0.45f, smoothness: 0.65f),
-                    Kit.Mat("Ore2", new Color(0.45f, 0.78f, 1f), emission: 0.9f, smoothness: 0.75f),
-                    Kit.Mat("Ore3", new Color(1f, 0.8f, 0.2f), emission: 1.4f, smoothness: 0.9f, metallic: 0.7f),
+                    // Low emission on every stage: brighter ones bloomed to cream and lost the brick's edges and studs.
+                    Kit.Mat("Ore1", new Color(1f, 0.52f, 0.12f), emission: 0.12f, smoothness: 0.75f),
+                    Kit.Mat("Ore2", new Color(0.2f, 0.55f, 1f), emission: 0.18f, smoothness: 0.85f, metallic: 0.3f),
+                    Kit.Mat("Ore3", new Color(1f, 0.74f, 0.12f), emission: 0.25f, smoothness: 0.9f, metallic: 0.75f),
                 },
                 grass = Tiled(Kit.Mat("Grass", Color.white, Kit.Tex("Grass"), smoothness: 0.1f), 14f, 14f),
                 plaza = Tiled(Kit.Mat("Plaza", PlazaColor, Kit.Tex("Pavers"), smoothness: 0.12f), 6f, 6f),
@@ -382,6 +383,7 @@ namespace Universes.UniverseData.tycoon.Editor {
             view.effect = SignText("Effect", sign.transform, new Vector3(0.9f, 0.02f, -0.02f), 1.9f, laneColor, FontStyles.Normal, new Vector2(2.45f, 0.5f));
             view.price = SignText("Price", sign.transform, new Vector3(0.9f, -0.58f, -0.02f), 3.2f, view.affordablePrice, FontStyles.Bold, new Vector2(2.45f, 0.7f));
             SaveBar(view, sign.transform);
+            DrawOnTop(sign.transform);
             sign.SetActive(false);
             PriceTag(view, root.transform, kind, laneColor);
             return Kit.Save(root, "Pads", $"Pad{kind}");
@@ -403,6 +405,7 @@ namespace Universes.UniverseData.tycoon.Editor {
             SpriteChild("LaneIcon", tag.transform, new Vector3(left + 0.5f, -0.04f, -0.01f), TY_HudAuthoring.IconSprite(TY_Lanes.Icon(kind)), laneColor, 2).transform.localScale = Vector3.one * 0.46f;
             view.compactPrice = SignText("Price", tag.transform, new Vector3(0.32f, -0.04f, -0.02f), PriceTagFontSize, view.affordablePrice, FontStyles.Bold, new Vector2(PriceTagSize.x - 1.15f, 0.9f));
             view.compactSign = tag;
+            DrawOnTop(tag.transform);
         }
 
         /// <summary>Savings bar: money green, so it never reads as the sign's lane-coloured edge strip.</summary>
@@ -462,6 +465,48 @@ namespace Universes.UniverseData.tycoon.Editor {
             sr.sortingOrder = order;
             sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return sr;
+        }
+
+        /// <summary>
+        /// Draws every sprite and text under <paramref name="root"/> over the world's geometry (depth test off), like an
+        /// always-on-top billboard: a price tag or rate plate half behind a dropper's frame or a gate post showed only
+        /// ".000". Which tags show at all is decided on the client (TY_BuildPreview, TY_PlateMask), so they never pile up.
+        /// </summary>
+        static void DrawOnTop(Transform root) {
+            Material sprite = OverlaySpriteMaterial();
+            foreach (SpriteRenderer renderer in root.GetComponentsInChildren<SpriteRenderer>(true)) renderer.sharedMaterial = sprite;
+            foreach (TMP_Text text in root.GetComponentsInChildren<TMP_Text>(true)) text.fontSharedMaterial = OverlayFontMaterial(text.fontSharedMaterial);
+        }
+
+        /// <summary>Unity's UI sprite shader with its depth test set to Always (8), saved so prefabs keep it.</summary>
+        static Material OverlaySpriteMaterial() {
+            string path = $"{Root}/Materials/SignOnTop.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null) {
+                mat = new Material(Shader.Find("UI/Default"));
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>A saved copy of a TMP font material with its depth test set to Always.</summary>
+        static Material OverlayFontMaterial(Material font) {
+            if (font == null) return null;
+            string name = font.name.Replace(" (Instance)", "");
+            if (name.EndsWith(" OnTop")) return font;
+            string path = $"{Root}/Materials/{name} OnTop.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null) {
+                mat = new Material(font) { name = name + " OnTop" };
+                AssetDatabase.CreateAsset(mat, path);
+            } else {
+                mat.CopyPropertiesFromMaterial(font);
+            }
+            mat.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         static TextMeshPro SignText(string name, Transform parent, Vector3 position, float size, Color color, FontStyles style, Vector2 box) {
@@ -650,7 +695,8 @@ namespace Universes.UniverseData.tycoon.Editor {
             Color fieldColor = m.upgradeFields[tier % m.upgradeFields.Length].GetColor("_BaseColor");
             fieldColor.a = 1f;
             var band = Kit.Mat($"UpgraderBand{tier % m.upgradeFields.Length}", fieldColor, emission: 0.6f, smoothness: 0.5f);
-            Cube("Band", root.transform, new Vector3(b.center.x - root.transform.position.x, b.max.y + 0.06f, 0f), new Vector3(b.size.x * 0.9f, 0.12f, b.size.z * 0.6f), band);
+            // A thin light strip along the roof, not a slab: a wide band read as a pastel plank lying on the machine.
+            Cube("Band", root.transform, new Vector3(b.center.x - root.transform.position.x, b.max.y + 0.03f, 0f), new Vector3(b.size.x * 0.8f, 0.06f, 0.22f), band, false);
             var field = Cube("Field", root.transform, new Vector3(0f, 1.3f, 0f), new Vector3(0.12f, 1.9f, 1.9f), m.upgradeFields[tier % m.upgradeFields.Length], false);
             NoShadows(field);
             PlatedLabel(root.transform, new Vector3(0f, RendererBounds(tunnel).max.y + 1.1f, 0f), $"x{item.value:0.##}",
@@ -888,6 +934,7 @@ namespace Universes.UniverseData.tycoon.Editor {
             label.rectTransform.sizeDelta = plate;
             // Drawn over the plate's back (equal orders sort by distance and can hide it).
             label.sortingOrder = 3;
+            DrawOnTop(sign);
             return label;
         }
 
@@ -1029,6 +1076,51 @@ namespace Universes.UniverseData.tycoon.Editor {
             }
         }
 
+        /// <summary>
+        /// Rocks, bushes and lone trees scattered over the open grass between the plaza, the plots and the hills, so the
+        /// ground between them is not one flat green plane. Kept off the plaza, the paths, the plots and the gap props;
+        /// seeded, so a rebuild puts every piece in the same place. Decoration only: no colliders.
+        /// </summary>
+        static void GroundScatter(Prefabs p, Transform parent) {
+            var root = Empty("GroundScatter", parent, Vector3.zero).transform;
+            var random = new System.Random(23);
+            string[] rocks = { "rock_single_A", "rock_single_B", "rock_single_C", "rock_single_D", "rock_single_E" };
+            string[] trees = { "tree_single_A", "tree_single_B", "trees_A_small", "trees_B_small" };
+            int placed = 0;
+            for (int attempt = 0; attempt < 900 && placed < 170; attempt++) {
+                float angle = (float)random.NextDouble() * 360f;
+                float distance = 18f + (float)random.NextDouble() * 132f;
+                Vector3 at = Quaternion.Euler(0f, angle, 0f) * Vector3.forward * distance;
+                if (!OpenGround(at, angle, distance)) continue;
+                double kind = random.NextDouble();
+                float yaw = (float)random.NextDouble() * 360f;
+                var spot = Empty($"Scatter{placed}", root, at).transform;
+                if (kind < 0.45) Kay(p, Pack.Medieval, NatureDir + rocks[random.Next(rocks.Length)], spot, 0.6f + (float)random.NextDouble() * 0.9f, Vector3.zero, yaw);
+                else if (kind < 0.8 || distance < 50f) Kay(p, Pack.City, "bush", spot, 1f + (float)random.NextDouble() * 0.8f, Vector3.zero, yaw);
+                else Kay(p, Pack.Medieval, NatureDir + trees[random.Next(trees.Length)], spot, 3.5f + (float)random.NextDouble() * 2.5f, Vector3.zero, yaw);
+                placed++;
+            }
+        }
+
+        /// <summary>Whether a scatter piece at <paramref name="at"/> stays clear of the plaza, the paths, the plots and the gap props.</summary>
+        static bool OpenGround(Vector3 at, float angle, float distance) {
+            if (distance < 17f) return false;
+            float step = 360f / PlotCount;
+            float fromPlot = Mathf.Abs(Mathf.DeltaAngle(angle, Mathf.Round(angle / step) * step));
+            // The path to each plot: 6 m wide plus the lamps and bushes along it.
+            if (distance < Radius && Mathf.Abs(Mathf.Sin(fromPlot * Mathf.Deg2Rad) * distance) < 7f) return false;
+            // The water tower or tree stand in each gap between plots (at 40 m).
+            float fromGap = Mathf.Abs(Mathf.DeltaAngle(angle, (Mathf.Floor(angle / step) + 0.5f) * step));
+            if (Mathf.Abs(distance - 40f) < 9f && Mathf.Abs(Mathf.Sin(fromGap * Mathf.Deg2Rad) * distance) < 9f) return false;
+            for (int i = 0; i < PlotCount; i++) {
+                Quaternion turn = Quaternion.Euler(0f, i * step, 0f);
+                Vector3 local = Quaternion.Inverse(turn) * (at - turn * Vector3.forward * Radius);
+                // The plot square plus its yard of decor outside the gate and a margin.
+                if (Mathf.Abs(local.x) < TY_Catalog.PlotSize * 0.5f + 4f && Mathf.Abs(local.z) < TY_Catalog.PlotSize * 0.5f + 9f) return false;
+            }
+            return true;
+        }
+
         /// <summary>Size (metres) of the title board above the plaza's giant brick.</summary>
         static readonly Vector2 TitleBoardSize = new(13f, 2.8f);
         /// <summary>Height (metres) of the plinth's steel cap top, where the giant brick sits.</summary>
@@ -1046,8 +1138,9 @@ namespace Universes.UniverseData.tycoon.Editor {
             // Plain warm sandstone: the shared stone texture's panel lines read as a filing cabinet at this size.
             var sandstone = Kit.Mat("Sandstone", new Color(0.84f, 0.74f, 0.56f), smoothness: 0.25f);
             Primitive(PrimitiveType.Cylinder, "PlinthBase", root, new Vector3(0f, 0.3f, 0f), new Vector3(6f, 0.3f, 6f), sandstone);
-            Cube("Plinth", root, new Vector3(0f, 1.3f, 0f), new Vector3(3.4f, 1.4f, 3.4f), sandstone);
-            Cube("PlinthCap", root, new Vector3(0f, PlinthTop - 0.125f, 0f), new Vector3(3.8f, 0.25f, 3.8f), steel);
+            // The cap is 0.4 m wider than the turning brick's longest side, so no corner ever overhangs it.
+            Cube("Plinth", root, new Vector3(0f, 1.3f, 0f), new Vector3(4.2f, 1.4f, 4.2f), sandstone);
+            Cube("PlinthCap", root, new Vector3(0f, PlinthTop - 0.125f, 0f), new Vector3(4.6f, 0.25f, 4.6f), steel);
             GiantBrick(root, Kit.Mat("MonumentBrick", new Color(0.88f, 0.2f, 0.14f), smoothness: 0.6f));
             Transform board = DarkSign(root, new Vector3(0f, 6.6f, 0f), TitleBoardSize, new Color(1f, 0.78f, 0.25f));
             var title = WorldText("Title", board, new Vector3(0f, -0.05f, -0.02f), "BRICK TYCOON", 9f, new Color(1f, 0.82f, 0.3f), TitleBoardSize - new Vector2(0.8f, 0.6f));
@@ -1062,7 +1155,7 @@ namespace Universes.UniverseData.tycoon.Editor {
         /// bricks' two merged studs fused into one blob at this size).
         /// </summary>
         static void GiantBrick(Transform root, Material mat) {
-            Vector3 body = new(4.2f, 1.9f, 2.35f);
+            Vector3 body = new(3.6f, 1.6f, 2f);
             const float studRadius = 0.34f, studHeight = 0.32f;
             var spin = Empty("GiantBrick", root, new Vector3(0f, PlinthTop + body.y * 0.5f, 0f));
             spin.AddComponent<Spinner>().degreesPerSecond = new Vector3(0f, 30f, 0f);
@@ -1134,6 +1227,7 @@ namespace Universes.UniverseData.tycoon.Editor {
                 }
             }
             Horizon(p, world.transform);
+            GroundScatter(p, world.transform);
 
             var mapGo = new GameObject("TycoonMap");
             var map = mapGo.AddComponent<TY_Map>();
