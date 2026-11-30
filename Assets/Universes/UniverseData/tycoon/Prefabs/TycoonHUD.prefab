@@ -17904,7 +17904,7 @@ MonoBehaviour:
     width: 0.34999996
     height: 0.42000002
   beaconHideDistance: 26
-  calloutClearance: {x: 0.36, y: 0.09}
+  calloutClearance: {x: 0.42, y: 0.26}
 --- !u!1 &4845697239232902390
 GameObject:
   m_ObjectHideFlags: 0

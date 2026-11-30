@@ -366,8 +366,9 @@ namespace Universes.UniverseData.tycoon.Client {
 
         float nextLuckyCallout = float.NegativeInfinity;
 
-        [Tooltip("Room (share of the screen, across and up) kept clear of world plates and tags around a lucky callout while it shows.")]
-        public Vector2 calloutClearance = new(0.36f, 0.09f);
+        [Tooltip("Room (share of the screen, across and up) kept clear of world plates and tags for a lucky callout while it shows; "
+            + "it reaches up from just under the word's starting spot, because the word rises as it fades.")]
+        public Vector2 calloutClearance = new(0.42f, 0.26f);
 
         /// <summary>A callout is up over this screen rect (pixels) for that many seconds: world plates and price tags under it fold away.</summary>
         public event System.Action<Rect, float> ScreenReserved;
@@ -377,7 +378,7 @@ namespace Universes.UniverseData.tycoon.Client {
             if (view == null || ScreenReserved == null) return;
             Vector3 centre = view.WorldToScreenPoint(world);
             Vector2 size = new(calloutClearance.x * Screen.width, calloutClearance.y * Screen.height);
-            ScreenReserved(new Rect((Vector2)centre - size * 0.5f, size), seconds);
+            ScreenReserved(new Rect(centre.x - size.x * 0.5f, centre.y - 0.04f * Screen.height, size.x, size.y), seconds);
         }
 
         /// <summary>
