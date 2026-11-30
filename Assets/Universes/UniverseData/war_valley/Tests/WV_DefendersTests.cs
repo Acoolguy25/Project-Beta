@@ -37,6 +37,21 @@ namespace Universes.UniverseData.war_valley.Tests {
         }
 
         [Test]
+        public void GroupOrders_KeepOwnMarkerRingsApart() {
+            // A large move order (30 units) fans out with no two rings touching.
+            const int total = 30;
+            const float ringGap = 0.5f;
+            var spots = new Vector3[total];
+            for (int i = 0; i < total; i++)
+                spots[i] = WV_Rules.GetGroupDestination(Vector3.zero, i, total);
+            for (int a = 0; a < total; a++) {
+                for (int b = a + 1; b < total; b++)
+                    Assert.That(Vector3.Distance(spots[a], spots[b]), Is.GreaterThanOrEqualTo(WV_Rules.OwnMarkerMaxDiameter + ringGap),
+                        $"the rings of units {a} and {b} touch");
+            }
+        }
+
+        [Test]
         public void FormationSlot_OfAFallenTroop_IsReusedFirst() {
             bool[] taken = { true, false, true };
             Assert.That(WV_Rules.FirstFreeSlot(taken.Length, i => taken[i]), Is.EqualTo(1));

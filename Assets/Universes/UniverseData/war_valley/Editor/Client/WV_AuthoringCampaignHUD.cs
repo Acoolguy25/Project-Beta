@@ -46,7 +46,6 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         const float DoctrineSlotSize = 32f;
         const float StarSize = 20f;
         const float PanelRadius = 14f;
-        const float ArrowClearance = 24f;
 
         static Color Glass => new(UIKit.Theme.surface.r, UIKit.Theme.surface.g, UIKit.Theme.surface.b, 0.9f);
         static Color HandFill => new(UIKit.Theme.surfaceRaised.r, UIKit.Theme.surfaceRaised.g, UIKit.Theme.surfaceRaised.b, 0.97f);
@@ -86,11 +85,8 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             WV_TierChoicePanel tierChoice = BuildTierChoice(root, icons);
             tierChoice.transform.SetAsLastSibling();
 
-            if (hud.WaveDrama != null) {
-                var drama = new SerializedObject(hud.WaveDrama);
-                drama.ApplyModifiedPropertiesWithoutUndo();
+            if (hud.WaveDrama != null)
                 Wire(hud.WaveDrama, ("icons", icons));
-            }
 
             Wire(hud, ("shopPanel", shop), ("abilityBar", abilityBar), ("doctrinePanel", panel), ("campaignCard", card), ("retentionHud", retention),
                 ("retentionSummary", summary), ("tierChoice", tierChoice), ("campaignReveal", reveal));

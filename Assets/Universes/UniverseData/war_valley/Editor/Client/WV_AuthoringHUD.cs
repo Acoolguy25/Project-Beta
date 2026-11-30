@@ -83,6 +83,11 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         const float BannerTitleSize = 30f;
         /// <summary>The banner hangs this far below the top edge, under the shared top bar's message pill.</summary>
         const float BannerTopOffset = 58f;
+        /// <summary>Backing of a plated name over the world: near-black, mostly opaque.</summary>
+        static readonly Color NamePlateFill = new(0.043f, 0.051f, 0.071f, 0.86f);
+        const float NamePlateHeight = 20f;
+        /// <summary>Space between the health bar's top and the name plate's bottom.</summary>
+        const float NamePlateGap = 2f;
         const float AlarmTopOffset = 64f;
         const float HealthFigureSize = 14f;
         const float KeyBadgeSize = 12f;
@@ -313,19 +318,24 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             "StructurePanel", "BuildMenu", "CampaignCard"
         };
 
-        /// <summary>Gap between a pinned approach arrow and the screen edge it points past (canvas pixels).</summary>
-        const float ArrowEdgeInset = 24f;
-        /// <summary>The top bar's height: arrows pinned to the top edge sit just under it.</summary>
-        const float TopBarClearance = 64f;
+        /// <summary>
+        /// Distance from a screen edge to a pinned approach arrow's centre: half the 64 px arrow plus a
+        /// 16 px gap, so the arrow never clips the edge it points past.
+        /// </summary>
+        const float ArrowEdgeInset = 48f;
+        /// <summary>Height of the top bar (menu, wallet, wave pill): top-edge arrows sit below it.</summary>
+        const float TopBarHeight = 48f;
 
         static void WireArrowOccluders(Transform root) {
             var drama = root.GetComponentInChildren<WV_WaveDrama>(true);
+            if (drama == null)
+                return;
             // The arrows hug the real screen edges: the bottom one rides just above the command bar,
             // and any HUD piece in the way (doctrine pill, alerts, wallet) hides the arrow instead of
             // the arrow being pushed into the middle of the field.
             var margins = new SerializedObject(drama);
             margins.FindProperty("edgeMargin").floatValue = ArrowEdgeInset;
-            margins.FindProperty("topMargin").floatValue = TopBarClearance;
+            margins.FindProperty("topMargin").floatValue = TopBarHeight + ArrowEdgeInset;
             margins.FindProperty("bottomMargin").floatValue = Margin + BarHeight + ArrowEdgeInset;
             margins.ApplyModifiedPropertiesWithoutUndo();
             var occluders = new System.Collections.Generic.List<Object>();
@@ -397,6 +407,14 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             Image fill = Fill(track.transform, "Fill", HealthFill);
             Stretch(fill, 1f);
 
+            // The name plate: a solid rounded backing sized to the name at runtime, so a building's or a
+            // boss's name reads over roofs, grass and smoke alike. It sits behind the name, above the bar.
+            Image plate = Panel(template.transform, "Plate", NamePlateFill);
+            plate.raycastTarget = false;
+            Anchor(plate, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0f),
+                new Vector2(0f, NamePlateGap), new Vector2(80f, NamePlateHeight));
+            plate.gameObject.SetActive(false);
+
             TextMeshProUGUI label = Label(template.transform, "Name", string.Empty, 13f, Ink, TextAlignmentOptions.Bottom, bold: true);
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.overflowMode = TextOverflowModes.Overflow;
@@ -406,7 +424,7 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
             label.gameObject.SetActive(false);
 
             WV_HealthBar bar = template.AddComponent<WV_HealthBar>();
-            Wire(bar, ("fill", fill), ("nameLabel", label), ("group", group));
+            Wire(bar, ("fill", fill), ("nameLabel", label), ("plate", (RectTransform)plate.transform), ("group", group));
             template.SetActive(false);
             Wire(layer, ("template", bar));
             Wire(hud, ("healthBars", layer));

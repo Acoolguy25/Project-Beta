@@ -14,9 +14,12 @@ namespace Universes.UniverseData.war_valley.Client {
         [Tooltip("The name line above the bar. Hidden unless the soldier is hovered or selected.")]
         [SerializeField] TextMeshProUGUI nameLabel;
 
-        /// <summary>The dark band behind a plated name (TextMesh Pro mark colour, with alpha).</summary>
-        const string PlateColor = "#0B0D12D9";
-        /// <summary>A plated name is a boss's: half again the size of a soldier's, so it reads at the commander's height.</summary>
+        [Tooltip("Rounded dark backing behind a plated name; sized to the name.")]
+        [SerializeField] RectTransform plate;
+        [Tooltip("Space either side of a plated name, and above and below it.")]
+        [SerializeField] Vector2 platePadding = new(8f, 3f);
+
+        /// <summary>An emphasised name (a boss's) is half again the normal size, so it reads at the commander's height.</summary>
         const int EmphasisedSizePercent = 150;
         bool shownPlated;
         bool shownEmphasised;
@@ -25,6 +28,8 @@ namespace Universes.UniverseData.war_valley.Client {
 
         RectTransform rect;
         string shownName;
+        // The authored height of an unplated name, read the first time a name is set.
+        float bareNameY = float.NaN;
 
         public RectTransform Rect => rect != null ? rect : rect = (RectTransform)transform;
 
@@ -46,18 +51,37 @@ namespace Universes.UniverseData.war_valley.Client {
             bool show = !string.IsNullOrEmpty(displayName);
             if (nameLabel.gameObject.activeSelf != show)
                 nameLabel.gameObject.SetActive(show);
+            bool showPlate = show && plated && plate != null;
+            if (plate != null && plate.gameObject.activeSelf != showPlate)
+                plate.gameObject.SetActive(showPlate);
             if (!show)
                 return;
             // Names change rarely; skipping the assignment avoids a mesh rebuild every frame.
             if (!ReferenceEquals(shownName, displayName) || shownPlated != plated || shownEmphasised != emphasised) {
+                if (float.IsNaN(bareNameY))
+                    bareNameY = nameLabel.rectTransform.anchoredPosition.y;
                 shownName = displayName;
                 shownPlated = plated;
                 shownEmphasised = emphasised;
-                // A plated name sits on a dark band, so it still reads over a swarm and its hit sparks.
-                string text = plated ? $"<mark={PlateColor}> {displayName} </mark>" : displayName;
-                nameLabel.text = emphasised ? $"<size={EmphasisedSizePercent}%>{text}</size>" : text;
+                nameLabel.text = emphasised ? $"<size={EmphasisedSizePercent}%>{displayName}</size>" : displayName;
+                if (showPlate)
+                    FitPlate();
+                else
+                    SeatName(bareNameY);
             }
             nameLabel.color = color;
+        }
+
+        /// <summary>Wraps the plate round the name, and seats the name in the plate's middle.</summary>
+        void FitPlate() {
+            Vector2 size = nameLabel.GetPreferredValues(nameLabel.text);
+            plate.sizeDelta = new Vector2(size.x + platePadding.x * 2f, size.y + platePadding.y * 2f);
+            SeatName(plate.anchoredPosition.y + platePadding.y);
+        }
+
+        void SeatName(float y) {
+            RectTransform label = nameLabel.rectTransform;
+            label.anchoredPosition = new Vector2(label.anchoredPosition.x, y);
         }
 
         /// <summary>Places the bar at a canvas position, scaled and faded for distance.</summary>
