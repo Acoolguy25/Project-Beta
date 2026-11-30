@@ -343,9 +343,10 @@ namespace RyanAssets.Shop.Client {
             if (authoredCellSize == Vector2.zero) authoredCellSize = grid.cellSize;
             int columns = grid.constraint == GridLayoutGroup.Constraint.FixedColumnCount ? Mathf.Max(1, grid.constraintCount) : 4;
             Vector2 cell = authoredCellSize;
-            // The window is authored to hold exactly one full row, so that row's width is the room to fill
-            // (the grid's own rect has no size yet the first time a closed shop fills its cards).
-            float width = columns * authoredCellSize.x + (columns - 1) * grid.spacing.x;
+            // The room to fill: the grid's width once it has been laid out, and at least one authored full row
+            // (the grid has no size yet the first time a closed shop fills its cards).
+            float width = Mathf.Max(columns * authoredCellSize.x + (columns - 1) * grid.spacing.x,
+                gridRoot.rect.width - grid.padding.left - grid.padding.right);
             if (items > 0 && items < columns) {
                 float fill = (width - (items - 1) * grid.spacing.x) / items;
                 cell.x = Mathf.Clamp(fill, authoredCellSize.x, authoredCellSize.x * shortRowStretch);

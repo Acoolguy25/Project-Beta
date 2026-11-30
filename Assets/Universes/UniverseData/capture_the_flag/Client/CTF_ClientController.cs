@@ -140,16 +140,20 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                  "over the score (a bot tag across it). At the result every tag is hidden.")]
         [Range(0.5f, 1f)] public float nameTagTopBand = 0.76f;
         [Range(0f, 0.5f)] public float scoreboardHalfWidth = 0.24f;
-        [Tooltip("Tags fade between these distances and never cover more than this share of the screen (the shared defaults, 60-95 m and 0.07, kept far tags at full size; names past 30 m are clutter).")]
-        [Min(0f)] public float tagFadeStart = 18f;
-        [Min(0f)] public float tagFadeEnd = 30f;
-        [Range(0.01f, 0.2f)] public float tagMaxScreen = 0.035f;
+        [Tooltip("Tags fade out between these distances (metres). Equal distances cut the tag at that range instead: a half-faded " +
+                 "chip at full size (every chip is one size) read as a grey ghost pill.")]
+        [Min(0f)] public float tagFadeStart = 38f;
+        [Min(0f)] public float tagFadeEnd = 38f;
+        [Tooltip("Largest share of the screen height a tag covers; with tagMinScreen just under it, every name reads at one size.")]
+        [Range(0.01f, 0.2f)] public float tagMaxScreen = 0.03f;
         [Tooltip("Dark outline around names (share of the glyph); light, since each name sits on a dark chip.")]
         [Range(0f, 0.5f)] public float tagNameOutline = 0.15f;
         [Tooltip("Each name sits on a dark rounded chip (the theme's rounded sprite) of this colour.")]
-        public Color tagChipColor = new(0.055f, 0.075f, 0.125f, 0.85f);
+        public Color tagChipColor = new(0.055f, 0.075f, 0.125f, 0.92f);
         [Tooltip("Smallest share of the screen a tag covers: far names are scaled up to it, so with tagMaxScreen close by every name reads at one size.")]
-        [Range(0f, 0.2f)] public float tagMinScreen = 0.03f;
+        [Range(0f, 0.2f)] public float tagMinScreen = 0.028f;
+        [Tooltip("Walls a name may not show through: a name with either end behind one is hidden (only when tagDeclutter is on).")]
+        public LayerMask tagOccluders = 1;
         [Tooltip("Names that overlap a nearer one are hidden for that frame, so a crowd never merges into one word.")]
         public bool tagDeclutter = true;
         [Tooltip("How far names are lifted from the team colour toward white, so dark blue reads at range.")]
@@ -269,6 +273,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             tagView.NameChipColor = tagChipColor;
             tagView.DeclutterNames = tagDeclutter;
             tagView.MinScreenHeight = tagMinScreen;
+            tagView.NameOccluders = tagOccluders;
             LaunchPad.Launched += OnLaunched;
         }
 
@@ -330,7 +335,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             beacons.StopAll();
             MoodVolume.Clear(moodFadeSeconds);
             ClientTopbar.HideGameName = false;
-            if (resultsLayout) ClientHealthbar.Suppressed = false;
+            if (resultsLayout) {
+                ClientHealthbar.Suppressed = false;
+                RyanAssets.Client.ClientUI.Stamina.StaminaUI.Suppressed = false;
+            }
             ScreenFx.SetSpeedLines(0f);
             ScreenFx.CancelCountdown();
             ScreenFx.ClearDanger();
@@ -580,8 +588,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         void RefreshWaypoints() {
             if (waypoints == null) return;
-            // In play only: during the countdown the big 3-2-1 has the centre.
-            bool live = hasTeam && state.phase == CTF_Phase.Playing;
+            // In play only: during the countdown the big 3-2-1 has the centre. Not while dead: the markers sat on your
+            // own body in the death view (the killer's skull marker is the respawn card's, and stays).
+            bool live = hasTeam && Alive && state.phase == CTF_Phase.Playing;
             bool carrying = false;
             for (int i = 0; i < 2; i++) {
                 var team = (CTF_Team)i;
@@ -603,10 +612,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         /// <summary>A full panel is open over the play view: the shop, the roster board or the challenges.</summary>
         bool PanelOpen => (shop != null && shop.IsOpen) || (rosterBoard != null && rosterBoard.IsOpen) || (Retention != null && Retention.ChallengesOpen);
 
-        /// <summary>The shop's window reaches up over the scoreboard, so the scoreboard steps aside while it is open.</summary>
+        /// <summary>The shop's window and the Esc menu reach up over the scoreboard, so it steps aside while either is open.</summary>
         void RefreshScoreboard() {
             if (scoreboard == null) return;
-            float alpha = shop != null && shop.IsOpen ? 0f : 1f;
+            bool covered = (shop != null && shop.IsOpen) || RyanAssets.Input.InputService.IsInputScreenActive(RyanAssets.Input.InputScreen.GameSettings);
+            float alpha = covered ? 0f : 1f;
             if (scoreboard.alpha != alpha) scoreboard.alpha = alpha;
         }
 
@@ -618,8 +628,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             // either: the respawn card has the word then, and the pill sat over your body in the death view.
             // Not while a panel (shop, roster, challenges) is open either: the pill sat under or beside it.
             bool show = hasTeam && Alive && state.phase == CTF_Phase.Playing && !PanelOpen;
-            // A death cuts the pill at once: its fade-out sat over the body in the death view's first frames.
-            if (!show && !Alive) objective.HideImmediate();
+            // A death or a panel cuts the pill at once: its fade-out sat over the body in the death view, or under the shop.
+            if (!show && (!Alive || PanelOpen)) objective.HideImmediate();
             else objective.SetVisible(show);
             if (!show) {
                 objectiveKey = -1;
@@ -746,18 +756,22 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             var scorer = CTF_Rules.Other(message.flag);
             Color scorerColor = CTF_Rules.Color(scorer);
             string subtitle = $"{who} scored";
-            // The winning capture: the Won banner and celebration follow at once, so this one is a toast only.
             int target = state.capturesToWin > 0 ? state.capturesToWin : CTF_Rules.CapturesToWin;
+            // The winning capture: the Won banner and celebration follow at once, so this one is a toast only.
             if (Mathf.Max(message.redScore, message.blueScore) >= target) {
                 toasts.Push(flagIcon, scorerColor, subtitle, flagToastSeconds);
                 return;
             }
-            (captureBanner != null ? captureBanner : banner).Show(flagIcon, scorerColor, ours ? "FLAG LOST" : "FLAG CAPTURED", subtitle, captureBannerSeconds);
             GameSfx.Play(ours ? SfxCue.Alarm : SfxCue.LevelUp);
+            // While dead it is a toast: the banner hung over your body's head in the death view.
+            if (!Alive) {
+                toasts.Push(flagIcon, scorerColor, $"{(ours ? "Flag lost" : "Flag captured")} · {subtitle}", flagToastSeconds);
+                return;
+            }
+            (captureBanner != null ? captureBanner : banner).Show(flagIcon, scorerColor, ours ? "FLAG LOST" : "FLAG CAPTURED", subtitle, captureBannerSeconds);
             Celebrate(scorer);
         }
 
-        /// <summary>The final score in team colours, red first like the score bar and the board below: "0 - 3".</summary>
         /// <summary>
         /// The final score, your team's first (as the XP card's "Victory 3-2" reads), each in its team colour;
         /// red first for a spectator.
@@ -831,8 +845,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             resultsLayout = results;
             if (loadout != null) loadout.suppressed = results;
             if (resultsScrim != null) resultsScrim.SetVisible(results);
-            // The health pill has nothing to say at the result and sat between the clock and the cards.
+            // The health pill and stamina bar have nothing to say at the result (they sat between the clock and the cards, and on the bottom edge).
             ClientHealthbar.Suppressed = results;
+            RyanAssets.Client.ClientUI.Stamina.StaminaUI.Suppressed = results;
             if (resultsShot != null) {
                 if (results) ShowResultsShot();
                 else resultsShot.Hide();

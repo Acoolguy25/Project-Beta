@@ -36,8 +36,12 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const float RespawnCardWidth = 300f;
         /// <summary>The results shot: degrees per second it circles the stand (0 holds still), and metres above the stand it looks at.</summary>
         const float ResultsShotOrbitSpeed = 0f, ResultsShotLookHeight = 8.5f;
-        /// <summary>The in-play capture banner's centre above the screen centre: high, under the score bar, clear of the crosshair and a body in the death view.</summary>
-        const float CaptureBannerY = 250f;
+        /// <summary>
+        /// The in-play capture banner hangs this far (pixels) below the score bar's bottom edge, so the two read as
+        /// separate blocks; it is a compact card (small emblem, tight padding, a smaller white title).
+        /// </summary>
+        const float CaptureBannerGap = 16f, CaptureBannerWidth = 340f, CaptureBannerEmblem = 30f, CaptureBannerTitleSize = 30f;
+        static readonly RectOffset CaptureBannerPadding = new(28, 28, 14, 16);
         /// <summary>Starting height of the respawn card; it fits its lines from there.</summary>
         const float RespawnCardHeight = 120f;
         /// <summary>Share of the theme scrim drawn over the world at the result.</summary>
@@ -54,8 +58,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// <summary>
         /// Bottom-left stack, in pixels from the bottom: one team-and-loadout card (shield, G gun, H perk),
         /// the level chip above it. Kept low so the match summary card, which hangs below the chat lines,
-        /// ends above the level chip. (The shield had its own card under the loadout card until the
-        /// polish pass: three stacked pills read as clutter.)
+        /// ends above the level chip. The shield shares the loadout card: three stacked pills read as clutter.
         /// </summary>
         const float StackLeft = 20f, TeamCardBottom = 90f, CardHeight = 64f, StackGap = 12f;
         const float LevelChipBottom = TeamCardBottom + CardHeight + StackGap;
@@ -63,6 +66,24 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const float ChatLinesClearance = 64f;
         /// <summary>The retention kit's level chip height (RetentionHudAuthoring.ChipHeight) plus a gap, for the challenges panel and the summary card above it.</summary>
         const float LevelChipClearance = 58f;
+
+#if !UNITY_SERVER
+        /// <summary>
+        /// The capture banner: top-anchored just under the score bar, with a white title so "FLAG LOST" in the scoring
+        /// team's colour does not read as good news; the stripe and emblem carry the team colour.
+        /// </summary>
+        static HudBanner BuildCaptureBanner(RectTransform root) {
+            float top = BoardTop - BoardHeight - CaptureBannerGap;
+            HudBanner banner = HudKit.Banner(root, "CaptureBanner", new Vector2(0.5f, 1f), new Vector2(0f, top), CaptureBannerWidth, "flying_flag",
+                new Color(1f, 0.79f, 0.24f), CaptureBannerEmblem);
+            banner.titleAccent = 0f;
+            banner.title.fontSize = CaptureBannerTitleSize;
+            var column = banner.GetComponent<VerticalLayoutGroup>();
+            column.padding = CaptureBannerPadding;
+            column.spacing = 2f;
+            return banner;
+        }
+#endif
 
         public static GameObject Build() {
 #if UNITY_SERVER
@@ -105,7 +126,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             // The big banner is for the result (and its MVP line); a capture during play gets a smaller one, higher
             // up but below the bots and twist chips (at 230 it covered both), above the respawn card.
             hud.banner = HudKit.Banner(root, "Banner", new Vector2(0.5f, 0.5f), new Vector2(0f, ResultBannerY), RosterWidth, "flying_flag", new Color(1f, 0.79f, 0.24f), 84f);
-            hud.captureBanner = HudKit.Banner(root, "CaptureBanner", new Vector2(0.5f, 0.5f), new Vector2(0f, CaptureBannerY), 380f, "flying_flag", new Color(1f, 0.79f, 0.24f), 44f);
+            hud.captureBanner = BuildCaptureBanner(root);
 
             var gunFeel = root.gameObject.AddComponent<CTF_GunFeel>();
             // Each gun's held model, sound, tracer and flash, and its name on the hotbar (every gun was the pistol).

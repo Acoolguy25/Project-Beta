@@ -13,12 +13,18 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             Assert.That(WeaponFireEffects.DrawDefaultTracer, Is.True);
             var first = WeaponFireEffects.SuppressDefaultTracer();
             var second = WeaponFireEffects.SuppressDefaultTracer();
-            first.Dispose();
-            Assert.That(WeaponFireEffects.DrawDefaultTracer, Is.False, "the second claim still holds");
-            first.Dispose();
-            Assert.That(WeaponFireEffects.DrawDefaultTracer, Is.False, "a claim released twice counts once");
-            second.Dispose();
-            Assert.That(WeaponFireEffects.DrawDefaultTracer, Is.True);
+            try {
+                first.Dispose();
+                Assert.That(WeaponFireEffects.DrawDefaultTracer, Is.False, "the second claim still holds");
+                first.Dispose();
+                Assert.That(WeaponFireEffects.DrawDefaultTracer, Is.False, "a claim released twice counts once");
+                second.Dispose();
+                Assert.That(WeaponFireEffects.DrawDefaultTracer, Is.True);
+            } finally {
+                // A failed assert must not leave the kit tracer switched off for the tests that follow.
+                first.Dispose();
+                second.Dispose();
+            }
         }
 
 #if !UNITY_SERVER // the name tags are client-only

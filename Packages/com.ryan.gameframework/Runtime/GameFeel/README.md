@@ -169,6 +169,12 @@ robot is about 5.6 m tall (scale 3), so scale effects on characters up (the char
 `0.22 * character scale` for dust), or use `GameFx.Poof` for whole-body smoke. Dust puffs emit 0.3 m
 (times scale) above their position so the camera-facing quads do not cut into the floor.
 
+Effects fade out as they near the camera (URP camera fading, set by `GameFeelParticles`), so nothing
+passing through the lens is drawn as a screen-wide band. Trail, ShockwaveRing and BeaconBeam fade
+between 5 m and 1.5 m; the small bursts (dust, sparks, smoke, heal, explosions) only between 1.5 m and
+0.3 m, so they still read at arm's length. Confetti and coins burst round the camera on purpose and
+never fade.
+
 ## Moods: `MoodVolume`, `MoodPreset`
 
 URP Volume profiles `ArcadeBright`, `WarmIndoor`, `Night`, `Horror` (`Generated/Moods`).

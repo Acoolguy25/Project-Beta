@@ -78,6 +78,9 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         [Tooltip("A bot closing in stops this many metres short of its target and sidesteps from there: walking into the " +
                  "target left two robots hugging, bodies through each other, on the flag stand.")]
         [Min(0f)] public float closeInStandoff = 5f;
+        [Tooltip("Once at the standoff, a bot starts closing in again only when its target is this many metres further away, " +
+                 "so a bot right at the edge does not switch between walking in and sidestepping every think.")]
+        [Min(0f)] public float standoffHysteresis = 2f;
         [Tooltip("A hurt bot detours to a ready health power-up within this many metres.")]
         [Min(0f)] public float healthSearchRange = 45f;
         [Tooltip("A midfielder detours to a ready overcharge power-up within this many metres (0 = never), so players are not the only ones who take it.")]

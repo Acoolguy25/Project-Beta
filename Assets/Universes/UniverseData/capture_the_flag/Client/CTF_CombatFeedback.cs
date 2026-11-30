@@ -142,13 +142,13 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 manager.RegisterBroadcast<CTF_HitBroadcast>(OnHit);
                 manager.RegisterBroadcast<CTF_KillBroadcast>(OnKill);
             }
-            if (hitMarkerUntil > 0f && Time.time >= hitMarkerUntil) {
+            if (hitMarkerUntil > 0f && Time.unscaledTime >= hitMarkerUntil) {
                 hitMarkerUntil = 0f;
                 hitMarker.Hide();
             }
             if (respawnAt <= 0f) return;
             MarkKiller();
-            int seconds = Mathf.CeilToInt(respawnAt - Time.time);
+            int seconds = Mathf.CeilToInt(respawnAt - Time.unscaledTime);
             if (seconds <= 0) {
                 HideRespawn();
                 return;
@@ -221,7 +221,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (message.attackerId != me || message.victimId == me) return;
             hitMarkerIcon.color = message.killed ? killColor : hitColor;
             hitMarker.Show();
-            hitMarkerUntil = Time.time + hitMarkerSeconds;
+            hitMarkerUntil = Time.unscaledTime + hitMarkerSeconds;
             Punch.Scale(hitMarkerIcon.rectTransform, hitMarkerPunch, hitMarkerSeconds);
             Camera view = Camera.main;
             Vector3 side = view != null ? view.transform.right : Vector3.zero;
@@ -258,7 +258,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 : message.cause == CTF_KillCause.Fall ? "Fell" : "Eliminated";
             bool enemy = RememberKiller(message, hasKiller);
             respawnBy.text = enemy ? by + PaybackNudge(message.killerId) : by;
-            respawnAt = Time.time + message.respawnSeconds;
+            respawnAt = Time.unscaledTime + message.respawnSeconds;
             shownSeconds = -1;
             respawnCard.Show();
         }

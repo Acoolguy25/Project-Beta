@@ -69,6 +69,9 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const int GearTeeth = 8;
         const float GearRadius = 3.2f;
         static readonly Vector3 GearToothSize = new(0.9f, 0.4f, 0.8f);
+        const int GearBandSegments = 16;
+        const float GearBandRadius = 2.75f;
+        const float GearBandThickness = 0.32f;
         // Fortress: a closed octagonal wall round the disc (the old square with corner towers read as a
         // selection box), on the same rim radius as the other role marks.
         const int FortressSides = 8;
@@ -76,11 +79,14 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const float FortressWallThickness = 0.5f;
         const float FortressWallHeight = 0.35f;
         const float MarkHeight = 0.25f;
-        // Speed base: three short arcs on the rim that spin (DI_BaseView.speedMarkSpin), built from the same
-        // segments as the super base's charge arc so the role marks read as one family.
-        const int SpeedArcs = 3;
-        const int SpeedArcSegments = 3;
-        const float SpeedArcDegrees = 56f;
+        // Speed base: one double chevron (">>") on top of the rim, same stroke as the other marks but a different
+        // shape, so it never reads as the super base's charge arc. Chevrons further round the rim, seen through
+        // the tilted camera, read as scribbles.
+        const int SpeedChevronSpots = 1;
+        const float SpeedChevronArm = 1.35f;
+        const float SpeedChevronAngle = 42f;
+        const float SpeedChevronStroke = 0.42f;
+        const float SpeedChevronGap = 1.0f;
         // Super base: a charge meter of segments on an arc over the top of the base.
         const int SuperSegments = 8;
         const float SuperArcRadius = 3.3f;
@@ -363,7 +369,14 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                     capacity.gameObject.SetActive(false);
                 }
 
+                // Factory: one cog, a closed band with teeth standing out of it (loose teeth read as a spinner).
                 GameObject gear = Rebuild(root.transform, "FactoryMark");
+                float bandLength = 2f * GearBandRadius * Mathf.Tan(Mathf.PI / GearBandSegments) + GearBandThickness * 0.42f;
+                for (int i = 0; i < GearBandSegments; i++) {
+                    Quaternion turn = Quaternion.Euler(0f, 360f * i / GearBandSegments, 0f);
+                    MarkPart(gear.transform, body, turn * new Vector3(0f, MarkHeight, GearBandRadius), turn,
+                        new Vector3(bandLength, GearToothSize.y, GearBandThickness));
+                }
                 for (int i = 0; i < GearTeeth; i++) {
                     float angle = 360f * i / GearTeeth;
                     Quaternion turn = Quaternion.Euler(0f, angle, 0f);
@@ -379,13 +392,22 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                         new Vector3(wallLength, FortressWallHeight, FortressWallThickness));
                 }
 
+                // Speed: double chevrons (">>") riding the rim and pointing the way it spins, unlike the super
+                // base's arc of meter segments.
                 GameObject speed = Rebuild(root.transform, "SpeedMark");
-                for (int arc = 0; arc < SpeedArcs; arc++)
-                    for (int i = 0; i < SpeedArcSegments; i++) {
-                        float angle = 360f * arc / SpeedArcs - SpeedArcDegrees * 0.5f + SpeedArcDegrees * i / (SpeedArcSegments - 1);
-                        Quaternion turn = Quaternion.Euler(0f, angle, 0f);
-                        MarkPart(speed.transform, body, turn * new Vector3(0f, MarkHeight, SuperArcRadius), turn, SuperSegmentSize);
+                float armAlong = SpeedChevronArm * 0.5f * Mathf.Cos(SpeedChevronAngle * Mathf.Deg2Rad);
+                float armAcross = SpeedChevronArm * 0.5f * Mathf.Sin(SpeedChevronAngle * Mathf.Deg2Rad);
+                for (int spot = 0; spot < SpeedChevronSpots; spot++) {
+                    Quaternion turn = Quaternion.Euler(0f, 360f * spot / SpeedChevronSpots, 0f);
+                    for (int chevron = 0; chevron < 2; chevron++) {
+                        float tip = SpeedChevronGap * (chevron - 0.5f) + armAlong;
+                        for (int arm = -1; arm <= 1; arm += 2)
+                            MarkPart(speed.transform, body,
+                                turn * new Vector3(tip - armAlong, MarkHeight, SuperArcRadius + arm * armAcross),
+                                turn * Quaternion.Euler(0f, arm * SpeedChevronAngle, 0f),
+                                new Vector3(SpeedChevronArm, SuperSegmentSize.y, SpeedChevronStroke));
                     }
+                }
 
                 // Segments ordered left to right as seen from the camera (board -x to +x), lit in that order.
                 GameObject super = Rebuild(root.transform, "SuperMark");

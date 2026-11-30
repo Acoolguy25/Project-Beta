@@ -297,6 +297,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
 
             // After the bases' SetState, so each label's text (and so its width) is known.
             PlaceBaseLabels();
+            // The match-end banner and cards sit over the board: labels would show cut in half at their edges.
+            for (int i = 0; i < baseViews.Count; i++)
+                baseViews[i].SuppressLabels(state.matchEnded);
 
             int linkCount = state.linkSources == null || state.linkTargets == null
                 ? 0
@@ -1064,7 +1067,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
 
         // A fixed top-down board: no turning camera, no character to reset.
         static readonly string[] UnusedSettings = {
-            "InvertedMovementControls", "TurnSensitivity", "VerticalTurnSensitivity", "HorizontalTurnSensitivity",
+            // The board camera frames the whole board by itself: there is nothing to zoom or turn.
+            "InvertedMovementControls", "ZoomSensitivity", "TurnSensitivity", "VerticalTurnSensitivity", "HorizontalTurnSensitivity",
         };
 
         void OnEnable() {

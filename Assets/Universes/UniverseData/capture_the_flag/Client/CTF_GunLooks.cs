@@ -323,9 +323,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 // Sprites/Default is in the project's Always Included Shaders, so builds keep it.
                 var shader = Shader.Find(TracerShaderName);
                 if (shader == null) {
-                    if (!tracerShaderMissingLogged) Debug.LogWarning($"CTF_GunLooks: shader {TracerShaderName} is missing, so shots draw the kit's plain tracer.", this);
+                    // The kit's tracer is built from the same shader, so there is no line to fall back to: shots draw no tracer.
+                    if (!tracerShaderMissingLogged) Debug.LogWarning($"CTF_GunLooks: shader {TracerShaderName} is missing (add it to Always Included Shaders); shots draw no tracer.", this);
                     tracerShaderMissingLogged = true;
-                    GunVisualEffects.VisualizeBullet(from, to, Vector3.up, false);
                     return;
                 }
                 tracerMaterial = new Material(shader) { name = "CTF tracer (shared)", hideFlags = HideFlags.DontSave };
