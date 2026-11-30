@@ -117,6 +117,8 @@ namespace RyanAssets.UI.Editor {
         /// </summary>
         /// <summary>Fill strength of the light keycaps (<see cref="KeyCap(Transform, string, float)"/>, <see cref="UIKit.KeyHint"/>).</summary>
         public const float KeyCapOpacity = 0.26f;
+        /// <summary>Opacity of a solid toast row's raised surface: dark enough for names over sky, still a hint of the world.</summary>
+        public const float SolidToastOpacity = 0.86f;
 
         public static RectTransform KeyCap(Transform parent, string key, float height = 22f) {
             RectTransform cap = UIKit.Node(parent, "KeyCap");
@@ -281,9 +283,10 @@ namespace RyanAssets.UI.Editor {
 
         /// <summary>
         /// A column of short-lived event toasts growing downward from <paramref name="anchor"/>
-        /// (newest on top). Push lines with <see cref="HudToastFeed.Push"/>.
+        /// (newest on top). Push lines with <see cref="HudToastFeed.Push"/>. <paramref name="solidRows"/> backs each
+        /// row with the raised surface instead of see-through glass, for a feed whose names must read over bright sky.
         /// </summary>
-        public static HudToastFeed ToastFeed(Transform parent, string name, Vector2 anchor, Vector2 position, float width, float rowHeight = 40f) {
+        public static HudToastFeed ToastFeed(Transform parent, string name, Vector2 anchor, Vector2 position, float width, float rowHeight = 40f, bool solidRows = false) {
             RectTransform feed = UIKit.Pinned(parent, name, anchor, position, new Vector2(width, rowHeight * 4f + 18f));
             VerticalLayoutGroup column = UIKit.Column(feed.gameObject, 6f, null, anchor.x > 0.6f ? TextAnchor.UpperRight : anchor.x < 0.4f ? TextAnchor.UpperLeft : TextAnchor.UpperCenter);
             column.childForceExpandWidth = false;
@@ -292,7 +295,8 @@ namespace RyanAssets.UI.Editor {
             RectTransform row = UIKit.Node(feed, "ToastTemplate");
             row.sizeDelta = new Vector2(width, rowHeight);
             UIKit.Size(row, -1f, rowHeight, 0f);
-            Glass(row, 10f, 0.95f);
+            if (solidRows) UIKit.Rounded(row, UIColorRole.SurfaceRaised, 10f, SolidToastOpacity, raycast: false);
+            else Glass(row, 10f, 0.95f);
             UIKit.Row(row.gameObject, 10f, new RectOffset(16, 14, 0, 0), TextAnchor.MiddleLeft);
             HudToast toast = row.gameObject.AddComponent<HudToast>();
 

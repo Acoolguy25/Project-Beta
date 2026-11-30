@@ -70,21 +70,19 @@ namespace RyanAssets.Cameras
             if (index < 0 || index >= CameraActive.Count)
                 return;
             CameraActive[index] = active;
-            int lockedIndex = cameraLock;
-            if (lockedIndex >= 0 && lockedIndex < CameraComponents.Count) {
-                if (activeIndex != lockedIndex || !CameraComponents[lockedIndex].gameObject.activeSelf)
-                    SwitchCamera(lockedIndex);
+            if (CameraSelection.IsLocked(cameraLock, CameraComponents.Count)) {
+                if (activeIndex != cameraLock || !CameraComponents[cameraLock].gameObject.activeSelf)
+                    SwitchCamera(cameraLock);
                 return;
             }
-            if (active && index > activeIndex && Usable(index)){
+            if (active && index > activeIndex && CameraSelection.Usable(index, characterDead)){
                 SwitchCamera(index);
             }
             else if (!active && index == activeIndex){
-                for (int i = index - 1; i >= 0; i--){
-                    if (CameraActive[i] && Usable(i)){
-                        SwitchCamera(i);
-                        return;
-                    }
+                int fallback = CameraSelection.Below(CameraActive, index, characterDead);
+                if (fallback != CameraSelection.None) {
+                    SwitchCamera(fallback);
+                    return;
                 }
                 activeCamera?.DisableCamera(null, default);
                 activeCamera?.gameObject.SetActive(false);
@@ -92,19 +90,10 @@ namespace RyanAssets.Cameras
                 activeIndex = -1; // if not set one, then remind it to set it active later
             }
         }
-        /// <summary>Modes that show the living character from its own body.</summary>
-        static bool FollowsLivingCharacter(int index) =>
-            index == (int) GameCameraType.FirstPersonCamera || index == (int) GameCameraType.ThirdPersonCamera;
-
-        bool Usable(int index) => !(characterDead && FollowsLivingCharacter(index));
-
-        /// <summary>Switches to the highest available, usable mode when that is not the active one.</summary>
+        /// <summary>Switches to <see cref="CameraSelection.Best"/> when that is not the active mode (a lock is left alone).</summary>
         void SwitchToBest() {
-            for (int i = CameraActive.Count - 1; i >= 0; i--) {
-                if (!CameraActive[i] || !Usable(i)) continue;
-                if (i != activeIndex) SwitchCamera(i);
-                return;
-            }
+            int best = CameraSelection.Best(CameraActive, cameraLock, characterDead);
+            if (best != CameraSelection.None && best != activeIndex) SwitchCamera(best);
         }
 
         public void SetCameraTarget(GameCharacter target) {
@@ -202,16 +191,7 @@ namespace RyanAssets.Cameras
         }
         void OnCameraLockChanged(int previous, int next, bool asServer) {
             cameraLock = next;
-            if (next >= 0 && next < CameraComponents.Count) {
-                SwitchCamera(next);
-                return;
-            }
-            for (int i = CameraActive.Count - 1; i >= 0; i--) {
-                if (CameraActive[i]) {
-                    SwitchCamera(i);
-                    return;
-                }
-            }
+            SwitchToBest();
         }
         private void Start() {
             //audioListener = GetComponent<AudioListener>();

@@ -3,6 +3,7 @@ using FishNet;
 using FishNet.Managing.Client;
 using FishNet.Object;
 using FishNet.Transporting;
+using RyanAssets.Client.ClientUI.Toolbar;
 using RyanAssets.Characters.Client;
 using RyanAssets.Characters.Shared;
 using RyanAssets.Client.ClientUI.NameTag;
@@ -114,8 +115,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Header("Danger")]
         [Tooltip("Edge vignette while an enemy carries your flag.")]
         public Color dangerColor = new(1f, 0.25f, 0.15f);
-        [Range(0f, 1f)] public float dangerStrength = 0.7f;
-        [Range(0f, 1f)] public float dangerMaxAlpha = 0.3f;
+        [Range(0f, 1f)] public float dangerStrength = 0.55f;
+        [Range(0f, 1f)] public float dangerMaxAlpha = 0.22f;
         [Min(0f)] public float dangerPulsesPerSecond = 1.2f;
         [Tooltip("Seconds the warning takes to settle from the theft's flash to its resting level.")]
         [Min(0f)] public float dangerSettleSeconds = 2f;
@@ -163,11 +164,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         ClientManager manager;
         CTF_StateBroadcast state;
         bool hasState, hasTeam, bigCountdownStarted, labelsShown = true;
-        [Tooltip("Seconds between searches for the shared tool bar until it turns up (a search walks the whole scene).")]
-        [SerializeField, Min(0.1f)] float toolbarSearchInterval = 1f;
         Canvas toolbarCanvas;
         float timerSize;
-        float nextToolbarSearch;
         CTF_Team myTeam;
         float nextRequest, stateAt, speedLinesUntil;
         CTF_DailyTwist twist;
@@ -714,13 +712,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             Celebrate(scorer);
         }
 
-        /// <summary>The final score in team colours, the winners (or, at a draw, your team) first: "3 - 1".</summary>
-        string ScoreLine(CTF_EventBroadcast message) {
-            CTF_Team first = message.kind == CTF_EventKind.Draw ? (hasTeam ? myTeam : CTF_Team.Red) : message.flag;
-            CTF_Team second = CTF_Rules.Other(first);
-            int Score(CTF_Team team) => team == CTF_Team.Red ? message.redScore : message.blueScore;
-            return $"<size=140%><b><color={CTF_Rules.Hex(first)}>{Score(first)}</color> - <color={CTF_Rules.Hex(second)}>{Score(second)}</color></b></size>";
-        }
+        /// <summary>The final score in team colours, red first like the score bar and the board below: "0 - 3".</summary>
+        static string ScoreLine(CTF_EventBroadcast message) =>
+            $"<size=140%><b><color={CTF_Rules.Hex(CTF_Team.Red)}>{message.redScore}</color> - <color={CTF_Rules.Hex(CTF_Team.Blue)}>{message.blueScore}</color></b></size>";
 
         /// <summary>"MVP name" on its own line (the board below has their numbers), or nothing when nobody earned it.</summary>
         string MvpLine(CTF_EventBroadcast message) {
@@ -798,21 +792,14 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (loadout != null && loadout.HasLoadout) loadout.card.Show();
         }
 
-        /// <summary>The shared tool bar's component, found by name (its assembly chain is not worth referencing for one fade).</summary>
-        const string ToolbarTypeName = "ToolbarUI";
-
         /// <summary>
         /// The shared tool bar (gun slots and ammo card) steps aside at the result: nothing to equip, and it sat
         /// under the board. Its own canvas stops drawing (its fades drive a CanvasGroup, which would undo an alpha).
         /// </summary>
         void SetToolbarShown(bool shown) {
             if (toolbarCanvas == null) {
-                // A search walks the whole scene, so at most one a second until the tool bar turns up.
-                if (Time.unscaledTime < nextToolbarSearch) return;
-                nextToolbarSearch = Time.unscaledTime + toolbarSearchInterval;
-                // Include, so a tool bar that is briefly inactive is still found.
-                foreach (var candidate in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                    if (candidate.GetType().Name == ToolbarTypeName) { toolbarCanvas = candidate.GetComponentInParent<Canvas>(true); break; }
+                if (ToolbarUI.Instance == null) return;
+                toolbarCanvas = ToolbarUI.Instance.GetComponentInParent<Canvas>(true);
                 if (toolbarCanvas == null) return;
             }
             if (toolbarCanvas.enabled != shown) toolbarCanvas.enabled = shown;

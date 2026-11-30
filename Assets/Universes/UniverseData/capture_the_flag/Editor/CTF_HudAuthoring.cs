@@ -73,7 +73,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             BuildObjective(root, hud);
 
             // Flag toasts on the right, below the kit's toasts (top right, under the player list).
-            hud.toasts = HudKit.ToastFeed(root, "Feed", new Vector2(1f, FlagFeedHeight), new Vector2(-20f, 0f), 420f);
+            hud.toasts = HudKit.ToastFeed(root, "Feed", new Vector2(1f, FlagFeedHeight), new Vector2(-20f, 0f), 420f, solidRows: true);
             // The big banner is for the result (and its MVP line); a capture during play gets a smaller one, higher
             // up but below the bots and twist chips (try 1: at 230 it covered both), above the respawn card.
             hud.banner = HudKit.Banner(root, "Banner", new Vector2(0.5f, 0.5f), new Vector2(0f, ResultBannerY), RosterWidth, "flying_flag", new Color(1f, 0.79f, 0.24f), 84f);
@@ -105,6 +105,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             feeds.lower = (RectTransform)combat.killFeed.transform;
             hud.waypoints.topMargin = WaypointTopMargin;
             NestRetention(root);
+            // At the result the XP summary's top lines up with the banner's (one row, not two heights).
+            root.gameObject.AddComponent<CTF_ResultRow>().banner = (RectTransform)hud.banner.transform;
             hud.shop = RyanAssets.Shop.Editor.ShopPanelAuthoring.AddTo(root, CTF_ShopCatalog.Catalog);
             // The kit's bottom-left default sat on the loadout card; bottom right, over the ammo card, is free.
             hud.shop.SetOpenButtonPlacement(ShopButtonAnchor, ShopButtonOffset);
@@ -550,7 +552,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             combat.hitMarker.popFrom = 1.2f;
 
             // Kill feed: right side, under the flag toasts.
-            combat.killFeed = HudKit.ToastFeed(root, "KillFeed", new Vector2(1f, KillFeedHeight), new Vector2(-20f, 0f), 380f, 34f);
+            combat.killFeed = HudKit.ToastFeed(root, "KillFeed", new Vector2(1f, KillFeedHeight), new Vector2(-20f, 0f), 380f, 34f, solidRows: true);
 
             // Respawn card: centre, below the banner.
             RectTransform card = HudKit.Card(root, "RespawnCard", new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(RespawnCardWidth, 120f));

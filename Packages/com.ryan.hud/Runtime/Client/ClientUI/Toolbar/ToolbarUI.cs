@@ -46,6 +46,17 @@ namespace RyanAssets.Client.ClientUI.Toolbar
         public const string TitleName = "Title", CurrentAmmoName = "CurrentAmmo", SlashName = "Slash",
             MaxAmmoFiniteName = "MaxAmmoFinite", MaxAmmoInfiniteName = "MaxAmmoInfinite";
 
+        /// <summary>The tool bar on screen, for games that hide or restyle it (null until one wakes).</summary>
+        public static ToolbarUI Instance { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetInstance() => Instance = null;
+
+        protected override void Awake() {
+            base.Awake();
+            Instance = this;
+        }
+
         protected override void Start()
         {
             base.Start();
@@ -75,6 +86,7 @@ namespace RyanAssets.Client.ClientUI.Toolbar
         }
         protected override void OnDestroy() {
             base.OnDestroy();
+            if (Instance == this) Instance = null;
             LocalPlayer.OnCharacterAdded.Unsubscribe(OnCharacterAdded);
             LocalPlayer.OnCharacterRemoved -= OnCharacterRemoved;
             if (LocalPlayer.Character != null) {

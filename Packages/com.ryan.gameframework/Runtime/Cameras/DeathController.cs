@@ -24,8 +24,14 @@ namespace RyanAssets.Cameras {
         [SerializeField] LayerMask blockers = Physics.DefaultRaycastLayers;
         [Tooltip("Most the view tips down towards the body (degrees).")]
         [SerializeField, Range(0f, 89f)] float maxPitch = 20f;
-        [Tooltip("Closer than this (metres, along the ground) to the body, the camera faces away from the wall it is boxed in by.")]
+        [Tooltip("Closer than this (metres, along the ground) to the body, the camera is boxed in: it goes up over the body instead.")]
         [SerializeField, Min(0f)] float crampedDistance = 1.5f;
+        [Tooltip("Boxed in: metres the camera rises over the body (stopping short of a ceiling).")]
+        [SerializeField, Min(0f)] float crampedRise = 5f;
+        [Tooltip("Boxed in: metres it also backs off along the roomiest side, so the view is not straight down.")]
+        [SerializeField, Min(0f)] float crampedPullBack = 1.5f;
+        [Tooltip("Boxed in: most the view tips down towards the body (degrees).")]
+        [SerializeField, Range(0f, 89f)] float crampedMaxPitch = 55f;
         [Tooltip("A side with room for this share of the pull-back is good enough; otherwise the roomiest side wins.")]
         [SerializeField, Range(0.1f, 1f)] float roomyShare = 0.7f;
         [Tooltip("The placement starts at least this high (metres) over the ground under the body, so a body on the floor does not put the camera at floor level.")]
@@ -55,12 +61,17 @@ namespace RyanAssets.Cameras {
             DeathCameraPlacement.Settings settings = Settings;
             Vector3 body = DeathCameraPlacement.Lifted(anchor.position, anchor.root, settings);
             Vector3 spot = DeathCameraPlacement.ClearSpotBehind(body, transform.forward, anchor.forward, anchor.root, settings, out Vector3 side);
-            transform.position = spot;
-            // Boxed in (the camera could barely leave the body): face out along the roomiest side instead,
-            // since looking back at the body from there shows only the wall beside it.
+            // Boxed in (the camera could barely leave the body): a pull-back there showed only the wall beside
+            // it, so rise over the body instead and look down at it from just off the roomiest side.
             bool cramped = Vector3.ProjectOnPlane(body - spot, Vector3.up).magnitude < crampedDistance;
+            if (cramped) {
+                settings.pullBack = crampedPullBack;
+                settings.rise = crampedRise;
+                spot = DeathCameraPlacement.ClearSpotAlong(body, side, anchor.root, settings, out _);
+            }
+            transform.position = spot;
             transform.rotation = cramped
-                ? DeathCameraPlacement.ViewOver(spot, spot + side, side, maxPitch)
+                ? DeathCameraPlacement.ViewOver(spot, anchor.position, side, crampedMaxPitch)
                 : DeathCameraPlacement.ViewOver(spot, body, transform.forward, maxPitch);
         }
     }
