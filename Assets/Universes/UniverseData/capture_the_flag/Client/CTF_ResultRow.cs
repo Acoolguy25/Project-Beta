@@ -9,21 +9,28 @@ namespace Universes.UniverseData.capture_the_flag.Client {
     public sealed class CTF_ResultRow : MonoBehaviour {
         [Tooltip("The result banner whose top the summary card lines up with.")]
         public RectTransform banner;
+        [Tooltip("Smallest misalignment (canvas units) worth a move; below it the card is left alone.")]
+        [Min(0f)] public float tolerance = 0.5f;
+
+        /// <summary>Guards the unscale against a banner tweened to zero.</summary>
+        const float MinScale = 1e-3f;
 
         RetentionHud retention;
 
         void LateUpdate() {
             if (banner == null || !banner.gameObject.activeInHierarchy) return;
+            // The summary only exists at a result, so the one-time lookup happens there, not every frame of play.
             if (retention == null) retention = GetComponentInChildren<RetentionHud>(true);
             if (retention == null || !retention.SummaryVisible) return;
             RectTransform card = retention.SummaryCardRect;
             if (card == null || card.parent == null) return;
             // Unscaled tops (a pop-in tween scales the cards), in the card's parent space.
             var parent = (RectTransform)card.parent;
-            float bannerTop = parent.InverseTransformPoint(banner.TransformPoint(new Vector3(0f, banner.rect.yMax / Mathf.Max(1e-3f, banner.localScale.y)))).y;
+            float bannerScale = Mathf.Max(MinScale, banner.localScale.y);
+            float bannerTop = parent.InverseTransformPoint(banner.TransformPoint(new Vector3(0f, banner.rect.yMax / bannerScale))).y;
             float cardTop = card.localPosition.y + (1f - card.pivot.y) * card.rect.height;
             float shift = bannerTop - cardTop;
-            if (Mathf.Abs(shift) > 0.5f) card.localPosition += new Vector3(0f, shift, 0f);
+            if (Mathf.Abs(shift) > tolerance) card.localPosition += new Vector3(0f, shift, 0f);
         }
     }
 }

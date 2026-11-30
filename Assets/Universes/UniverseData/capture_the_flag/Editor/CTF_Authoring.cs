@@ -97,7 +97,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             Primitive(PrimitiveType.Cylinder, "Pole", root.transform, new Vector3(0f, 2.2f, 0f), new Vector3(0.14f, 2.2f, 0.14f), pole, false);
             Primitive(PrimitiveType.Sphere, "Finial", root.transform, new Vector3(0f, 4.5f, 0f), Vector3.one * 0.32f, pole, false);
             var hinge = Empty("ClothHinge", root.transform, new Vector3(0f, 3.75f, 0f));
-            Cube("Cloth", hinge.transform, new Vector3(0.95f, 0f, 0f), new Vector3(1.9f, 1.2f, 0.06f), cloth, false);
+            BuildCloth(team, hinge.transform, cloth);
             view.cloth = hinge.transform;
             var ring = Primitive(PrimitiveType.Cylinder, "HomeGlow", root.transform, new Vector3(0f, 0.04f, 0f), new Vector3(CTF_Rules.PickupRange * 2f, 0.03f, CTF_Rules.PickupRange * 2f), glow, false);
             NoShadows(ring);
@@ -106,6 +106,46 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             FacingLabel(view.label, FlagLabelBox.y, FlagLabelMaxScreen);
             return Kit.Save(root, "", root.name);
         }
+
+        /// <summary>
+        /// The cloth: strips set on a frozen wave (a flat slab read as a placeholder, try-3 review), a darker
+        /// hem along the pole, and the flag icon on both faces.
+        /// </summary>
+        static void BuildCloth(CTF_Team team, Transform hinge, Material cloth) {
+            Color teamColor = CTF_Rules.Color(team);
+            var hem = Kit.Mat($"FlagHem{team}", new Color(teamColor.r * HemShade, teamColor.g * HemShade, teamColor.b * HemShade), emission: 0.15f);
+            float strip = ClothSize.x / ClothStrips;
+            for (int i = 0; i < ClothStrips; i++) {
+                float along = (i + 0.5f) * strip;
+                // Amplitude grows away from the pole, as cloth flaps more at its free edge.
+                float wave = ClothWave * (along / ClothSize.x) * Mathf.Sin(along * ClothWaveFrequency);
+                float slope = ClothWave * ClothWaveFrequency * (along / ClothSize.x) * Mathf.Cos(along * ClothWaveFrequency);
+                var piece = Cube($"Cloth{i}", hinge, new Vector3(along, 0f, wave), new Vector3(strip * 1.04f, ClothSize.y, ClothThickness), i == 0 ? hem : cloth, false);
+                piece.transform.localRotation = Quaternion.Euler(0f, -Mathf.Atan(slope) * Mathf.Rad2Deg, 0f);
+            }
+#if !UNITY_SERVER
+            Sprite icon = UIThemeAssets.Icon("flying_flag");
+            if (icon == null) return;
+            // On the flattest strip near the middle, so the wave does not bury it.
+            float middle = ClothSize.x * 0.55f;
+            float z = ClothWave * 0.55f * Mathf.Sin(middle * ClothWaveFrequency);
+            foreach (float side in new[] { 1f, -1f }) {
+                var emblem = new GameObject(side > 0f ? "ClothEmblemBack" : "ClothEmblemFront", typeof(SpriteRenderer));
+                emblem.transform.SetParent(hinge, false);
+                emblem.transform.localPosition = new Vector3(middle, 0f, z + side * (ClothThickness * 0.5f + 0.02f));
+                emblem.transform.localRotation = Quaternion.Euler(0f, side > 0f ? 180f : 0f, 0f);
+                var sprite = emblem.GetComponent<SpriteRenderer>();
+                sprite.sprite = icon;
+                sprite.color = new Color(1f, 1f, 1f, 0.92f);
+                sprite.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                emblem.transform.localScale = Vector3.one * (ClothSize.y * 0.6f / Mathf.Max(0.01f, icon.bounds.size.y));
+            }
+#endif
+        }
+
+        static readonly Vector2 ClothSize = new(1.9f, 1.2f);
+        const int ClothStrips = 8;
+        const float ClothThickness = 0.06f, ClothWave = 0.16f, ClothWaveFrequency = 4.2f, HemShade = 0.6f;
 
         /// <summary>Colour of each power-up's icon and ring (matches the HUD colours in CTF_ClientController).</summary>
         internal static Color PowerUpColor(CTF_PowerUpKind kind) => kind switch {
@@ -121,7 +161,10 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// 3.4 m flat, unlit icon that filled the screen up close and read as clip-art (round-4 review).
         /// </summary>
         const float CanisterHeight = 1.5f, CanisterWidth = 1.05f, CapHeight = 0.2f, CapWidth = 1.3f, CanisterLift = 2.3f;
-        const float EmblemSize = 0.72f, EmblemStandOff = 0.04f, CoreEmission = 0.55f;
+        const float EmblemSize = 0.72f, EmblemStandOff = 0.04f, CoreEmission = 0.3f;
+        /// <summary>The metal cage round the core: four struts and a band, so it reads as a machined part rather than a glowing tube.</summary>
+        const float StrutWidth = 0.12f, BandHeight = 0.1f, CageStandOff = 0.03f;
+        const int StrutCount = 4;
         static readonly Color CapColor = new(0.17f, 0.18f, 0.22f);
         /// <summary>Ring glow: bright enough to read in daylight, low enough that bloom keeps its colour.</summary>
         const float PowerUpRingEmission = 0.9f, PowerUpRingAlpha = 0.3f;
@@ -222,6 +265,18 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
                     new Vector3(0f, side * (CanisterHeight + CapHeight) * 0.5f, 0f), new Vector3(CapWidth, CapHeight * 0.5f, CapWidth), cap, false);
                 NoShadows(end);
             }
+            // Struts sit between the emblems (which face +-z), at 45 degrees round the core.
+            float strutRadius = CanisterWidth * 0.5f + CageStandOff;
+            for (int i = 0; i < StrutCount; i++) {
+                float angle = (45f + i * 360f / StrutCount) * Mathf.Deg2Rad;
+                var strut = Cube($"Strut{i}", parent, new Vector3(Mathf.Sin(angle) * strutRadius, 0f, Mathf.Cos(angle) * strutRadius),
+                    new Vector3(StrutWidth, CanisterHeight, StrutWidth), cap, false);
+                strut.transform.localRotation = Quaternion.Euler(0f, angle * Mathf.Rad2Deg, 0f);
+                NoShadows(strut);
+            }
+            var band = Primitive(PrimitiveType.Cylinder, "Band", parent, new Vector3(0f, -CanisterHeight * 0.32f, 0f),
+                new Vector3(CanisterWidth + CageStandOff * 2f, BandHeight * 0.5f, CanisterWidth + CageStandOff * 2f), cap, false);
+            NoShadows(band);
 #if !UNITY_SERVER
             Sprite icon = UIThemeAssets.Icon(PowerUpIcon(kind));
             foreach (float side in new[] { 1f, -1f }) {

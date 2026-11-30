@@ -39,6 +39,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public HudPopup teamCard;
         public Image teamDisc;
         public HudPopup objective;
+        [Tooltip("Dims the world behind the result cards.")]
+        public HudPopup resultsScrim;
         public Image objectiveDisc, objectiveIcon;
         public TMP_Text objectiveLabel;
 
@@ -575,8 +577,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         }
 
         void RefreshObjective() {
-            // In play only: during the countdown the loadout card's G/H keys say what to do.
-            bool show = hasTeam && state.phase == CTF_Phase.Playing;
+            // In play only: during the countdown the loadout card's G/H keys say what to do. Not while dead
+            // either: the respawn card has the word then, and the pill sat over your body in the death view.
+            var character = LocalPlayer.Character;
+            bool alive = character != null && !character.IsDead;
+            bool show = hasTeam && alive && state.phase == CTF_Phase.Playing;
             objective.SetVisible(show);
             if (!show) {
                 objectiveKey = -1;
@@ -778,6 +783,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (results == resultsLayout) return;
             resultsLayout = results;
             if (loadout != null) loadout.suppressed = results;
+            if (resultsScrim != null) resultsScrim.SetVisible(results);
             if (results) {
                 teamCard.Hide();
                 if (loadout != null) loadout.card.Hide();

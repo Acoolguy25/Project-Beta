@@ -33,6 +33,10 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const string RingTexture = "CrosshairRing";
         /// <summary>The respawn card: just the count, the killer and two short lines.</summary>
         const float RespawnCardWidth = 260f;
+        /// <summary>Share of the theme scrim drawn over the world at the result.</summary>
+        const float ResultsScrimOpacity = 0.85f;
+        /// <summary>Upper third, under the score bar: the death camera keeps your body in the middle and lower part of the view.</summary>
+        static readonly Vector2 RespawnCardAnchor = new(0.5f, 0.76f);
         internal const string PrefabPath = CTF_Authoring.Root + "/Prefabs/FlagWarsHUD.prefab";
         const string KitBeamPath = "Packages/com.ryan.gameframework/Runtime/GameFeel/Generated/Prefabs/FxBeaconBeam.prefab";
         /// <summary>How far the beam's motes may lean out of the column while they rise.</summary>
@@ -69,6 +73,11 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
 
             // Waypoints first so every card draws over them.
             hud.waypoints = BuildWaypoints(root);
+            // At the result the world dims behind the banner, board and XP card (try-3 review: the cards
+            // floated over whatever prop the camera happened to face).
+            RectTransform scrim = UIKit.Fill(root, "ResultsScrim");
+            UIKit.Rounded(scrim, UIColorRole.Scrim, 0f, ResultsScrimOpacity, raycast: false);
+            hud.resultsScrim = HudKit.Popup(scrim, false);
             BuildScoreboard(root, hud);
             BuildObjective(root, hud);
 
@@ -555,7 +564,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             combat.killFeed = HudKit.ToastFeed(root, "KillFeed", new Vector2(1f, KillFeedHeight), new Vector2(-20f, 0f), 380f, 34f, solidRows: true);
 
             // Respawn card: centre, below the banner.
-            RectTransform card = HudKit.Card(root, "RespawnCard", new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(RespawnCardWidth, 120f));
+            RectTransform card = HudKit.Card(root, "RespawnCard", RespawnCardAnchor, Vector2.zero, new Vector2(RespawnCardWidth, 120f));
             UIKit.Column(card.gameObject, 2f, new RectOffset(24, 24, 18, 20), TextAnchor.UpperCenter);
             UIKit.FitContent(card.gameObject, false, true);
             HudKit.AccentStripe(card, new Color(1f, 0.3f, 0.25f));

@@ -14,6 +14,27 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Min(0f)] public float gap = 6f;
 
         readonly Vector3[] corners = new Vector3[4];
+        UnityEngine.UI.VerticalLayoutGroup upperLayout;
+        bool searchedLayout;
+
+        /// <summary>Height of the upper feed's active rows as its layout stacks them (0 with none showing).</summary>
+        float StackedHeight() {
+            if (!searchedLayout) {
+                upperLayout = upper.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
+                searchedLayout = true;
+            }
+            float height = 0f;
+            int count = 0;
+            for (int i = 0; i < upper.childCount; i++) {
+                var row = upper.GetChild(i) as RectTransform;
+                if (row == null || !row.gameObject.activeInHierarchy) continue;
+                height += row.rect.height;
+                count++;
+            }
+            if (count == 0) return 0f;
+            if (upperLayout != null) height += upperLayout.padding.top + upperLayout.spacing * (count - 1);
+            return height;
+        }
         Vector2 home;
         bool hasHome;
 
@@ -25,17 +46,12 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             }
             var parent = (RectTransform)lower.parent;
             upper.GetWorldCorners(corners);
-            float bottom = parent.InverseTransformPoint(corners[1]).y; // the upper feed's top until a row is found
-            bool any = false;
-            for (int i = 0; i < upper.childCount; i++) {
-                var row = upper.GetChild(i) as RectTransform;
-                if (row == null || !row.gameObject.activeInHierarchy) continue;
-                row.GetWorldCorners(corners);
-                float rowBottom = parent.InverseTransformPoint(corners[0]).y;
-                bottom = any ? Mathf.Min(bottom, rowBottom) : rowBottom;
-                any = true;
-            }
-            float top = any ? bottom - gap : bottom;
+            float top = parent.InverseTransformPoint(corners[1]).y;
+            // Measured from the layout's numbers, not the rows' drawn corners: a row popping in is scaled
+            // down and a new row is not laid out until the canvas rebuilds, and both let the kill feed ride
+            // up over the flag toasts' last line (try-3 review).
+            float stacked = StackedHeight();
+            if (stacked > 0f) top -= stacked + gap;
             float anchorY = Mathf.Lerp(parent.rect.yMin, parent.rect.yMax, lower.anchorMin.y);
             var target = new Vector2(home.x, top - anchorY - (1f - lower.pivot.y) * lower.rect.height);
             if ((lower.anchoredPosition - target).sqrMagnitude > 0.25f) lower.anchoredPosition = target;

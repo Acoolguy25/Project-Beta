@@ -149,6 +149,7 @@ namespace RyanAssets.Cameras
             SetCameraAvailable(GameCameraType.SpectateCamera, true);
             if (targetCharacter == localCharacter)
                 SetCameraTarget(null);
+            SwitchToBest();
         }
         //private void SetCameraAvailable_RPC(CameraTypeBroadcast broadcast, Channel channel = Channel.Reliable) {
         //    SetCameraAvailable(broadcast.cameraType, broadcast.enabled);

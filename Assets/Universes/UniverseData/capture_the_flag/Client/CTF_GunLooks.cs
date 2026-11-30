@@ -58,8 +58,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Min(0.01f)] public float muzzleMatch = 0.25f;
         [Tooltip("A tracer never starts closer than this (metres) to the camera: your own shots, and others' that pass by the lens, were drawn as thick bars across the screen.")]
         [Min(0f)] public float tracerCameraClearance = 3f;
-        [Tooltip("Tracer width at the muzzle, as a share of its width at the far end.")]
-        [Range(0.05f, 1f)] public float tracerMuzzleWidthShare = 0.35f;
+        [Tooltip("Tracer width where it starts (the muzzle, or 3 m past the camera), as a share of its width at the far end.")]
+        [Range(0.05f, 1f)] public float tracerStartWidthShare = 0.35f;
         [Tooltip("A worn tracer skin (Gold Tracers at level 27, or one bought in the shop): the colour every shot of that player draws, on every client.")]
         public Color goldTracerColor = new(1f, 0.78f, 0.18f, 1f);
         [Tooltip("Gold Tracers: width multiplier over the gun's own tracer.")]
@@ -332,7 +332,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             float width = skinned ? look.tracerWidth * goldTracerWidth : look.tracerWidth;
             // Thin at the muzzle, full at the far end: the muzzle end is the one near a camera, where
             // perspective made a full-width start read as a thick bar across the screen.
-            line.startWidth = width * tracerMuzzleWidthShare;
+            line.startWidth = width * tracerStartWidthShare;
             line.endWidth = width;
             line.startColor = line.endColor = color;
             tracers.Add((line, Time.time, Time.time + look.tracerSeconds * (skinned ? 1.3f : 1f), color));

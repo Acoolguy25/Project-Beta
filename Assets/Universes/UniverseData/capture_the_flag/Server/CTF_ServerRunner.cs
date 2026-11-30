@@ -429,6 +429,8 @@ namespace Universes.UniverseData.capture_the_flag.Server {
 
             // ---- results
             phase = CTF_Phase.Results;
+            // The board opens at the result: send the final lines now rather than at the next throttled flush.
+            BroadcastRoster(null);
             SetGlobalInvul(true);
             foreach (var flag in flags) Return(flag, false);
             ClearBoosts();

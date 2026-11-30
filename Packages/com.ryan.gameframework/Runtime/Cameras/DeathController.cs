@@ -37,7 +37,19 @@ namespace RyanAssets.Cameras {
         [Tooltip("The placement starts at least this high (metres) over the ground under the body, so a body on the floor does not put the camera at floor level.")]
         [SerializeField, Min(0f)] float minHeight = 2.5f;
 
+        [Tooltip("Keep turning (not moving) to follow the falling body, so it stays in frame.")]
+        [SerializeField] bool followBody = true;
+        [Tooltip("How fast the view turns after the body (higher is snappier).")]
+        [SerializeField, Min(0.1f)] float followSharpness = 6f;
+        [Tooltip("Metres below the body's camera anchor to aim at (the anchor is at head height; this frames the torso).")]
+        [SerializeField, Min(0f)] float aimBelowAnchor = 0.8f;
+        [Tooltip("Stop following once the body is this far (metres) from where it fell: a respawn moves or hides it.")]
+        [SerializeField, Min(0.5f)] float followRange = 8f;
+
         Transform anchor;
+        Vector3 fellAt;
+        float pitchLimit;
+        bool placed;
 
         DeathCameraPlacement.Settings Settings => new() {
             pullBack = pullBack, rise = rise, clearance = clearance, maxPitch = maxPitch, roomyShare = roomyShare, blockers = blockers, minHeight = minHeight,
@@ -69,10 +81,30 @@ namespace RyanAssets.Cameras {
                 settings.rise = crampedRise;
                 spot = DeathCameraPlacement.ClearSpotAlong(body, side, anchor.root, settings, out _);
             }
+            fellAt = anchor.position;
+            pitchLimit = cramped ? crampedMaxPitch : maxPitch;
+            placed = true;
             transform.position = spot;
             transform.rotation = cramped
                 ? DeathCameraPlacement.ViewOver(spot, anchor.position, side, crampedMaxPitch)
                 : DeathCameraPlacement.ViewOver(spot, body, transform.forward, maxPitch);
+        }
+
+        public override void DisableCamera(Transform newCamera, GameCameraType newCameraType) {
+            base.DisableCamera(newCamera, newCameraType);
+            placed = false;
+        }
+
+        /// <summary>Turns after the ragdoll as it falls (the camera itself stays put), until a respawn moves the body away.</summary>
+        void LateUpdate() {
+            if (!followBody || !placed || anchor == null || !anchor.gameObject.activeInHierarchy) return;
+            if ((anchor.position - fellAt).sqrMagnitude > followRange * followRange) {
+                placed = false;
+                return;
+            }
+            Vector3 aim = anchor.position + Vector3.down * aimBelowAnchor;
+            Quaternion want = DeathCameraPlacement.ViewOver(transform.position, aim, transform.forward, pitchLimit);
+            transform.rotation = Quaternion.Slerp(transform.rotation, want, 1f - Mathf.Exp(-followSharpness * Time.deltaTime));
         }
     }
 }
