@@ -108,6 +108,10 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         const float SafeWidth = 0.62f, SafeHeight = 0.8f, SafeDepth = 0.56f, SafeWallGap = 0.02f;
         /// <summary>The door: inset this far from the body's edges all round, and this proud of its face.</summary>
         const float SafeDoorInset = 0.05f, SafeDoorProud = 0.02f;
+        /// <summary>The dark shadow line round the door (its width), so the door reads as a door, not a panel painted on.</summary>
+        const float SafeDoorGap = 0.02f;
+        /// <summary>The door's two hinge barrels, on its edge away from the handle: diameter, height, and their heights as shares of the body's.</summary>
+        const float SafeHingeDiameter = 0.03f, SafeHingeTall = 0.09f, SafeHingeLow = 0.25f, SafeHingeHigh = 0.75f;
         /// <summary>The combination dial: its diameter and depth, and its centre's height as a share of the body's.</summary>
         const float SafeDialDiameter = 0.15f, SafeDialDepth = 0.035f, SafeDialHeight = 0.62f;
         /// <summary>The handle bar beside the dial (width, height, depth).</summary>
@@ -146,6 +150,53 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         // ---- rugs: a bordered rectangle of two flat boxes (MM_HotelBuilder builds the blocks; see RugBlocks)
         /// <summary>A rug's border width, and the border's and the field's thickness (the field lies a little higher, so the two never flicker).</summary>
         const float RugBorder = 0.18f, RugBorderThickness = 0.012f, RugFieldThickness = 0.018f;
+        /// <summary>The fringe off each end of a rug: how far it reaches, how thin it lies, and how far it stops short of the rug's sides.</summary>
+        const float RugFringeLength = 0.08f, RugFringeThickness = 0.006f, RugFringeInset = 0.06f;
+
+        // ---- the lobby's dressing (LobbyBlocks): blocks, not models, where KayKit has nothing that fits
+        /// <summary>The reception desk (plan x, z of its middle, length and depth) and the return at its west end (x, width): the trim follows them.</summary>
+        const float ReceptionX = 23f, ReceptionZ = 9.6f, ReceptionLength = 8f, ReceptionDepth = 1f, ReceptionReturnX = 19.5f, ReceptionReturnWidth = 1f;
+        /// <summary>The desk's marble top's height: what stands on the desk stands here.</summary>
+        const float ReceptionTop = DeskHeight + StoneTop;
+        /// <summary>
+        /// The desk's front panel trim: a dark plinth and a dark frieze under the top with a brass rail below it, and
+        /// pilasters dividing the front into raised panels (plan metres: heights, how far each stands proud, the
+        /// pilasters' width, how many panels, and each panel's margin inside its frame).
+        /// </summary>
+        const float DeskPlinthHeight = 0.12f, DeskFriezeHeight = 0.1f, DeskRailHeight = 0.025f;
+        const float DeskPlinthProud = 0.03f, DeskFriezeProud = 0.02f, DeskRailProud = 0.028f, DeskPilasterProud = 0.025f, DeskPanelProud = 0.012f;
+        const float DeskPilasterWidth = 0.1f, DeskPanelMargin = 0.08f;
+        const int DeskPanels = 5;
+        /// <summary>The guests' register lying on the counter (plan x, z, turn), and the brass desk bell beside it (x, z).</summary>
+        const float RegisterX = 24.3f, RegisterZ = 9.45f, RegisterTurn = -10f, DeskBellX = 25.4f, DeskBellZ = 9.4f;
+        /// <summary>The bell: its base plate, dome and knob (diameter and height each).</summary>
+        const float BellBaseDiameter = 0.11f, BellBaseHeight = 0.012f, BellDomeDiameter = 0.08f, BellDomeHeight = 0.05f, BellKnobDiameter = 0.018f, BellKnobHeight = 0.025f;
+        /// <summary>
+        /// The round table in the lobby's west half, on the round rug (plan x, z, and the rug's diameter): the checker
+        /// floor between the desk and the door was 55% of the frame with nothing on it.
+        /// </summary>
+        const float LobbyTableX = 23.5f, LobbyTableZ = 5f, LobbyRugDiameter = 3f;
+        const string LobbyTableModel = "restaurant/table_round_A";
+        /// <summary>The brass urn on the table (body and neck: diameter and height) and the flowers in it (a ring of blooms round a taller middle one).</summary>
+        const float UrnDiameter = 0.16f, UrnHeight = 0.24f, UrnNeckDiameter = 0.09f, UrnNeckHeight = 0.06f;
+        const float BloomDiameter = 0.09f, BloomHeight = 0.07f, BloomRing = 0.055f, BloomMiddleLift = 0.04f;
+        const int BloomCount = 5;
+        /// <summary>
+        /// The bellhop's luggage trolley just inside the front door, east of it (plan x, z, turn): a carpeted deck on four
+        /// wheels, two brass uprights joined by a hanging rail, and a guest's luggage on board.
+        /// </summary>
+        const float TrolleyX = 32f, TrolleyZ = 1.5f, TrolleyTurn = 20f;
+        const float TrolleyLength = 1f, TrolleyWidth = 0.6f, TrolleyDeckHeight = 0.16f, TrolleyDeckThickness = 0.05f, TrolleyHeight = 1.7f;
+        const float TrolleyPost = 0.035f, TrolleyPostInset = 0.03f;
+        const float TrolleyWheelDiameter = 0.14f, TrolleyWheelWidth = 0.04f, TrolleyWheelInset = 0.1f;
+        /// <summary>
+        /// The luggage: a suitcase lying flat, a carpet bag standing on its end (each: length along the trolley, height,
+        /// width across it, and where along), and a hat box on the suitcase. Constants, not Vector3s: <see cref="Blocks"/>
+        /// is built from them in the other half of this class, whose fields may be set up first.
+        /// </summary>
+        const float SuitcaseLength = 0.62f, SuitcaseHeight = 0.2f, SuitcaseWidth = 0.42f, SuitcaseAlong = -0.14f;
+        const float CarpetBagLength = 0.2f, CarpetBagHeight = 0.5f, CarpetBagWidth = 0.4f, CarpetBagAlong = 0.32f;
+        const float HatBoxDiameter = 0.3f, HatBoxHeight = 0.18f;
 
         /// <summary>
         /// Every rug (plan x, z of its middle, its size along x and z): under the lounge's two seating groups, between the
@@ -255,8 +306,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         static PropSpec Shrub(float x, float z) =>
             Solid(PineSmall, x, z, Jitter(x, z, 1) * 360f, PineShrubScale * Mathf.Lerp(TreeScaleMin, TreeScaleMax, Jitter(x, z, 2)));
 
-        /// <summary>A repeatable 0..1 value for a spot on the plan and a salt (<see cref="TreeSeed"/>): moving one tree never reshuffles the others.</summary>
-        static float Jitter(float x, float z, int salt) {
+        /// <summary>
+        /// A repeatable 0..1 value for a spot on the plan and a salt (<see cref="TreeSeed"/>): moving one tree never reshuffles
+        /// the others. The builder varies the outside windows by it too.
+        /// </summary>
+        internal static float Jitter(float x, float z, int salt) {
             unchecked {
                 uint h = (uint)TreeSeed;
                 h = h * 31u + (uint)Mathf.RoundToInt(x * 100f);
@@ -330,10 +384,12 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             p.Add(Solid("furniture/couch_pillows", 34f, 8.6f, 180f));
             p.Add(Solid("furniture/table_low", 34f, 6f));
             p.Add(Solid("furniture/armchair", 37.8f, 6f, -90f));
+            // The centre table on its round rug, with an urn of flowers (LobbyBlocks lays the rug and the urn).
+            p.Add(Solid(LobbyTableModel, LobbyTableX, LobbyTableZ));
             // Console tables against the front wall either side of the door (KayKit's only plants are cacti), and the desk lamp.
             p.Add(AgainstWall("furniture/cabinet_small", 25.4f, ExteriorFace, FacesNorth));
             p.Add(AgainstWall("furniture/cabinet_small", 30.6f, ExteriorFace, FacesNorth));
-            p.Add(Lamp("furniture/lamp_table", 21f, 9.6f, 0f, DeskHeight + StoneTop));
+            p.Add(Lamp("furniture/lamp_table", 21f, ReceptionZ, 0f, ReceptionTop));
             p.Add(Lamp("furniture/lamp_standing", 17f, 1f));
             p.Add(Lamp("furniture/lamp_standing", 39f, 1f));
             p.Add(Lamp("furniture/lamp_standing", 39f, 11f));
@@ -422,9 +478,17 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             Vector3 body = P(40f + InteriorFace + SafeWallGap + SafeDepth * 0.5f, 0f, SafeZ);
             Vector3 At(float across, float up, float forward) => body + turn * new Vector3(across, up, forward);
             float front = SafeDepth * 0.5f, doorFront = front + SafeDoorProud;
+            float doorWidth = SafeWidth - 2f * SafeDoorInset, doorHeight = SafeHeight - 2f * SafeDoorInset;
             blocks.Add(new("Safe", At(0f, SafeHeight * 0.5f, 0f), new Vector3(SafeWidth, SafeHeight, SafeDepth), Finish.SafeSteel, yaw: SafeYaw));
+            // The shadow line: a dark frame round the door, half as proud as the door, so it shows only round its edges.
+            blocks.Add(new("Safe Door Gap", At(0f, SafeHeight * 0.5f, front + SafeDoorProud * 0.25f),
+                new Vector3(doorWidth + 2f * SafeDoorGap, doorHeight + 2f * SafeDoorGap, SafeDoorProud * 0.5f), Finish.NightGlass, solid: false, yaw: SafeYaw));
             blocks.Add(new("Safe Door", At(0f, SafeHeight * 0.5f, front + SafeDoorProud * 0.5f),
-                new Vector3(SafeWidth - 2f * SafeDoorInset, SafeHeight - 2f * SafeDoorInset, SafeDoorProud), Finish.SafeSteel, solid: false, yaw: SafeYaw));
+                new Vector3(doorWidth, doorHeight, SafeDoorProud), Finish.SafeSteel, solid: false, yaw: SafeYaw));
+            // The hinges stand in the gap on the door's edge away from the handle.
+            foreach (float share in new[] { SafeHingeLow, SafeHingeHigh })
+                blocks.Add(BlockSpec.Drum("Safe Hinge", At((doorWidth + SafeDoorGap) * 0.5f, SafeHeight * share, front + SafeDoorProud * 0.5f),
+                    SafeHingeDiameter, SafeHingeTall, Finish.Brass));
             blocks.Add(new("Safe Dial", At(0f, SafeHeight * SafeDialHeight, doorFront + SafeDialDepth * 0.5f),
                 new Vector3(SafeDialDiameter, SafeDialDiameter, SafeDialDepth), Finish.Brass, yaw: SafeYaw, round: true));
             blocks.Add(new("Safe Handle", At(-SafeHandleAcross, SafeHeight * SafeHandleHeight, doorFront + SafeHandleDepth * 0.5f),
@@ -432,23 +496,108 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         }
 
         /// <summary>
-        /// The ledger on the office desk (<see cref="LedgerLength"/>): two leather covers with the cream pages between them,
-        /// set back from the covers' edges, and a leather spine between the covers down one long side, all turned <see cref="LedgerTurn"/>.
+        /// A ledger (<see cref="LedgerLength"/>) lying on a desk at <paramref name="middle"/> (its underside), turned
+        /// <paramref name="yaw"/>: two leather covers with the cream pages between them, set back from the covers' edges,
+        /// and a leather spine between the covers down one long side. The office's account book and the lobby's register.
         /// </summary>
-        static void LedgerBlocks(List<BlockSpec> blocks) {
-            Quaternion turn = Quaternion.Euler(0f, LedgerTurn, 0f);
-            Vector3 middle = P(LedgerX, TableTop, LedgerZ);
+        static void LedgerBlocks(List<BlockSpec> blocks, Vector3 middle, float yaw) {
+            Quaternion turn = Quaternion.Euler(0f, yaw, 0f);
             Vector3 At(float across, float up) => middle + turn * new Vector3(0f, up, across);
             Vector3 cover = new(LedgerLength, LedgerCover, LedgerWidth);
             float pagesHeight = LedgerThickness - 2f * LedgerCover;
-            blocks.Add(new("Ledger Cover", At(0f, LedgerCover * 0.5f), cover, Finish.Leather, solid: false, yaw: LedgerTurn));
-            blocks.Add(new("Ledger Cover", At(0f, LedgerThickness - LedgerCover * 0.5f), cover, Finish.Leather, solid: false, yaw: LedgerTurn));
+            blocks.Add(new("Ledger Cover", At(0f, LedgerCover * 0.5f), cover, Finish.Leather, solid: false, yaw: yaw));
+            blocks.Add(new("Ledger Cover", At(0f, LedgerThickness - LedgerCover * 0.5f), cover, Finish.Leather, solid: false, yaw: yaw));
             // The pages stop short of the covers' three open edges; the spine closes the fourth (-z, before the turn).
             float pagesWidth = LedgerWidth - LedgerSpine - LedgerOverhang;
             blocks.Add(new("Ledger Pages", At((LedgerSpine - LedgerOverhang) * 0.5f, LedgerCover + pagesHeight * 0.5f),
-                new Vector3(LedgerLength - 2f * LedgerOverhang, pagesHeight, pagesWidth), Finish.Stucco, solid: false, yaw: LedgerTurn));
+                new Vector3(LedgerLength - 2f * LedgerOverhang, pagesHeight, pagesWidth), Finish.Stucco, solid: false, yaw: yaw));
             blocks.Add(new("Ledger Spine", At(-(LedgerWidth - LedgerSpine) * 0.5f, LedgerCover + pagesHeight * 0.5f),
-                new Vector3(LedgerLength, pagesHeight, LedgerSpine), Finish.Leather, solid: false, yaw: LedgerTurn));
+                new Vector3(LedgerLength, pagesHeight, LedgerSpine), Finish.Leather, solid: false, yaw: yaw));
+        }
+
+        /// <summary>
+        /// The lobby's dressing: the reception desk's front trim, the register and bell on its counter, the round rug
+        /// under the centre table with a brass urn of flowers on it, and the luggage trolley by the door.
+        /// </summary>
+        static void LobbyBlocks(List<BlockSpec> blocks) {
+            ReceptionTrim(blocks);
+            LedgerBlocks(blocks, P(RegisterX, ReceptionTop, RegisterZ), RegisterTurn);
+            float bellDome = ReceptionTop + BellBaseHeight, bellKnob = bellDome + BellDomeHeight;
+            blocks.Add(BlockSpec.Drum("Desk Bell", P(DeskBellX, ReceptionTop + BellBaseHeight * 0.5f, DeskBellZ), BellBaseDiameter, BellBaseHeight, Finish.Brass));
+            blocks.Add(BlockSpec.Drum("Desk Bell Dome", P(DeskBellX, bellDome + BellDomeHeight * 0.5f, DeskBellZ), BellDomeDiameter, BellDomeHeight, Finish.Brass));
+            blocks.Add(BlockSpec.Drum("Desk Bell Knob", P(DeskBellX, bellKnob + BellKnobHeight * 0.5f, DeskBellZ), BellKnobDiameter, BellKnobHeight, Finish.Brass));
+
+            // The round rug under the centre table (its table is a prop: Lobby), and the urn of flowers on the table.
+            blocks.Add(BlockSpec.Drum("Round Rug Border", P(LobbyTableX, RugBorderThickness * 0.5f, LobbyTableZ), LobbyRugDiameter, RugBorderThickness, Finish.RugBorder));
+            blocks.Add(BlockSpec.Drum("Round Rug", P(LobbyTableX, RugFieldThickness * 0.5f, LobbyTableZ), LobbyRugDiameter - 2f * RugBorder, RugFieldThickness, Finish.RugField));
+            float neck = TableTop + UrnHeight, blooms = neck + UrnNeckHeight;
+            blocks.Add(BlockSpec.Drum("Urn", P(LobbyTableX, TableTop + UrnHeight * 0.5f, LobbyTableZ), UrnDiameter, UrnHeight, Finish.Brass));
+            blocks.Add(BlockSpec.Drum("Urn Neck", P(LobbyTableX, neck + UrnNeckHeight * 0.5f, LobbyTableZ), UrnNeckDiameter, UrnNeckHeight, Finish.Brass));
+            for (int i = 0; i < BloomCount; i++) {
+                Vector3 ring = Quaternion.Euler(0f, i * 360f / BloomCount, 0f) * Vector3.forward * BloomRing;
+                blocks.Add(BlockSpec.Drum("Bloom", P(LobbyTableX + ring.x, blooms + BloomHeight * 0.5f, LobbyTableZ + ring.z), BloomDiameter, BloomHeight, BloomFinish(i)));
+            }
+            blocks.Add(BlockSpec.Drum("Bloom", P(LobbyTableX, blooms + BloomMiddleLift + BloomHeight * 0.5f, LobbyTableZ), BloomDiameter, BloomHeight, Finish.Carpet));
+            LuggageTrolleyBlocks(blocks);
+        }
+
+        /// <summary>The blooms round the urn's ring, in turn: gold, rose and cream (the rugs' and the carpet's woven colours).</summary>
+        static Finish BloomFinish(int i) => (i % 3) switch {
+            0 => Finish.RugField,
+            1 => Finish.Carpet,
+            _ => Finish.RugFringe,
+        };
+
+        /// <summary>
+        /// The reception desk's front panel (its south face, east of the return): a plinth, a frieze under the top with a
+        /// brass rail below it, and pilasters framing <see cref="DeskPanels"/> raised panels. Trim: no colliders.
+        /// </summary>
+        static void ReceptionTrim(List<BlockSpec> blocks) {
+            float west = ReceptionReturnX + ReceptionReturnWidth * 0.5f, east = ReceptionX + ReceptionLength * 0.5f, span = east - west, middle = (west + east) * 0.5f;
+            float face = ReceptionZ - ReceptionDepth * 0.5f;
+            float railTop = DeskHeight - DeskFriezeHeight, railBottom = railTop - DeskRailHeight;
+            Vector3 Along(float x, float y, float proud) => P(x, y, face - proud * 0.5f);
+            blocks.Add(new("Desk Plinth", Along(middle, DeskPlinthHeight * 0.5f, DeskPlinthProud), new Vector3(span, DeskPlinthHeight, DeskPlinthProud), Finish.DarkPlanks, solid: false));
+            blocks.Add(new("Desk Frieze", Along(middle, DeskHeight - DeskFriezeHeight * 0.5f, DeskFriezeProud), new Vector3(span, DeskFriezeHeight, DeskFriezeProud), Finish.DarkPlanks, solid: false));
+            blocks.Add(new("Desk Rail", Along(middle, railBottom + DeskRailHeight * 0.5f, DeskRailProud), new Vector3(span, DeskRailHeight, DeskRailProud), Finish.Brass, solid: false));
+            float bottom = DeskPlinthHeight, height = railBottom - bottom, step = (span - DeskPilasterWidth) / DeskPanels;
+            for (int i = 0; i <= DeskPanels; i++)
+                blocks.Add(new("Desk Pilaster", Along(west + DeskPilasterWidth * 0.5f + i * step, bottom + height * 0.5f, DeskPilasterProud),
+                    new Vector3(DeskPilasterWidth, height, DeskPilasterProud), Finish.DarkPlanks, solid: false));
+            float panelWidth = step - DeskPilasterWidth - 2f * DeskPanelMargin, panelHeight = height - 2f * DeskPanelMargin;
+            for (int i = 0; i < DeskPanels; i++)
+                blocks.Add(new("Desk Panel", Along(west + DeskPilasterWidth * 0.5f + (i + 0.5f) * step, bottom + height * 0.5f, DeskPanelProud),
+                    new Vector3(panelWidth, panelHeight, DeskPanelProud), Finish.Planks, solid: false));
+        }
+
+        /// <summary>
+        /// The luggage trolley (<see cref="TrolleyLength"/>), each piece placed in its own frame (its length along x) and
+        /// turned <see cref="TrolleyTurn"/> with it. The deck and the suitcase are solid; the rest is trim.
+        /// </summary>
+        static void LuggageTrolleyBlocks(List<BlockSpec> blocks) {
+            Quaternion turn = Quaternion.Euler(0f, TrolleyTurn, 0f);
+            Vector3 origin = P(TrolleyX, 0f, TrolleyZ);
+            Vector3 At(float along, float up, float across) => origin + turn * new Vector3(along, up, across);
+            float deckTop = TrolleyDeckHeight + TrolleyDeckThickness;
+            blocks.Add(new("Trolley Deck", At(0f, TrolleyDeckHeight + TrolleyDeckThickness * 0.5f, 0f), new Vector3(TrolleyLength, TrolleyDeckThickness, TrolleyWidth),
+                Finish.Runner, yaw: TrolleyTurn));
+            // The wheels: discs facing across the trolley (a dial faces along its frame's z).
+            float wheelAlong = TrolleyLength * 0.5f - TrolleyWheelInset, wheelAcross = TrolleyWidth * 0.5f - TrolleyWheelWidth * 0.5f;
+            foreach (float along in new[] { -wheelAlong, wheelAlong })
+            foreach (float across in new[] { -wheelAcross, wheelAcross })
+                blocks.Add(new("Trolley Wheel", At(along, TrolleyWheelDiameter * 0.5f, across), new Vector3(TrolleyWheelDiameter, TrolleyWheelDiameter, TrolleyWheelWidth),
+                    Finish.Leather, yaw: TrolleyTurn, round: true));
+            // Two brass uprights at the ends, joined over the top by the hanging rail.
+            float postAlong = TrolleyLength * 0.5f - TrolleyPostInset, postHeight = TrolleyHeight - TrolleyPost - deckTop;
+            foreach (float along in new[] { -postAlong, postAlong })
+                blocks.Add(new("Trolley Upright", At(along, deckTop + postHeight * 0.5f, 0f), new Vector3(TrolleyPost, postHeight, TrolleyPost), Finish.Brass, solid: false, yaw: TrolleyTurn));
+            blocks.Add(new("Trolley Rail", At(0f, TrolleyHeight - TrolleyPost * 0.5f, 0f), new Vector3(2f * postAlong + TrolleyPost, TrolleyPost, TrolleyPost), Finish.Brass, solid: false, yaw: TrolleyTurn));
+            // The luggage: a leather suitcase lying flat with a hat box on it, and a carpet bag standing on its end.
+            blocks.Add(new("Suitcase", At(SuitcaseAlong, deckTop + SuitcaseHeight * 0.5f, 0f), new Vector3(SuitcaseLength, SuitcaseHeight, SuitcaseWidth), Finish.Leather,
+                yaw: TrolleyTurn));
+            blocks.Add(new("Carpet Bag", At(CarpetBagAlong, deckTop + CarpetBagHeight * 0.5f, 0f), new Vector3(CarpetBagLength, CarpetBagHeight, CarpetBagWidth), Finish.RugBorder,
+                solid: false, yaw: TrolleyTurn));
+            blocks.Add(BlockSpec.Drum("Hat Box", At(SuitcaseAlong, deckTop + SuitcaseHeight + HatBoxHeight * 0.5f, 0f), HatBoxDiameter, HatBoxHeight, Finish.RugField));
         }
 
         static void Kitchen(List<PropSpec> p) {

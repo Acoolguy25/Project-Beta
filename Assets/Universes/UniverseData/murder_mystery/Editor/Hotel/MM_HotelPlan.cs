@@ -12,12 +12,13 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
     /// CourtPlaster is the warm skin on the walls round the open pool court; RoofUnit the roof's plant housings and skylight curbs.
     /// SafeSteel, Brass and Leather dress the manager's office: the safe's painted steel and its brass dial, and the ledger's cover.
     /// CarHeadlamp and CarTaillamp are the parked cars' lamp glass, glowing faintly so the cars read as cars at night.
-    /// Runner is the field of the mansion corridors' runner rugs (<see cref="MM_MansionLighting"/>).
+    /// Runner is the field of the mansion corridors' runner rugs (<see cref="MM_MansionLighting"/>). RugFringe is the cream
+    /// fringe at a rug's ends; Curtain the velvet half-drawn behind each outside window.
     /// </summary>
     public enum Finish {
         Lawn, Paving, Cobbles, Marble, Parquet, Planks, DarkPlanks, KitchenTiles, Carpet, Stucco, Brick, Wood, Roof, Glass, Water, PoolTile, Glow,
         FrostedGlass, LitGlass, NightGlass, Field, DarkPlaster, MansionFloor, MansionPlaster, RugBorder, RugField, CourtPlaster, RoofUnit,
-        SafeSteel, Brass, Leather, CarHeadlamp, CarTaillamp, Runner,
+        SafeSteel, Brass, Leather, CarHeadlamp, CarTaillamp, Runner, RugFringe, Curtain,
     }
 
     /// <summary>What a piece of upholstered furniture is covered in (<see cref="MM_HotelUpholstery"/>).</summary>
@@ -155,10 +156,20 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// depth. Trim only: no collider.
         /// </summary>
         public readonly bool round;
+        /// <summary>
+        /// With <see cref="round"/>: a drum standing up along y instead (a round rug, a desk bell, a hinge's barrel):
+        /// <see cref="size"/>.x is its diameter and .y its height.
+        /// </summary>
+        public readonly bool standing;
 
-        public BlockSpec(string name, Vector3 center, Vector3 size, Finish finish, bool solid = true, float yaw = 0f, bool round = false) {
+        public BlockSpec(string name, Vector3 center, Vector3 size, Finish finish, bool solid = true, float yaw = 0f, bool round = false, bool standing = false) {
             this.name = name; this.center = center; this.size = size; this.finish = finish; this.solid = solid && !round; this.yaw = yaw; this.round = round;
+            this.standing = standing;
         }
+
+        /// <summary>A drum standing up along y (see <see cref="standing"/>): trim, with no collider and no shadow.</summary>
+        public static BlockSpec Drum(string name, Vector3 center, float diameter, float height, Finish finish) =>
+            new(name, center, new Vector3(diameter, height, diameter), finish, round: true, standing: true);
     }
 
     /// <summary>
@@ -207,7 +218,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public static readonly RoomSpec[] Rooms = {
             new("Lounge", 0f, 0f, 16f, 12f, Finish.DarkPlanks, fill: 0.6f),
             new("Lobby", 16f, 0f, 40f, 12f, Finish.Marble, fill: 0.9f),
-            new("Restaurant", 40f, 0f, 56f, 12f, Finish.Parquet, fill: 0.7f),
+            // Carpeted, like the guest rooms: the parquet read black under its tables.
+            new("Restaurant", 40f, 0f, 56f, 12f, Finish.Carpet, fill: 0.7f),
             // Wine carpet round a parquet dance floor (DanceFloorBlocks), under chandeliers.
             new("Ballroom", 0f, 12f, 16f, 30f, Finish.Carpet, fill: 0.8f, chandeliers: true),
             new("Pool Court", 16f, 12f, 40f, 30f, Finish.Paving, indoor: false),
@@ -310,7 +322,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             RugBlocks(blocks);
             DanceFloorBlocks(blocks);
             OfficeSafeBlocks(blocks);
-            LedgerBlocks(blocks);
+            LedgerBlocks(blocks, P(LedgerX, TableTop, LedgerZ), LedgerTurn);
+            LobbyBlocks(blocks);
             return blocks.ToArray();
         }
 
@@ -338,11 +351,23 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             TiledFlat(blocks, "Dance Floor", field, DanceFloorThickness, Finish.Parquet);
         }
 
-        /// <summary>Every rug (<see cref="Rugs"/>) as a bordered rectangle: a dark border with a lighter field laid just above it.</summary>
+        /// <summary>
+        /// Every rug (<see cref="Rugs"/>) as a bordered rectangle: a dark border with a lighter field laid just above it,
+        /// and a fringe (<see cref="RugFringeLength"/>) off each short end.
+        /// </summary>
         static void RugBlocks(List<BlockSpec> blocks) {
             foreach (var (x, z, width, depth) in Rugs()) {
                 blocks.Add(new("Rug Border", P(x, RugBorderThickness * 0.5f, z), new Vector3(width, RugBorderThickness, depth), Finish.RugBorder, solid: false));
                 blocks.Add(new("Rug", P(x, RugFieldThickness * 0.5f, z), new Vector3(width - 2f * RugBorder, RugFieldThickness, depth - 2f * RugBorder), Finish.RugField, solid: false));
+                // The fringe hangs off the two ends of the rug's length.
+                bool alongX = width >= depth;
+                float length = alongX ? width : depth, across = (alongX ? depth : width) - 2f * RugFringeInset;
+                foreach (float end in new[] { -1f, 1f }) {
+                    float offset = end * (length + RugFringeLength) * 0.5f;
+                    Vector3 at = alongX ? P(x + offset, RugFringeThickness * 0.5f, z) : P(x, RugFringeThickness * 0.5f, z + offset);
+                    Vector3 size = alongX ? new Vector3(RugFringeLength, RugFringeThickness, across) : new Vector3(across, RugFringeThickness, RugFringeLength);
+                    blocks.Add(new("Rug Fringe", at, size, Finish.RugFringe, solid: false));
+                }
             }
         }
 
@@ -357,11 +382,12 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
 
         static readonly BlockSpec[] FixedBlocks = {
             // Reception desk across the back of the lobby, with a gap to walk round behind it.
-            new("Reception Desk", P(23f, DeskHeight * 0.5f, 9.6f), new Vector3(8f, DeskHeight, 1f), Finish.Wood),
-            new("Reception Desk Return", P(19.5f, DeskHeight * 0.5f, 8.6f), new Vector3(1f, DeskHeight, 3f), Finish.Wood),
+            // (Its front is trimmed and its counter dressed by LobbyBlocks, from the Reception constants.)
+            new("Reception Desk", P(ReceptionX, DeskHeight * 0.5f, ReceptionZ), new Vector3(ReceptionLength, DeskHeight, ReceptionDepth), Finish.Wood),
+            new("Reception Desk Return", P(ReceptionReturnX, DeskHeight * 0.5f, 8.6f), new Vector3(ReceptionReturnWidth, DeskHeight, 3f), Finish.Wood),
             // Marble tops a little proud of the desk; the return's stops where the desk's begins, so they never overlap.
-            new("Reception Desk Top", P(23f, DeskHeight + StoneTop * 0.5f, 9.6f), new Vector3(8.2f, StoneTop, 1.2f), Finish.Marble),
-            new("Reception Return Top", P(19.5f, DeskHeight + StoneTop * 0.5f, 8f), new Vector3(1.2f, StoneTop, 2f), Finish.Marble),
+            new("Reception Desk Top", P(ReceptionX, DeskHeight + StoneTop * 0.5f, ReceptionZ), new Vector3(8.2f, StoneTop, 1.2f), Finish.Marble),
+            new("Reception Return Top", P(ReceptionReturnX, DeskHeight + StoneTop * 0.5f, 8f), new Vector3(1.2f, StoneTop, 2f), Finish.Marble),
             // The lounge bar along the west wall, with a marble top.
             new("Bar Counter", P(3.6f, BarHeight * 0.5f, 6f), new Vector3(1.2f, BarHeight, 7f), Finish.DarkPlanks),
             new("Bar Top", P(3.6f, BarHeight + StoneTop * 0.5f, 6f), new Vector3(1.4f, StoneTop, 7.2f), Finish.Marble),

@@ -134,6 +134,12 @@ namespace RyanAssets.Shop.Editor {
             TextMeshProUGUI windowTitle = Text(header, "Title", WindowTitle, UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineLeft);
             Size(windowTitle, -1f, 44f);
             windowTitle.margin = new Vector4(0f, 0f, 8f, 0f);
+            // A wide tab row must never squeeze the window's name ("Sho"): it keeps its full width.
+            windowTitle.overflowMode = TextOverflowModes.Overflow;
+            if (!windowTitle.TryGetComponent(out LayoutElement titleLayout))
+                titleLayout = windowTitle.gameObject.AddComponent<LayoutElement>();
+            titleLayout.minWidth = Mathf.Ceil(windowTitle.GetPreferredValues(WindowTitle).x + windowTitle.margin.x + windowTitle.margin.z);
+            titleLayout.flexibleWidth = 0f;
             RectTransform tabRoot = Node(header, "Tabs");
             Size(tabRoot, -1f, 44f, 1f);
             Row(tabRoot.gameObject, 8f, Pad(0), TextAnchor.MiddleLeft, true, true, false);

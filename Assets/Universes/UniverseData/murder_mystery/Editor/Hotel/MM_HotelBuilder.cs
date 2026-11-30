@@ -82,6 +82,14 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// straddle the glass, <see cref="PaneThickness"/> thick, at the wall's centre line).
         /// </summary>
         const float MullionWidth = 0.04f, MullionDepth = 0.09f, PaneThickness = 0.05f;
+        /// <summary>
+        /// How the outside windows vary, so a front is not a row of identical cream panels: this share of them dark (an
+        /// empty room: night glass, curtains open), the rest glowing at their own share of the lit glass's glow, with their
+        /// curtains half-drawn (each curtain covering this share of the window's width). Each window's values are hashed
+        /// from its place on the plan (<see cref="MM_HotelPlan.Jitter"/>, with these salts), so every build is the same.
+        /// </summary>
+        const float DarkWindowShare = 0.25f, WindowGlowMin = 0.6f, WindowGlowMax = 1f, CurtainShareMin = 0.18f, CurtainShareMax = 0.3f;
+        const int WindowDarkSalt = 11, WindowGlowSalt = 12, CurtainSalt = 13;
         /// <summary>A prop with its back to a wall (<see cref="PropSpec.backed"/>) stands this far off the wall's face.</summary>
         const float BackedWallGap = 0.02f;
         /// <summary>
@@ -153,9 +161,9 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             foreach (WallSpec wall in MM_HotelPlan.Walls)
                 BuildWall(wall);
             foreach (BlockSpec block in MM_HotelPlan.Blocks) {
-                GameObject piece = block.round
-                    ? Dial(block.name, furniture, block.center, block.size.x, block.size.z, block.finish)
-                    : Box(block.name, furniture, block.center, block.size, block.finish, collider: block.solid);
+                GameObject piece = !block.round ? Box(block.name, furniture, block.center, block.size, block.finish, collider: block.solid)
+                    : block.standing ? Disc(block.name, furniture, block.center, block.size.x, block.size.y, block.finish)
+                    : Dial(block.name, furniture, block.center, block.size.x, block.size.z, block.finish);
                 piece.transform.localRotation = Quaternion.Euler(0f, block.yaw, 0f) * piece.transform.localRotation;
             }
             foreach (PropSpec prop in MM_HotelPlan.Props)
@@ -184,10 +192,10 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             Shape(PrimitiveType.Cube, name, parent, center, size, size, finish, collider, shadows);
 
         /// <summary>A flat round disc, <paramref name="depth"/> thick, with no collider and no shadow.</summary>
-        void Disc(string name, Transform parent, Vector3 center, float diameter, float depth, Finish finish) {
+        GameObject Disc(string name, Transform parent, Vector3 center, float diameter, float depth, Finish finish) {
             // Unity's cylinder is 1 across and 2 tall.
             Vector3 scale = new(diameter, depth * 0.5f, diameter);
-            Shape(PrimitiveType.Cylinder, name, parent, center, scale, new Vector3(diameter, depth, diameter), finish, collider: false, shadows: false);
+            return Shape(PrimitiveType.Cylinder, name, parent, center, scale, new Vector3(diameter, depth, diameter), finish, collider: false, shadows: false);
         }
 
         /// <summary>A round boss facing along z (a safe's dial), <paramref name="depth"/> deep, with no collider and no shadow.</summary>
@@ -210,8 +218,9 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             renderer.sharedMaterial = materials.For(finish, size);
             if (!shadows)
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
+            // Glass, water and what glows of its own (a window's curtains are lit from the room behind them).
             if (finish is Finish.Glass or Finish.FrostedGlass or Finish.LitGlass or Finish.NightGlass or Finish.Water or Finish.Glow
-                or Finish.CarHeadlamp or Finish.CarTaillamp)
+                or Finish.CarHeadlamp or Finish.CarTaillamp or Finish.Curtain)
                 skipLightCheck.Add(renderer);
             if (!collider)
                 Object.DestroyImmediate(shape.GetComponent<Collider>());
@@ -545,11 +554,24 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 Box("Window", glazing, new Vector3(mid.x, middle, mid.y), Oriented(w.along, u1 - u0, g.height, PaneThickness), Finish.FrostedGlass, shadows: false);
                 return;
             }
-            // The two leaves share the pane's depth, meeting at the wall's centre line.
+            // This window's own look (DarkWindowShare): dark, or lit at its own strength behind half-drawn curtains.
+            bool dark = MM_HotelPlan.Jitter(mid.x, mid.y, WindowDarkSalt) < DarkWindowShare;
+            float glow = Mathf.Lerp(WindowGlowMin, WindowGlowMax, MM_HotelPlan.Jitter(mid.x, mid.y, WindowGlowSalt));
+            float curtain = dark ? 0f : (u1 - u0) * Mathf.Lerp(CurtainShareMin, CurtainShareMax, MM_HotelPlan.Jitter(mid.x, mid.y, CurtainSalt));
+            float c0 = u0 + curtain, c1 = u1 - curtain;
+            Vector2 paneMid = w.At((c0 + c1) * 0.5f);
+            // The two leaves share the pane's depth, meeting at the wall's centre line, between the curtains.
             float leaf = PaneThickness * 0.5f;
-            foreach ((int side, Finish finish) in new[] { (1, Finish.LitGlass), (-1, Finish.NightGlass) }) {
-                Vector2 at = mid + w.normal * (side * leaf * 0.5f);
-                Box(side > 0 ? "Window" : "Window Inside", glazing, new Vector3(at.x, middle, at.y), Oriented(w.along, u1 - u0, g.height, leaf), finish, shadows: false);
+            foreach ((int side, Finish finish) in new[] { (1, dark ? Finish.NightGlass : Finish.LitGlass), (-1, Finish.NightGlass) }) {
+                Vector2 at = paneMid + w.normal * (side * leaf * 0.5f);
+                GameObject pane = Box(side > 0 ? "Window" : "Window Inside", glazing, new Vector3(at.x, middle, at.y), Oriented(w.along, c1 - c0, g.height, leaf), finish, shadows: false);
+                if (finish == Finish.LitGlass)
+                    pane.GetComponent<MeshRenderer>().sharedMaterial = materials.LitGlass(glow);
+            }
+            // The curtains fill the pane's depth either side (solid, like the glass: a window blocks bodies and knives).
+            if (curtain > 0f) {
+                Run("Curtain", w, u0, c0, g.bottom, g.bottom + g.height, 0f, PaneThickness, Finish.Curtain, collider: true);
+                Run("Curtain", w, c1, u1, g.bottom, g.bottom + g.height, 0f, PaneThickness, Finish.Curtain, collider: true);
             }
             // The cross: an upright the full height, and a transom either side of it (so no two bars overlap and flicker).
             float centre = (u0 + u1) * 0.5f, half = MullionWidth * 0.5f;

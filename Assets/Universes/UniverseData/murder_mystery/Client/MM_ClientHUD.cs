@@ -20,6 +20,7 @@ using TMPro;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.UI;
+using UITheme = RyanAssets.UI.UITheme;
 
 namespace Universes.UniverseData.murder_mystery.Client {
     /// <summary>
@@ -128,6 +129,10 @@ namespace Universes.UniverseData.murder_mystery.Client {
         public Color tagOutlineColor = new(0f, 0f, 0f, 0.9f);
         [Tooltip("The names' face (the theme's bold). With it, tagMaterial draws the outline and a soft dark backing instead of tagNameOutline.")]
         public TMP_FontAsset tagFont;
+
+        [Tooltip("The shared panels (players list, shop) take this opaque surface while the game runs, so they match " +
+                 "this game's own cards instead of the shared see-through glass.")]
+        public Color panelSurface = new(0.086f, 0.086f, 0.133f, 1f);
         [Tooltip("Ready-styled material for tagFont: outline plus a soft dark underlay, so a name reads over a lit window. Made by Rebuild HUD.")]
         public Material tagMaterial;
         [Tooltip("Walls, pillars and props on these layers hide a name behind them, instead of slicing it.")]
@@ -357,6 +362,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         void OnEnable() {
             ToolControls.interactPressed += OnActionKey;
             CharacterControls.LockKeyboardZoom(); // E is this game's action key, not camera zoom
+            ScopeTheme();
             MoodVolume.Apply(mood, moodFadeSeconds);
             tagView = NameTagManager.OverrideView(tagFadeStart, tagFadeEnd, tagMaxScreenHeight);
             // A crowd of NPCs is the point of this game: nearer names win, and none is cut off at the screen edge.
@@ -372,6 +378,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
 
         void OnDisable() {
             ToolControls.interactPressed -= OnActionKey;
+            UITheme.ClearScoped(scopedTheme);
             smoke.Clear();
             CharacterControls.UnlockKeyboardZoom();
             MoodVolume.Clear(moodFadeSeconds);
@@ -389,6 +396,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
         }
 
         void OnDestroy() {
+            if (scopedTheme != null)
+                Destroy(scopedTheme);
             maps?.Dispose();
             if (winConfetti != null)
                 Destroy(winConfetti.gameObject);
@@ -799,6 +808,19 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 return;
             resultsPillSeconds = seconds;
             ClientTopbar.SetStatusOverride(seconds > 0 ? MM_Text.NextRound(seconds) : null);
+        }
+
+        UITheme scopedTheme;
+
+        /// <summary>The shared theme with this game's opaque panel surface (see <see cref="panelSurface"/>).</summary>
+        void ScopeTheme() {
+            if (scopedTheme == null) {
+                scopedTheme = Instantiate(UITheme.Shared);
+                scopedTheme.name = "Murder Mystery UI Theme";
+                scopedTheme.hideFlags = HideFlags.DontSave;
+            }
+            scopedTheme.surface = panelSurface;
+            UITheme.SetScoped(scopedTheme);
         }
 
         // What the action prompt currently says (so a steady hunt builds no strings).
