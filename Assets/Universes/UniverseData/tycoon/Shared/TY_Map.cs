@@ -13,6 +13,8 @@ namespace Universes.UniverseData.tycoon {
         [Tooltip("The plaza's monument; its title board folds away while it would sit under the HUD.")]
         public GameObject landmark;
         [Min(0f)] public float plazaRadius = 8f;
+        [Tooltip("Half-width (m) of the strip in front of the plaza monument that spawns keep off, so the player's avatar never hides its lettering.")]
+        [Min(0f)] public float plazaSightLine = 3f;
 
         [Header("Prefabs (client presentation)")]
         [Tooltip("Index-aligned with TY_Catalog.Items; null for items without a model.")]
@@ -67,6 +69,9 @@ namespace Universes.UniverseData.tycoon {
 
         public Vector3 PlazaSpawn() {
             Vector2 scatter = Random.insideUnitCircle * plazaRadius;
+            // Off the monument's centre line: the camera starts behind the avatar facing the monument, and an avatar on
+            // that line stood in front of the lettering on the first frame a player sees.
+            if (Mathf.Abs(scatter.x) < plazaSightLine) scatter.x = (scatter.x < 0f ? -1f : 1f) * Random.Range(plazaSightLine, Mathf.Max(plazaSightLine, plazaRadius));
             return plazaSpawn.position + new Vector3(scatter.x, 0f, scatter.y);
         }
     }

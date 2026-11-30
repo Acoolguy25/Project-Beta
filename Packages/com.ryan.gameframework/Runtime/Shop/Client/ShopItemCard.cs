@@ -45,8 +45,11 @@ namespace RyanAssets.Shop.Client {
         public Color onGoldText = new(0.14f, 0.1f, 0.02f);
         [Tooltip("Side of a picture icon (ShopItem.IconIsPicture), as a share of the swatch.")]
         [Range(0.3f, 1f)] public float pictureShare = 0.9f;
+        [Tooltip("How much bigger (canvas units) a picture card's swatch grows when the card prints no description (the room the description would take).")]
+        [Min(0f)] public float roomyPictureGrowth = 36f;
 
         Vector2 glyphSize;
+        float swatchSize;
 
         public string ItemId { get; private set; }
 
@@ -70,17 +73,6 @@ namespace RyanAssets.Shop.Client {
             swatch.color = item.Tint;
             glyph.sprite = icons.Get(item.icon);
             glyph.enabled = glyph.sprite != null && !string.IsNullOrEmpty(item.icon);
-            if (glyphSize == Vector2.zero) glyphSize = glyph.rectTransform.sizeDelta;
-            if (item.IconIsPicture) {
-                // The swatch's authored size: a card copied this frame has not been laid out yet.
-                float width = swatch.TryGetComponent(out LayoutElement size) && size.preferredWidth > 0f ? size.preferredWidth : swatch.rectTransform.rect.width;
-                float side = width * pictureShare;
-                glyph.rectTransform.sizeDelta = side > 0f ? new Vector2(side, side) : glyphSize;
-                glyph.color = Color.white;
-            } else {
-                glyph.rectTransform.sizeDelta = glyphSize;
-                glyph.color = item.GlyphTint ?? (Luminance(item.Tint) > 0.55f ? new Color(0.1f, 0.1f, 0.14f) : Color.white);
-            }
             int price = item.NextPrice(rank);
             // An owned item that can still rank up shows both its buy and equip buttons; the card has room for only one
             // more row, so its description moves into the hover tooltip instead of pushing the buttons out of the card.
@@ -91,6 +83,7 @@ namespace RyanAssets.Shop.Client {
                 descriptionLabel.text = item.description ?? string.Empty;
                 descriptionLabel.gameObject.SetActive(printDescription);
             }
+            SizeSwatch(item, printDescription);
             // A card that prints its description needs no tooltip repeating it.
             if (hover != null) hover.SetText(printDescription ? null : item.description);
 
@@ -128,6 +121,28 @@ namespace RyanAssets.Shop.Client {
             equipLabel.color = equipped ? Color.white : equipTextColor;
             equipButton.onClick.RemoveAllListeners();
             equipButton.onClick.AddListener(() => equip(item));
+        }
+
+        /// <summary>
+        /// Sizes the swatch and its picture or glyph. A picture card that prints no description gives the freed room to its
+        /// picture (<see cref="roomyPictureGrowth"/>): with only a name under it, a small picture left half the card empty.
+        /// </summary>
+        void SizeSwatch(ShopItem item, bool printDescription) {
+            if (glyphSize == Vector2.zero) glyphSize = glyph.rectTransform.sizeDelta;
+            swatch.TryGetComponent(out LayoutElement layout);
+            if (swatchSize == 0f) swatchSize = layout != null && layout.preferredWidth > 0f ? layout.preferredWidth : swatch.rectTransform.rect.width;
+            float side = swatchSize + (item.IconIsPicture && !printDescription ? roomyPictureGrowth : 0f);
+            if (layout != null) layout.preferredWidth = layout.preferredHeight = side;
+            // The layout has not run for a card copied this frame: size the rect too, so it never shows a frame at the old size.
+            swatch.rectTransform.sizeDelta = new Vector2(side, side);
+            if (item.IconIsPicture) {
+                float picture = side * pictureShare;
+                glyph.rectTransform.sizeDelta = picture > 0f ? new Vector2(picture, picture) : glyphSize;
+                glyph.color = Color.white;
+            } else {
+                glyph.rectTransform.sizeDelta = glyphSize;
+                glyph.color = item.GlyphTint ?? (Luminance(item.Tint) > 0.55f ? new Color(0.1f, 0.1f, 0.14f) : Color.white);
+            }
         }
 
         static float Luminance(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;

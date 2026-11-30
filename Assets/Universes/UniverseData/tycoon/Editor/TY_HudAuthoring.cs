@@ -274,7 +274,7 @@ namespace Universes.UniverseData.tycoon.Editor {
             kit.SetPlacement(RetentionHudPart.SummaryCard, new RetentionPlacement(new Vector2(0.5f, 0.5f), new Vector2(0f, 40f)));
             // Script changes to a nested prefab instance are only kept when recorded as overrides.
             PrefabUtility.RecordPrefabInstancePropertyModifications(kit);
-            CalmLevelUpConfetti(kit);
+            CalmSummaryCard(kit);
             RecordRect(kit.GetComponentInChildren<RetentionLevelChip>(true));
             RetentionChallengesPanel panel = kit.GetComponentInChildren<RetentionChallengesPanel>(true);
             RecordRect(panel);
@@ -284,14 +284,17 @@ namespace Universes.UniverseData.tycoon.Editor {
         }
 
         /// <summary>
-        /// The summary card's level-up confetti, smaller and farther off: it usually fires right after a rebirth, over
-        /// the rebirth's own banner and burst, and the kit's default pieces came out as screen-sized slabs at this field of view.
+        /// The summary card, calmed for a game without matches: its level-up confetti is smaller and farther off (it follows a
+        /// rebirth's own burst, and the kit's default pieces came out as screen-sized slabs at this field of view), and it opens
+        /// with every line in place.
         /// </summary>
-        static void CalmLevelUpConfetti(RetentionHud kit) {
+        static void CalmSummaryCard(RetentionHud kit) {
             var settings = new SerializedObject(kit);
             settings.FindProperty("feel.confettiBursts").intValue = 1;
             settings.FindProperty("feel.confettiScale").floatValue = 0.6f;
             settings.FindProperty("feel.confettiDepth").floatValue = 16f;
+            // The rebirth summary opens complete: only its XP bar animates, so the card does not re-total while it is read.
+            settings.FindProperty("feel.linesAtOnce").boolValue = true;
             settings.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -531,9 +534,10 @@ namespace Universes.UniverseData.tycoon.Editor {
         static void BuildToast(RectTransform root, TY_Hud hud) {
             // Just under the top bar and clear of the shop and menu windows' top edges, so a toast over an open window
             // never sits across its frame.
-            RectTransform toast = UIKit.Pinned(root, "Toast", new Vector2(0.5f, 1f), new Vector2(0f, -58f), new Vector2(520f, 56f));
+            RectTransform toast = UIKit.Pinned(root, "Toast", new Vector2(0.5f, 1f), new Vector2(0f, -58f), new Vector2(520f, 46f));
             Backing(toast, 16f, raycast: false);
-            UIKit.Row(toast.gameObject, 12f, new RectOffset(0, 22, 0, 0), TextAnchor.MiddleLeft);
+            // The icon in the event's colour is the toast's only accent: a separate side strip read as detached from the rounded card.
+            UIKit.Row(toast.gameObject, 12f, new RectOffset(18, 22, 0, 0), TextAnchor.MiddleLeft);
             UIKit.FitContent(toast.gameObject, true, false);
             // Its own canvas, just above the shop window and the game menu: a toast that arrives while one is open
             // reads whole instead of half under the window's top edge.
@@ -544,13 +548,6 @@ namespace Universes.UniverseData.tycoon.Editor {
             hud.toast.blocksRaycasts = false;
             hud.toast.interactable = false;
 
-            RectTransform accent = UIKit.Node(toast, "Accent");
-            UIKit.Size(accent, 6f, 56f);
-            hud.toastAccent = accent.gameObject.AddComponent<Image>();
-            hud.toastAccent.sprite = UIKit.Theme.roundedSprite;
-            hud.toastAccent.type = Image.Type.Sliced;
-            hud.toastAccent.pixelsPerUnitMultiplier = 6f;
-            hud.toastAccent.raycastTarget = false;
             hud.toastIcon = TyIcon(toast, "check_circle", 28f, UIKit.Theme.success);
             hud.toastText = Label(toast, "Text", "Built Dropper!", UIText.Strong, UIColorRole.TextPrimary);
             hud.toastText.fontSize = 19f;

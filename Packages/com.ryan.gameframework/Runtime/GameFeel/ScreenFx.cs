@@ -104,6 +104,16 @@ namespace RyanAssets.GameFeel {
         /// <summary>As <see cref="ShowText(string, Color, float)"/>, with <paramref name="size"/> scaling the largest font size (1 = countdown size, 0.6 = a smaller banner).</summary>
         public static void ShowText(string text, Color color, float seconds, float size) => Overlay()?.ShowText(text, color, seconds, size);
 
+        /// <summary>
+        /// Raises the centre text (banners, countdowns) by <paramref name="share"/> of the screen's height, e.g. into the upper third
+        /// in a third-person game where the avatar stands in the middle. It lasts until set again: a scene that raises it puts it back (0) when it ends.
+        /// </summary>
+        public static void SetTextRaise(float share) {
+            ScreenFxOverlay overlay = share != 0f ? Overlay() : ExistingOverlay();
+            if (overlay != null)
+                overlay.SetCenterRaise(share);
+        }
+
         /// <summary>Stops a running countdown or centre text.</summary>
         public static void CancelCountdown() {
             ScreenFxOverlay overlay = ExistingOverlay();

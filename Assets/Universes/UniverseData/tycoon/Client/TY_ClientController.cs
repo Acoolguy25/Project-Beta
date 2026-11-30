@@ -154,6 +154,8 @@ namespace Universes.UniverseData.tycoon.Client {
             preview.UseBlockers(map.transform);
             plates.UseBlockedTest(preview.Blocked);
             if (feedback != null) feedback.ScreenReserved += plates.Reserve;
+            // A rebirth's summary card waits for the rebirth banner to finish fading, rather than open under it.
+            if (feedback != null && hud.retentionHud != null) hud.retentionHud.HoldSummary = () => feedback.BannerShowing;
             pets = gameObject.AddComponent<TY_PetFollowers>();
             pets.Setup(map, feedback);
             trails = gameObject.AddComponent<TY_TrailFollowers>();
@@ -210,6 +212,7 @@ namespace Universes.UniverseData.tycoon.Client {
         void OnDestroy() {
             RestoreChat();
             if (feedback != null && plates != null) feedback.ScreenReserved -= plates.Reserve;
+            if (hud != null && hud.retentionHud != null) hud.retentionHud.HoldSummary = null;
             nameView?.Dispose();
             if (hud != null && hud.offlineCard != null && feedback != null) hud.offlineCard.Closed -= feedback.OfflineCollected;
             // The game-feel kit outlives this scene: stop the coin beacons.
@@ -410,7 +413,7 @@ namespace Universes.UniverseData.tycoon.Client {
             bool animate = live && owned && (!ownerChanged || claimed);
             if (view.claimPad != null && view.claimPad.activeSelf == owned) view.claimPad.SetActive(!owned);
             string owner = owned
-                ? state.ownerName + (state.rebirths > 0 ? $"  <size=70%><color=#FF9CF2>R{state.rebirths}</color></size>" : "")
+                ? state.ownerName + (state.rebirths > 0 ? $"  <size=70%><color=#FFC83D>R{state.rebirths}</color></size>" : "")
                 : "FREE PLOT";
             if (view.ownerLabel != null) view.ownerLabel.text = owner;
             if (view.ownerLabelInside != null) view.ownerLabelInside.text = owner;

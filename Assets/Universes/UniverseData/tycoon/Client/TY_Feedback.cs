@@ -78,7 +78,7 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Seconds after a lucky callout before another may show; lucky bricks dropping in between get their chime and sparkle only.")]
         [Min(0f)] public float luckyCalloutCooldown = 20f;
         [Tooltip("Text colour of the Diamond and Cosmic callouts: deeper than the bricks' own pale colours, so the word reads over the pale floor.")]
-        public Color diamondCallout = new(0.04f, 0.33f, 0.92f), cosmicCallout = new(0.45f, 0.1f, 0.85f);
+        public Color diamondCallout = new(0.18f, 0.48f, 1f), cosmicCallout = new(0.45f, 0.1f, 0.85f);
         [Tooltip("Seconds a lucky callout stays up.")]
         [Min(0.5f)] public float luckyCalloutSeconds = 2.4f;
         [Tooltip("Size of the '+$' over someone else's lucky brick at their furnace, relative to popupSize.")]
@@ -90,6 +90,9 @@ namespace Universes.UniverseData.tycoon.Client {
         [Range(0f, 1f)] public float calloutReach = 0.15f;
         [Tooltip("Metres from the camera past which a lucky brick gets no callout: from across the map the word would land on whatever stands in between (the gate board, another plot).")]
         [Min(1f)] public float calloutMaxDistance = 40f;
+        [Tooltip("Farthest a lucky callout is drawn from the camera (it keeps its spot on screen): a word placed at the brick's own " +
+                 "distance sat deep in the haze and washed out to a pale tint.")]
+        [Min(1f)] public float calloutDepth = 12f;
         [Tooltip("Size of the burst when a lucky brick falls into the furnace.")]
         [Min(0f)] public float luckyBurstScale = 1.2f;
         [Tooltip("Pitch of the owner's chime when their lucky brick drops, per tier above the pickup cue (Gold, Diamond, Cosmic).")]
@@ -157,6 +160,8 @@ namespace Universes.UniverseData.tycoon.Client {
         [Min(0.5f)] public float bannerSeconds = 2.2f;
         [Tooltip("Size of the centre banners (rebirth, rush hour), as a fraction of the kit's largest size.")]
         [Range(0.2f, 1f)] public float bannerSize = 0.6f;
+        [Tooltip("How far (share of the screen's height) the centre banners sit above the middle: in the upper third, over the avatar's head, not across it.")]
+        [Range(0f, 0.4f)] public float bannerRaise = 0.2f;
         [Tooltip("Punch on a pad that has just become affordable.")]
         [Range(0f, 1f)] public float affordablePunch = 0.2f;
 
@@ -229,6 +234,8 @@ namespace Universes.UniverseData.tycoon.Client {
         /// being torn down, so nothing stays hidden, floating or half-shrunk.
         /// </summary>
         void OnDisable() {
+            // The game-feel kit outlives this scene: give the next game its centre text back where it was authored.
+            ScreenFx.SetTextRaise(0f);
             StopAllCoroutines();
             foreach (var pair in pendingDrops) {
                 if (pair.Key == null) continue;
@@ -387,7 +394,7 @@ namespace Universes.UniverseData.tycoon.Client {
 
         /// <summary>
         /// Whether a callout over <paramref name="brick"/> belongs on screen: the brick is in view or just past its edge
-        /// (<see cref="calloutReach"/>) and no farther than <see cref="calloutMaxDistance"/>. <paramref name="at"/> is the callout's spot, moved at the same depth into the
+        /// (<see cref="calloutReach"/>) and no farther than <see cref="calloutMaxDistance"/>. <paramref name="at"/> is the callout's spot, moved into the
         /// middle of the view (<see cref="calloutViewport"/>) so a word for a brick at the edge is read whole.
         /// </summary>
         bool NearView(Vector3 brick, out Vector3 at) {
@@ -398,6 +405,7 @@ namespace Universes.UniverseData.tycoon.Client {
             if (point.z <= 0f || point.z > calloutMaxDistance || point.x < -calloutReach || point.x > 1f + calloutReach || point.y < -calloutReach || point.y > 1f + calloutReach) return false;
             point.x = Mathf.Clamp(point.x, calloutViewport.xMin, calloutViewport.xMax);
             point.y = Mathf.Clamp(point.y, calloutViewport.yMin, calloutViewport.yMax);
+            point.z = Mathf.Min(point.z, calloutDepth);
             at = view.ViewportToWorldPoint(point);
             return true;
         }
@@ -434,6 +442,7 @@ namespace Universes.UniverseData.tycoon.Client {
         /// <summary>A big screen banner; noted so smaller callouts and fanfares hold back while it shows.</summary>
         void Banner(string text, Color color, float seconds, float size) {
             bannerUntil = Mathf.Max(bannerUntil, Time.unscaledTime + seconds);
+            ScreenFx.SetTextRaise(bannerRaise);
             ScreenFx.ShowText(text, color, seconds, size);
         }
 

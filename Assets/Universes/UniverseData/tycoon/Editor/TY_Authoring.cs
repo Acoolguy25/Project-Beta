@@ -65,17 +65,27 @@ namespace Universes.UniverseData.tycoon.Editor {
         }
 
         // ---------------------------------------------------------------- textures
+        /// <summary>Smooth value noise (0-1) on a <paramref name="cells"/>-square lattice that wraps at the texture's edge, so it tiles.</summary>
+        static float TileNoise(float u, float v, int cells, int seed) {
+            float x = u * cells, y = v * cells;
+            int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y);
+            float fx = Mathf.SmoothStep(0f, 1f, x - x0), fy = Mathf.SmoothStep(0f, 1f, y - y0);
+            float Corner(int cx, int cy) => Hash((cx % cells + cells) % cells + seed * 97, (cy % cells + cells) % cells + seed * 57);
+            return Mathf.Lerp(Mathf.Lerp(Corner(x0, y0), Corner(x0 + 1, y0), fx), Mathf.Lerp(Corner(x0, y0 + 1), Corner(x0 + 1, y0 + 1), fx), fy);
+        }
+
         static void BuildTextures() {
             Kit.SaveTexture("Tile", Studded);
-            // A mid lawn green with soft, tileable patches (a few sine waves) and only a faint per-texel grain: the old
-            // bright lime with hard 64-step noise read as a pixelated placeholder.
+            // A mid lawn green mottled by two octaves of smooth, tileable value noise (about 6 m and 1.5 m patches at the
+            // lawn's tiling) and a faint grain: sine-wave patches repeated as visible stripes across the open ground.
             Kit.SaveTexture("Grass", (u, v) => {
-                const float Tau = Mathf.PI * 2f;
-                float patches = Mathf.Sin(Tau * u * 3f) * Mathf.Sin(Tau * v * 2f) + 0.5f * Mathf.Sin(Tau * (u + v) * 5f);
-                float grain = Hash(Mathf.Floor(u * 128f), Mathf.Floor(v * 128f));
-                float c = 0.9f + 0.07f * patches + 0.05f * grain;
-                return new Color(0.31f * c, 0.54f * c, 0.25f * c);
-            });
+                float broad = TileNoise(u, v, 6, 0) - 0.5f;
+                float fine = TileNoise(u, v, 22, 1) - 0.5f;
+                float grain = Hash(Mathf.Floor(u * 256f), Mathf.Floor(v * 256f)) - 0.5f;
+                float c = 0.95f + 0.12f * broad + 0.07f * fine + 0.03f * grain;
+                // Darker patches lean a touch bluer, lighter ones a touch yellower, like real turf.
+                return new Color(0.31f * c * (1f + 0.1f * broad), 0.54f * c, 0.25f * c * (1f - 0.1f * broad));
+            }, 256);
             Kit.SaveTexture("Arrows", (u, v) => {
                 float x = Mathf.Abs(v - 0.5f);
                 float chevron = Mathf.Repeat(u - x * 0.9f, 0.5f);
@@ -128,7 +138,7 @@ namespace Universes.UniverseData.tycoon.Editor {
             public GameObject plotBase, ore, coin, chest, crate;
             public GameObject[] items, pads, pets;
             public Material[] plotMats, oreMats, floorMats;
-            public Material grass, plaza, stone, city, space, proto, dungeon, medieval;
+            public Material grass, plaza, stone, kerb, city, space, proto, dungeon, medieval;
         }
 
         // ---------------------------------------------------------------- KayKit models
@@ -184,6 +194,7 @@ namespace Universes.UniverseData.tycoon.Editor {
                 grass = Tiled(Kit.Mat("Grass", Color.white, Kit.Tex("Grass"), smoothness: 0.1f), 14f, 14f),
                 plaza = Tiled(Kit.Mat("Plaza", PlazaColor, Kit.Tex("Pavers"), smoothness: 0.12f), 6f, 6f),
                 stone = Tiled(Kit.Mat("Stone", new Color(0.55f, 0.57f, 0.62f), tile, smoothness: 0.2f), 2f, 8f),
+                kerb = Kit.Mat("Kerb", new Color(0.7f, 0.6f, 0.45f), smoothness: 0.2f),
                 city = PackMaterial(Pack.City),
                 space = PackMaterial(Pack.Space),
                 proto = PackMaterial(Pack.Proto),
@@ -205,8 +216,9 @@ namespace Universes.UniverseData.tycoon.Editor {
                 kiln = Tiled(Kit.Mat("KilnBrick", new Color(0.82f, 0.5f, 0.4f), Kit.Tex("Brick"), smoothness: 0.15f), 1.5f, 1.5f),
                 lava = Kit.Mat("FurnaceGlow", new Color(1f, 0.45f, 0.1f), emission: 2.2f),
                 gold = Kit.Mat("Gold", new Color(1f, 0.78f, 0.2f), emission: 0.35f, smoothness: 0.85f, metallic: 0.95f),
-                claim = Kit.Mat("Claim", new Color(0.3f, 1f, 0.6f), tile, 1.4f),
-                collect = Kit.Mat("Collect", new Color(0.3f, 0.75f, 1f), tile, 1.1f),
+                claim = Kit.Mat("Claim", new Color(0.3f, 1f, 0.6f), tile, 1.1f),
+                // A deeper blue with a softer glow: the bright pastel tile washed out to a pale pane in sunlight.
+                collect = Kit.Mat("Collect", new Color(0.15f, 0.5f, 0.95f), tile, 0.55f),
                 padReady = Kit.Mat("PadReady", new Color(0.25f, 0.9f, 0.35f), tile, 0.9f),
                 // Not yet affordable is a calm warm grey (the lane colour stays on the rim, the price on the tag): four
                 // salmon-red slabs read as errors across the plot. Locked is a darker, colder grey.
@@ -214,11 +226,6 @@ namespace Universes.UniverseData.tycoon.Editor {
                 padLocked = Kit.Mat("PadLocked", new Color(0.36f, 0.38f, 0.43f), tile, 0.02f),
                 padForeign = Kit.Mat("PadForeign", new Color(0.62f, 0.64f, 0.68f), tile, 0.1f),
                 landmarkBase = Kit.Mat("LandmarkBase", TY_Lanes.Color(TY_ItemKind.Landmark), tile, 0.5f, smoothness: 0.6f, metallic: 0.4f),
-                upgradeFields = new[] {
-                    Kit.Mat("FieldPolish", new Color(1f, 0.45f, 0.35f), emission: 0.5f, alpha: 0.22f),
-                    Kit.Mat("FieldWash", new Color(0.35f, 0.75f, 1f), emission: 0.5f, alpha: 0.22f),
-                    Kit.Mat("FieldGlaze", new Color(1f, 0.8f, 0.25f), emission: 0.6f, alpha: 0.22f),
-                },
             };
 
             p.plotBase = PlotBase(p, mats);
@@ -275,8 +282,10 @@ namespace Universes.UniverseData.tycoon.Editor {
 
         sealed class Mats {
             public Material belt, brickWall, steel, dark, frame, heap, kiln, lava, gold, claim, collect, padReady, padExpensive, padLocked, padForeign, landmarkBase;
-            public Material[] upgradeFields;
         }
+
+        /// <summary>The upgraders' light-strip colours, cycling by tier (polish, wash, glaze).</summary>
+        static readonly Color[] UpgraderColors = { new(1f, 0.45f, 0.35f), new(0.35f, 0.75f, 1f), new(1f, 0.8f, 0.25f) };
 
         static int Index(string name) {
             int i = System.Array.FindIndex(TY_Catalog.Items, item => item.name == name);
@@ -321,7 +330,8 @@ namespace Universes.UniverseData.tycoon.Editor {
             var light = fire.GetComponent<Light>();
             light.type = LightType.Point; light.color = new Color(1f, 0.55f, 0.2f); light.range = 6f; light.intensity = 2.5f;
 
-            Cube("CollectPad", root.transform, TY_Catalog.CollectPosition + new Vector3(0f, 0.1f, 0f), new Vector3(TY_Catalog.PadSize.x, 0.2f, TY_Catalog.PadSize.z), m.collect);
+            // A pressure plate in a dark steel rim, like the build pads: a bare glowing tile read as a glass pane on the floor.
+            PlateWithRim("CollectPad", root.transform, TY_Catalog.CollectPosition, m.collect, m.dark);
             Kay(p, Pack.Proto, "Coin_A", Empty("CollectCoin", root.transform, TY_Catalog.CollectPosition + new Vector3(0f, 0.4f, 0f)).transform, 1.2f)
                 .transform.parent.gameObject.AddComponent<Spinner>().degreesPerSecond = new Vector3(0f, 90f, 0f);
 
@@ -329,15 +339,22 @@ namespace Universes.UniverseData.tycoon.Editor {
             Cube("PostL", sign.transform, new Vector3(-5.5f, 2.5f, 0f), new Vector3(0.4f, 5f, 0.4f), m.dark);
             Cube("PostR", sign.transform, new Vector3(5.5f, 2.5f, 0f), new Vector3(0.4f, 5f, 0.4f), m.dark);
             Cube("Board", sign.transform, new Vector3(0f, 5.4f, 0f), new Vector3(11.8f, 2.2f, 0.3f), p.plotMats[0], false);
-            view.ownerLabel = WorldText("Owner", sign.transform, new Vector3(0f, 5.4f, 0.2f), "FREE PLOT", 6f, Color.white, new Vector2(11f, 2f), 180f);
-            view.ownerLabelInside = WorldText("OwnerInside", sign.transform, new Vector3(0f, 5.4f, -0.2f), "FREE PLOT", 6f, Color.white, new Vector2(11f, 2f));
+            view.ownerLabel = OwnerLettering(WorldText("Owner", sign.transform, new Vector3(0f, 5.4f, 0.2f), "FREE PLOT", 6f, Color.white, new Vector2(11f, 2f), 180f));
+            view.ownerLabelInside = OwnerLettering(WorldText("OwnerInside", sign.transform, new Vector3(0f, 5.4f, -0.2f), "FREE PLOT", 6f, Color.white, new Vector2(11f, 2f)));
 
             var claim = Empty("ClaimPad", root.transform, TY_Catalog.ClaimPosition);
-            Cube("Pad", claim.transform, new Vector3(0f, 0.1f, 0f), new Vector3(TY_Catalog.PadSize.x, 0.2f, TY_Catalog.PadSize.z), m.claim);
+            PlateWithRim("Pad", claim.transform, Vector3.zero, m.claim, m.dark);
             WorldText("Label", claim.transform, new Vector3(0f, 2.4f, 0f), "CLAIM", 5f, new Color(0.6f, 1f, 0.7f), new Vector2(6f, 3f)).gameObject.FaceCamera();
             view.claimPad = claim;
             view.itemRoot = Empty("Items", root.transform).transform;
             return Kit.Save(root, "", "PlotBase");
+        }
+
+        /// <summary>A pad-sized plate (<paramref name="top"/>) set in a slightly wider, lower rim (<paramref name="rim"/>), centred on <paramref name="at"/>.</summary>
+        static void PlateWithRim(string name, Transform parent, Vector3 at, Material top, Material rim) {
+            Vector3 size = TY_Catalog.PadSize;
+            Cube(name + "Rim", parent, at + new Vector3(0f, 0.08f, 0f), new Vector3(size.x + 0.4f, 0.16f, size.z + 0.4f), rim);
+            Cube(name, parent, at + new Vector3(0f, 0.11f, 0f), new Vector3(size.x, 0.2f, size.z), top);
         }
 
         /// <summary>Tile behind a pad sign's item picture: a step lighter than the sign, so dark pictures read.</summary>
@@ -700,13 +717,12 @@ namespace Universes.UniverseData.tycoon.Editor {
             var b = RendererBounds(tunnel);
             tunnel.transform.position += Vector3.down * b.min.y;
             b = RendererBounds(tunnel);
-            Color fieldColor = m.upgradeFields[tier % m.upgradeFields.Length].GetColor("_BaseColor");
-            fieldColor.a = 1f;
-            var band = Kit.Mat($"UpgraderBand{tier % m.upgradeFields.Length}", fieldColor, emission: 0.35f, smoothness: 0.5f);
+            Color stripColor = UpgraderColors[tier % UpgraderColors.Length];
+            var band = Kit.Mat($"UpgraderBand{tier % UpgraderColors.Length}", stripColor, emission: 0.35f, smoothness: 0.5f);
             // A thin light strip along the roof, not a slab: a wide band read as a pastel plank lying on the machine.
             Cube("Band", root.transform, new Vector3(b.center.x - root.transform.position.x, b.max.y + 0.03f, 0f), new Vector3(b.size.x * 0.8f, 0.06f, 0.12f), band, false);
             PlatedLabel(root.transform, new Vector3(0f, RendererBounds(tunnel).max.y + 1.1f, 0f), $"x{item.value:0.##}",
-                UpgraderLabelColor(m.upgradeFields[tier % m.upgradeFields.Length].GetColor("_BaseColor")));
+                UpgraderLabelColor(stripColor));
             return Kit.Save(root, "Items", name);
         }
 
@@ -1087,6 +1103,63 @@ namespace Universes.UniverseData.tycoon.Editor {
         /// ground between them is not one flat green plane. Kept off the plaza, the paths, the plots and the gap props;
         /// seeded, so a rebuild puts every piece in the same place. Decoration only: no colliders.
         /// </summary>
+        /// <summary>The paths from the plaza to the plots: centre (m from the middle), length and width.</summary>
+        const float PathCentre = Radius * 0.5f - 2f, PathLength = Radius - 34f, PathWidth = 6f;
+
+        /// <summary>
+        /// A path's edges: a low sandstone kerb down each side and, just past it, small seeded clusters of rocks and
+        /// bushes every 8-12 m, so the walk to a plot passes planted verges instead of bare, flat lawn.
+        /// </summary>
+        static void PathEdges(Prefabs p, Transform parent, int index, float angle) {
+            Quaternion turn = Quaternion.Euler(0f, angle, 0f);
+            Vector3 along = turn * Vector3.forward, right = turn * Vector3.right;
+            var root = Empty($"PathEdges{index}", parent, Vector3.zero).transform;
+            for (int side = -1; side <= 1; side += 2) {
+                var kerb = Cube($"Kerb{side}", root, along * PathCentre + right * side * (PathWidth * 0.5f + 0.15f) + Vector3.up * 0.02f,
+                    new Vector3(0.3f, 0.18f, PathLength), p.kerb, false);
+                kerb.transform.rotation = turn;
+            }
+            string[] rocks = { "rock_single_A", "rock_single_B", "rock_single_C", "rock_single_D", "rock_single_E" };
+            var random = new System.Random(31 + index);
+            float start = PathCentre - PathLength * 0.5f + 3f, end = PathCentre + PathLength * 0.5f - 4f;
+            for (int side = -1; side <= 1; side += 2) {
+                for (float at = start + (float)random.NextDouble() * 3f; at < end; at += 8f + (float)random.NextDouble() * 4f) {
+                    // Clear of the lamp (22 m) and the bush (18 m) already standing on each side.
+                    if (Mathf.Abs(at - 22f) < 1.8f || Mathf.Abs(at - 18f) < 1.5f) continue;
+                    Vector3 centre = along * at + right * side * (PathWidth * 0.5f + 2.4f + (float)random.NextDouble() * 0.8f);
+                    var cluster = Empty($"Verge{side}_{at:0}", root, centre).transform;
+                    int pieces = 3 + random.Next(5);
+                    for (int k = 0; k < pieces; k++) {
+                        Vector3 offset = new((float)random.NextDouble() * 2.4f - 1.2f, 0f, (float)random.NextDouble() * 2.4f - 1.2f);
+                        float yaw = (float)random.NextDouble() * 360f;
+                        if (random.NextDouble() < 0.5)
+                            Kay(p, Pack.Medieval, NatureDir + rocks[random.Next(rocks.Length)], cluster, 0.35f + (float)random.NextDouble() * 0.45f, offset, yaw);
+                        else
+                            Kay(p, Pack.City, "bush", cluster, 0.7f + (float)random.NextDouble() * 0.6f, offset, yaw);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The plaza's furniture between the paths: benches in pairs facing the monument, and a ring of potted bushes in
+        /// three sizes with every third pot swapped for a street lamp, so the ring does not read as one prop stamped by a loop.
+        /// </summary>
+        static void PlazaFurniture(Prefabs p, Transform parent) {
+            float[] potSizes = { 1.8f, 2.2f, 2.75f };
+            var random = new System.Random(17);
+            for (int i = 0; i < PlotCount; i++) {
+                float angle = (i + 0.5f) * 360f / PlotCount;
+                Quaternion turn = Quaternion.Euler(0f, angle, 0f);
+                Vector3 dir = turn * Vector3.forward, right = turn * Vector3.right;
+                for (int side = -1; side <= 1; side += 2)
+                    Kay(p, Pack.City, "bench", Empty($"Bench{i}{side}", parent, dir * 12.5f + right * side * 1.7f).transform, 2.2f, Vector3.zero, angle + 180f);
+                var spot = Empty($"PlazaPot{i}", parent, dir * 14.6f).transform;
+                if (i % 3 == 2) Kay(p, Pack.City, "streetlight", spot, 4.2f, Vector3.zero, angle + 180f);
+                else Kay(p, Pack.City, "bush", spot, potSizes[random.Next(potSizes.Length)]);
+            }
+        }
+
         static void GroundScatter(Prefabs p, Transform parent) {
             var root = Empty("GroundScatter", parent, Vector3.zero).transform;
             var random = new System.Random(23);
@@ -1187,6 +1260,20 @@ namespace Universes.UniverseData.tycoon.Editor {
         }
 
         /// <summary>A saved copy of <paramref name="text"/>'s font material with a solid outline (so no per-object material leaks into the scene).</summary>
+        /// <summary>
+        /// The gate board's owner name in the HUD's bold face, white with a dark outline, shrinking to fit a long name: thin
+        /// default lettering on the pale plot colours read at about 1.5:1.
+        /// </summary>
+        static TextMeshPro OwnerLettering(TextMeshPro text) {
+            var font = TY_HudAuthoring.Font(true);
+            if (font != null) text.font = font;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 3f;
+            text.fontSizeMax = 6f;
+            text.fontSharedMaterial = OutlinedFontMaterial(text, "OwnerOutline", new Color(0.1f, 0.13f, 0.19f), 0.25f);
+            return text;
+        }
+
         static Material OutlinedFontMaterial(TMP_Text text, string name, Color outline, float width) {
             string path = $"{Root}/Materials/{name}.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -1218,11 +1305,14 @@ namespace Universes.UniverseData.tycoon.Editor {
             // Wide enough to run under the horizon ring (HorizonRadius + jitter + the largest hill).
             Cube("Baseplate", world.transform, new Vector3(0f, -0.6f, 0f), new Vector3(480f, 1f, 480f), p.grass);
             Primitive(PrimitiveType.Cylinder, "Plaza", world.transform, new Vector3(0f, -0.08f, 0f), new Vector3(30f, 0.1f, 30f), p.plaza);
+            // A darker sandstone border ring round the paving, so the plaza has an edge instead of fading into the lawn.
+            Primitive(PrimitiveType.Cylinder, "PlazaBorder", world.transform, new Vector3(0f, -0.1f, 0f), new Vector3(31.6f, 0.1f, 31.6f), p.kerb);
             for (int i = 0; i < PlotCount; i++) {
                 float angle = i * 360f / PlotCount;
                 Vector3 dir = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
-                var path = Cube($"Path{i}", world.transform, dir * (Radius * 0.5f - 2f) + new Vector3(0f, -0.07f, 0f), new Vector3(6f, 0.1f, Radius - 34f), p.stone);
+                var path = Cube($"Path{i}", world.transform, dir * PathCentre + new Vector3(0f, -0.07f, 0f), new Vector3(PathWidth, 0.1f, PathLength), p.stone);
                 path.transform.rotation = Quaternion.Euler(0f, angle, 0f);
+                PathEdges(p, world.transform, i, angle);
                 // Lamps and bushes line each path between plots and plaza.
                 for (int side = -1; side <= 1; side += 2) {
                     Vector3 across = Quaternion.Euler(0f, angle, 0f) * Vector3.right * side * 4.2f;
@@ -1233,11 +1323,10 @@ namespace Universes.UniverseData.tycoon.Editor {
             }
             // Plaza furniture between the paths; between the plots, every other gap gets a water tower (three sizes) and
             // the rest a stand of trees, so the ring of plots does not repeat one prop six times.
+            PlazaFurniture(p, world.transform);
             for (int i = 0; i < PlotCount; i++) {
                 float angle = (i + 0.5f) * 360f / PlotCount;
                 Vector3 dir = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
-                Kay(p, Pack.City, "bench", Empty($"Bench{i}", world.transform, dir * 12.5f).transform, 2.4f, Vector3.zero, angle + 180f);
-                Kay(p, Pack.City, "bush", Empty($"PlazaBush{i}", world.transform, dir * 14.5f).transform, 2.2f);
                 var gap = Empty($"Gap{i}", world.transform, dir * 40f).transform;
                 if (i % 2 == 0) Kay(p, Pack.City, "watertower", gap, TowerSizes[i / 2 % TowerSizes.Length], Vector3.zero, angle);
                 else {
