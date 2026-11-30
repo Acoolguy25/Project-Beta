@@ -94,5 +94,25 @@ namespace RyanAssets.Cameras.Tests {
             Vector3 flat = Vector3.ProjectOnPlane(view * Vector3.forward, Vector3.up).normalized;
             Assert.That(Vector3.Dot(flat, Vector3.right), Is.GreaterThan(0.999f));
         }
+
+        [Test]
+        public void ASpotRightOverTheBodyIsCramped() {
+            Assert.IsTrue(DeathCameraPlacement.IsCramped(Vector3.zero, new Vector3(0.5f, 6f, 0.5f), 1.5f));
+        }
+
+        [Test]
+        public void HeightAloneDoesNotMakeASpotRoomy() {
+            Assert.IsTrue(DeathCameraPlacement.IsCramped(Vector3.zero, new Vector3(0f, 40f, 1f), 1.5f));
+            Assert.IsFalse(DeathCameraPlacement.IsCramped(Vector3.zero, new Vector3(0f, 2f, 5f), 1.5f));
+        }
+
+        [Test]
+        public void TheViewTipsDownToABodyOnTheFloorUpToTheLimit() {
+            Vector3 spot = new(0f, 5f, -5f);
+            float pitch = DeathCameraPlacement.ViewOver(spot, Vector3.zero, Vector3.forward, 55f).eulerAngles.x;
+            Assert.AreEqual(45f, pitch, 0.01f);
+            pitch = DeathCameraPlacement.ViewOver(spot, Vector3.zero, Vector3.forward, 20f).eulerAngles.x;
+            Assert.AreEqual(20f, pitch, 0.01f);
+        }
     }
 }

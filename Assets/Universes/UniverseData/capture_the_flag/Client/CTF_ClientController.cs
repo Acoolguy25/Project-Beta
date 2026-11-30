@@ -91,6 +91,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Seconds between state requests while this client has no state or team yet.")]
         [Min(0.5f)] public float stateRequestSeconds = 2f;
         public Color drawColor = new(0.85f, 0.87f, 0.9f);
+        [Tooltip("The DEFEAT banner's colour: muted, not the winners' team colour (that read as your own win).")]
+        public Color defeatColor = new(0.78f, 0.42f, 0.42f);
         public Color healthColor = new(0.35f, 1f, 0.45f);
         public Color speedColor = new(1f, 0.85f, 0.25f);
         [Tooltip("The side-lane radar (matches CTF_Authoring.PowerUpColor).")]
@@ -288,6 +290,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             map = GetComponentInParent<CTF_Map>();
             loadout = GetComponent<CTF_LoadoutHud>();
             combat = GetComponent<CTF_CombatFeedback>();
+            // Authored by CTF_HudAuthoring; a HUD built before it existed still gets the default shot.
             if (resultsShot == null) resultsShot = gameObject.AddComponent<ShowcaseCamera>();
             bodyOf = ActorBody;
             redScoreLabel.text = blueScoreLabel.text = "0";
@@ -689,12 +692,12 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                         Celebrate(message.flag);
                         break;
                     }
-                    banner.Show(won || !hasTeam ? victoryIcon : defeatIcon, CTF_Rules.Color(message.flag),
+                    banner.Show(won || !hasTeam ? victoryIcon : defeatIcon, won || !hasTeam ? CTF_Rules.Color(message.flag) : defeatColor,
                         !hasTeam ? $"{CTF_Rules.Name(message.flag)} WINS" : won ? "VICTORY!" : "DEFEAT",
                         $"{ScoreLine(message)}{MvpLine(message)}", winBannerSeconds);
                     GameSfx.Play(won || !hasTeam ? SfxCue.Win : SfxCue.Lose);
-                    // The losers see the winners' confetti at their stand, but no flash or shake of their own.
-                    Celebrate(message.flag, won || !hasTeam);
+                    // Only winners and spectators get the confetti: over a DEFEAT card it read as a party for the loss.
+                    if (won || !hasTeam) Celebrate(message.flag);
                     if (won) ConfettiAhead(CTF_Rules.Color(message.flag));
                     break;
                 }
@@ -788,8 +791,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             resultsLayout = results;
             if (loadout != null) loadout.suppressed = results;
             if (resultsScrim != null) resultsScrim.SetVisible(results);
-            if (results) ShowResultsShot();
-            else resultsShot.Hide();
+            if (resultsShot != null) {
+                if (results) ShowResultsShot();
+                else resultsShot.Hide();
+            }
             if (results) {
                 teamCard.Hide();
                 if (loadout != null) loadout.card.Hide();
@@ -804,17 +809,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (loadout != null && loadout.HasLoadout) loadout.card.Show();
         }
 
-        /// <summary>Films the winners' base from the field side (the middle of the field on a draw).</summary>
+        /// <summary>Films the winners' base from the field side, or the middle of the field on a draw (see <see cref="CTF_MapMath.ResultsShot"/>).</summary>
         void ShowResultsShot() {
-            Vector3 red = map.Stand(CTF_Team.Red), blue = map.Stand(CTF_Team.Blue);
-            if (state.redScore == state.blueScore) {
-                Vector3 middle = (red + blue) * 0.5f;
-                resultsShot.Show(middle, Vector3.Cross(Vector3.up, blue - red));
-                return;
-            }
-            bool redWon = state.redScore > state.blueScore;
-            Vector3 stand = redWon ? red : blue;
-            resultsShot.Show(stand, (redWon ? blue : red) - stand);
+            CTF_MapMath.ResultsShot(map.Stand(CTF_Team.Red), map.Stand(CTF_Team.Blue), state.redScore, state.blueScore, out Vector3 focus, out Vector3 from);
+            resultsShot.Show(focus, from);
         }
 
         /// <summary>

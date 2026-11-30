@@ -71,6 +71,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
 
         /// <summary>Generated fallbacks and the textures no free pack covers (sandbags, base concrete).</summary>
         static void BuildTextures() {
+            BuildGlowDisc();
             Kit.SaveTexture("Grass", (u, v) => {
                 float n = Hash(Mathf.Floor(u * 64f), Mathf.Floor(v * 64f));
                 float c = 0.82f + 0.18f * n;
@@ -95,15 +96,13 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             var view = root.AddComponent<CTF_FlagView>();
             var pole = Kit.Mat("FlagPole", new Color(0.85f, 0.85f, 0.88f), smoothness: 0.6f, metallic: 0.6f);
             var cloth = Kit.Mat($"Flag{team}", CTF_Rules.Color(team), emission: 0.35f);
-            var glow = Kit.Mat($"Glow{team}", CTF_Rules.Color(team), emission: HomeGlowEmission, alpha: 0.35f);
+            var glow = GlowMat($"Glow{team}", CTF_Rules.Color(team), HomeGlowEmission, GlowDiscAlpha);
             Primitive(PrimitiveType.Cylinder, "Pole", root.transform, new Vector3(0f, 2.2f, 0f), new Vector3(0.14f, 2.2f, 0.14f), pole, false);
             Primitive(PrimitiveType.Sphere, "Finial", root.transform, new Vector3(0f, 4.5f, 0f), Vector3.one * 0.32f, pole, false);
             var hinge = Empty("ClothHinge", root.transform, new Vector3(0f, 3.75f, 0f));
             BuildCloth(team, hinge.transform, cloth);
             view.cloth = hinge.transform;
-            var ring = Primitive(PrimitiveType.Cylinder, "HomeGlow", root.transform, new Vector3(0f, 0.04f, 0f), new Vector3(CTF_Rules.PickupRange * 2f, 0.03f, CTF_Rules.PickupRange * 2f), glow, false);
-            NoShadows(ring);
-            view.homeGlow = ring;
+            view.homeGlow = GlowDisc("HomeGlow", root.transform, new Vector3(0f, 0.04f, 0f), CTF_Rules.PickupRange * 2f, glow);
             view.label = ThemedWorldText("Label", root.transform, new Vector3(0f, 5.6f, 0f), CTF_Rules.Name(team) + " FLAG", 3f, Color.white, FlagLabelBox);
             FacingLabel(view.label, FlagLabelBox.y, FlagLabelMaxScreen);
             return Kit.Save(root, "", root.name);
@@ -117,13 +116,55 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             TextMeshPro label = WorldText(name, parent, position, text, size, color, box, yaw);
             TMP_FontAsset font = UITheme.Active != null ? UITheme.Active.boldFont : null;
             if (font != null) label.font = font;
+            else Debug.LogWarning($"[FlagWars] No active UITheme bold font: '{name}' keeps the default TMP font.");
             label.outlineWidth = WorldTextOutline;
-            label.outlineColor = new Color32(10, 12, 18, 200);
-            label.characterSpacing = 2f;
+            label.outlineColor = WorldTextEdge;
+            label.characterSpacing = WorldTextTracking;
             return label;
         }
 
+        /// <summary>
+        /// The soft ground glow under flags, power-ups and pads: a bright feathered rim over a faint fill that
+        /// fades towards the middle and to nothing outside the circle. The flat-alpha cylinders it replaces read
+        /// as hard neon pucks and octagons (try-5 review).
+        /// </summary>
+        static void BuildGlowDisc() {
+            const float rim = 0.44f, rimWidth = 0.035f, fill = 0.22f;
+            Kit.SaveTexture(GlowDiscTexture, (u, v) => {
+                float d = Vector2.Distance(new Vector2(u, v), new Vector2(0.5f, 0.5f));
+                if (d >= 0.5f) return Color.clear;
+                float ring = Mathf.Exp(-Mathf.Pow((d - rim) / rimWidth, 2f));
+                float body = fill * Mathf.SmoothStep(0f, 1f, d / rim);
+                float fade = Mathf.Clamp01((0.5f - d) / 0.02f);
+                return new Color(1f, 1f, 1f, Mathf.Clamp01(ring + body) * fade);
+            }, 256);
+            var importer = (TextureImporter)AssetImporter.GetAtPath($"{Root}/Textures/{GlowDiscTexture}.png");
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.alphaIsTransparency = true;
+            importer.SaveAndReimport();
+        }
+
+        /// <summary>A glow material over <see cref="BuildGlowDisc"/>'s texture.</summary>
+        static Material GlowMat(string name, Color color, float emission, float alpha) =>
+            Kit.Mat(name, color, AssetDatabase.LoadAssetAtPath<Texture2D>($"{Root}/Textures/{GlowDiscTexture}.png"), emission: emission, alpha: alpha);
+
+        /// <summary>A flat soft glow on the ground, <paramref name="diameter"/> metres across.</summary>
+        static GameObject GlowDisc(string name, Transform parent, Vector3 position, float diameter, Material glow) {
+            var disc = Primitive(PrimitiveType.Quad, name, parent, position, new Vector3(diameter, diameter, 1f), glow, false);
+            disc.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            NoShadows(disc);
+            return disc;
+        }
+
+        const string GlowDiscTexture = "GlowDisc";
+        /// <summary>Overall strength of the ground glows; the texture shapes them.</summary>
+        const float GlowDiscAlpha = 0.85f;
+
         const float WorldTextOutline = 0.12f;
+        /// <summary>The thin edge: the HUD's near-black, a little see-through so it reads as a rim, not a stroke.</summary>
+        static readonly Color32 WorldTextEdge = new(10, 12, 18, 200);
+        /// <summary>Letter spacing (TMP units): a touch open, as signage.</summary>
+        const float WorldTextTracking = 2f;
         /// <summary>Glow of the flag stand ring (2 blew out to white on the deck, try-4 review).</summary>
         const float HomeGlowEmission = 0.9f;
 
@@ -187,7 +228,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const int StrutCount = 4;
         static readonly Color CapColor = new(0.17f, 0.18f, 0.22f);
         /// <summary>Ring glow: bright enough to read in daylight, low enough that bloom keeps its colour.</summary>
-        const float PowerUpRingEmission = 0.9f, PowerUpRingAlpha = 0.3f;
+        const float PowerUpRingEmission = 0.9f;
 
         internal static string PowerUpIcon(CTF_PowerUpKind kind) => kind switch {
             CTF_PowerUpKind.Health => "favorite",
@@ -212,7 +253,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             var plinth = Kit.Mat("LaunchPadPlinth", new Color(0.2f, 0.21f, 0.25f), smoothness: 0.5f, metallic: 0.5f);
             // Low emission: at 1.2 bloom turned the plate white and hid the white chevrons (first live look).
             var plate = Kit.Mat("LaunchPadPlate", LaunchPadColor, emission: 0.35f);
-            var glow = Kit.Mat("GlowLaunchPad", LaunchPadColor, emission: PowerUpRingEmission, alpha: PowerUpRingAlpha);
+            var glow = GlowMat("GlowLaunchPad", LaunchPadColor, PowerUpRingEmission, GlowDiscAlpha);
             float d = LaunchPadRadius * 2f;
             Primitive(PrimitiveType.Cylinder, "Plinth", root.transform, new Vector3(0f, 0.08f, 0f), new Vector3(d, 0.08f, d), plinth, false);
             var visual = Empty("Visual", root.transform, new Vector3(0f, 0.16f, 0f));
@@ -232,8 +273,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
 #endif
             }
             // A glowing ring on the ground, like the power-ups', a little wider than the pad.
-            var ring = Primitive(PrimitiveType.Cylinder, "Ring", root.transform, new Vector3(0f, 0.04f, 0f), new Vector3(d * 1.35f, 0.02f, d * 1.35f), glow, false);
-            NoShadows(ring);
+            GlowDisc("Ring", root.transform, new Vector3(0f, 0.04f, 0f), d * 1.35f, glow);
             var trigger = Empty("Trigger", root.transform);
             var box = trigger.AddComponent<BoxCollider>();
             box.isTrigger = true;
@@ -265,9 +305,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             }
             var visual = Empty("Visual", root.transform);
             spot.visual = visual;
-            var ring = Primitive(PrimitiveType.Cylinder, "Ring", visual.transform, new Vector3(0f, 0.12f, 0f),
-                new Vector3(CTF_Rules.PowerUpRange * 2f, 0.02f, CTF_Rules.PowerUpRange * 2f), Kit.Mat($"Glow{kind}", color, emission: PowerUpRingEmission, alpha: PowerUpRingAlpha), false);
-            NoShadows(ring);
+            GlowDisc("Ring", visual.transform, new Vector3(0f, 0.12f, 0f), CTF_Rules.PowerUpRange * 2f, GlowMat($"Glow{kind}", color, PowerUpRingEmission, GlowDiscAlpha));
             var spinner = Empty("Spinner", visual.transform, new Vector3(0f, CanisterLift, 0f));
             spot.spinner = spinner.transform;
             BuildCanister(kind, color, spinner.transform);

@@ -1,6 +1,7 @@
 {
     "name": "Universes.UniverseData.capture_the_flag.Editor",
     "references": [
+        "RyanAssets.Cameras",
         "RyanAssets.Shop.Editor",
         "RyanAssets.Shop.Client",
         "RyanAssets.Shop",

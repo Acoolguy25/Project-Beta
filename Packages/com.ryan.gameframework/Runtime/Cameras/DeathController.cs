@@ -22,7 +22,7 @@ namespace RyanAssets.Cameras {
         [SerializeField, Min(0.05f)] float clearance = 0.4f;
         [Tooltip("What the camera may not pass through.")]
         [SerializeField] LayerMask blockers = Physics.DefaultRaycastLayers;
-        [Tooltip("Most the view tips down towards the body (degrees).")]
+        [Tooltip("Most the view tips down towards the body (degrees). Steep enough to keep a body on the floor in frame from the raised spot (20 left it at the bottom edge).")]
         [SerializeField, Range(0f, 89f)] float maxPitch = 55f;
         [Tooltip("Closer than this (metres, along the ground) to the body, the camera is boxed in: it goes up over the body instead.")]
         [SerializeField, Min(0f)] float crampedDistance = 1.5f;
@@ -30,7 +30,7 @@ namespace RyanAssets.Cameras {
         [SerializeField, Min(0f)] float crampedRise = 5f;
         [Tooltip("Boxed in: metres it also backs off along the roomiest side, so the view is not straight down.")]
         [SerializeField, Min(0f)] float crampedPullBack = 1.5f;
-        [Tooltip("Boxed in: most the view tips down towards the body (degrees).")]
+        [Tooltip("Boxed in: most the view tips down towards the body (degrees). Usually at least maxPitch, since the camera is right over the body.")]
         [SerializeField, Range(0f, 89f)] float crampedMaxPitch = 55f;
         [Tooltip("A side with room for this share of the pull-back is good enough; otherwise the roomiest side wins.")]
         [SerializeField, Range(0.1f, 1f)] float roomyShare = 0.7f;
@@ -43,10 +43,10 @@ namespace RyanAssets.Cameras {
         [SerializeField, Min(0.1f)] float followSharpness = 6f;
         [Tooltip("With no visible mesh to frame, aim this many metres below the body's camera anchor (head height).")]
         [SerializeField, Min(0f)] float aimBelowAnchor = 0.8f;
-        [Tooltip("Stop following once the body is this far (metres) from where it fell: a respawn moves or hides it.")]
+        [Tooltip("Stop following once the body is this far (metres) from where it fell: a respawn moves or hides it. Keep it well above crampedDistance and the ragdoll's slide.")]
         [SerializeField, Min(0.5f)] float followRange = 8f;
 
-        Transform anchor;
+        Transform anchor, character;
         readonly System.Collections.Generic.List<SkinnedMeshRenderer> skins = new();
         readonly System.Collections.Generic.List<Renderer> bodyRenderers = new();
         Vector3 fellAt;
@@ -65,6 +65,7 @@ namespace RyanAssets.Cameras {
                 return;
             }
             anchor = target != null ? target.CharacterCamera : null;
+            character = target != null ? target.transform : null;
             foreach (var cinemachine in GetComponentsInChildren<CinemachineCamera>(true))
                 cinemachine.LookAt = cinemachine.Follow = null;
         }
@@ -77,21 +78,21 @@ namespace RyanAssets.Cameras {
             Vector3 spot = DeathCameraPlacement.ClearSpotBehind(body, transform.forward, anchor.forward, anchor.root, settings, out Vector3 side);
             // Boxed in (the camera could barely leave the body): a pull-back there showed only the wall beside
             // it, so rise over the body instead and look down at it from just off the roomiest side.
-            bool cramped = Vector3.ProjectOnPlane(body - spot, Vector3.up).magnitude < crampedDistance;
+            bool cramped = DeathCameraPlacement.IsCramped(body, spot, crampedDistance);
             if (cramped) {
                 settings.pullBack = crampedPullBack;
                 settings.rise = crampedRise;
                 spot = DeathCameraPlacement.ClearSpotAlong(body, side, anchor.root, settings, out _);
             }
             fellAt = anchor.position;
-            anchor.root.GetComponentsInChildren(skins);
-            anchor.root.GetComponentsInChildren(bodyRenderers);
+            // The character's own meshes only: its root may be a container shared with other players.
+            Transform own = character != null ? character : anchor;
+            own.GetComponentsInChildren(skins);
+            own.GetComponentsInChildren(bodyRenderers);
             pitchLimit = cramped ? crampedMaxPitch : maxPitch;
             placed = true;
             transform.position = spot;
-            transform.rotation = cramped
-                ? DeathCameraPlacement.ViewOver(spot, BodyCentre(), side, crampedMaxPitch)
-                : DeathCameraPlacement.ViewOver(spot, BodyCentre(), transform.forward, maxPitch);
+            transform.rotation = DeathCameraPlacement.ViewOver(spot, BodyCentre(), cramped ? side : transform.forward, pitchLimit);
         }
 
         public override void DisableCamera(Transform newCamera, GameCameraType newCameraType) {

@@ -1,6 +1,7 @@
 using UnityEditor;
 using UnityEngine;
 #if !UNITY_SERVER
+using RyanAssets.Cameras;
 using RyanAssets.Retention.Client;
 using RyanAssets.Retention.Editor;
 using RyanAssets.UI;
@@ -39,7 +40,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// Lower third, in the objective pill's place (the pill hides while you are dead): the death camera keeps
         /// your body in the middle, and the upper third belongs to the capture banner (try 4: the card covered it).
         /// </summary>
-        static readonly Vector2 RespawnCardAnchor = new(0.5f, 0.27f);
+        static readonly Vector2 RespawnCardAnchor = new(0.5f, 0.13f);
         internal const string PrefabPath = CTF_Authoring.Root + "/Prefabs/FlagWarsHUD.prefab";
         const string KitBeamPath = "Packages/com.ryan.gameframework/Runtime/GameFeel/Generated/Prefabs/FxBeaconBeam.prefab";
         /// <summary>How far the beam's motes may lean out of the column while they rise.</summary>
@@ -83,6 +84,9 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             RectTransform scrim = UIKit.Fill(root, "ResultsScrim");
             UIKit.Rounded(scrim, UIColorRole.Scrim, 0f, ResultsScrimOpacity, raycast: false);
             hud.resultsScrim = HudKit.Popup(scrim, false);
+            // The slow shot over the winners' base behind the result cards; its framing is tuned on this component.
+            hud.resultsShot = hud.GetComponent<ShowcaseCamera>();
+            if (hud.resultsShot == null) hud.resultsShot = hud.gameObject.AddComponent<ShowcaseCamera>();
             BuildScoreboard(root, hud);
             BuildObjective(root, hud);
 

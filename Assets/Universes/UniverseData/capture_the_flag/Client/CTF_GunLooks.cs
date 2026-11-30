@@ -64,6 +64,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public Color goldTracerColor = new(1f, 0.78f, 0.18f, 1f);
         [Tooltip("Gold Tracers: width multiplier over the gun's own tracer.")]
         [Min(1f)] public float goldTracerWidth = 1.6f;
+        [Tooltip("Gold Tracers: how much longer the streak lingers than the gun's own tracer.")]
+        [Min(1f)] public float goldTracerLife = 1.3f;
 
         sealed class Worn {
             public ToolGunShared gun;
@@ -335,7 +337,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             line.startWidth = width * tracerStartWidthShare;
             line.endWidth = width;
             line.startColor = line.endColor = color;
-            tracers.Add((line, Time.time, Time.time + look.tracerSeconds * (skinned ? 1.3f : 1f), color));
+            tracers.Add((line, Time.time, Time.time + look.tracerSeconds * (skinned ? goldTracerLife : 1f), color));
         }
 
         void FadeTracers() {

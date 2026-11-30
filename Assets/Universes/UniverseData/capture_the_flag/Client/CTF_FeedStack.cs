@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Universes.UniverseData.capture_the_flag.Client {
     /// <summary>
@@ -14,13 +15,19 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Min(0f)] public float gap = 6f;
 
         readonly Vector3[] corners = new Vector3[4];
-        UnityEngine.UI.VerticalLayoutGroup upperLayout;
+        VerticalLayoutGroup upperLayout;
         bool searchedLayout;
+        Vector2 home;
+        bool hasHome;
 
-        /// <summary>Height of the upper feed's active rows as its layout stacks them (0 with none showing).</summary>
+        /// <summary>
+        /// Height of the upper feed's active rows as its layout stacks them, from the top padding down to the
+        /// last row (the bottom padding is not between it and the lower feed); 0 with none showing. Without a
+        /// layout group the rows are taken as stacked with <see cref="gap"/> between them.
+        /// </summary>
         float StackedHeight() {
             if (!searchedLayout) {
-                upperLayout = upper.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
+                upperLayout = upper.GetComponent<VerticalLayoutGroup>();
                 searchedLayout = true;
             }
             float height = 0f;
@@ -32,12 +39,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 count++;
             }
             if (count == 0) return 0f;
-            if (upperLayout != null) height += upperLayout.padding.top + upperLayout.spacing * (count - 1);
-            return height;
+            float spacing = upperLayout != null ? upperLayout.spacing : gap;
+            float top = upperLayout != null ? upperLayout.padding.top : 0f;
+            return top + height + spacing * (count - 1);
         }
-        Vector2 home;
-        bool hasHome;
-
         void LateUpdate() {
             if (upper == null || lower == null || lower.parent == null) return;
             if (!hasHome) {

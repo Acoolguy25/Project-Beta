@@ -16,11 +16,19 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         const float MinScale = 1e-3f;
 
         RetentionHud retention;
+        bool searched;
 
         void LateUpdate() {
-            if (banner == null || !banner.gameObject.activeInHierarchy) return;
-            // The summary only exists at a result, so the one-time lookup happens there, not every frame of play.
-            if (retention == null) retention = GetComponentInChildren<RetentionHud>(true);
+            if (banner == null || !banner.gameObject.activeInHierarchy) {
+                // A new result may bring the summary in later: look once more next time.
+                if (retention == null) searched = false;
+                return;
+            }
+            // The summary only exists at a result, so the lookup runs once per result, not every frame of play.
+            if (retention == null && !searched) {
+                retention = GetComponentInChildren<RetentionHud>(true);
+                searched = true;
+            }
             if (retention == null || !retention.SummaryVisible) return;
             RectTransform card = retention.SummaryCardRect;
             if (card == null || card.parent == null) return;

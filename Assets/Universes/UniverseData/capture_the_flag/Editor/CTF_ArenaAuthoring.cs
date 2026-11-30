@@ -28,14 +28,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
     internal static class CTF_ArenaAuthoring {
         // ---- field
         static readonly Vector2 SignBox = new(26f, 5f);
-        static readonly Vector2 TitleBox = new(40f, 7f);
-        /// <summary>Title font size: about 3.5 m letters, readable from the lobby spawn 46 m away.</summary>
-        const float TitleFontSize = 40f;
-        /// <summary>Height of the title's centre over the bridge (its box is 7 m tall).</summary>
-        const float TitleHeight = 13f;
-        /// <summary>Largest share of the screen height a base sign or the title may cover up close.</summary>
+        /// <summary>Largest share of the screen height a base sign may cover up close.</summary>
         const float SignMaxScreen = 0.12f;
-        const float TitleMaxScreen = 0.16f;
         const float HalfLength = 120f;
         const float HalfWidth = 72f;
         const float WallHeight = 7f;
@@ -138,10 +132,10 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         static readonly Vector3 SunEuler = new(42f, -35f, 0f);
         const float SunIntensity = 1.35f;
         const float TeamLightIntensity = 3f, TeamLightRange = 55f;
-        /// <summary>How far each base floor's tiles are tinted toward the team colour.</summary>
-        const float BaseFloorTint = 0.4f;
+        /// <summary>How far each base floor's tiles are tinted toward the team colour (0.4 made the red base a saturated orange slab, try-5 review).</summary>
+        const float BaseFloorTint = 0.15f;
         /// <summary>Metres one repeat of the base floor texture covers.</summary>
-        const float BaseFloorTileMetres = 2.5f;
+        const float BaseFloorTileMetres = 4f;
         /// <summary>How a pack's palette is washed out of team colours: tint, share of plain grey, share of original colour kept.</summary>
         readonly struct Wash {
             public readonly Color tint;
@@ -210,7 +204,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             map.lobbySpawn.rotation = Quaternion.Euler(0f, LobbyYaw, 0f);
             map.killY = KillY;
 
-            lobbyLabels.Add(Centre(world, m));
+            Centre(world, m);
             map.lobbyLabels = lobbyLabels.ToArray();
             MidLane(world, m);
             NorthLane(world, m);
@@ -253,7 +247,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
                 Color color = CTF_Rules.Color(team);
                 // Outdoor pavers tinted toward the team colour. The old high-contrast square tiles read as a
                 // dev checkerboard (try-3 review).
-                m.floor[t] = Surface($"BaseFloor{team}", "patio_tiles", Color.Lerp(Color.white, color, BaseFloorTint), BaseDepth / BaseFloorTileMetres, BaseWidth / BaseFloorTileMetres, concrete);
+                m.floor[t] = Surface($"BaseFloor{team}", "cobblestone_floor_01", Color.Lerp(Color.white, color, BaseFloorTint), BaseDepth / BaseFloorTileMetres, BaseWidth / BaseFloorTileMetres, concrete);
                 m.parapet[t] = Surface($"Parapet{team}", "white_stucco", Color.Lerp(new Color(0.62f, 0.62f, 0.62f), color, 0.45f), 4f, 1f, concrete);
                 m.trim[t] = kit.Mat($"Team{team}", color, emission: 0.8f);
                 m.banner[t] = kit.Mat($"Flag{team}", color, emission: 0.35f);
@@ -504,20 +498,17 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         }
 
         // ---------------------------------------------------------------- centre and lanes
-        /// <summary>The bridge over the mid lane: high ground in the middle, the speed power-up on top.</summary>
-        static GameObject Centre(Transform world, Mats m) {
+        /// <summary>
+        /// The bridge over the mid lane: high ground in the middle, the speed power-up on top. No floating
+        /// "FLAG WARS" title over it any more: the critics read it as placeholder world text (try 5).
+        /// </summary>
+        static void Centre(Transform world, Mats m) {
             var centre = Empty("Centre", world).transform;
             Deck("Bridge", centre, 0f, 0f, BridgeLength, BridgeWidth, BridgeHeight, m.concrete);
             Mirrored((p, y) => Ramp("BridgeRamp", centre, p, Quaternion.Euler(0f, y, 0f) * Vector3.left, BridgeRampRun, BridgeRampWidth, m.concrete),
                 new Vector3(-BridgeLength * 0.5f, BridgeHeight, 0f), 0f);
             Mirrored((p, y) => Cube("Rail", centre, p, new Vector3(BridgeLength, RailHeight, 0.6f), m.sandbag),
                 new Vector3(0f, BridgeHeight + RailHeight * 0.5f, BridgeWidth * 0.5f - 0.3f), 0f);
-            // Low enough that from the lobby it sits in the middle of the view, under the top HUD's chips
-            // (try 1: at 22 m it hid behind the twist chip), and still above a robot on the bridge.
-            var title = CTF_Authoring.ThemedWorldText("Title", centre, new Vector3(0f, TitleHeight, 0f), "FLAG WARS", TitleFontSize, new Color(1f, 0.85f, 0.25f), TitleBox);
-            title.fontStyle = FontStyles.Bold;
-            CTF_Authoring.FacingLabel(title, TitleBox.y, TitleMaxScreen);
-            return title.gameObject;
         }
 
         static void MidLane(Transform world, Mats m) {
