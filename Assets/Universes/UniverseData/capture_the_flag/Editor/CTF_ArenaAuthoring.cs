@@ -472,7 +472,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             Cube("BackWall", root, At(backF, BackWallHeight * 0.5f, 0f), new Vector3(1.5f, BackWallHeight, BaseWidth + 8f), m.parapet[t]);
             foreach (float r in new[] { -16f, 16f })
                 Cube("Banner", root, At(backF + 0.9f, BaseHeight + 3.6f, r), new Vector3(0.15f, 6f, 4.5f), m.banner[t], false);
-            var sign = WorldText("BaseSign", root, At(backF, BackWallHeight + 4f, 0f), $"{CTF_Rules.Name(team)} BASE", 8f, CTF_Rules.Color(team), SignBox, team == CTF_Team.Red ? -90f : 90f);
+            var sign = CTF_Authoring.ThemedWorldText("BaseSign", root, At(backF, BackWallHeight + 4f, 0f), $"{CTF_Rules.Name(team)} BASE", 8f, CTF_Rules.Color(team), SignBox, team == CTF_Team.Red ? -90f : 90f);
             sign.fontStyle = FontStyles.Bold;
             CTF_Authoring.FacingLabel(sign, SignBox.y, SignMaxScreen);
             lobbyLabels.Add(sign.gameObject);
@@ -514,7 +514,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
                 new Vector3(0f, BridgeHeight + RailHeight * 0.5f, BridgeWidth * 0.5f - 0.3f), 0f);
             // Low enough that from the lobby it sits in the middle of the view, under the top HUD's chips
             // (try 1: at 22 m it hid behind the twist chip), and still above a robot on the bridge.
-            var title = WorldText("Title", centre, new Vector3(0f, TitleHeight, 0f), "FLAG WARS", TitleFontSize, new Color(1f, 0.85f, 0.25f), TitleBox);
+            var title = CTF_Authoring.ThemedWorldText("Title", centre, new Vector3(0f, TitleHeight, 0f), "FLAG WARS", TitleFontSize, new Color(1f, 0.85f, 0.25f), TitleBox);
             title.fontStyle = FontStyles.Bold;
             CTF_Authoring.FacingLabel(title, TitleBox.y, TitleMaxScreen);
             return title.gameObject;

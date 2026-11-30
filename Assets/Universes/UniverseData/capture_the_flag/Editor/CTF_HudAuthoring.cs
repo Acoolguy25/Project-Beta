@@ -34,9 +34,12 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// <summary>The respawn card: just the count, the killer and two short lines.</summary>
         const float RespawnCardWidth = 260f;
         /// <summary>Share of the theme scrim drawn over the world at the result.</summary>
-        const float ResultsScrimOpacity = 0.85f;
-        /// <summary>Upper third, under the score bar: the death camera keeps your body in the middle and lower part of the view.</summary>
-        static readonly Vector2 RespawnCardAnchor = new(0.5f, 0.76f);
+        const float ResultsScrimOpacity = 1f;
+        /// <summary>
+        /// Lower third, in the objective pill's place (the pill hides while you are dead): the death camera keeps
+        /// your body in the middle, and the upper third belongs to the capture banner (try 4: the card covered it).
+        /// </summary>
+        static readonly Vector2 RespawnCardAnchor = new(0.5f, 0.27f);
         internal const string PrefabPath = CTF_Authoring.Root + "/Prefabs/FlagWarsHUD.prefab";
         const string KitBeamPath = "Packages/com.ryan.gameframework/Runtime/GameFeel/Generated/Prefabs/FxBeaconBeam.prefab";
         /// <summary>How far the beam's motes may lean out of the column while they rise.</summary>
@@ -69,6 +72,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             hud.defeatIcon = HudKit.Icon("tombstone");
             hud.speedIcon = HudKit.Icon("bolt");
             hud.radarIcon = HudKit.Icon(CTF_Authoring.PowerUpIcon(CTF_PowerUpKind.Radar));
+            hud.healthIcon = HudKit.Icon(CTF_Authoring.PowerUpIcon(CTF_PowerUpKind.Health));
+            hud.overchargeIcon = HudKit.Icon(CTF_Authoring.PowerUpIcon(CTF_PowerUpKind.Overcharge));
             hud.beacons.beamPrefab = BuildFlagBeam();
 
             // Waypoints first so every card draws over them.

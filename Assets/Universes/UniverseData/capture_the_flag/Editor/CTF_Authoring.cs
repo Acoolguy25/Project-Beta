@@ -1,6 +1,8 @@
 using System.IO;
+using TMPro;
 using RyanAssets.Authoring;
 using RyanAssets.Rounds;
+using RyanAssets.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -93,7 +95,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             var view = root.AddComponent<CTF_FlagView>();
             var pole = Kit.Mat("FlagPole", new Color(0.85f, 0.85f, 0.88f), smoothness: 0.6f, metallic: 0.6f);
             var cloth = Kit.Mat($"Flag{team}", CTF_Rules.Color(team), emission: 0.35f);
-            var glow = Kit.Mat($"Glow{team}", CTF_Rules.Color(team), emission: 2f, alpha: 0.35f);
+            var glow = Kit.Mat($"Glow{team}", CTF_Rules.Color(team), emission: HomeGlowEmission, alpha: 0.35f);
             Primitive(PrimitiveType.Cylinder, "Pole", root.transform, new Vector3(0f, 2.2f, 0f), new Vector3(0.14f, 2.2f, 0.14f), pole, false);
             Primitive(PrimitiveType.Sphere, "Finial", root.transform, new Vector3(0f, 4.5f, 0f), Vector3.one * 0.32f, pole, false);
             var hinge = Empty("ClothHinge", root.transform, new Vector3(0f, 3.75f, 0f));
@@ -102,10 +104,28 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             var ring = Primitive(PrimitiveType.Cylinder, "HomeGlow", root.transform, new Vector3(0f, 0.04f, 0f), new Vector3(CTF_Rules.PickupRange * 2f, 0.03f, CTF_Rules.PickupRange * 2f), glow, false);
             NoShadows(ring);
             view.homeGlow = ring;
-            view.label = WorldText("Label", root.transform, new Vector3(0f, 5.6f, 0f), CTF_Rules.Name(team) + " FLAG", 3f, Color.white, FlagLabelBox);
+            view.label = ThemedWorldText("Label", root.transform, new Vector3(0f, 5.6f, 0f), CTF_Rules.Name(team) + " FLAG", 3f, Color.white, FlagLabelBox);
             FacingLabel(view.label, FlagLabelBox.y, FlagLabelMaxScreen);
             return Kit.Save(root, "", root.name);
         }
+
+        /// <summary>
+        /// World text in the HUD's typeface (Inter Bold) with a thin dark edge, instead of the kit's default
+        /// TMP font with a heavy outline, which read as placeholder text (round-4 review).
+        /// </summary>
+        internal static TextMeshPro ThemedWorldText(string name, Transform parent, Vector3 position, string text, float size, Color color, Vector2 box, float yaw = 0f) {
+            TextMeshPro label = WorldText(name, parent, position, text, size, color, box, yaw);
+            TMP_FontAsset font = UITheme.Active != null ? UITheme.Active.boldFont : null;
+            if (font != null) label.font = font;
+            label.outlineWidth = WorldTextOutline;
+            label.outlineColor = new Color32(10, 12, 18, 200);
+            label.characterSpacing = 2f;
+            return label;
+        }
+
+        const float WorldTextOutline = 0.12f;
+        /// <summary>Glow of the flag stand ring (2 blew out to white on the deck, try-4 review).</summary>
+        const float HomeGlowEmission = 0.9f;
 
         /// <summary>
         /// The cloth: strips set on a frozen wave (a flat slab read as a placeholder, try-3 review), a darker
@@ -149,7 +169,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
 
         /// <summary>Colour of each power-up's icon and ring (matches the HUD colours in CTF_ClientController).</summary>
         internal static Color PowerUpColor(CTF_PowerUpKind kind) => kind switch {
-            CTF_PowerUpKind.Health => new Color(0.35f, 1f, 0.45f),
+            CTF_PowerUpKind.Health => new Color(0.32f, 0.86f, 0.46f),
             CTF_PowerUpKind.Radar => new Color(0.4f, 0.88f, 1f),
             CTF_PowerUpKind.Overcharge => new Color(1f, 0.48f, 0.12f),
             _ => new Color(1f, 0.85f, 0.25f),
@@ -161,7 +181,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// 3.4 m flat, unlit icon that filled the screen up close and read as clip-art (round-4 review).
         /// </summary>
         const float CanisterHeight = 1.5f, CanisterWidth = 1.05f, CapHeight = 0.2f, CapWidth = 1.3f, CanisterLift = 2.3f;
-        const float EmblemSize = 0.72f, EmblemStandOff = 0.04f, CoreEmission = 0.3f;
+        const float EmblemSize = 0.56f, EmblemStandOff = 0.04f, CoreEmission = 0.3f;
         /// <summary>The metal cage round the core: four struts and a band, so it reads as a machined part rather than a glowing tube.</summary>
         const float StrutWidth = 0.12f, BandHeight = 0.1f, CageStandOff = 0.03f;
         const int StrutCount = 4;

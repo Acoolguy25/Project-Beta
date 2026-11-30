@@ -85,7 +85,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                  "stays clear; try 1's heartbeat tinted the whole screen): its strength at lowHealthAt (rising toward 1 at 0).")]
         [Range(0.05f, 1f)] public float lowHealthStrength = 0.55f;
         public Color lowHealthColor = new(0.9f, 0.08f, 0.08f);
-        [Range(0.05f, 1f)] public float lowHealthMaxAlpha = 0.35f;
+        [Range(0.05f, 1f)] public float lowHealthMaxAlpha = 0.24f;
         [Min(0f)] public float lowHealthPulsesPerSecond = 1.4f;
         [Tooltip("Seconds the warning takes to settle from the hit's beat to its resting level.")]
         [Min(0f)] public float lowHealthSettleSeconds = 2.5f;
