@@ -53,7 +53,7 @@ namespace Universes.UniverseData.classic_horror {
             return $"{Title} / Crane's choir was {Number(CH_Story.SingerCount)} voices. Over your nights you have met "
                 + $"{(singers == 0 ? "none" : Number(singers))} of them.\n"
                 + $"There are {Number(CH_Story.EndingCount - 1)} ways a night here can end, and you have seen {(endings == 0 ? "none" : Number(endings))}.\n"
-                + $"Of the {Number(CH_SermonBook.Count)} pages he wrote, {(found == 0 ? "none have" : found == 1 ? "one has" : Number(found) + " have")} come back to you.";
+                + $"Crane wrote {Number(CH_SermonBook.Count)} pages of sermons, and {(found == 0 ? "none have" : found == 1 ? "one has" : Number(found) + " have")} come back to you.";
         }
 
         public const string Title = "THE CHOIR BOOK";

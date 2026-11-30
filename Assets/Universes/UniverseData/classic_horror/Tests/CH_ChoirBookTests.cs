@@ -29,7 +29,7 @@ namespace Universes.UniverseData.classic_horror.Tests {
             StringAssert.StartsWith(CH_ChoirBook.Title + " / ", contents);
             StringAssert.Contains("Crane's choir was five voices. Over your nights you have met three of them.", contents);
             StringAssert.Contains("three ways a night here can end, and you have seen one.", contents);
-            StringAssert.Contains("Of the eight pages he wrote, three have come back to you.", contents);
+            StringAssert.Contains("Crane wrote eight pages of sermons, and three have come back to you.", contents);
         }
 
         [Test] public void AFreshBookSaysNoneRatherThanZero() {

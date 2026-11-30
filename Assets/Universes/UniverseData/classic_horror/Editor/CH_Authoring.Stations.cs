@@ -85,7 +85,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             /// <summary>The fallen candlestick lies on its side this high (its base's radius), this far back and turned this far (degrees).</summary>
             public const float FallenLift = 0.035f, FallenBack = 0.05f, FallenTurn = 30f;
             /// <summary>The fringe's threads: how much of each step is thread, how much shorter the shortest is, and the noise seed of their lengths.</summary>
-            public const float ThreadFill = 0.45f, ThreadRagged = 0.3f, ThreadSeed = 40f, ThreadNoise = 0.37f;
+            public const float ThreadFill = 0.45f, ThreadRagged = 0.3f, ThreadSeed = 40f, FringeCutoff = 0.5f;
         }
 
         /// <summary>How thick the altar's cloths are (the story set lays the bell on top of them).</summary>
@@ -108,7 +108,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             float tide = AltarDress.TideHeight;
             Material frontal = Cloth("AltarFrontal", AltarDress.Frontal, new Rect(0f, 0f, width, top), tide, folds: true);
             Material trim = Cloth("AltarOrphrey", AltarDress.Orphrey, new Rect(0f, 0f, width, AltarDress.SuperfrontalDepth), 0f, folds: false);
-            Material linen = Cloth("AltarLinen", AltarDress.Linen, new Rect(0f, 0f, width + AltarDress.RunnerOverhang * 2f, AltarDress.RunnerWidth), 0f, folds: false);
+            Material linen = Cloth("AltarLinen", AltarDress.Linen, new Rect(0f, 0f, width + AltarDress.Cloth * 2f, AltarDress.RunnerWidth), 0f, folds: false);
             Shape("Frontal", PrimitiveType.Cube, dress, new Vector3(0f, top * 0.5f, front), new Vector3(width, top, AltarDress.Cloth), frontal);
             // Two narrow bands of old gold near the ends (a single wide band down the middle reads as a ribboned box), and a
             // fringe under the superfrontal.
@@ -125,7 +125,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 new Vector3(width, AltarDress.FringeLength, 1f), Fringe(width), new Vector3(0f, 180f, 0f));
             Shape("Superfrontal", PrimitiveType.Cube, dress, new Vector3(0f, top - AltarDress.SuperfrontalDepth * 0.5f, front + AltarDress.Cloth * 1.2f),
                 new Vector3(width + AltarDress.Cloth * 2f, AltarDress.SuperfrontalDepth, AltarDress.Cloth * 0.5f), trim);
-            float runnerLength = width + AltarDress.RunnerOverhang * 2f;
+            // The runner lies along the top to the altar's edges and hangs down its ends; it does not run on past them.
+            float runnerLength = width + AltarDress.Cloth * 2f;
             Shape("Runner", PrimitiveType.Cube, dress, new Vector3(0f, top + AltarDress.Cloth * 0.5f, 0f), new Vector3(runnerLength, AltarDress.Cloth, AltarDress.RunnerWidth), linen);
             foreach (float end in new[] { -1f, 1f })
                 Shape("Runner end", PrimitiveType.Cube, dress, new Vector3(end * (width * 0.5f + AltarDress.Cloth), top - AltarDress.RunnerOverhang * 0.5f, 0f),
@@ -190,6 +191,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// The fringe under the superfrontal, <paramref name="width"/> metres long: gold threads of uneven length on a
         /// cut-out texture (alpha-clipped), so it is one quad, not a box per thread.
         /// </summary>
+        static float Hash01(int index, float seed) => Mathf.Repeat(Mathf.Sin(index * 12.9898f + seed * 78.233f) * 43758.5453f, 1f);
+
         static Material Fringe(float width) {
             string texturePath = Root + "/Materials/AltarFringe.png";
             int wide = Mathf.Clamp(Mathf.RoundToInt(width * AltarDress.TexelsPerMetre), AltarDress.MinTexels, AltarDress.MaxTexels);
@@ -201,7 +204,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 int thread = x / step;
                 bool onThread = x % step < step * AltarDress.ThreadFill;
                 // Each thread hangs from the top (v = 1) down to its own length.
-                float length = 1f - AltarDress.ThreadRagged * Mathf.PerlinNoise(thread * AltarDress.ThreadNoise, AltarDress.ThreadSeed);
+                // A hash, not smooth noise: neighbouring threads are unrelated lengths, as a worn fringe is.
+                float length = 1f - AltarDress.ThreadRagged * Hash01(thread, AltarDress.ThreadSeed);
                 for (int y = 0; y < high; y++) {
                     float v = y / (float)(high - 1);
                     bool lit = onThread && v >= 1f - length;
@@ -212,12 +216,18 @@ namespace Universes.UniverseData.classic_horror.Editor {
             System.IO.File.WriteAllBytes(texturePath, texture.EncodeToPNG());
             Object.DestroyImmediate(texture);
             AssetDatabase.ImportAsset(texturePath);
+            // Clamped (the threads do not wrap into the top row), and mip levels keep the threads' coverage, so the fringe
+            // does not thin to nothing a few metres off.
             var importer = (TextureImporter)AssetImporter.GetAtPath(texturePath);
-            if (!importer.alphaIsTransparency) { importer.alphaIsTransparency = true; importer.SaveAndReimport(); }
+            importer.alphaIsTransparency = true;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.mipMapsPreserveCoverage = true;
+            importer.alphaTestReferenceValue = AltarDress.FringeCutoff;
+            importer.SaveAndReimport();
             Material material = Material("AltarFringe", Color.white);
             material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath));
             material.SetFloat("_AlphaClip", 1f);
-            material.SetFloat("_Cutoff", 0.5f);
+            material.SetFloat("_Cutoff", AltarDress.FringeCutoff);
             material.EnableKeyword("_ALPHATEST_ON");
             material.SetFloat("_Cull", 0f); // seen from either side
             material.SetFloat("_Smoothness", 0.08f);

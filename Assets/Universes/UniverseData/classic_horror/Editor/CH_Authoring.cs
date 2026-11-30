@@ -123,7 +123,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// the collider's footprint (metres) for a lantern alone and on its crate, and the lantern's own height.
         /// </summary>
         const float LanternCrateHeight = 0.42f, LanternFootprint = 0.3f, LanternCrateFootprint = 0.5f, LanternHeight = 0.42f;
-        static readonly Color LanternCrateWeathering = new(0.55f, 0.5f, 0.45f);
+        static readonly Color LanternCrateWeathering = new(0.72f, 0.68f, 0.62f);
         const string LanternPostName = "Lantern post", LanternName = "Storm lantern";
         // Where the lantern is set down next to its search spot, and how much room it needs.
         const float LanternOffset = 1.4f, LanternClearance = 0.3f, LanternProbeHeight = 6f, LanternRange = 11f;
@@ -183,7 +183,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// The atlas's pale, unsaturated texels are the lantern's glass panes: they glow too, dimmer than the flame, so the
         /// glass reads as lit from within rather than as milky white catching the lantern's own light.
         /// </summary>
-        const float GlassMaxSaturation = 0.25f, GlassMinValue = 0.7f, GlassGlow = 0.55f;
+        const float GlassMaxSaturation = 0.25f, GlassMinValue = 0.7f, GlassGlow = 1f;
         const string LanternFlameMaskPath = Root + "/Materials/SearchLanternFlameMask.png";
 
         /// <summary>A copy of <paramref name="atlas"/> that is white where it is flame-coloured, grey on the glass, and black elsewhere.</summary>
@@ -1297,11 +1297,10 @@ namespace Universes.UniverseData.classic_horror.Editor {
             card.GetComponent<CanvasGroup>().alpha = 1f;
         }
 
-        /// <summary>The night's ending: which one, the epilogue, the night in numbers and when the next night starts.</summary>
-
         /// <summary>The ending card is as wide as its row of five numbers needs, and as tall as its content.</summary>
         const float EndingStatValueText = 22f, EndingStatWidth = 108f, EndingCardWidth = 680f;
 
+        /// <summary>The night's ending: which one, the epilogue, the night in numbers and when the next night starts.</summary>
         static void BuildEnding(RectTransform canvas, CH_ClientController client) {
             RectTransform card = HudKit.Card(canvas, "EndingCard", new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(EndingCardWidth, 0f));
             client.endingStripe = HudKit.AccentStripe(card, Amber, 5f);

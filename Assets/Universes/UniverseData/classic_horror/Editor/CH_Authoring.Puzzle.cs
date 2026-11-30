@@ -76,9 +76,9 @@ namespace Universes.UniverseData.classic_horror.Editor {
         static readonly Color PuzzleTick = new(1f, 1f, 1f, 0.14f), PuzzleDialTick = new(1f, 1f, 1f, 0.3f);
         // The hymn's stave: five lines this far apart above the key letters, inset from the well's ends; oval note-heads.
         const int StaveLines = 5;
-        const float StaveGap = 18f, StaveBottom = 42f, StaveLineWidth = 1.5f, StaveInset = 0.06f, StaveKeyHeight = 24f, StaveKeyFoot = 8f, StaveKeyText = 18f;
-        const float NoteHeadWidth = 30f, NoteHeadHeight = 22f, NoteHeadTilt = 20f;
-        static readonly Color StaveLine = new(1f, 1f, 1f, 0.22f), StaveNote = new(0.82f, 0.77f, 0.66f);
+        const float StaveGap = 18f, StaveBottom = 50f, StaveLineWidth = 1.5f, StaveInset = 0.06f, StaveKeyHeight = 24f, StaveKeyFoot = 8f, StaveKeyText = 18f;
+        const float NoteHeadWidth = 24f, NoteHeadHeight = StaveGap, NoteHeadTilt = 20f;
+        static readonly Color StaveLine = new(1f, 1f, 1f, 0.22f), StaveNote = new(0.42f, 0.39f, 0.35f);
 
         /// <summary>
         /// The minigame card: in the lower third of the screen so the world stays visible above it.
@@ -181,7 +181,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 head.sprite = DiscSprite();
                 head.rectTransform.sizeDelta = new Vector2(NoteHeadWidth, NoteHeadHeight);
                 head.rectTransform.localEulerAngles = new Vector3(0f, 0f, NoteHeadTilt);
-                // Each note a whole line or space above the last: G sits in the lowest space, K on the fourth line.
+                // Each note one space above the last: G in the lowest space of the stave, K in the highest.
                 head.rectTransform.anchoredPosition = new Vector2(0f, StaveBottom + StaveGap * 0.5f + i * StaveGap);
                 panel.tiles[i] = head;
                 TMP_Text label = UIKit.Text(tiles, $"Key {i + 1}", (i + 1).ToString(), UIText.Strong, UIColorRole.TextSecondary, TextAlignmentOptions.Center);

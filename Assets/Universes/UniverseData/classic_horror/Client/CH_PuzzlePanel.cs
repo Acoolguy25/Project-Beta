@@ -51,8 +51,10 @@ namespace Universes.UniverseData.classic_horror.Client {
         [SerializeField, Range(0f, 0.45f)] float zoneInset = 0.22f;
         [SerializeField] Color bad = new(0.9f, 0.25f, 0.2f);
         [Tooltip("A hymn note-head at rest on the stave; it takes the lit colour while it sounds.")]
-        [SerializeField] Color idle = new(0.82f, 0.77f, 0.66f);
+        [SerializeField] Color idle = new(0.42f, 0.39f, 0.35f);
         [SerializeField] Color lit = new(0.98f, 0.8f, 0.45f);
+        [Tooltip("How much larger a hymn note-head is while it sounds.")]
+        [SerializeField, Range(1f, 2f)] float noteLitScale = 1.3f;
         [Tooltip("The lock's heat, cold to hot: dull brass warming to the HUD's amber (one accent, not a second hue).")]
         [SerializeField] Color coldDial = new(0.4f, 0.35f, 0.3f);
         [SerializeField] Color hotDial = new(0.98f, 0.72f, 0.36f);
@@ -391,7 +393,12 @@ namespace Universes.UniverseData.classic_horror.Client {
             }
             if (litTile >= 0 && Time.unscaledTime >= litUntil) litTile = -1;
             Color unlit = Time.unscaledTime < flashUntil ? Color.Lerp(idle, flashColour, tileFlashBlend) : idle;
-            for (int i = 0; i < tiles.Length; i++) tiles[i].color = i == litTile ? lit : unlit;
+            for (int i = 0; i < tiles.Length; i++) {
+                bool sounding = i == litTile;
+                tiles[i].color = sounding ? lit : unlit;
+                // The sounding note swells as well as lighting, so the cue reads by shape and not only by colour.
+                tiles[i].rectTransform.localScale = Vector3.one * (sounding ? noteLitScale : 1f);
+            }
             if (listening || replayAt > 0f) return;
             for (int i = 0; i < keys.Length; i++) {
                 if (keys[i].WasPressedThisFrame()) Sing(i);

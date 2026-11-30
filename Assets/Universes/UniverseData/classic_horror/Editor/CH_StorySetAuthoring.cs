@@ -497,19 +497,20 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// </summary>
         static Face FaceAt(Transform stone, float y, float height, Vector3 across, Vector3 front) {
             const int Slices = 4;
+            var points = new List<Vector3>();
+            foreach (MeshFilter part in stone.GetComponentsInChildren<MeshFilter>()) {
+                if (part.sharedMesh == null) continue;
+                foreach (Vector3 vertex in part.sharedMesh.vertices) points.Add(part.transform.TransformPoint(vertex));
+            }
             var face = new Face { width = float.MaxValue, front = float.MinValue };
             for (int slice = 0; slice < Slices; slice++) {
                 float at = y - height * 0.5f + height * (slice + 0.5f) / Slices, low = float.MaxValue, high = float.MinValue;
-                foreach (MeshFilter part in stone.GetComponentsInChildren<MeshFilter>()) {
-                    if (part.sharedMesh == null) continue;
-                    foreach (Vector3 vertex in part.sharedMesh.vertices) {
-                        Vector3 point = part.transform.TransformPoint(vertex);
-                        if (Mathf.Abs(point.y - at) > height / Slices) continue;
-                        float along = Vector3.Dot(point, across);
-                        low = Mathf.Min(low, along);
-                        high = Mathf.Max(high, along);
-                        face.front = Mathf.Max(face.front, Vector3.Dot(point, front));
-                    }
+                foreach (Vector3 point in points) {
+                    if (Mathf.Abs(point.y - at) > height / Slices) continue;
+                    float along = Vector3.Dot(point, across);
+                    low = Mathf.Min(low, along);
+                    high = Mathf.Max(high, along);
+                    face.front = Mathf.Max(face.front, Vector3.Dot(point, front));
                 }
                 if (high > low && high - low < face.width) { face.width = high - low; face.middle = (high + low) * 0.5f; }
             }
