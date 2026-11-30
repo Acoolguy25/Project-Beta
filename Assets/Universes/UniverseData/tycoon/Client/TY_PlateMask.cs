@@ -45,6 +45,19 @@ namespace Universes.UniverseData.tycoon.Client {
             }
         }
 
+        readonly List<Renderer> labels = new();
+        readonly List<bool> labelHidden = new();
+
+        /// <summary>
+        /// Starts watching a large world label (a gate board's owner name) that gives way only to a reserved rect (a
+        /// banner or a callout): it folds away while one shows over it, so its letters never read through the big text.
+        /// </summary>
+        public void TrackLabel(Renderer label) {
+            if (label == null) return;
+            labels.Add(label);
+            labelHidden.Add(false);
+        }
+
         void LateUpdate() {
             if (hud == null || Time.unscaledTime < checkAt) return;
             checkAt = Time.unscaledTime + checkSeconds;
@@ -73,6 +86,38 @@ namespace Universes.UniverseData.tycoon.Client {
                 foreach (Renderer renderer in plate.renderers)
                     if (renderer != null) renderer.enabled = !hide;
             }
+            UpdateLabels(view);
+        }
+
+        void UpdateLabels(Camera view) {
+            bool reserving = Time.unscaledTime < reservedUntil;
+            for (int i = 0; i < labels.Count; i++) {
+                Renderer label = labels[i];
+                if (label == null) continue;
+                bool hide = reserving && view != null && BoundsRect(view, label.bounds, out Rect rect)
+                    && reserved.Overlaps(TY_HudMask.Grow(rect, labelClearance));
+                if (hide == labelHidden[i]) continue;
+                labelHidden[i] = hide;
+                label.enabled = !hide;
+            }
+        }
+
+        [Tooltip("Screen pixels round a tracked label (TrackLabel) that also count as touching a reserved rect.")]
+        [SerializeField, Min(0f)] float labelClearance = 24f;
+
+        /// <summary>The screen rect (pixels) of world bounds; false when any corner is behind the camera.</summary>
+        static bool BoundsRect(Camera view, Bounds bounds, out Rect rect) {
+            rect = default;
+            Vector3 min = bounds.min, max = bounds.max;
+            float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
+            for (int corner = 0; corner < 8; corner++) {
+                Vector3 point = view.WorldToScreenPoint(new Vector3((corner & 1) == 0 ? min.x : max.x, (corner & 2) == 0 ? min.y : max.y, (corner & 4) == 0 ? min.z : max.z));
+                if (point.z <= 0f) return false;
+                xMin = Mathf.Min(xMin, point.x); yMin = Mathf.Min(yMin, point.y);
+                xMax = Mathf.Max(xMax, point.x); yMax = Mathf.Max(yMax, point.y);
+            }
+            rect = Rect.MinMaxRect(xMin, yMin, xMax, yMax);
+            return true;
         }
 
         /// <summary>

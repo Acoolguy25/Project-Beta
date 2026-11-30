@@ -28,7 +28,8 @@ namespace Universes.UniverseData.tycoon.Editor {
         const int PlotCount = 6;
 
         static readonly Color[] PlotColors = {
-            new(0.31f, 0.62f, 1f), new(0.98f, 0.42f, 0.36f), new(0.36f, 0.84f, 0.45f),
+            // The red plot is a deep crimson: a salmon board vanished against the brick walls around it.
+            new(0.31f, 0.62f, 1f), new(0.72f, 0.12f, 0.18f), new(0.36f, 0.84f, 0.45f),
             new(1f, 0.78f, 0.25f), new(0.72f, 0.5f, 1f), new(0.25f, 0.85f, 0.82f)
         };
 
@@ -339,6 +340,8 @@ namespace Universes.UniverseData.tycoon.Editor {
             Cube("PostL", sign.transform, new Vector3(-5.5f, 2.5f, 0f), new Vector3(0.4f, 5f, 0.4f), m.dark);
             Cube("PostR", sign.transform, new Vector3(5.5f, 2.5f, 0f), new Vector3(0.4f, 5f, 0.4f), m.dark);
             Cube("Board", sign.transform, new Vector3(0f, 5.4f, 0f), new Vector3(11.8f, 2.2f, 0.3f), p.plotMats[0], false);
+            // A dark steel frame round the board, so its colour reads as a sign against the walls and lawn behind it.
+            Cube("BoardFrame", sign.transform, new Vector3(0f, 5.4f, 0f), new Vector3(12.1f, 2.5f, 0.24f), m.dark, false);
             view.ownerLabel = OwnerLettering(WorldText("Owner", sign.transform, new Vector3(0f, 5.4f, 0.2f), "FREE PLOT", 6f, Color.white, new Vector2(11f, 2f), 180f));
             view.ownerLabelInside = OwnerLettering(WorldText("OwnerInside", sign.transform, new Vector3(0f, 5.4f, -0.2f), "FREE PLOT", 6f, Color.white, new Vector2(11f, 2f)));
 
@@ -1098,17 +1101,15 @@ namespace Universes.UniverseData.tycoon.Editor {
             }
         }
 
-        /// <summary>
-        /// Rocks, bushes and lone trees scattered over the open grass between the plaza, the plots and the hills, so the
-        /// ground between them is not one flat green plane. Kept off the plaza, the paths, the plots and the gap props;
-        /// seeded, so a rebuild puts every piece in the same place. Decoration only: no colliders.
-        /// </summary>
+        /// <summary>Young trees for the verges and open lawn (the medieval pack's, pot-less).</summary>
+        static readonly string[] VergeTrees = { "tree_single_A", "tree_single_B", "trees_A_small", "trees_B_small" };
+
         /// <summary>The paths from the plaza to the plots: centre (m from the middle), length and width.</summary>
         const float PathCentre = Radius * 0.5f - 2f, PathLength = Radius - 34f, PathWidth = 6f;
 
         /// <summary>
         /// A path's edges: a low sandstone kerb down each side and, just past it, small seeded clusters of rocks and
-        /// bushes every 8-12 m, so the walk to a plot passes planted verges instead of bare, flat lawn.
+        /// young trees every 8-12 m, so the walk to a plot passes planted verges instead of bare, flat lawn.
         /// </summary>
         static void PathEdges(Prefabs p, Transform parent, int index, float angle) {
             Quaternion turn = Quaternion.Euler(0f, angle, 0f);
@@ -1128,14 +1129,16 @@ namespace Universes.UniverseData.tycoon.Editor {
                     if (Mathf.Abs(at - 22f) < 1.8f || Mathf.Abs(at - 18f) < 1.5f) continue;
                     Vector3 centre = along * at + right * side * (PathWidth * 0.5f + 2.4f + (float)random.NextDouble() * 0.8f);
                     var cluster = Empty($"Verge{side}_{at:0}", root, centre).transform;
-                    int pieces = 3 + random.Next(5);
+                    // Rocks and young trees, no pots: the potted bush belongs to the paved plaza, and pots on open grass read as stray props.
+                    int pieces = 5 + random.Next(4);
                     for (int k = 0; k < pieces; k++) {
-                        Vector3 offset = new((float)random.NextDouble() * 2.4f - 1.2f, 0f, (float)random.NextDouble() * 2.4f - 1.2f);
+                        Vector3 offset = new((float)random.NextDouble() * 2.8f - 1.4f, 0f, (float)random.NextDouble() * 2.8f - 1.4f);
                         float yaw = (float)random.NextDouble() * 360f;
-                        if (random.NextDouble() < 0.5)
-                            Kay(p, Pack.Medieval, NatureDir + rocks[random.Next(rocks.Length)], cluster, 0.35f + (float)random.NextDouble() * 0.45f, offset, yaw);
+                        float vary = 0.7f + (float)random.NextDouble() * 0.7f;
+                        if (random.NextDouble() < 0.6)
+                            Kay(p, Pack.Medieval, NatureDir + rocks[random.Next(rocks.Length)], cluster, 0.45f * vary, offset, yaw);
                         else
-                            Kay(p, Pack.City, "bush", cluster, 0.7f + (float)random.NextDouble() * 0.6f, offset, yaw);
+                            Kay(p, Pack.Medieval, NatureDir + VergeTrees[random.Next(VergeTrees.Length)], cluster, 1.9f * vary, offset, yaw);
                     }
                 }
             }
@@ -1147,19 +1150,26 @@ namespace Universes.UniverseData.tycoon.Editor {
         /// </summary>
         static void PlazaFurniture(Prefabs p, Transform parent) {
             float[] potSizes = { 1.8f, 2.2f, 2.75f };
+            // Wood, not the city pack's terracotta: the benches read as orange slabs on the paving.
+            var wood = Kit.Mat("BenchWood", new Color(0.55f, 0.38f, 0.24f), smoothness: 0.25f);
             var random = new System.Random(17);
             for (int i = 0; i < PlotCount; i++) {
                 float angle = (i + 0.5f) * 360f / PlotCount;
                 Quaternion turn = Quaternion.Euler(0f, angle, 0f);
                 Vector3 dir = turn * Vector3.forward, right = turn * Vector3.right;
                 for (int side = -1; side <= 1; side += 2)
-                    Kay(p, Pack.City, "bench", Empty($"Bench{i}{side}", parent, dir * 12.5f + right * side * 1.7f).transform, 2.2f, Vector3.zero, angle + 180f);
+                    Kay(p, Pack.City, "bench", Empty($"Bench{i}{side}", parent, dir * 12.5f + right * side * 1.7f).transform, 2.2f, Vector3.zero, angle + 180f, wood);
                 var spot = Empty($"PlazaPot{i}", parent, dir * 14.6f).transform;
                 if (i % 3 == 2) Kay(p, Pack.City, "streetlight", spot, 4.2f, Vector3.zero, angle + 180f);
                 else Kay(p, Pack.City, "bush", spot, potSizes[random.Next(potSizes.Length)]);
             }
         }
 
+        /// <summary>
+        /// Rocks, young trees and lone big trees scattered over the open grass between the plaza, the plots and the hills, so the
+        /// ground between them is not one flat green plane. Kept off the plaza, the paths, the plots and the gap props;
+        /// seeded, so a rebuild puts every piece in the same place. Decoration only: no colliders.
+        /// </summary>
         static void GroundScatter(Prefabs p, Transform parent) {
             var root = Empty("GroundScatter", parent, Vector3.zero).transform;
             var random = new System.Random(23);
@@ -1175,7 +1185,7 @@ namespace Universes.UniverseData.tycoon.Editor {
                 float yaw = (float)random.NextDouble() * 360f;
                 var spot = Empty($"Scatter{placed}", root, at).transform;
                 if (kind < 0.45) Kay(p, Pack.Medieval, NatureDir + rocks[random.Next(rocks.Length)], spot, 0.6f + (float)random.NextDouble() * 0.9f, Vector3.zero, yaw);
-                else if (kind < 0.8 || distance < 50f) Kay(p, Pack.City, "bush", spot, 1f + (float)random.NextDouble() * 0.8f, Vector3.zero, yaw);
+                else if (kind < 0.8 || distance < 50f) Kay(p, Pack.Medieval, NatureDir + VergeTrees[random.Next(VergeTrees.Length)], spot, 1.8f + (float)random.NextDouble() * 1.2f, Vector3.zero, yaw);
                 else Kay(p, Pack.Medieval, NatureDir + trees[random.Next(trees.Length)], spot, 3.5f + (float)random.NextDouble() * 2.5f, Vector3.zero, yaw);
                 placed++;
             }
@@ -1318,7 +1328,7 @@ namespace Universes.UniverseData.tycoon.Editor {
                     Vector3 across = Quaternion.Euler(0f, angle, 0f) * Vector3.right * side * 4.2f;
                     var lamp = Empty($"PathLamp{i}{side}", world.transform, dir * 22f + across);
                     Kay(p, Pack.City, "streetlight", lamp.transform, 5.2f, Vector3.zero, angle + (side < 0 ? 0f : 180f));
-                    Kay(p, Pack.City, "bush", Empty($"Bush{i}{side}", world.transform, dir * 18f + across).transform, 1.8f);
+                    Kay(p, Pack.Medieval, NatureDir + "tree_single_A", Empty($"PathTree{i}{side}", world.transform, dir * 18f + across).transform, 2.6f, Vector3.zero, angle * 7f + side * 40f);
                 }
             }
             // Plaza furniture between the paths; between the plots, every other gap gets a water tower (three sizes) and

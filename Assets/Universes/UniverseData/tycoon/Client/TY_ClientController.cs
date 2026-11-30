@@ -166,6 +166,8 @@ namespace Universes.UniverseData.tycoon.Client {
             for (int i = 0; i < visuals.Length; i++) {
                 var v = visuals[i] = new PlotVisual();
                 var view = map.plots[i];
+                if (view.ownerLabel != null) plates.TrackLabel(view.ownerLabel.GetComponent<Renderer>());
+                if (view.ownerLabelInside != null) plates.TrackLabel(view.ownerLabelInside.GetComponent<Renderer>());
                 for (int lane = 0; lane < PadLanes.Length; lane++) {
                     var go = Instantiate(map.padPrefabs[(int)PadLanes[lane]], view.itemRoot);
                     go.transform.localPosition = TY_Catalog.LanePosition(PadLanes[lane]);

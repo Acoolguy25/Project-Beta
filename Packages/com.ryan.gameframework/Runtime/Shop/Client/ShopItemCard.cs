@@ -46,7 +46,7 @@ namespace RyanAssets.Shop.Client {
         [Tooltip("Side of a picture icon (ShopItem.IconIsPicture), as a share of the swatch.")]
         [Range(0.3f, 1f)] public float pictureShare = 0.9f;
         [Tooltip("How much bigger (canvas units) a picture card's swatch grows when the card prints no description (the room the description would take).")]
-        [Min(0f)] public float roomyPictureGrowth = 36f;
+        [Min(0f)] public float roomyPictureGrowth = 44f;
 
         Vector2 glyphSize;
         float swatchSize;
@@ -132,7 +132,9 @@ namespace RyanAssets.Shop.Client {
             swatch.TryGetComponent(out LayoutElement layout);
             if (swatchSize == 0f) swatchSize = layout != null && layout.preferredWidth > 0f ? layout.preferredWidth : swatch.rectTransform.rect.width;
             float side = swatchSize + (item.IconIsPicture && !printDescription ? roomyPictureGrowth : 0f);
-            if (layout != null) layout.preferredWidth = layout.preferredHeight = side;
+            // The kit pins a fixed size as min, preferred and max alike: all three move together.
+            if (layout != null)
+                layout.minWidth = layout.preferredWidth = layout.maxWidth = layout.minHeight = layout.preferredHeight = layout.maxHeight = side;
             // The layout has not run for a card copied this frame: size the rect too, so it never shows a frame at the old size.
             swatch.rectTransform.sizeDelta = new Vector2(side, side);
             if (item.IconIsPicture) {
