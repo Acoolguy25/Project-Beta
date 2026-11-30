@@ -22,8 +22,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Your own overcharge: a slow orange glow at the screen edge (an enemy carrying your flag shows over it). " +
                  "Strong enough to read over the low-health edge (at 0.5 x 0.22 it was lost against it), but not a grade over " +
                  "the whole view: the crosshair's ring already counts the time down.")]
-        [Range(0f, 1f)] public float edgeStrength = 0.75f;
-        [Range(0f, 1f)] public float edgeMaxAlpha = 0.2f;
+        [Range(0f, 1f)] public float edgeStrength = 0.6f;
+        [Tooltip("Most the edge glow covers (0-1 alpha) at the peak of its pulse.")]
+        [Range(0f, 1f)] public float edgeMaxAlpha = 0.15f;
         [Tooltip("The edge's own colour: a deeper orange than the embers, so it does not read as the pink of a warm sky or the low-health red.")]
         public Color edgeColor = new(1f, 0.42f, 0f);
         [Min(0f)] public float edgePulsesPerSecond = 0.8f;

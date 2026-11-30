@@ -59,6 +59,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Metres above the victim's feet where damage numbers start: chest height, so the number " +
                  "rises beside the head and never sits on the name tag.")]
         [Min(0f)] public float damageNumberHeight = 3.4f;
+        [Tooltip("No damage number closer to the camera than this (metres): up close a world-space number is drawn huge.")]
+        [Min(0f)] public float damageNumberMinDistance = 4f;
         [Tooltip("Metres to the shooter's right of the victim, so the number does not cover the target.")]
         public float damageNumberSide = 1.4f;
         [Tooltip("Damage number look: a bit bigger and longer-lived than the kit default (0.8 s), so a " +
@@ -225,8 +227,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             Punch.Scale(hitMarkerIcon.rectTransform, hitMarkerPunch, hitMarkerSeconds);
             Camera view = Camera.main;
             Vector3 side = view != null ? view.transform.right : Vector3.zero;
-            FloatingText.Spawn(message.position + Vector3.up * damageNumberHeight + side * damageNumberSide,
-                DamageText(message.damage), message.overcharged ? overchargedNumberStyle : damageNumberStyle);
+            Vector3 numberAt = message.position + Vector3.up * damageNumberHeight + side * damageNumberSide;
+            // Point-blank, the world-space number filled a corner of the screen: the hit marker says it alone.
+            if (view == null || (numberAt - view.transform.position).sqrMagnitude >= damageNumberMinDistance * damageNumberMinDistance)
+                FloatingText.Spawn(numberAt, DamageText(message.damage), message.overcharged ? overchargedNumberStyle : damageNumberStyle);
             // 2D: the shooter must hear the confirm at any range.
             GameSfx.Play(SfxCue.Hit);
         }

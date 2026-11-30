@@ -25,7 +25,7 @@ namespace RyanAssets.GameFeel.Editor {
             dotAlpha = FxMaterial("FxDotAlpha", GameFeelTextures.SoftDot, false);
             // The FarFade kinds (and the beam) sweep past the lens as wide bands (a flag carrier running by the camera), so
             // they fade out further away; the rest, own-body trails and rings included, must still read at arm's length.
-            farTrailAlpha = FxMaterial("FxTrailAlpha", GameFeelTextures.SoftDot, false, NearFade.Long);
+            farTrailAlpha = FxMaterial("FxTrailFarFadeAlpha", GameFeelTextures.SoftDot, false, NearFade.Long);
             smokeAlpha = FxMaterial("FxSmokeAlpha", GameFeelTextures.Smoke, false);
             fireAlpha = FxMaterial("FxFireAlpha", GameFeelTextures.Smoke, false);
             ringAlpha = FxMaterial("FxRingAlpha", GameFeelTextures.Ring, false);

@@ -94,7 +94,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         static GameObject BuildFlag(CTF_Team team) {
             var root = new GameObject($"{CTF_Rules.Name(team)}Flag");
             var view = root.AddComponent<CTF_FlagView>();
-            var pole = Kit.Mat("FlagPole", new Color(0.85f, 0.85f, 0.88f), smoothness: 0.6f, metallic: 0.6f);
+            // Brushed, mid-grey metal: a bright polished pole bloomed to a white bar up close.
+            var pole = Kit.Mat("FlagPole", new Color(0.62f, 0.63f, 0.66f), smoothness: 0.4f, metallic: 0.6f);
             var cloth = Kit.Mat($"Flag{team}", CTF_Rules.Color(team), emission: 0.35f);
             var glow = GlowMat($"Glow{team}", CTF_Rules.Color(team), HomeGlowBrightness, GlowDiscAlpha);
             Primitive(PrimitiveType.Cylinder, "Pole", root.transform, new Vector3(0f, 2.2f, 0f), new Vector3(0.14f, 2.2f, 0.14f), pole, false);

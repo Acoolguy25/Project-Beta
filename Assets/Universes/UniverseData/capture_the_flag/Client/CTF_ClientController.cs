@@ -337,10 +337,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             beacons.StopAll();
             MoodVolume.Clear(moodFadeSeconds);
             ClientTopbar.HideGameName = false;
-            if (resultsLayout) {
-                ClientHealthbar.Suppressed = false;
-                StaminaUI.Suppressed = false;
-            }
+            // Kit-wide statics other games never write: always hand them back (leaving from the Esc menu set one too).
+            ClientHealthbar.Suppressed = false;
+            StaminaUI.Suppressed = false;
             ScreenFx.SetSpeedLines(0f);
             ScreenFx.CancelCountdown();
             ScreenFx.ClearDanger();
@@ -606,10 +605,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                     CTF_FlagState.Dropped => droppedIcon,
                     _ => flagIcon
                 };
-                // A carried flag's marker sits over the carrier (the waypoints add their own height): the flag itself
-                // rides high on the back, and its marker floated well above and beside the robot.
+                // A carried flag's marker sits over the carrier (the waypoints add their own height), not over the flag,
+                // which rides high on the carrier's back; on screen within name-tag range the carrier's chip marks it instead.
                 Transform carrier = snap.state == CTF_FlagState.Carried ? ActorBody(snap.carrierId) : null;
-                waypoints.SetFlag(i, show, carrier != null ? carrier.position : shown[i], icon, CTF_Rules.Color(team));
+                waypoints.SetFlag(i, show, carrier != null ? carrier.position : shown[i], icon, CTF_Rules.Color(team), carrier != null ? tagFadeEnd : 0f);
             }
             waypoints.SetHome(carrying, carrying ? map.Stand(myTeam) : Vector3.zero, homeIcon, CTF_Rules.Color(myTeam));
         }
@@ -619,11 +618,14 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         /// <summary>
         /// The shop's window and the Esc menu reach up over the scoreboard, so it steps aside while either is open; the
-        /// health pill above it goes too under the menu (it floated alone over the modal), and at the result.
+        /// health pill above it goes too under the menu, and both it and the stamina bar at the result, where they have
+        /// nothing to say.
         /// </summary>
         void RefreshScoreboard() {
             bool menuOpen = InputService.IsInputScreenActive(InputScreen.GameSettings);
+            // The one writer of the kit's health and stamina switches while this HUD lives (OnDestroy hands them back).
             ClientHealthbar.Suppressed = resultsLayout || menuOpen;
+            StaminaUI.Suppressed = resultsLayout;
             if (scoreboard == null) return;
             float alpha = (shop != null && shop.IsOpen) || menuOpen ? 0f : 1f;
             if (scoreboard.alpha != alpha) scoreboard.alpha = alpha;
@@ -775,6 +777,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             // While dead it is a toast: the banner hung over your body's head in the death view.
             if (!Alive) {
                 toasts.Push(flagIcon, scorerColor, $"{(ours ? "Flag lost" : "Flag captured")} · {subtitle}", flagToastSeconds);
+                Celebrate(scorer, screenFeedback: false);
                 return;
             }
             (captureBanner != null ? captureBanner : banner).Show(flagIcon, scorerColor, ours ? "FLAG LOST" : "FLAG CAPTURED", subtitle, captureBannerSeconds);
@@ -854,9 +857,6 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             resultsLayout = results;
             if (loadout != null) loadout.suppressed = results;
             if (resultsScrim != null) resultsScrim.SetVisible(results);
-            // The health pill and stamina bar have nothing to say at the result (they sat between the clock and the cards, and on the bottom edge).
-            ClientHealthbar.Suppressed = results;
-            StaminaUI.Suppressed = results;
             if (resultsShot != null) {
                 if (results) ShowResultsShot();
                 else resultsShot.Hide();
@@ -896,8 +896,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         static T Pick<T>(T red, T blue, CTF_Team team) => team == CTF_Team.Red ? red : blue;
 
-        /// <summary>Two team-colour confetti bursts in front of the team's stand, a ring on it, a screen flash and a shake.</summary>
-        void Celebrate(CTF_Team team) {
+        /// <summary>
+        /// Two team-colour confetti bursts in front of the team's stand and a ring on it; with <paramref name="screenFeedback"/>
+        /// also a screen flash and a shake (not over the death view).
+        /// </summary>
+        void Celebrate(CTF_Team team, bool screenFeedback = true) {
             Color color = CTF_Rules.Color(team);
             Vector3 stand = map.Stand(team);
             Vector3 field = map.Stand(CTF_Rules.Other(team)) - stand;
@@ -908,6 +911,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             GameFx.Play(FxKind.Confetti, front + side * captureConfettiOffset.z, color, captureConfettiScale);
             GameFx.Play(FxKind.Confetti, front - side * captureConfettiOffset.z, color, captureConfettiScale);
             GameFx.Play(FxKind.ShockwaveRingFarFade, stand, color, captureRingScale);
+            if (!screenFeedback) return;
             CameraShake.Kick(captureShake, captureShakeSeconds);
             ScreenFx.Flash(new Color(color.r, color.g, color.b, captureFlashAlpha));
         }

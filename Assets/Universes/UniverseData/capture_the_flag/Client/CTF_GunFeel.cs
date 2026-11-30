@@ -39,8 +39,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Header("Loadout")]
         [Tooltip("Equip the pistol on every spawn, so nobody starts a fight unarmed.")]
         public bool equipPistolOnSpawn = true;
-        [Tooltip("Seconds after the pistol appears before it is equipped, so the toolbar has its slot and highlights it. Short: " +
-                 "until then a fresh life showed no gun, crosshair or ammo (at 0.5 it read as a broken HUD).")]
+        [Tooltip("Seconds after the pistol appears before it is equipped, so the toolbar has its slot and highlights it. Keep it " +
+                 "short: until then a fresh life shows no gun, crosshair or ammo.")]
         [Min(0f)] public float equipDelay = 0.1f;
 
         [Header("First-person pistol")]
