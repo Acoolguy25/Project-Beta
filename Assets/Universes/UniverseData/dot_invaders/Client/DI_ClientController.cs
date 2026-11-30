@@ -174,6 +174,13 @@ namespace Universes.UniverseData.dot_invaders.Client {
         }
 
         readonly List<Vector2> basesOnScreen = new();
+        readonly List<Rect> labelsOnScreen = new();
+
+        /// <summary>World bounds as a screen rect, through the board camera.</summary>
+        Rect ScreenRect(Bounds bounds) {
+            Vector3 a = boardCamera.WorldToScreenPoint(bounds.min), b = boardCamera.WorldToScreenPoint(bounds.max);
+            return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+        }
 
         /// <summary>The base card beside the pointer while it rests on a base and nothing else is going on.</summary>
         void UpdateBaseInfo() {
@@ -185,19 +192,21 @@ namespace Universes.UniverseData.dot_invaders.Client {
                         dragSource < 0 && !marqueeActive && IsValidBase(hoveredBase) && !hud.ContainsPointer(pointer);
             if (show) {
                 basesOnScreen.Clear();
+                labelsOnScreen.Clear();
                 if (boardCamera != null)
                     for (int i = 0; i < state.basePositions.Length; i++)
                         if (i != hoveredBase) {
                             Vector3 p = boardCamera.WorldToScreenPoint(ToWorld(state.basePositions[i], 0f));
                             basesOnScreen.Add(new Vector2(p.x, p.y));
+                            // Other bases' role labels too: a card over "+speed" leaves "ed" showing.
+                            if (i < baseViews.Count && baseViews[i].TryGetRoleLabelBounds(out Bounds other))
+                                labelsOnScreen.Add(ScreenRect(other));
                         }
                 // The hovered base's own label is kept clear outright: the card must not cut "×2 defence" in half.
                 Rect? ownLabel = null;
-                if (boardCamera != null && hoveredBase < baseViews.Count && baseViews[hoveredBase].TryGetRoleLabelBounds(out Bounds label)) {
-                    Vector3 a = boardCamera.WorldToScreenPoint(label.min), b = boardCamera.WorldToScreenPoint(label.max);
-                    ownLabel = Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
-                }
-                card.Show(hoveredBase, pointer, state, RoleOf(hoveredBase), GetTeamColor, GetTeamName, basesOnScreen, ownLabel, BoardFrameOnScreen());
+                if (boardCamera != null && hoveredBase < baseViews.Count && baseViews[hoveredBase].TryGetRoleLabelBounds(out Bounds label))
+                    ownLabel = ScreenRect(label);
+                card.Show(hoveredBase, pointer, state, RoleOf(hoveredBase), GetTeamColor, GetTeamName, basesOnScreen, ownLabel, BoardFrameOnScreen(), labelsOnScreen);
             }
             else
                 card.Hide();

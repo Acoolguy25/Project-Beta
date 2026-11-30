@@ -187,8 +187,13 @@ namespace Universes.UniverseData.dot_invaders {
             int delta = rating.after - rating.before;
             string sign = delta < 0 ? "-" : "+";
             // The rank is on its own line when it changes and on the rank chip, so this line is the number only.
-            return RewardLine.Info($"Rating {rating.after}", $"{sign}{Mathf.Abs(delta)}");
+            // Tinted like every other gain or loss on the card (green up, coral down); level stays plain.
+            string tint = delta > 0 ? RatingGainColor : delta < 0 ? RatingLossColor : null;
+            string number = $"{sign}{Mathf.Abs(delta)}";
+            return RewardLine.Info($"Rating {rating.after}", tint == null ? number : $"<color={tint}>{number}</color>");
         }
+
+        const string RatingGainColor = "#5BD68A", RatingLossColor = "#FF7A6B";
 
         /// <summary>A player leaving mid-match keeps the bases they took; the match itself is not counted.</summary>
         void RecordLeavingPlayerProgress(PlayerData player) {

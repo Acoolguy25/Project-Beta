@@ -133,7 +133,8 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         const float RolePlateDepth = 0.05f;
         const int RolePlateSortingOrder = 2;
         const float CapacityLabelFontSize = 15f;
-        static readonly Color CapacityLabelColor = new(0.97f, 0.98f, 1f);
+        // Amber, the colour of "full" in the HUD, so it reads on any team ring and through the end-of-match dim.
+        static readonly Color CapacityLabelColor = new(1f, 0.84f, 0.45f);
 
         [MenuItem("Ryan/Dot Invaders/Rebuild HUD and Board")]
         public static void BuildAll() {
@@ -712,7 +713,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             // rating change; both are left out by default in the kit.
             summaryCard.showTitle = true;
             summaryCard.showInfoLines = true;
-            summaryCard.nextUnlockFormat = "Next: {1} at level {0}";
+            summaryCard.nextUnlockFormat = "Next: {1} at Level {0}";
             // The left column, beside the board (not over its edge bases), its top level with the timeline's.
             var summaryRect = (RectTransform)summaryCard.transform;
             summaryRect.anchorMin = summaryRect.anchorMax = new Vector2(0f, 0.5f);
@@ -1125,7 +1126,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             UIKit.Row(rule.gameObject, 8f, new RectOffset(14, 14, 0, 0), TextAnchor.MiddleCenter);
             UIKit.FitContent(rule.gameObject, true, false);
             UIKit.Icon(rule, "emoji_events", 16f, UIColorRole.TextSecondary);
-            UIKit.Text(rule, "Text", "Most power wins · ties: most bases", UIText.Small, UIColorRole.TextSecondary);
+            UIKit.Text(rule, "Text", "Most power wins · Ties: most bases", UIText.Small, UIColorRole.TextSecondary);
             HudPopup rulePopup = HudKit.Popup(rule, false);
 
             RectTransform card = HudKit.Card(root, "PowerDetails", new Vector2(0.5f, 1f), new Vector2(0f, -152f), new Vector2(380f, 170f), popup: false);

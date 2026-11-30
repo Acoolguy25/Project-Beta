@@ -64,7 +64,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         /// of the pointer that covers fewest of them.</param>
         public void Show(int baseId, Vector2 pointer, in DI_StateBroadcast state, DI_BaseRole role,
             System.Func<int, Color> teamColor, System.Func<int, string> teamName, System.Collections.Generic.IReadOnlyList<Vector2> basesOnScreen = null,
-            Rect? keepClear = null, Rect? boardFrame = null) {
+            Rect? keepClear = null, Rect? boardFrame = null, System.Collections.Generic.IReadOnlyList<Rect> labelsOnScreen = null) {
             if (baseId != shownBase) {
                 shownBase = baseId;
                 restingSince = Time.unscaledTime;
@@ -90,7 +90,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 card.gameObject.SetActive(true);
             // The text may just have changed: place by this frame's size, not last frame's.
             UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(card);
-            Place(pointer, basesOnScreen, keepClear, boardFrame);
+            Place(pointer, basesOnScreen, keepClear, boardFrame, labelsOnScreen);
         }
 
         void Build(in DI_StateBroadcast state, int baseId, DI_BaseRole role, bool turret, bool super, bool bounty,
@@ -134,7 +134,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         /// and below first. Otherwise docked in the margin beside the board on the pointer's side, level with it,
         /// so the card never sits on the board at all.
         /// </summary>
-        void Place(Vector2 pointer, System.Collections.Generic.IReadOnlyList<Vector2> basesOnScreen, Rect? keepClear, Rect? boardFrame) {
+        void Place(Vector2 pointer, System.Collections.Generic.IReadOnlyList<Vector2> basesOnScreen, Rect? keepClear, Rect? boardFrame,
+            System.Collections.Generic.IReadOnlyList<Rect> labelsOnScreen) {
             var parent = (RectTransform)card.parent;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, pointer, null, out Vector2 local))
                 return;
@@ -149,7 +150,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 bool flipX = (corner & 1) != 0, flipY = (corner & 2) != 0;
                 Rect rect = CornerRect(local, size, flipX, flipY);
                 bool fits = rect.xMin >= bounds.xMin && rect.xMax <= bounds.xMax && rect.yMin >= bounds.yMin && rect.yMax <= bounds.yMax;
-                int cost = (fits ? 0 : OffBoardCost) + (Overlaps(parent, rect, keepClear) ? OwnLabelCost : 0) + Covered(parent, rect, basesOnScreen) * CoveredBaseCost + corner;
+                int cost = (fits ? 0 : OffBoardCost) + (Overlaps(parent, rect, keepClear) ? OwnLabelCost : 0) + (Covered(parent, rect, basesOnScreen) + CoveredLabels(parent, rect, labelsOnScreen)) * CoveredBaseCost + corner;
                 if (cost < bestCost) {
                     bestCost = cost;
                     bestCorner = corner;
@@ -211,6 +212,15 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 !RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen.Value.max, null, out Vector2 max))
                 return false;
             return rect.Overlaps(Rect.MinMaxRect(min.x, min.y, max.x, max.y));
+        }
+
+        static int CoveredLabels(RectTransform parent, Rect rect, System.Collections.Generic.IReadOnlyList<Rect> labels) {
+            if (labels == null) return 0;
+            int count = 0;
+            foreach (Rect label in labels)
+                if (Overlaps(parent, rect, label))
+                    count++;
+            return count;
         }
 
         int Covered(RectTransform parent, Rect rect, System.Collections.Generic.IReadOnlyList<Vector2> basesOnScreen) {

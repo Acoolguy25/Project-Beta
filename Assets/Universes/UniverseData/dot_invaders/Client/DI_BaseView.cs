@@ -85,6 +85,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Min(0f)] float superSegmentGlow = 1.4f;
         [Tooltip("Brightness multiplier of the role marks; above 1 blooms.")]
         [SerializeField, Min(0f)] float markGlow = 0.9f;
+        [Tooltip("How far a hovered or selected base's role mark lightens toward white.")]
+        [SerializeField, Range(0f, 1f)] float highlightMarkWhiten = 0.6f;
+        [Tooltip("Extra glow on a hovered or selected base's role mark.")]
+        [SerializeField, Min(1f)] float highlightMarkGlow = 1.6f;
         [Tooltip("Degrees per second a held factory's gear turns; a neutral factory stands still.")]
         [SerializeField] float factoryGearSpin = 25f;
 
@@ -144,8 +148,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] Vector2 reservedLabelSize = new(4f, 1.4f);
         [Tooltip("Base units under the count that the FULL tag sits, below the ring.")]
         [SerializeField, Min(0f)] float capacityLabelOffset = 3.3f;
-        [Tooltip("Base units between the ring's outer edge and the FULL tag's centre.")]
-        [SerializeField, Min(0f)] float capacityRingGap = 1.6f;
+        [Tooltip("Base units between the glow ring's outer edge and the FULL tag's centre (about half the tag's height plus air).")]
+        [SerializeField, Min(0f)] float capacityRingGap = 1.1f;
 
         [Header("Troop count")]
         [Tooltip("Font scale for a three-digit count, so 100+ fits inside the body with the margin two digits have.")]
@@ -773,9 +777,13 @@ namespace Universes.UniverseData.dot_invaders.Client {
             Renderer[] marks = role == DI_BaseRole.Factory ? factoryMarkRenderers
                 : role == DI_BaseRole.Fortress ? fortressMarkRenderers
                 : role == DI_BaseRole.Speed ? speedMarkRenderers : null;
-            if (marks != null && style != null)
+            if (marks != null && style != null) {
+                // Hovered or selected, the mark lightens toward white: the fortress wall covers the ring, so the
+                // mark itself has to show which base the card is about.
+                Color markColor = selected || hovered ? Color.Lerp(style.markColor, Color.white, highlightMarkWhiten) : style.markColor;
                 foreach (Renderer mark in marks)
-                    SetRendererColor(mark, style.markColor, style.markColor * (markPulse * markGlow));
+                    SetRendererColor(mark, markColor, markColor * (markPulse * markGlow * (selected || hovered ? highlightMarkGlow : 1f)));
+            }
             if (role == DI_BaseRole.Warp && warpShape < warpMarkRenderers.Length && warpMarkRenderers[warpShape] != null) {
                 float pulse = 1f - warpPulseAmount + Mathf.PingPong(Time.unscaledTime * warpPulseSpeed, warpPulseAmount);
                 Color portal = DI_WarpStyle.PortalColor;
@@ -829,7 +837,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 if (capacityLabel != null && troopLabel != null && capacityLabel.gameObject.activeSelf) {
                     capacityLabel.transform.rotation = facing;
                     // Below the ring whatever the base's size (a capital's ring is wider than a plain base's).
-                    float below = Mathf.Max(capacityLabelOffset * scale, PickRadius + capacityRingGap * scale);
+                    float ring = glowRenderer != null && glowRenderer.gameObject.activeInHierarchy
+                        ? Mathf.Max(glowRenderer.bounds.extents.x, glowRenderer.bounds.extents.z) : PickRadius;
+                    float below = Mathf.Max(capacityLabelOffset * scale, ring + capacityRingGap * scale);
                     capacityLabel.transform.position = troopLabel.transform.position - boardUp * below;
                 }
             }
