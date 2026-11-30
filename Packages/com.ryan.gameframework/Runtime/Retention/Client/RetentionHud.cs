@@ -119,6 +119,11 @@ namespace RyanAssets.Retention.Client {
         public RectTransform ChallengesPanelRect => challengesPanel != null ? (RectTransform)challengesPanel.transform : null;
         /// <summary>Whether the end-of-match summary card is on screen (games make room for it).</summary>
         public bool SummaryVisible => summaryCard != null && summaryCard.Visible;
+        /// <summary>
+        /// While this returns true a summary that has arrived waits instead of opening: a game sets it so the card does not
+        /// open over its own result banner, and the card follows once the banner has gone.
+        /// </summary>
+        public Func<bool> HoldSummary { get; set; }
         /// <summary>The summary card's rect, for a game that lines it up with its own result cards (null without one).</summary>
         public RectTransform SummaryCardRect => summaryCard != null ? (RectTransform)summaryCard.transform : null;
 
@@ -287,7 +292,7 @@ namespace RyanAssets.Retention.Client {
             RequestSnapshotIfNeeded(now);
             ReadKey();
             if (hasSnapshot && challengesPanel != null && challengesPanel.Visible) challengesPanel.SetCountdown(SecondsToReset(now));
-            if (hasPendingSummary && !hidden && now >= summaryAt) ShowSummary();
+            if (hasPendingSummary && !hidden && now >= summaryAt && !(HoldSummary?.Invoke() ?? false)) ShowSummary();
             if (summaryCard != null && summaryCard.Visible) KeepSummaryClearOfChat();
             // The card was closed (or never shown) before it reached the final level.
             if (holdChipLevel && !hasPendingSummary && (summaryCard == null || !summaryCard.Visible)) ReleaseChipLevel();

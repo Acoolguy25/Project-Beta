@@ -173,9 +173,10 @@ namespace RyanAssets.Retention.Client {
             if (totalGoldGroup != null) totalGoldGroup.SetActive(summary.totalGold > 0);
 
             FillLines();
-            // With no lines to tick in, the totals show at once rather than a "+0 XP" header.
-            SetCounter(shownLines.Count > 0 ? 0 : summary.totalXp);
-            SetGold(shownLines.Count > 0 ? 0 : summary.totalGold);
+            // With no lines to tick in (or all of them shown at once), the totals show at once rather than a "+0 XP" header.
+            bool tickIn = !feel.linesAtOnce && shownLines.Count > 0;
+            SetCounter(tickIn ? 0 : summary.totalXp);
+            SetGold(tickIn ? 0 : summary.totalGold);
             FillFooter();
             ReserveUnlock();
             revealed = 0;
@@ -183,6 +184,12 @@ namespace RyanAssets.Retention.Client {
             pauseUntil = 0f;
             phase = Phase.Lines;
             nextAt = Time.unscaledTime + feel.lineInterval;
+            if (tickIn) return;
+            // Everything but the bar is final from the first frame: the card does not re-total or grow while it is read.
+            int count = lines != null ? lines.Count : 0;
+            for (; revealed < count; revealed++) SetRowShown(revealed, true);
+            if (barLabel != null) barLabel.text = FinalBarLabel();
+            phase = Phase.Fill;
         }
 
         /// <summary>Jumps to the end of the animation (the final state shows, effects are skipped).</summary>
@@ -303,10 +310,12 @@ namespace RyanAssets.Retention.Client {
             SetCounter(summary.totalXp);
             SetGold(summary.totalGold);
             SetLevel(summary.levelAfter);
-            if (barLabel != null)
-                barLabel.text = summary.levelXpNeededAfter > 0 ? Format(levelXpFormat, summary.levelXpAfter, summary.levelXpNeededAfter) : maxLevelText;
+            if (barLabel != null) barLabel.text = FinalBarLabel();
             FinalLevelShown?.Invoke();
         }
+
+        string FinalBarLabel() =>
+            summary.levelXpNeededAfter > 0 ? Format(levelXpFormat, summary.levelXpAfter, summary.levelXpNeededAfter) : maxLevelText;
 
         void Finish() {
             phase = Phase.Done;

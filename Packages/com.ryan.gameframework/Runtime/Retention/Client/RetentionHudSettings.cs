@@ -77,6 +77,9 @@ namespace RyanAssets.Retention.Client {
         [Min(0f)] public float summaryDelaySeconds = 1.2f;
         [Tooltip("Seconds between two reward lines appearing.")]
         [Min(0f)] public float lineInterval = 0.18f;
+        [Tooltip("Open the card with every reward line, the totals and the level label already in place, and animate only the bar " +
+                 "(off: the lines tick in one by one and the totals count up with them).")]
+        public bool linesAtOnce;
         [Tooltip("Seconds a full bar (one whole level) takes to fill.")]
         [Min(0.1f)] public float secondsPerLevel = 1.1f;
         [Tooltip("Shortest fill, so small gains still read as movement.")]

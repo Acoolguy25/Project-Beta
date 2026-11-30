@@ -77,7 +77,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         /// team's colour does not read as good news; the stripe and emblem carry the team colour.
         /// </summary>
         static HudBanner BuildCaptureBanner(RectTransform root) {
-            // Below the flag chips' row ("Bolt has it"), which it covered while a flag was out.
+            // Below the flag chips' row ("Bolt has it"), so a flag taken while it shows does not slide under it.
             float top = BoardTop - BoardHeight - ChipGap - FlagChipHeight - CaptureBannerGap;
             HudBanner banner = HudKit.Banner(root, "CaptureBanner", new Vector2(0.5f, 1f), new Vector2(0f, top), CaptureBannerWidth, "flying_flag",
                 BannerGold, CaptureBannerEmblem);
@@ -369,7 +369,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             LoadoutSlot(card, "Gun", "G", "pistol", "Sidearm", out view.gunIcon, out view.gunName, out view.gunNote);
             Divider(card);
             LoadoutSlot(card, "Perk", "H", "star", "No perk", out view.perkIcon, out view.perkName, out view.perkNote);
-            view.nextLife = HudKit.Chip(card, "NextLife", "replay", "Next life", new Color(1f, 0.79f, 0.24f), 26f, UIText.Small);
+            view.nextLife = HudKit.Chip(card, "NextLife", "replay", "Next life", BannerGold, 26f, UIText.Small);
             view.nextLife.SetVisible(false);
             view.weaponIcons = Icons(CTF_Loadouts.Weapons.Length, i => CTF_Loadouts.Weapons[i].icon);
             view.perkIcons = Icons(CTF_Loadouts.Perks.Length, i => CTF_Loadouts.Perks[i].icon);
@@ -585,6 +585,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             UIKit.Rounded(label, UIColorRole.SurfaceRaised, MarkerLabelHeight * 0.5f, MarkerLabelOpacity, raycast: false);
             UIKit.Row(label.gameObject, 0f, new RectOffset(7, 7, 0, 0), TextAnchor.MiddleCenter);
             UIKit.FitContent(label.gameObject, true, false);
+            marker.distancePill = label.gameObject;
             marker.distance = UIKit.Text(label, "Text", "0 m", UIText.Caption, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             marker.distance.characterSpacing = 0f;
             marker.distance.fontStyle = FontStyles.Bold;

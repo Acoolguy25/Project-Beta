@@ -97,6 +97,7 @@ namespace RyanAssets.GameFeel {
                 // Long banners shrink to fit instead of spanning the whole screen.
                 centerBaseFontSize = centerText.fontSize;
                 RectTransform rect = centerText.rectTransform;
+                centerBaseAnchorY = new Vector2(rect.anchorMin.y, rect.anchorMax.y);
                 float side = (1f - centerMaxWidth) * 0.5f;
                 rect.anchorMin = new Vector2(side, rect.anchorMin.y);
                 rect.anchorMax = new Vector2(1f - side, rect.anchorMax.y);
@@ -168,6 +169,26 @@ namespace RyanAssets.GameFeel {
             CancelCountdown();
             SetCenterSize(size);
             StartCenter(text, color, seconds);
+        }
+
+        Vector2 centerBaseAnchorY;
+
+        /// <summary>
+        /// Adds <paramref name="characters"/> to the centre text's font atlas now, so a banner's first frame does not draw its
+        /// glyphs while a dynamic atlas is still being rebuilt (they showed as solid blocks for a moment).
+        /// </summary>
+        public void PrewarmText(string characters) {
+            if (centerText != null && centerText.font != null && !string.IsNullOrEmpty(characters))
+                centerText.font.TryAddCharacters(characters, out _);
+        }
+
+        /// <param name="share">How far (share of the screen's height) the centre text sits above its authored spot; 0 puts it back.</param>
+        public void SetCenterRaise(float share) {
+            if (centerText == null)
+                return;
+            RectTransform rect = centerText.rectTransform;
+            rect.anchorMin = new Vector2(rect.anchorMin.x, centerBaseAnchorY.x + share);
+            rect.anchorMax = new Vector2(rect.anchorMax.x, centerBaseAnchorY.y + share);
         }
 
         void SetCenterSize(float size) {

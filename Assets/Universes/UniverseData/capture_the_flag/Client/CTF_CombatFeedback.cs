@@ -40,6 +40,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         [Header("Respawn")]
         public HudPopup respawnCard;
+        [Tooltip("Seconds after the card opens before it closes on its own once you are alive again (the countdown starts when " +
+                 "the kill message lands, so it can run past the respawn). The wait keeps a frame of the old body from closing it.")]
+        [Min(0f)] public float closeWhenAliveAfter = 1f;
         public TMP_Text respawnCount;
         [Tooltip("Who eliminated you, and the Payback nudge after their name: \"Bolt · Payback +15\".")]
         public TMP_Text respawnBy;
@@ -59,6 +62,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Metres above the victim's feet where damage numbers start: chest height, so the number " +
                  "rises beside the head and never sits on the name tag.")]
         [Min(0f)] public float damageNumberHeight = 3.4f;
+        [Tooltip("No damage number closer to the camera than this (metres): up close a world-space number is drawn huge.")]
+        [Min(0f)] public float damageNumberMinDistance = 4f;
         [Tooltip("Metres to the shooter's right of the victim, so the number does not cover the target.")]
         public float damageNumberSide = 1.4f;
         [Tooltip("Damage number look: a bit bigger and longer-lived than the kit default (0.8 s), so a " +
@@ -92,7 +97,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         ClientManager manager;
         LocalCharacter watched;
-        float respawnAt, hitMarkerUntil;
+        float respawnAt, respawnShownAt, hitMarkerUntil;
         readonly CTF_DeathRecap recap = new();
         int killerId = -1;
         CTF_Team killerTeam;
@@ -149,7 +154,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (respawnAt <= 0f) return;
             MarkKiller();
             int seconds = Mathf.CeilToInt(respawnAt - Time.unscaledTime);
-            if (seconds <= 0) {
+            bool alive = LocalPlayer.Character != null && !LocalPlayer.Character.IsDead;
+            if (seconds <= 0 || (alive && Time.unscaledTime - respawnShownAt >= closeWhenAliveAfter)) {
                 HideRespawn();
                 return;
             }
@@ -225,8 +231,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             Punch.Scale(hitMarkerIcon.rectTransform, hitMarkerPunch, hitMarkerSeconds);
             Camera view = Camera.main;
             Vector3 side = view != null ? view.transform.right : Vector3.zero;
-            FloatingText.Spawn(message.position + Vector3.up * damageNumberHeight + side * damageNumberSide,
-                DamageText(message.damage), message.overcharged ? overchargedNumberStyle : damageNumberStyle);
+            Vector3 numberAt = message.position + Vector3.up * damageNumberHeight + side * damageNumberSide;
+            // Point-blank a world-space number would fill a corner of the screen: the hit marker says it alone.
+            if (view == null || (numberAt - view.transform.position).sqrMagnitude >= damageNumberMinDistance * damageNumberMinDistance)
+                FloatingText.Spawn(numberAt, DamageText(message.damage), message.overcharged ? overchargedNumberStyle : damageNumberStyle);
             // 2D: the shooter must hear the confirm at any range.
             GameSfx.Play(SfxCue.Hit);
         }
@@ -259,6 +267,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             bool enemy = RememberKiller(message, hasKiller);
             respawnBy.text = enemy ? by + PaybackNudge(message.killerId) : by;
             respawnAt = Time.unscaledTime + message.respawnSeconds;
+            respawnShownAt = Time.unscaledTime;
             shownSeconds = -1;
             respawnCard.Show();
         }

@@ -12,6 +12,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public Image disc;
         public Image icon;
         public TMP_Text distance;
+        [Tooltip("The dark pill behind the distance; hidden with it.")]
+        public GameObject distancePill;
+        [Tooltip("Below this opacity (the marker is fading off the crosshair) the distance pill is hidden, so a faint pill " +
+                 "never sits on the crosshair or a robot there; the icon alone stays.")]
+        [Range(0f, 1f)] public float distanceMinAlpha = 0.6f;
         [Tooltip("Pivot rotated to point at the target; hidden while the target is on screen.")]
         public RectTransform arrow;
         [Min(0.01f)] public float fadeSeconds = 0.15f;
@@ -38,6 +43,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (offScreen) arrow.localRotation = Quaternion.Euler(0f, 0f, arrowDegrees);
             if (icon.sprite != sprite) icon.sprite = sprite;
             if (disc.color != color) disc.color = color;
+            GameObject pill = distancePill != null ? distancePill : distance.gameObject;
+            bool showDistance = alpha >= distanceMinAlpha;
+            if (pill.activeSelf != showDistance) pill.SetActive(showDistance);
             if (metres != shownMetres) {
                 shownMetres = metres;
                 distance.SetText("{0} m", metres);

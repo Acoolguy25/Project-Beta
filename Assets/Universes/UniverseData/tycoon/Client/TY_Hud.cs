@@ -77,7 +77,7 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Seconds a toast stays up, per kind of event.")]
         [Min(0.5f)] public float toastBoughtSeconds = 2.5f, toastCollectedSeconds = 2f, toastDeniedSeconds = 2.5f, toastRebirthSeconds = 5f,
             toastGoldSeconds = 3f, toastPerkSeconds = 3f, toastFullSeconds = 3.5f, toastRushOverSeconds = 3f, toastDefaultSeconds = 3f;
-        public Image toastAccent, toastIcon;
+        public Image toastIcon;
         public TMP_Text toastText;
         public Sprite iconBought, iconCash, iconDenied, iconRebirth, iconGolden, iconPerk, iconInfo, iconFull, iconRush, iconGoal, iconChest;
         public Color toastBought = new(0.2f, 0.78f, 0.48f), toastCash = new(0.24f, 0.55f, 1f), toastDenied = new(0.95f, 0.33f, 0.36f),
@@ -388,8 +388,9 @@ namespace Universes.UniverseData.tycoon.Client {
             if (e.kind is TY_EventKind.CollectorFull or TY_EventKind.Rebirth) return;
             // A hatch already names the pet and its bonus over the crate (or in a banner, TY_Feedback.PetHatched): no toast as well.
             if (e.kind == TY_EventKind.PetHatched) return;
-            // A lucky brick's pay pops up over the furnace; only the rare Cosmic one is worth a toast as well.
-            if (e.kind == TY_EventKind.LuckyBrick && e.item != (int)TY_LuckyTier.Cosmic) return;
+            // A lucky brick's pay pops up over the furnace and a Diamond or Cosmic one is named by its callout: a toast as
+            // well made three announcements of one sale.
+            if (e.kind == TY_EventKind.LuckyBrick) return;
             // Earnings while away get their own card instead of a toast.
             if (e.kind == TY_EventKind.OfflineEarnings) {
                 offlineCard.Show(e.amount, e.extra, e.text);
@@ -407,7 +408,6 @@ namespace Universes.UniverseData.tycoon.Client {
                 TY_EventKind.RushHourOver => (iconRush, toastRush, toastRushOverSeconds),
                 TY_EventKind.Goal => (iconGoal, toastGoal, toastGoalSeconds),
                 TY_EventKind.DailyChest => (iconChest, toastGold, toastChestSeconds),
-                TY_EventKind.LuckyBrick => (iconGolden, toastRebirth, toastGoldSeconds),
                 _ => (iconInfo, toastCash, toastDefaultSeconds),
             };
             bool keep = e.kind is TY_EventKind.Goal or TY_EventKind.DailyChest or TY_EventKind.Rebirth or TY_EventKind.Perk;
@@ -423,7 +423,6 @@ namespace Universes.UniverseData.tycoon.Client {
             shownToast = t;
             toastText.text = t.text;
             toastIcon.sprite = t.icon;
-            toastAccent.color = t.color;
             toastIcon.color = t.color;
             toastUntil = Time.unscaledTime + t.seconds;
         }

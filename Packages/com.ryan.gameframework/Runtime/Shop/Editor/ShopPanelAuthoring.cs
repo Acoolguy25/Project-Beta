@@ -47,6 +47,8 @@ namespace RyanAssets.Shop.Editor {
         const float WindowChrome = 2 * WindowEndPad + HeaderHeight + SectionGap;
         const float WindowHeight = WindowChrome + GridTopPad + GridBottomPad + 2.4f * CardHeight + 2 * CardGap;
         const float ButtonHeight = 34f;
+        /// <summary>Letter size on the open button's small key chip.</summary>
+        const float OpenKeyFontSize = 14f;
         // A bag, not coins: games use coin glyphs for their own pickups, and the open button must not read as a counter.
         const string OpenIcon = "shopping_bag";
         const string FadeSprite = "Packages/com.ryan.ui/Runtime/UI/Theme/Sprites/ui_fade.png";
@@ -88,8 +90,6 @@ namespace RyanAssets.Shop.Editor {
             openRect.anchorMin = openRect.anchorMax = openRect.pivot = Vector2.zero;
             openRect.anchoredPosition = new Vector2(16f, 124f);
             RectTransform keyHint = KeyHint(openRect, "P", UIColorRole.TextPrimary);
-            // A solid cap: the kit's see-through one read as a grey bar across the button over bright scenes.
-            Paint(keyHint.GetComponent<Image>(), UIColorRole.SurfaceRaised);
             keyHint.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             // Out of the button's layout nothing sizes the cap, and a fitted cap stretched into a wide
             // translucent bar over bright terrain. A fixed, opaque chip reads as a key at any backdrop.
@@ -99,7 +99,12 @@ namespace RyanAssets.Shop.Editor {
             // The cap's own row padding would squeeze the letter out of so small a chip: the letter
             // fills it, centred.
             Object.DestroyImmediate(keyHint.GetComponent<HorizontalLayoutGroup>());
-            Stretch((RectTransform)keyHint.GetComponentInChildren<TMP_Text>().transform);
+            TMP_Text keyLetter = keyHint.GetComponentInChildren<TMP_Text>();
+            Stretch((RectTransform)keyLetter.transform);
+            // Sized for this chip, not the kit's larger key hints: a taller letter than the chip was clipped to nothing.
+            keyLetter.fontSize = OpenKeyFontSize;
+            keyLetter.overflowMode = TextOverflowModes.Overflow;
+            keyLetter.margin = Vector4.zero;
             keyHint.anchorMin = keyHint.anchorMax = new Vector2(0.5f, 0f);
             keyHint.pivot = new Vector2(0.5f, 0.5f);
             keyHint.sizeDelta = new Vector2(22f, 18f);

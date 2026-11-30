@@ -282,7 +282,7 @@ namespace Universes.UniverseData.tycoon.Server {
         /// </summary>
         string TopMessage(float now) {
             if (rushHour.IsActive(now))
-                return $"RUSH x{rushHour.multiplier:0.#}  ·  {Mathf.CeilToInt(rushHour.Remaining(now))}s";
+                return $"Rush x{rushHour.multiplier:0.#}  ·  {Mathf.CeilToInt(rushHour.Remaining(now))}s";
             string plotsLine = "";
             if (players.Values.Any(t => t.plot < 0)) {
                 int free = plots.Count(p => p.owner == null);

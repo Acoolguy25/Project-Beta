@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 
 namespace Universes.UniverseData.tycoon.Client {
@@ -45,6 +46,20 @@ namespace Universes.UniverseData.tycoon.Client {
             }
         }
 
+        readonly List<TMP_Text> labels = new();
+        readonly List<bool> labelDimmed = new();
+
+        /// <summary>
+        /// Starts watching a large world label (a gate board's owner name) that gives way only to a reserved rect (a
+        /// banner or a callout): it dims to <see cref="labelDimAlpha"/> while one shows over it, so its letters never
+        /// compete with the big text, yet the board never reads as a blank sign.
+        /// </summary>
+        public void TrackLabel(TMP_Text label) {
+            if (label == null) return;
+            labels.Add(label);
+            labelDimmed.Add(false);
+        }
+
         void LateUpdate() {
             if (hud == null || Time.unscaledTime < checkAt) return;
             checkAt = Time.unscaledTime + checkSeconds;
@@ -73,6 +88,44 @@ namespace Universes.UniverseData.tycoon.Client {
                 foreach (Renderer renderer in plate.renderers)
                     if (renderer != null) renderer.enabled = !hide;
             }
+            UpdateLabels(view);
+        }
+
+        void UpdateLabels(Camera view) {
+            float now = Time.unscaledTime;
+            reserved.RemoveAll(area => now >= area.until);
+            for (int i = 0; i < labels.Count; i++) {
+                TMP_Text label = labels[i];
+                if (label == null) continue;
+                bool dim = reserved.Count > 0 && view != null && BoundsRect(view, label.GetComponent<Renderer>().bounds, out Rect rect)
+                    && InReserved(TY_HudMask.Grow(rect, labelClearance));
+                if (dim == labelDimmed[i]) continue;
+                labelDimmed[i] = dim;
+                // Colour tags (the gold rebirth tag) ignore the label's alpha: while dimmed the whole name takes the
+                // label's own colour, so no bright fragment stays lit behind the big text.
+                label.overrideColorTags = dim;
+                label.alpha = dim ? labelDimAlpha : 1f;
+            }
+        }
+
+        [Tooltip("Screen pixels round a tracked label (TrackLabel) that also count as touching a reserved rect.")]
+        [SerializeField, Min(0f)] float labelClearance = 24f;
+        [Tooltip("Opacity of a tracked label while a banner or callout shows over it.")]
+        [SerializeField, Range(0f, 1f)] float labelDimAlpha = 0.08f;
+
+        /// <summary>The screen rect (pixels) of world bounds; false when any corner is behind the camera.</summary>
+        static bool BoundsRect(Camera view, Bounds bounds, out Rect rect) {
+            rect = default;
+            Vector3 min = bounds.min, max = bounds.max;
+            float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
+            for (int corner = 0; corner < 8; corner++) {
+                Vector3 point = view.WorldToScreenPoint(new Vector3((corner & 1) == 0 ? min.x : max.x, (corner & 2) == 0 ? min.y : max.y, (corner & 4) == 0 ? min.z : max.z));
+                if (point.z <= 0f) return false;
+                xMin = Mathf.Min(xMin, point.x); yMin = Mathf.Min(yMin, point.y);
+                xMax = Mathf.Max(xMax, point.x); yMax = Mathf.Max(yMax, point.y);
+            }
+            rect = Rect.MinMaxRect(xMin, yMin, xMax, yMax);
+            return true;
         }
 
         /// <summary>
@@ -97,20 +150,23 @@ namespace Universes.UniverseData.tycoon.Client {
         /// </summary>
         public void UseBlockedTest(System.Func<Camera, Bounds, Transform, bool> test) => blocked = test;
 
-        Rect reserved;
-        float reservedUntil = float.NegativeInfinity;
+        readonly List<(Rect rect, float until)> reserved = new();
 
         /// <summary>
         /// Keeps a screen rect (pixels) clear of plates and tags for <paramref name="seconds"/>: a lucky callout's word
         /// reads whole instead of tangling with the "$/s" plates behind it.
         /// </summary>
         public void Reserve(Rect screenRect, float seconds) {
-            reserved = screenRect;
-            reservedUntil = Time.unscaledTime + seconds;
+            reserved.Add((screenRect, Time.unscaledTime + seconds));
             checkAt = 0f;
         }
 
-        bool InReserved(Rect rect) => Time.unscaledTime < reservedUntil && reserved.Overlaps(rect);
+        bool InReserved(Rect rect) {
+            float now = Time.unscaledTime;
+            foreach ((Rect area, float until) in reserved)
+                if (now < until && area.Overlaps(rect)) return true;
+            return false;
+        }
 
         bool Overlaps(Rect rect) {
             foreach (Rect other in shown)

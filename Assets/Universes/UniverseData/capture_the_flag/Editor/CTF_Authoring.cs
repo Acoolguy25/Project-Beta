@@ -23,9 +23,6 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         public const string Root = "Assets/Universes/UniverseData/capture_the_flag";
         internal static readonly UniverseAuthoringKit Kit = new(Root);
         const string ServerPrefab = Root + "/Server/CTF_ServerRunner.prefab";
-        static readonly Vector2 FlagLabelBox = new(8f, 2f);
-        /// <summary>Largest share of the screen height the flag label may cover up close.</summary>
-        const float FlagLabelMaxScreen = 0.08f;
         const string KayKitSpace = "Assets/ThirdParty/KayKit/SpaceBaseBits/Models/";
 
         /// <summary>
@@ -94,7 +91,8 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         static GameObject BuildFlag(CTF_Team team) {
             var root = new GameObject($"{CTF_Rules.Name(team)}Flag");
             var view = root.AddComponent<CTF_FlagView>();
-            var pole = Kit.Mat("FlagPole", new Color(0.85f, 0.85f, 0.88f), smoothness: 0.6f, metallic: 0.6f);
+            // Brushed, mid-grey metal: bright enough to read as steel, dull enough not to bloom to a white bar up close.
+            var pole = Kit.Mat("FlagPole", new Color(0.62f, 0.63f, 0.66f), smoothness: 0.4f, metallic: 0.6f);
             var cloth = Kit.Mat($"Flag{team}", CTF_Rules.Color(team), emission: 0.35f);
             var glow = GlowMat($"Glow{team}", CTF_Rules.Color(team), HomeGlowBrightness, GlowDiscAlpha);
             Primitive(PrimitiveType.Cylinder, "Pole", root.transform, new Vector3(0f, 2.2f, 0f), new Vector3(0.14f, 2.2f, 0.14f), pole, false);
@@ -103,8 +101,6 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             BuildCloth(team, hinge.transform, cloth);
             view.cloth = hinge.transform;
             view.homeGlow = GlowDisc("HomeGlow", root.transform, new Vector3(0f, 0.04f, 0f), CTF_Rules.PickupRange * 2f, glow);
-            view.label = ThemedWorldText("Label", root.transform, new Vector3(0f, 5.6f, 0f), CTF_Rules.Name(team) + " FLAG", 3f, Color.white, FlagLabelBox);
-            FacingLabel(view.label, FlagLabelBox.y, FlagLabelMaxScreen);
             return Kit.Save(root, "", root.name);
         }
 

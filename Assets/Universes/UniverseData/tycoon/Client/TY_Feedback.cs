@@ -78,18 +78,38 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Seconds after a lucky callout before another may show; lucky bricks dropping in between get their chime and sparkle only.")]
         [Min(0f)] public float luckyCalloutCooldown = 20f;
         [Tooltip("Text colour of the Diamond and Cosmic callouts: deeper than the bricks' own pale colours, so the word reads over the pale floor.")]
-        public Color diamondCallout = new(0.04f, 0.33f, 0.92f), cosmicCallout = new(0.45f, 0.1f, 0.85f);
+        public Color diamondCallout = new(0.18f, 0.48f, 1f), cosmicCallout = new(0.45f, 0.1f, 0.85f);
         [Tooltip("Seconds a lucky callout stays up.")]
         [Min(0.5f)] public float luckyCalloutSeconds = 2.4f;
         [Tooltip("Size of the '+$' over someone else's lucky brick at their furnace, relative to popupSize.")]
         [Min(0f)] public float neighbourLuckyPopupScale = 0.7f;
-        [Tooltip("Part of the view (0-1 across and up) a lucky callout's centre is kept inside, so the word never runs off the screen's edge.")]
-        // Above the avatar's head (which sits around the middle of the view) and above the "+$" popups' band.
-        public Rect calloutViewport = Rect.MinMaxRect(0.35f, 0.68f, 0.65f, 0.8f);
+        [Tooltip("Where (0-1 across and up the view) a lucky callout shows: centred, in the open sky above the gate boards and under the top bar.")]
+        public Vector2 calloutSpot = new(0.5f, 0.83f);
+        [Tooltip("Metres a lucky callout rises while it shows (small: drawn close to the camera, a big rise carried it into the top bar).")]
+        [Min(0f)] public float calloutRise = 0.25f;
         [Tooltip("How far past the screen's edge (share of the view) a lucky brick may be and still get its callout.")]
         [Range(0f, 1f)] public float calloutReach = 0.15f;
         [Tooltip("Metres from the camera past which a lucky brick gets no callout: from across the map the word would land on whatever stands in between (the gate board, another plot).")]
         [Min(1f)] public float calloutMaxDistance = 40f;
+        [Tooltip("Farthest a lucky callout is drawn from the camera (it keeps its spot on screen): a word placed at the brick's own " +
+                 "distance sat deep in the haze and washed out to a pale tint.")]
+        [Min(1f)] public float calloutDepth = 12f;
+        [Tooltip("Share of the view a lucky callout's lettering spans (across, up) when checked against the gate boards.")]
+        public Vector2 calloutExtent = new(0.36f, 0.09f);
+        [Tooltip("Screen pixels kept between a lucky callout and a gate board it is moved clear of.")]
+        [Min(0f)] public float calloutBoardGap = 12f;
+        [Tooltip("Highest (0-1 up the view) a callout may be moved to clear a gate board, under the top bar; lowest when it drops under the board instead.")]
+        public Vector2 calloutBoardRange = new(0.62f, 0.9f);
+
+        readonly List<Renderer> boards = new();
+
+        /// <summary>
+        /// A gate board a lucky callout keeps clear of: in a low view the fixed <see cref="calloutSpot"/> fell across a
+        /// board's top frame, so the callout moves just above it (or, with no room under the top bar, just below it).
+        /// </summary>
+        public void TrackBoard(Renderer board) {
+            if (board != null) boards.Add(board);
+        }
         [Tooltip("Size of the burst when a lucky brick falls into the furnace.")]
         [Min(0f)] public float luckyBurstScale = 1.2f;
         [Tooltip("Pitch of the owner's chime when their lucky brick drops, per tier above the pickup cue (Gold, Diamond, Cosmic).")]
@@ -103,8 +123,8 @@ namespace Universes.UniverseData.tycoon.Client {
         [Header("Gold coin")]
         [Tooltip("Tint of the light pillar over your gold coin, so you can find it.")]
         // A pale gold, slim pillar: the old saturated orange one smeared across every view of the plot.
-        public Color beaconColor = new(1f, 0.87f, 0.55f);
-        [Min(0f)] public float beaconScale = 0.5f;
+        public Color beaconColor = new(1f, 0.78f, 0.25f);
+        [Min(0f)] public float beaconScale = 0.35f;
         [Min(0f)] public float coinBurstScale = 1.8f;
         [Tooltip("Size of the sparkle when a coin appears.")]
         [Min(0f)] public float coinAppearBurstScale = 0.9f;
@@ -125,7 +145,7 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Colour of a banner's second line (what a rebirth gives).")]
         public Color bannerSubtitleColor = new(1f, 0.88f, 0.55f);
         [Min(0.05f)] public float rebirthFlashSeconds = 0.6f;
-        [Tooltip("Size of the shockwave ring over the plot.")]
+        [Tooltip("Size of the shockwave ring a landmark or the rocket throws out.")]
         [Min(0f)] public float shockwaveScale = 9f;
         [Tooltip("Size of the gold spark burst over the plot (a world-space burst; screen-sized confetti pieces passed right in front of the camera).")]
         [Min(0f)] public float rebirthBurstScale = 2f;
@@ -157,6 +177,12 @@ namespace Universes.UniverseData.tycoon.Client {
         [Min(0.5f)] public float bannerSeconds = 2.2f;
         [Tooltip("Size of the centre banners (rebirth, rush hour), as a fraction of the kit's largest size.")]
         [Range(0.2f, 1f)] public float bannerSize = 0.6f;
+        [Tooltip("How far (share of the screen's height) the centre banners sit above the middle: in the upper third, over the avatar's head, not across it.")]
+        [Range(0f, 0.4f)] public float bannerRaise = 0.25f;
+        [Tooltip("Room (share of the screen, across and up) round a banner kept clear of world labels while it shows.")]
+        public Vector2 bannerClearance = new(0.8f, 0.3f);
+        [Tooltip("Share of a banner's time it keeps the labels under it dimmed (the rest is its fade-out).")]
+        [Range(0.2f, 1f)] public float bannerSolidShare = 0.65f;
         [Tooltip("Punch on a pad that has just become affordable.")]
         [Range(0f, 1f)] public float affordablePunch = 0.2f;
 
@@ -224,11 +250,18 @@ namespace Universes.UniverseData.tycoon.Client {
 
         void Awake() => register = new SfxLadder(SfxCue.Coin, registerSemitoneStep, maxRegisterCoins * 2, registerResetSeconds);
 
+        /// <summary>Every character a banner can use, put in the banner font's atlas before the first one shows.</summary>
+        const string BannerCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!.,'x ";
+
+        void Start() => ScreenFx.PrewarmText(BannerCharacters);
+
         /// <summary>
         /// Coroutines stop with this object: put dropping items where they belong and remove the ones
         /// being torn down, so nothing stays hidden, floating or half-shrunk.
         /// </summary>
         void OnDisable() {
+            // The game-feel kit outlives this scene: give the next game its centre text back where it was authored.
+            ScreenFx.SetTextRaise(0f);
             StopAllCoroutines();
             foreach (var pair in pendingDrops) {
                 if (pair.Key == null) continue;
@@ -266,8 +299,12 @@ namespace Universes.UniverseData.tycoon.Client {
         void MoneyPopup(Vector3 at, long amount, float size) {
             // Off screen, a popup pulled into the view would float over unrelated things: the toast or wallet says it.
             GameFeelSettings settings = GameFeelSettings.Active;
-            if (settings != null && KeptInView(at + Vector3.up * popupHeight, out Vector3 shown))
-                FloatingText.Spawn(shown, "+$" + TY_Catalog.Money(amount), settings.floatingText.money.WithColor(popupColor).Scaled(size));
+            if (settings != null && KeptInView(at + Vector3.up * popupHeight, out Vector3 shown)) {
+                FloatingTextStyle style = settings.floatingText.money.WithColor(popupColor).Scaled(size);
+                // Plates and tags under the number fold away while it shows, so it never runs into a "$/s" plate.
+                ReserveScreen(shown, style.duration, popupClearance, style.rise);
+                FloatingText.Spawn(shown, "+$" + TY_Catalog.Money(amount), style);
+            }
         }
 
         [Tooltip("Colour of the \"+$\" popups: a deep, saturated gold, so the number reads over the pale sky and floor.")]
@@ -287,6 +324,8 @@ namespace Universes.UniverseData.tycoon.Client {
             if (point.z <= 0f || point.z > calloutMaxDistance || point.x < 0f || point.x > 1f || point.y < 0f || point.y > 1f) return false;
             point.x = Mathf.Clamp(point.x, popupViewport.xMin, popupViewport.xMax);
             point.y = Mathf.Clamp(point.y, popupViewport.yMin, popupViewport.yMax);
+            // No deeper than a callout: a far furnace's "+$" sat in the haze and washed out to a pale, see-through tint.
+            point.z = Mathf.Min(point.z, calloutDepth);
             shown = view.ViewportToWorldPoint(point);
             return true;
         }
@@ -362,10 +401,12 @@ namespace Universes.UniverseData.tycoon.Client {
             nextLuckyCallout = Time.unscaledTime + luckyCalloutCooldown;
             GameFeelSettings settings = GameFeelSettings.Active;
             if (settings == null) return;
-            ReserveScreen(at, luckyCalloutSeconds);
+            ReserveScreen(at, luckyCalloutSeconds, calloutClearance, calloutRise);
             Color word = tier == TY_LuckyTier.Cosmic ? cosmicCallout : diamondCallout;
-            FloatingText.Spawn(at, TY_LuckyBricks.Name(tier).ToUpperInvariant() + "!",
-                settings.floatingText.money.WithColor(word).Scaled(popupSize * luckyCalloutSize).WithDuration(luckyCalloutSeconds));
+            FloatingTextStyle style = settings.floatingText.money.WithColor(word).Scaled(popupSize * luckyCalloutSize).WithDuration(luckyCalloutSeconds);
+            style.rise = calloutRise;
+            style.scatter = 0f;
+            FloatingText.Spawn(at, TY_LuckyBricks.Name(tier).ToUpperInvariant() + "!", style);
         }
 
         float nextLuckyCallout = float.NegativeInfinity;
@@ -373,22 +414,31 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Room (share of the screen, across and up) kept clear of world plates and tags for a lucky callout while it shows; "
             + "it reaches up from just under the word's starting spot, because the word rises as it fades.")]
         public Vector2 calloutClearance = new(0.42f, 0.26f);
+        [Tooltip("As calloutClearance, for a \"+$\" popup.")]
+        public Vector2 popupClearance = new(0.24f, 0.16f);
 
         /// <summary>A callout is up over this screen rect (pixels) for that many seconds: world plates and price tags under it fold away.</summary>
         public event System.Action<Rect, float> ScreenReserved;
 
-        void ReserveScreen(Vector3 world, float seconds) {
+        /// <summary>
+        /// Reserves the screen round text spawned at <paramref name="world"/> for <paramref name="seconds"/>: from just under
+        /// its start to <paramref name="clearance"/> above it, stretched up by the <paramref name="rise"/> (metres) it
+        /// climbs while it shows, so the plates it passes on the way up fold away too.
+        /// </summary>
+        void ReserveScreen(Vector3 world, float seconds, Vector2 clearance, float rise) {
             Camera view = Camera.main;
             if (view == null || ScreenReserved == null) return;
             Vector3 centre = view.WorldToScreenPoint(world);
-            Vector2 size = new(calloutClearance.x * Screen.width, calloutClearance.y * Screen.height);
-            ScreenReserved(new Rect(centre.x - size.x * 0.5f, centre.y - 0.04f * Screen.height, size.x, size.y), seconds);
+            float climb = Mathf.Max(0f, view.WorldToScreenPoint(world + Vector3.up * rise).y - centre.y);
+            float width = clearance.x * Screen.width;
+            float bottom = centre.y - 0.04f * Screen.height;
+            ScreenReserved(new Rect(centre.x - width * 0.5f, bottom, width, clearance.y * Screen.height + climb), seconds);
         }
 
         /// <summary>
         /// Whether a callout over <paramref name="brick"/> belongs on screen: the brick is in view or just past its edge
-        /// (<see cref="calloutReach"/>) and no farther than <see cref="calloutMaxDistance"/>. <paramref name="at"/> is the callout's spot, moved at the same depth into the
-        /// middle of the view (<see cref="calloutViewport"/>) so a word for a brick at the edge is read whole.
+        /// (<see cref="calloutReach"/>) and no farther than <see cref="calloutMaxDistance"/>. <paramref name="at"/> is the callout's spot, moved into the
+        /// fixed <see cref="calloutSpot"/>.
         /// </summary>
         bool NearView(Vector3 brick, out Vector3 at) {
             at = brick + Vector3.up * popupHeight;
@@ -396,9 +446,54 @@ namespace Universes.UniverseData.tycoon.Client {
             if (view == null) return true;
             Vector3 point = view.WorldToViewportPoint(at);
             if (point.z <= 0f || point.z > calloutMaxDistance || point.x < -calloutReach || point.x > 1f + calloutReach || point.y < -calloutReach || point.y > 1f + calloutReach) return false;
-            point.x = Mathf.Clamp(point.x, calloutViewport.xMin, calloutViewport.xMax);
-            point.y = Mathf.Clamp(point.y, calloutViewport.yMin, calloutViewport.yMax);
+            // A fixed spot (top-centre band, under the top bar, over the avatar's head) rather than over the brick: a word
+            // that followed the brick landed in the top bar or across a gate board depending on where the brick was.
+            point.x = calloutSpot.x;
+            point.y = ClearOfBoards(view, calloutSpot);
+            point.z = Mathf.Min(point.z, calloutDepth);
             at = view.ViewportToWorldPoint(point);
+            return true;
+        }
+
+        /// <summary>
+        /// The height (0-1 up the view) for a callout centred at <paramref name="spot"/>: unchanged unless a gate board's
+        /// frame crosses the callout's lettering, then just above the board, or just below it when above would reach the top bar.
+        /// </summary>
+        float ClearOfBoards(Camera view, Vector2 spot) {
+            float y = spot.y;
+            float gap = calloutBoardGap / Mathf.Max(1f, view.pixelHeight);
+            Vector2 half = calloutExtent * 0.5f;
+            // Two passes: a move above one board can land on a nearer one behind it.
+            for (int pass = 0; pass < 2; pass++) {
+                bool moved = false;
+                foreach (Renderer board in boards) {
+                    if (board == null || !board.isVisible || !ViewportRect(view, board.bounds, out Rect rect)) continue;
+                    if (rect.xMax < spot.x - half.x || rect.xMin > spot.x + half.x) continue;
+                    if (rect.yMax < y - half.y - gap || rect.yMin > y + half.y + gap) continue;
+                    float above = rect.yMax + gap + half.y;
+                    float below = rect.yMin - gap - half.y;
+                    if (above <= calloutBoardRange.y) y = above;
+                    else if (below >= calloutBoardRange.x) y = below;
+                    else continue;
+                    moved = true;
+                }
+                if (!moved) break;
+            }
+            return y;
+        }
+
+        /// <summary>The viewport rect (0-1) of world bounds; false when any corner is behind the camera.</summary>
+        static bool ViewportRect(Camera view, Bounds bounds, out Rect rect) {
+            rect = default;
+            Vector3 min = bounds.min, max = bounds.max;
+            float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
+            for (int corner = 0; corner < 8; corner++) {
+                Vector3 point = view.WorldToViewportPoint(new Vector3((corner & 1) == 0 ? min.x : max.x, (corner & 2) == 0 ? min.y : max.y, (corner & 4) == 0 ? min.z : max.z));
+                if (point.z <= 0f) return false;
+                xMin = Mathf.Min(xMin, point.x); yMin = Mathf.Min(yMin, point.y);
+                xMax = Mathf.Max(xMax, point.x); yMax = Mathf.Max(yMax, point.y);
+            }
+            rect = Rect.MinMaxRect(xMin, yMin, xMax, yMax);
             return true;
         }
 
@@ -434,7 +529,12 @@ namespace Universes.UniverseData.tycoon.Client {
         /// <summary>A big screen banner; noted so smaller callouts and fanfares hold back while it shows.</summary>
         void Banner(string text, Color color, float seconds, float size) {
             bannerUntil = Mathf.Max(bannerUntil, Time.unscaledTime + seconds);
+            ScreenFx.SetTextRaise(bannerRaise);
             ScreenFx.ShowText(text, color, seconds, size);
+            // World labels (gate boards, plates) under the banner give way while it is solid, and come back as it fades out.
+            float centre = (0.5f + bannerRaise) * Screen.height, half = bannerClearance.y * 0.5f * Screen.height;
+            ScreenReserved?.Invoke(Rect.MinMaxRect((0.5f - bannerClearance.x * 0.5f) * Screen.width, centre - half,
+                (0.5f + bannerClearance.x * 0.5f) * Screen.width, centre + half), seconds * bannerSolidShare);
         }
 
         // ---------------------------------------------------------------- building
@@ -585,9 +685,11 @@ namespace Universes.UniverseData.tycoon.Client {
         }
 
         // ---------------------------------------------------------------- rebirth and events
-        /// <summary>What everyone nearby sees when a plot rebirths: shockwave, confetti, a boom and a shake.</summary>
+        /// <summary>
+        /// What everyone nearby sees when a plot rebirths: a burst of sparks, a boom and a shake. No shockwave ring: one
+        /// the size of the plot cut through the walls as a shapeless glowing band.
+        /// </summary>
         public void RebirthWorld(Vector3 plotCentre) {
-            GameFx.Play(FxKind.ShockwaveRing, plotCentre, rebirthColor, shockwaveScale);
             GameFx.Play(FxKind.Sparks, plotCentre + Vector3.up * rebirthBurstHeight, rebirthColor, rebirthBurstScale);
             GameSfx.PlayAt(SfxCue.ExplosionLarge, plotCentre);
             CameraShake.Explosion(plotCentre, rebirthShakeRadius, rebirthShake);

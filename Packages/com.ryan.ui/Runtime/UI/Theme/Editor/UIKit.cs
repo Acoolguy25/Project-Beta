@@ -287,16 +287,21 @@ namespace RyanAssets.UI.Editor {
             return Clickable(rect, 10f);
         }
 
+        /// <summary>Opacity of a <see cref="KeyHint"/>'s dark cap.</summary>
+        public const float KeyHintCapOpacity = 0.42f;
+
         /// <summary>A small keycap showing a keyboard shortcut.</summary>
         public static RectTransform KeyHint(Transform parent, string key, UIColorRole foreground = UIColorRole.TextSecondary) {
             RectTransform cap = Node(parent, "KeyHint");
-            Rounded(cap, UIColorRole.TextPrimary, 5f, HudKit.KeyCapOpacity, raycast: false);
-            Row(cap.gameObject, 0f, Pad(6, 2), TextAnchor.MiddleCenter);
-            Size(cap, -1f, 24f, 0f);
+            // A dark inset cap with light lettering: a pale cap under white letters left the key at about 1.5:1 on a
+            // coloured button.
+            Rounded(cap, UIColorRole.Scrim, 6f, KeyHintCapOpacity, raycast: false);
+            Row(cap.gameObject, 0f, Pad(8, 2), TextAnchor.MiddleCenter);
+            Size(cap, -1f, 26f, 0f);
             TextMeshProUGUI text = Text(cap, "Key", key, UIText.Caption, foreground, TextAlignmentOptions.Center);
             text.characterSpacing = 0f;
-            // Small, but still readable when a 1080p layout is scaled down to a laptop's window.
-            text.fontSize = Theme.smallFontSize + 1f;
+            // Readable when a 1080p layout is scaled down to a laptop's window.
+            text.fontSize = Theme.smallFontSize + 3f;
             return cap;
         }
 
