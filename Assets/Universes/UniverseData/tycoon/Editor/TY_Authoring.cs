@@ -210,7 +210,7 @@ namespace Universes.UniverseData.tycoon.Editor {
                 brickWall = Tiled(Kit.Mat("BrickWall", Color.white, Kit.Tex("Brick")), 10f, 1f),
                 steel = Kit.Mat("Steel", new Color(0.55f, 0.58f, 0.64f), smoothness: 0.7f, metallic: 0.8f),
                 // Dark steel, not black: wall caps, gate posts and machine feet keep their shading in sun and shade.
-                dark = Kit.Mat("Dark", new Color(0.38f, 0.4f, 0.44f), smoothness: 0.35f, metallic: 0.3f),
+                dark = DarkSteel(),
                 // One dark steel for every machine frame, so the yard reads as one factory, not a mix of pack palettes.
                 frame = Kit.Mat("MachineFrame", new Color(0.3f, 0.32f, 0.36f), smoothness: 0.55f, metallic: 0.6f),
                 heap = Kit.Mat("HeapBrick", RawBrickColor, smoothness: 0.6f),
@@ -1144,21 +1144,38 @@ namespace Universes.UniverseData.tycoon.Editor {
             }
         }
 
+        /// <summary>The dark steel of wall caps, gate posts, machine feet and bench legs (one shared material asset).</summary>
+        static Material DarkSteel() => Kit.Mat("Dark", new Color(0.38f, 0.4f, 0.44f), smoothness: 0.35f, metallic: 0.3f);
+
+        /// <summary>A park bench facing <paramref name="yaw"/>: a slatted wooden seat and backrest on two steel legs.</summary>
+        static void Bench(Transform spot, float yaw, Material wood, Material steel) {
+            spot.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            for (int side = -1; side <= 1; side += 2)
+                Cube($"Leg{side}", spot, new Vector3(side * 0.85f, 0.22f, 0f), new Vector3(0.1f, 0.44f, 0.5f), steel, false);
+            for (int slat = 0; slat < 3; slat++)
+                Cube($"Seat{slat}", spot, new Vector3(0f, 0.47f, -0.18f + slat * 0.18f), new Vector3(2.1f, 0.06f, 0.15f), wood, slat == 1);
+            // The backrest stands on the side away from the bench's facing (towards the lawn).
+            Cube("BackPost", spot, new Vector3(0f, 0.72f, -0.29f), new Vector3(2.1f, 0.04f, 0.04f), steel, false);
+            Cube("Back0", spot, new Vector3(0f, 0.68f, -0.3f), new Vector3(2.1f, 0.14f, 0.06f), wood, false);
+            Cube("Back1", spot, new Vector3(0f, 0.86f, -0.3f), new Vector3(2.1f, 0.14f, 0.06f), wood, false);
+        }
+
         /// <summary>
         /// The plaza's furniture between the paths: benches in pairs facing the monument, and a ring of potted bushes in
         /// three sizes with every third pot swapped for a street lamp, so the ring does not read as one prop stamped by a loop.
         /// </summary>
         static void PlazaFurniture(Prefabs p, Transform parent) {
             float[] potSizes = { 1.8f, 2.2f, 2.75f };
-            // Wood, not the city pack's terracotta: the benches read as orange slabs on the paving.
+            // Wood on dark steel legs: the city pack's bench read as a legless orange slab on the paving.
             var wood = Kit.Mat("BenchWood", new Color(0.55f, 0.38f, 0.24f), smoothness: 0.25f);
+            var steel = DarkSteel();
             var random = new System.Random(17);
             for (int i = 0; i < PlotCount; i++) {
                 float angle = (i + 0.5f) * 360f / PlotCount;
                 Quaternion turn = Quaternion.Euler(0f, angle, 0f);
                 Vector3 dir = turn * Vector3.forward, right = turn * Vector3.right;
                 for (int side = -1; side <= 1; side += 2)
-                    Kay(p, Pack.City, "bench", Empty($"Bench{i}{side}", parent, dir * 12.5f + right * side * 1.7f).transform, 2.2f, Vector3.zero, angle + 180f, wood);
+                    Bench(Empty($"Bench{i}{side}", parent, dir * 12.5f + right * side * 1.7f).transform, angle + 180f, wood, steel);
                 var spot = Empty($"PlazaPot{i}", parent, dir * 14.6f).transform;
                 if (i % 3 == 2) Kay(p, Pack.City, "streetlight", spot, 4.2f, Vector3.zero, angle + 180f);
                 else Kay(p, Pack.City, "bush", spot, potSizes[random.Next(potSizes.Length)]);

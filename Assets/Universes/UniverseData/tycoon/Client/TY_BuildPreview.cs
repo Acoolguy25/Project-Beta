@@ -33,6 +33,8 @@ namespace Universes.UniverseData.tycoon.Client {
         [SerializeField, Min(1f)] float signMaxScale = 1.8f;
         [Tooltip("How far (metres, across the screen) the player must cross the pad before the sign swaps sides; stops it flickering.")]
         [SerializeField, Min(0f)] float signSwapMargin = 0.6f;
+        [Tooltip("Widest item (metres across its footprint) that gets a see-through preview; bigger ones show only their pad's card.")]
+        [SerializeField, Min(1f)] float maxPreviewSpan = 20f;
         [Tooltip("Room (metres) between the top of a preview that stands next to its pad and the open sign over it.")]
         [SerializeField, Min(0f)] float signGhostClearance = 0.8f;
         [Tooltip("Camera distance (metres) beyond which the pad keeps its small price tag: the full card is unreadable from that far.")]
@@ -72,6 +74,8 @@ namespace Universes.UniverseData.tycoon.Client {
             public float signSide = 1f;
             public Bounds ghostBounds;
             public GameObject ghost;
+            /// <summary>The item is too wide for a preview (see maxPreviewSpan): only its pad's card shows.</summary>
+            public bool noPreview;
             public Material material;
         }
 
@@ -124,7 +128,7 @@ namespace Universes.UniverseData.tycoon.Client {
         public void Set(int lane, int item, GameObject prefab, Transform itemRoot, Transform pad, Color tint) {
             if (slots == null) return;
             Slot slot = slots[lane];
-            if (slot.item == item && slot.pad == pad && (item < 0 || slot.ghost != null)) return;
+            if (slot.item == item && slot.pad == pad && (item < 0 || slot.ghost != null || slot.noPreview)) return;
             Clear(slot);
             slot.item = item;
             slot.pad = pad;
@@ -148,6 +152,16 @@ namespace Universes.UniverseData.tycoon.Client {
             Hologram(slot.ghost, slot.material);
             slot.ghostBounds = WorldBounds(slot.ghost);
             slot.ghost.SetActive(false);
+            // A plot-wide item (the brick walls) gets no preview: a see-through copy of it boxed the whole yard in glass.
+            Vector3 size = slot.ghostBounds.size;
+            if (Mathf.Max(size.x, size.z) > maxPreviewSpan) {
+                Destroy(slot.ghost);
+                Destroy(slot.material);
+                slot.ghost = null;
+                slot.material = null;
+                slot.ghostBounds = default;
+                slot.noPreview = true;
+            }
         }
 
         /// <summary>Drops lane <paramref name="lane"/>'s preview if it belongs to <paramref name="pad"/> (the plot stopped being the player's).</summary>
@@ -439,6 +453,7 @@ namespace Universes.UniverseData.tycoon.Client {
             slot.signBack = null;
             slot.tagBack = null;
             slot.ghost = null;
+            slot.noPreview = false;
             slot.ghostBounds = default;
             slot.material = null;
             slot.item = -1;

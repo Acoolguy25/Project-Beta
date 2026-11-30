@@ -83,8 +83,8 @@ namespace Universes.UniverseData.tycoon.Client {
         [Min(0.5f)] public float luckyCalloutSeconds = 2.4f;
         [Tooltip("Size of the '+$' over someone else's lucky brick at their furnace, relative to popupSize.")]
         [Min(0f)] public float neighbourLuckyPopupScale = 0.7f;
-        [Tooltip("Where (0-1 across and up the view) a lucky callout shows: centred, above the avatar's head and the \"+$\" popups' band, under the top bar.")]
-        public Vector2 calloutSpot = new(0.5f, 0.7f);
+        [Tooltip("Where (0-1 across and up the view) a lucky callout shows: centred, in the open sky above the gate boards and under the top bar.")]
+        public Vector2 calloutSpot = new(0.5f, 0.83f);
         [Tooltip("Metres a lucky callout rises while it shows (small: drawn close to the camera, a big rise carried it into the top bar).")]
         [Min(0f)] public float calloutRise = 0.25f;
         [Tooltip("How far past the screen's edge (share of the view) a lucky brick may be and still get its callout.")]
@@ -107,8 +107,8 @@ namespace Universes.UniverseData.tycoon.Client {
         [Header("Gold coin")]
         [Tooltip("Tint of the light pillar over your gold coin, so you can find it.")]
         // A pale gold, slim pillar: the old saturated orange one smeared across every view of the plot.
-        public Color beaconColor = new(1f, 0.87f, 0.55f);
-        [Min(0f)] public float beaconScale = 0.5f;
+        public Color beaconColor = new(1f, 0.78f, 0.25f);
+        [Min(0f)] public float beaconScale = 0.35f;
         [Min(0f)] public float coinBurstScale = 1.8f;
         [Tooltip("Size of the sparkle when a coin appears.")]
         [Min(0f)] public float coinAppearBurstScale = 0.9f;
@@ -162,7 +162,7 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Size of the centre banners (rebirth, rush hour), as a fraction of the kit's largest size.")]
         [Range(0.2f, 1f)] public float bannerSize = 0.6f;
         [Tooltip("How far (share of the screen's height) the centre banners sit above the middle: in the upper third, over the avatar's head, not across it.")]
-        [Range(0f, 0.4f)] public float bannerRaise = 0.2f;
+        [Range(0f, 0.4f)] public float bannerRaise = 0.25f;
         [Tooltip("Room (share of the screen, across and up) round a banner kept clear of world labels while it shows.")]
         public Vector2 bannerClearance = new(0.8f, 0.3f);
         [Tooltip("Punch on a pad that has just become affordable.")]
@@ -276,8 +276,12 @@ namespace Universes.UniverseData.tycoon.Client {
         void MoneyPopup(Vector3 at, long amount, float size) {
             // Off screen, a popup pulled into the view would float over unrelated things: the toast or wallet says it.
             GameFeelSettings settings = GameFeelSettings.Active;
-            if (settings != null && KeptInView(at + Vector3.up * popupHeight, out Vector3 shown))
-                FloatingText.Spawn(shown, "+$" + TY_Catalog.Money(amount), settings.floatingText.money.WithColor(popupColor).Scaled(size));
+            if (settings != null && KeptInView(at + Vector3.up * popupHeight, out Vector3 shown)) {
+                FloatingTextStyle style = settings.floatingText.money.WithColor(popupColor).Scaled(size);
+                // Plates and tags under the number fold away while it shows, so it never runs into a "$/s" plate.
+                ReserveScreen(shown, style.duration, popupClearance);
+                FloatingText.Spawn(shown, "+$" + TY_Catalog.Money(amount), style);
+            }
         }
 
         [Tooltip("Colour of the \"+$\" popups: a deep, saturated gold, so the number reads over the pale sky and floor.")]
@@ -374,7 +378,7 @@ namespace Universes.UniverseData.tycoon.Client {
             nextLuckyCallout = Time.unscaledTime + luckyCalloutCooldown;
             GameFeelSettings settings = GameFeelSettings.Active;
             if (settings == null) return;
-            ReserveScreen(at, luckyCalloutSeconds);
+            ReserveScreen(at, luckyCalloutSeconds, calloutClearance);
             Color word = tier == TY_LuckyTier.Cosmic ? cosmicCallout : diamondCallout;
             FloatingTextStyle style = settings.floatingText.money.WithColor(word).Scaled(popupSize * luckyCalloutSize).WithDuration(luckyCalloutSeconds);
             style.rise = calloutRise;
@@ -387,15 +391,17 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Room (share of the screen, across and up) kept clear of world plates and tags for a lucky callout while it shows; "
             + "it reaches up from just under the word's starting spot, because the word rises as it fades.")]
         public Vector2 calloutClearance = new(0.42f, 0.26f);
+        [Tooltip("As calloutClearance, for a \"+$\" popup.")]
+        public Vector2 popupClearance = new(0.24f, 0.16f);
 
         /// <summary>A callout is up over this screen rect (pixels) for that many seconds: world plates and price tags under it fold away.</summary>
         public event System.Action<Rect, float> ScreenReserved;
 
-        void ReserveScreen(Vector3 world, float seconds) {
+        void ReserveScreen(Vector3 world, float seconds, Vector2 clearance) {
             Camera view = Camera.main;
             if (view == null || ScreenReserved == null) return;
             Vector3 centre = view.WorldToScreenPoint(world);
-            Vector2 size = new(calloutClearance.x * Screen.width, calloutClearance.y * Screen.height);
+            Vector2 size = new(clearance.x * Screen.width, clearance.y * Screen.height);
             ScreenReserved(new Rect(centre.x - size.x * 0.5f, centre.y - 0.04f * Screen.height, size.x, size.y), seconds);
         }
 

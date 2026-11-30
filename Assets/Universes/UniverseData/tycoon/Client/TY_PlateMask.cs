@@ -90,12 +90,13 @@ namespace Universes.UniverseData.tycoon.Client {
         }
 
         void UpdateLabels(Camera view) {
-            bool reserving = Time.unscaledTime < reservedUntil;
+            float now = Time.unscaledTime;
+            reserved.RemoveAll(area => now >= area.until);
             for (int i = 0; i < labels.Count; i++) {
                 Renderer label = labels[i];
                 if (label == null) continue;
-                bool hide = reserving && view != null && BoundsRect(view, label.bounds, out Rect rect)
-                    && reserved.Overlaps(TY_HudMask.Grow(rect, labelClearance));
+                bool hide = reserved.Count > 0 && view != null && BoundsRect(view, label.bounds, out Rect rect)
+                    && InReserved(TY_HudMask.Grow(rect, labelClearance));
                 if (hide == labelHidden[i]) continue;
                 labelHidden[i] = hide;
                 label.enabled = !hide;
@@ -142,20 +143,23 @@ namespace Universes.UniverseData.tycoon.Client {
         /// </summary>
         public void UseBlockedTest(System.Func<Camera, Bounds, Transform, bool> test) => blocked = test;
 
-        Rect reserved;
-        float reservedUntil = float.NegativeInfinity;
+        readonly List<(Rect rect, float until)> reserved = new();
 
         /// <summary>
         /// Keeps a screen rect (pixels) clear of plates and tags for <paramref name="seconds"/>: a lucky callout's word
         /// reads whole instead of tangling with the "$/s" plates behind it.
         /// </summary>
         public void Reserve(Rect screenRect, float seconds) {
-            reserved = screenRect;
-            reservedUntil = Time.unscaledTime + seconds;
+            reserved.Add((screenRect, Time.unscaledTime + seconds));
             checkAt = 0f;
         }
 
-        bool InReserved(Rect rect) => Time.unscaledTime < reservedUntil && reserved.Overlaps(rect);
+        bool InReserved(Rect rect) {
+            float now = Time.unscaledTime;
+            foreach ((Rect area, float until) in reserved)
+                if (now < until && area.Overlaps(rect)) return true;
+            return false;
+        }
 
         bool Overlaps(Rect rect) {
             foreach (Rect other in shown)
