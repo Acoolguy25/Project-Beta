@@ -51,7 +51,7 @@ namespace Universes.UniverseData.tycoon.Client {
         readonly RaycastHit[] hits = new RaycastHit[16];
 
         /// <summary>
-        /// Whether the plate's machine is out of sight: off screen, or behind a wall or other scenery. A plate floating over a
+        /// Whether the plate's machine is out of sight: off screen, under a HUD panel, or behind a wall or other scenery. A plate floating over a
         /// wall with its machine hidden behind it read as a stray label. Other machines in front do not count (a
         /// dropper behind its neighbour keeps its rate), nor do characters.
         /// </summary>
@@ -60,6 +60,9 @@ namespace Universes.UniverseData.tycoon.Client {
             // Its machine past the screen's edge: the plate alone over a wall read as a stray label too.
             Vector3 onScreen = view.WorldToViewportPoint(plate.body);
             if (onScreen.z <= 0f || onScreen.x < 0f || onScreen.x > 1f || onScreen.y < 0f || onScreen.y > 1f) return true;
+            // ...or under a HUD panel (the wallet), which hides the machine just the same.
+            Vector3 point = view.ViewportToScreenPoint(onScreen);
+            if (hud != null && hud.Covers(new Rect(point.x - 8f, point.y - 8f, 16f, 16f))) return true;
             Vector3 eye = view.transform.position;
             Vector3 toBody = plate.body - eye;
             float reach = toBody.magnitude;
