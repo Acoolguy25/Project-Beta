@@ -60,7 +60,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         public int PlayedCount { get; private set; }
         public bool Playing => Time.unscaledTime - started < duration;
 
-        public void ResetCase() {
+        public void ResetNight() {
             lastSequence = 0;
             started = -100;
             Clear();

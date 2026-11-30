@@ -24,6 +24,14 @@ namespace Universes.UniverseData.classic_horror.Tests {
             Assert.AreEqual(2, CH_ChoirBook.PagesRead(0, seen));
         }
 
+        [Test] public void TheContentsPageCountsWhatIsOpen() {
+            string contents = CH_ChoirBook.Contents(0b10110, 1 << CH_Story.EndingTrue, 0b111);
+            StringAssert.StartsWith(CH_ChoirBook.Title + " / ", contents);
+            StringAssert.Contains("Singers met: 3 of 5", contents);
+            StringAssert.Contains("Endings seen: 1 of 3", contents);
+            StringAssert.Contains("Sermon pages read: 3 of 8", contents);
+        }
+
         [Test] public void EveryPageIsAHeadingAndText() {
             foreach (string page in CH_ChoirBook.Pages(31, 14)) {
                 Assert.IsNotNull(page);

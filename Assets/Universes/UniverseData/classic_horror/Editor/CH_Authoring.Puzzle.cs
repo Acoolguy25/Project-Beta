@@ -10,16 +10,23 @@ namespace Universes.UniverseData.classic_horror.Editor {
         // The minigame card is a column that hugs what the game in hand shows: rows that game does not use are switched
         // off by CH_PuzzlePanel and take no room, and the status line folds away while it is empty.
         const float PuzzleTitleHeight = 40f, PuzzleControlsHeight = 36f, PuzzleStageHeight = 150f, PuzzleHeatHeight = 14f,
-            PuzzleReadoutHeight = 34f, PuzzlePipsHeight = 18f, PuzzleStatusHeight = 34f, PuzzleRowSpacing = 10f, PuzzlePipSpacing = 46f;
+            PuzzleReadoutHeight = 34f, PuzzlePipsHeight = 18f, PuzzleStatusHeight = 34f, PuzzleRowSpacing = 10f, PuzzlePipSpacing = 40f;
+        const float PuzzlePipWidth = 30f, PuzzlePipHeight = 10f, PuzzleNeedleWidth = 8f, PuzzleNeedleHeight = 96f, PuzzleTickWidth = 2f, PuzzleTickHeight = 0.22f;
         static readonly RectOffset PuzzlePadding = new(42, 42, 18, 22);
-        // The card sits in the lower third (the world above it stays clear: you can look up and see him coming); the dial is round.
-        static readonly Vector2 PuzzleCardAnchor = new(0.5f, 0.24f);
-        const float PuzzleCardWidth = 700f;
-        const float PuzzleDialSize = 148f, PuzzleDialTickRadius = 63f, PuzzleDialNeedleLength = 60f;
+        // The card hangs from a fixed line under the reticle and grows downwards, so its top edge does not jump between
+        // games and the world above it stays clear (you can look up and see him coming); the dial is round.
+        static readonly Vector2 PuzzleCardAnchor = new(0.5f, 0.42f);
+        const float PuzzleCardWidth = 700f, PuzzleLockCardWidth = 480f;
+        const float PuzzleDialSize = 148f, PuzzleDialRim = 3f, PuzzleDialTickRadius = 63f, PuzzleDialNeedleLength = 60f;
         const int PuzzleDialTicks = 12;
         const float PuzzleKeyCapHeight = 30f, PuzzleControlSpacing = 8f, PuzzleControlGap = 10f, KeyCapLetter = 0.6f;
         const int PuzzleTiles = 4, PuzzlePips = 5;
-        static readonly Color PuzzleTrack = new(0.07f, 0.065f, 0.06f, 0.96f), PuzzleZone = new(0.5f, 0.85f, 0.5f, 0.75f), PuzzleNeedle = new(0.98f, 0.8f, 0.45f);
+        // The gauge's well is the card's own inset colour (not a warm brown against a cool card); its mark is brass, as on
+        // an old outboard's dial, not a UI green.
+        static readonly Color PuzzleTrack = new(0.09f, 0.09f, 0.11f, 0.96f), PuzzleZone = new(0.78f, 0.55f, 0.28f, 0.35f), PuzzleNeedle = new(0.98f, 0.8f, 0.45f);
+        static readonly Color PuzzleTick = new(1f, 1f, 1f, 0.14f), PuzzleDialTick = new(1f, 1f, 1f, 0.3f);
+        // The hymn's keys rise in pitch from G to K: a short bar per key, taller for each higher note.
+        const float PuzzlePitchBarWidth = 34f, PuzzlePitchBarStep = 8f, PuzzlePitchBarBase = 8f, PuzzlePitchBarInset = 18f, PuzzleKeyLetter = 40f;
 
         /// <summary>
         /// The minigame card: in the lower third of the screen so the world stays visible above it.
@@ -28,12 +35,14 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// </summary>
         static void BuildPuzzle(RectTransform gameplay, CH_ClientController client) {
             RectTransform card = HudKit.Card(gameplay, "Minigame", PuzzleCardAnchor, Vector2.zero, new Vector2(PuzzleCardWidth, 0f), popup: false);
+            card.pivot = new Vector2(0.5f, 1f);
             HudKit.AccentStripe(card, Amber, 4f);
             var panel = card.gameObject.AddComponent<CH_PuzzlePanel>();
             panel.group = card.gameObject.AddComponent<CanvasGroup>();
             panel.group.blocksRaycasts = false;
             panel.group.alpha = 0f; // shown by fading, never by deactivating, so the panel's timeouts keep running
             client.puzzle = panel;
+            panel.cardWidths = new[] { PuzzleCardWidth, PuzzleCardWidth, PuzzleLockCardWidth };
             var column = card.gameObject.AddComponent<VerticalLayoutGroup>();
             column.padding = PuzzlePadding;
             column.spacing = PuzzleRowSpacing;
@@ -54,21 +63,26 @@ namespace Universes.UniverseData.classic_horror.Editor {
             panel.zoneImage = Panel("Zone", gauge, new Vector2(0.4f, 0f), new Vector2(0.6f, 1f), PuzzleZone);
             panel.zone = panel.zoneImage.rectTransform;
             for (int tick = 1; tick < 10; tick++)
-                Panel($"Tick {tick}", gauge, new Vector2(tick / 10f, 0f), new Vector2(tick / 10f, 0.22f), new Color(1f, 1f, 1f, 0.14f)).rectTransform.sizeDelta = new Vector2(2f, 0f);
+                Panel($"Tick {tick}", gauge, new Vector2(tick / 10f, 0f), new Vector2(tick / 10f, PuzzleTickHeight), PuzzleTick).rectTransform.sizeDelta = new Vector2(PuzzleTickWidth, 0f);
+            panel.zoneImage.transform.SetAsLastSibling(); // the mark over the ticks, not cut by them
             panel.needleImage = Panel("Needle", gauge, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), PuzzleNeedle);
             panel.needle = panel.needleImage.rectTransform;
-            panel.needle.sizeDelta = new Vector2(10f, 96f);
+            panel.needle.sizeDelta = new Vector2(PuzzleNeedleWidth, PuzzleNeedleHeight);
+            panel.needleImage.transform.SetAsLastSibling();
 
             // The lock's dial: a round face, a ring of ticks and a needle that turns on it.
             RectTransform dial = Row("Dial", card, PuzzleStageHeight);
             panel.dialRoot = dial.gameObject;
-            Image face = Panel("Face", dial, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), PuzzleTrack);
-            face.sprite = UnityEditor.AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
-            face.rectTransform.sizeDelta = new Vector2(PuzzleDialSize, PuzzleDialSize);
+            // A brass rim and the dark face inside it, both the theme's round shape.
+            RectTransform rim = UIKit.Pinned(dial, "Rim", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(PuzzleDialSize + PuzzleDialRim * 2f, PuzzleDialSize + PuzzleDialRim * 2f));
+            Paint(UIKit.Rounded(rim, UIColorRole.SurfaceInset, PuzzleDialSize * 0.5f + PuzzleDialRim, raycast: false), Amber);
+            RectTransform faceRect = UIKit.Pinned(dial, "Face", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(PuzzleDialSize, PuzzleDialSize));
+            Image face = UIKit.Rounded(faceRect, UIColorRole.SurfaceInset, PuzzleDialSize * 0.5f, raycast: false);
+            Paint(face, PuzzleTrack);
             for (int tick = 0; tick < PuzzleDialTicks; tick++) {
                 RectTransform spoke = Rect($"Tick {tick}", face.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
                 spoke.localEulerAngles = new Vector3(0f, 0f, -tick * 360f / PuzzleDialTicks);
-                Image mark = Panel("Mark", spoke, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), tick == 0 ? PuzzleNeedle : new Color(1f, 1f, 1f, 0.3f));
+                Image mark = Panel("Mark", spoke, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), tick == 0 ? PuzzleNeedle : PuzzleDialTick);
                 mark.rectTransform.sizeDelta = new Vector2(tick == 0 ? 5f : 3f, tick == 0 ? 11f : 8f);
                 mark.rectTransform.anchoredPosition = new Vector2(0f, PuzzleDialTickRadius);
             }
@@ -99,6 +113,11 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 label.rectTransform.anchorMin = Vector2.zero;
                 label.rectTransform.anchorMax = Vector2.one;
                 label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+                label.fontSize = PuzzleKeyLetter;
+                Image pitch = Panel($"Pitch {i + 1}", tile.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Amber);
+                pitch.rectTransform.pivot = new Vector2(0.5f, 0f);
+                pitch.rectTransform.sizeDelta = new Vector2(PuzzlePitchBarWidth, PuzzlePitchBarBase + i * PuzzlePitchBarStep);
+                pitch.rectTransform.anchoredPosition = new Vector2(0f, PuzzlePitchBarInset);
                 label.overflowMode = TextOverflowModes.Overflow;
                 Object.DestroyImmediate(label.GetComponent<LayoutElement>());
                 panel.tileKeys[i] = label;
@@ -110,9 +129,10 @@ namespace Universes.UniverseData.classic_horror.Editor {
             RectTransform pips = Row("Pips", card, PuzzlePipsHeight);
             panel.pips = new Image[PuzzlePips];
             for (int i = 0; i < PuzzlePips; i++) {
-                Image pip = Panel($"Pip {i + 1}", pips, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Amber);
-                pip.rectTransform.sizeDelta = new Vector2(34f, 14f);
-                pip.rectTransform.anchoredPosition = new Vector2((i - (PuzzlePips - 1) * 0.5f) * PuzzlePipSpacing, 0f);
+                RectTransform pipRect = UIKit.Pinned(pips, $"Pip {i + 1}", new Vector2(0.5f, 0.5f),
+                    new Vector2((i - (PuzzlePips - 1) * 0.5f) * PuzzlePipSpacing, 0f), new Vector2(PuzzlePipWidth, PuzzlePipHeight));
+                Image pip = UIKit.Rounded(pipRect, UIColorRole.SurfaceInset, PuzzlePipHeight * 0.5f, raycast: false);
+                Paint(pip, Amber);
                 panel.pips[i] = pip;
             }
             panel.status = PuzzleText(card, "Status", PuzzleStatusHeight, UIText.Strong, UIColorRole.TextSecondary);

@@ -163,7 +163,19 @@ namespace RyanAssets.Shop.Editor {
         /// <paramref name="catalog"/> names. The game binds the catalog at runtime with
         /// <see cref="ShopPanel.Bind"/> and may move the open button with <see cref="ShopPanel.SetOpenButtonPlacement"/>.
         /// </summary>
-        public static ShopPanel AddTo(Transform parent, ShopCatalog catalog) {
+        public static ShopPanel AddTo(Transform parent, ShopCatalog catalog) => AddTo(parent, catalog, null);
+
+        /// <summary>
+        /// As <see cref="AddTo(Transform, ShopCatalog)"/>, restyled for one game with <paramref name="style"/> (its
+        /// accent instead of the shared blue and green, say). The changes are overrides on this game's instance only.
+        /// </summary>
+        public static ShopPanel AddTo(Transform parent, ShopCatalog catalog, ShopStyle style) {
+            ShopPanel panel = AddToUnstyled(parent, catalog);
+            if (style != null) Restyle(panel, style);
+            return panel;
+        }
+
+        static ShopPanel AddToUnstyled(Transform parent, ShopCatalog catalog) {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             if (prefab == null) prefab = Build();
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
@@ -173,6 +185,29 @@ namespace RyanAssets.Shop.Editor {
             FillIcons(icons, CommonIcons.Concat(catalog.Slots.Select(s => s.icon)).Concat(catalog.Items.Select(i => i.icon)));
             PrefabUtility.RecordPrefabInstancePropertyModifications(icons);
             return instance.GetComponent<ShopPanel>();
+        }
+
+        static void Restyle(ShopPanel panel, ShopStyle style) {
+            if (style.tabOn.HasValue) SetColor(panel, "tabOn", style.tabOn.Value);
+            if (style.tabOff.HasValue) SetColor(panel, "tabOff", style.tabOff.Value);
+            var serialized = new SerializedObject(panel);
+            var card = (ShopItemCard)serialized.FindProperty("cardTemplate").objectReferenceValue;
+            var grid = ((RectTransform)serialized.FindProperty("gridRoot").objectReferenceValue).GetComponent<GridLayoutGroup>();
+            if (card != null) {
+                if (style.equip.HasValue) SetColor(card, "equipColor", style.equip.Value);
+                if (style.worn.HasValue) SetColor(card, "wornColor", style.worn.Value);
+                if (style.wornLabel != null) {
+                    var cardSerialized = new SerializedObject(card);
+                    cardSerialized.FindProperty("wornLabel").stringValue = style.wornLabel;
+                    cardSerialized.ApplyModifiedPropertiesWithoutUndo();
+                }
+                PrefabUtility.RecordPrefabInstancePropertyModifications(card);
+            }
+            if (grid != null && style.centreGrid) {
+                grid.childAlignment = TextAnchor.UpperCenter;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(grid);
+            }
+            PrefabUtility.RecordPrefabInstancePropertyModifications(panel);
         }
 
         // ---------------------------------------------------------------- parts

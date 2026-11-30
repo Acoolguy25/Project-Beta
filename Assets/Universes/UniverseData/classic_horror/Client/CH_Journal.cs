@@ -9,14 +9,14 @@ using UnityEngine.UI;
 namespace Universes.UniverseData.classic_horror.Client {
     /// <summary>
     /// The field journal. Each record is a page with its heading set apart from the text; new
-    /// records announce themselves with a page-turn sound, a "New entry" badge and a punch on the
-    /// F hint, and the journal opens on the newest unread page. The world keeps moving while it is open.
+    /// records announce themselves with a page-turn sound, a "New" badge and a punch on the
+    /// F hint, and the journal opens on the first unread page (<see cref="CH_JournalPages"/>). The world keeps moving while it is open.
     /// </summary>
     public sealed class CH_Journal : MonoBehaviour {
         public GameObject panel;
         public TMP_Text body, pageLabel;
         public Button close, next, previous;
-        [Tooltip("The F hint on the case card; punched when a new entry arrives.")]
+        [Tooltip("The F Journal hint on the objective card; punched when a new entry arrives.")]
         public RectTransform hint;
         [Tooltip("\"New entry\" badge shown until the journal is opened.")]
         public HudPopup newEntryBadge;
@@ -30,8 +30,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         [SerializeField, Range(0f, 1f)] float soundVolume = 0.7f;
         [SerializeField, Min(0f)] float hintPunch = 0.35f;
 
-        string[] entries = new string[0];
-        int page, readCount;
+        readonly CH_JournalPages pages = new();
         InputAction closeInput;
         string headingHex;
         /// <summary>The heading colour as hex, read on first use (so pages render even before Awake, as in an editor preview).</summary>
@@ -40,7 +39,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         public bool IsOpen { get; private set; }
 
         void Awake() {
-            closeInput = new InputAction("Close case journal", InputActionType.Button, "<Keyboard>/f");
+            closeInput = new InputAction("Close journal", InputActionType.Button, "<Keyboard>/f");
             closeInput.AddBinding("<Keyboard>/escape");
             closeInput.AddBinding("<Gamepad>/buttonEast");
             closeInput.performed += OnCloseInput;
@@ -55,20 +54,21 @@ namespace Universes.UniverseData.classic_horror.Client {
             closeInput?.Dispose();
         }
 
-        /// <summary>Replaces the journal's pages. A fresh case starts unread from page one; <paramref name="announce"/> false adds pages without the page-turn and badge (the Choir Book arriving from the save).</summary>
-        public void SetEntries(string[] journal, bool freshCase, bool announce = true) {
-            journal ??= new string[0];
-            if (freshCase) {
-                Close();
-                page = 0;
-                readCount = 0;
-                if (newEntryBadge != null) newEntryBadge.HideImmediate();
-            } else if (announce && journal.Length > entries.Length && entries.Length > 0) {
-                Announce();
-            }
-            entries = journal;
-            if (IsOpen) readCount = entries.Length;
+        /// <summary>
+        /// Replaces the journal's pages. New pages announce themselves; <paramref name="announce"/> false adds them
+        /// silently and counts them read (the Choir Book arriving from the save is no news).
+        /// </summary>
+        public void SetEntries(string[] journal, bool announce = true) {
+            if (pages.Set(journal, announce)) Announce();
+            if (IsOpen) pages.MarkAllRead();
             Refresh();
+        }
+
+        /// <summary>A new night: closed, back on the first page, and no badge left over from last night.</summary>
+        public void NewNight() {
+            Close();
+            pages.NewNight();
+            if (newEntryBadge != null) newEntryBadge.HideImmediate();
         }
 
         void Announce() {
@@ -78,11 +78,9 @@ namespace Universes.UniverseData.classic_horror.Client {
         }
 
         public void Open() {
-            if (IsOpen || entries.Length == 0) return;
+            if (IsOpen || pages.Count == 0) return;
             IsOpen = true;
-            // Jump to the first unread page so a new record is what the investigator sees.
-            if (readCount < entries.Length) page = readCount;
-            readCount = entries.Length;
+            pages.Open(); // the first unread page, so a new record is what the investigator sees
             panel.SetActive(true);
             if (newEntryBadge != null) newEntryBadge.Hide();
             InputService.SetInputScreenActive(InputScreen.GameMenu, true);
@@ -101,16 +99,16 @@ namespace Universes.UniverseData.classic_horror.Client {
         }
 
         void OnCloseInput(InputAction.CallbackContext _) => Close();
-        void NextPage() { page++; PlayPageSound(); Refresh(); }
-        void PreviousPage() { page--; PlayPageSound(); Refresh(); }
+        void NextPage() { pages.Turn(1); PlayPageSound(); Refresh(); }
+        void PreviousPage() { pages.Turn(-1); PlayPageSound(); Refresh(); }
 
         void Refresh() {
-            if (entries.Length == 0) return;
-            page = Mathf.Clamp(page, 0, entries.Length - 1);
-            body.text = Format(entries[page]);
-            pageLabel.text = $"{page + 1} / {entries.Length}";
+            if (pages.Count == 0) return;
+            int page = pages.Current;
+            body.text = Format(pages.Pages[page]);
+            pageLabel.text = $"{page + 1} / {pages.Count}";
             previous.interactable = page > 0;
-            next.interactable = page + 1 < entries.Length;
+            next.interactable = page + 1 < pages.Count;
         }
 
         /// <summary>"Heading / text" becomes a small amber heading above the text.</summary>

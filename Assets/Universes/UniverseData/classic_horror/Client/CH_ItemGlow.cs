@@ -21,7 +21,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         [Tooltip("How quickly the glow follows focus changes (per second).")]
         [SerializeField, Min(0.1f)] float focusBlendRate = 6f;
 
-        /// <summary>How much further every item glows (the Keen Eye perk); the client controller sets it from the shop.</summary>
+        /// <summary>How much further every item glows (the Field Glasses perk); the client controller sets it from the shop.</summary>
         public static float ReachScale { get; set; } = 1f;
 
         MaterialPropertyBlock block;

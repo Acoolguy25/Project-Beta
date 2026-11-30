@@ -43,6 +43,8 @@ namespace RyanAssets.Shop {
         public readonly int[] prices;
         /// <summary>The swatch or icon colour of the card.</summary>
         public Color Tint { get; set; } = Color.white;
+        /// <summary>The icon's colour on its swatch, or null for black or white by the swatch's brightness (a beam colour on a dark tile, say).</summary>
+        public Color? GlyphTint { get; set; }
         /// <summary>Player level (the game's own level track) needed to buy it; 0 = none.</summary>
         public int MinLevel { get; set; }
         /// <summary>

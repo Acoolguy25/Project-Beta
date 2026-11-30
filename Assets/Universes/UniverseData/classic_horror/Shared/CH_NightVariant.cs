@@ -56,8 +56,8 @@ namespace Universes.UniverseData.classic_horror {
 
         /// <summary>The line under the act card, or null on a still night.</summary>
         public static string Title(CH_NightVariant variant) => variant switch {
-            CH_NightVariant.Fog => "FOG NIGHT",
-            CH_NightVariant.Restless => "RESTLESS NIGHT",
+            CH_NightVariant.Fog => "FOG OFF THE WATER",
+            CH_NightVariant.Restless => "THE VILLAGE IS AWAKE",
             CH_NightVariant.LongHush => "THE LONG HUSH",
             _ => null
         };

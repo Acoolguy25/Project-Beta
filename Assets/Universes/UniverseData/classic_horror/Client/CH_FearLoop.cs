@@ -110,9 +110,9 @@ namespace Universes.UniverseData.classic_horror.Client {
         }
 
         /// <summary>Who to be afraid of. Null or inactive (dead, case over) lets the fear settle.</summary>
-        public void SetThreat(Transform presence, bool caseRunning) {
+        public void SetThreat(Transform presence, bool nightRunning) {
             monster = presence;
-            active = caseRunning;
+            active = nightRunning;
         }
 
         /// <summary>The server switches the shared music track when a chase starts; meet it with a sting and a jolt.</summary>

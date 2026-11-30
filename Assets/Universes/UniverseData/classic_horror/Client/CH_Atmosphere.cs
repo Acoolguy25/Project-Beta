@@ -10,7 +10,7 @@ namespace Universes.UniverseData.classic_horror.Client {
     /// </summary>
     public sealed class CH_Atmosphere : MonoBehaviour {
         public CH_NightLighting lighting = new();
-        [Tooltip("The shared post-processing look applied while the case runs.")]
+        [Tooltip("The shared post-processing look applied while the night runs.")]
         [SerializeField] MoodPreset mood = MoodPreset.Horror;
         [SerializeField, Min(0f)] float moodFadeSeconds = 2.5f;
 

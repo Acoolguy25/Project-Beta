@@ -117,51 +117,42 @@ namespace Universes.UniverseData.classic_horror.Editor {
 
         const string KayKitHalloween = "Assets/ThirdParty/KayKit/HalloweenBits/Models/";
         const string SearchLanternPath = Root + "/Prefabs/SearchLantern.prefab";
-        const string LanternPostName = "Lantern post";
-        // Where the lantern stands next to its search spot, and how much room the post needs.
-        const float LanternOffset = 2.1f, LanternClearance = 0.35f, LanternProbeHeight = 6f, LanternRange = 11f;
-        // The KayKit atlas is a light beige; the posts take a dark, weathered copy so they don't glow in the flashlight.
-        static readonly Color LanternPostTint = new(0.3f, 0.25f, 0.21f);
+        const string LanternPostName = "Lantern post", LanternName = "Storm lantern";
+        // Where the lantern is set down next to its search spot, and how much room it needs.
+        const float LanternOffset = 1.4f, LanternClearance = 0.3f, LanternProbeHeight = 6f, LanternRange = 11f;
+        // A storm lantern is about 40 cm tall (the model is 93); its brightness varies from spot to spot (guttering to
+        // full) so a row of them reads as lamps people left, not as identical quest markers.
+        const float LanternScale = 0.45f, LanternDimmest = 0.6f, LanternBrightest = 1.15f;
         static readonly Color LanternGlow = new Color(1f, 0.58f, 0.24f) * 1.9f;
 
         /// <summary>
-        /// A gallows post with a hanging lantern (KayKit Halloween Bits, CC0) whose glass is emissive,
-        /// so each search spot's warm light has a visible source that flickers with it (CH_Atmosphere).
+        /// A blackened-tin storm lantern set on the ground (KayKit Halloween Bits, CC0), its flame emissive, so each search
+        /// spot's warm light has a visible source that flickers with it (CH_Atmosphere). No post: a gallows in a churchyard
+        /// is the wrong silhouette, and a low light lights faces and stones from below.
         /// </summary>
         static GameObject BuildSearchLantern() {
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>(KayKitHalloween + "post_lantern.fbx");
-            if (model == null) throw new System.InvalidOperationException("KayKit post_lantern.fbx is missing.");
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(KayKitHalloween + "lantern_standing.fbx");
+            if (model == null) throw new System.InvalidOperationException("KayKit lantern_standing.fbx is missing.");
             var root = new GameObject("SearchLantern");
             try {
                 var visual = (GameObject)PrefabUtility.InstantiatePrefab(model);
+                visual.name = LanternName;
                 visual.transform.SetParent(root.transform, false);
-                Renderer glass = null;
-                foreach (var renderer in visual.GetComponentsInChildren<Renderer>())
-                    if (renderer.name.EndsWith("_lantern")) glass = renderer;
-                if (glass == null) throw new System.InvalidOperationException("post_lantern.fbx has no lantern mesh.");
-                Material atlas = glass.sharedMaterial;
-                foreach (var renderer in visual.GetComponentsInChildren<Renderer>())
-                    if (renderer != glass) renderer.sharedMaterial = LanternPostMaterial(atlas);
-                glass.sharedMaterial = LanternGlassMaterial(atlas);
+                visual.transform.localScale = Vector3.one * LanternScale;
+                Renderer glass = visual.GetComponentInChildren<Renderer>();
+                if (glass == null) throw new System.InvalidOperationException("lantern_standing.fbx has no mesh.");
+                glass.sharedMaterial = LanternGlassMaterial(glass.sharedMaterial);
                 glass.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                var post = root.AddComponent<CapsuleCollider>();
-                post.radius = 0.12f; post.height = 3.2f; post.center = new Vector3(0f, 1.6f, 0f);
+                var body = root.AddComponent<BoxCollider>();
+                body.size = new Vector3(0.3f, 0.42f, 0.3f); body.center = new Vector3(0f, 0.21f, 0f);
                 return PrefabUtility.SaveAsPrefabAsset(root, SearchLanternPath);
             } finally { Object.DestroyImmediate(root); }
         }
 
-        static Material LanternPostMaterial(Material atlas) {
-            string path = Root + "/Materials/SearchLanternPost.mat";
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null) { material = new Material(atlas) { name = "SearchLanternPost" }; AssetDatabase.CreateAsset(material, path); }
-            else material.CopyPropertiesFromMaterial(atlas);
-            material.SetColor("_BaseColor", LanternPostTint);
-            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.05f);
-            EditorUtility.SetDirty(material);
-            return material;
-        }
+        /// <summary>How bright the lantern at <paramref name="index"/> burns: steady per lantern, different between them.</summary>
+        static float LanternBrightness(int index) => Mathf.Lerp(LanternDimmest, LanternBrightest, Mathf.Repeat(index * 0.618034f, 1f));
 
-        /// <summary>The KayKit atlas with itself as emission map: the amber glass glows, the dark iron barely does.</summary>
+        /// <summary>The KayKit atlas with itself as emission map: the flame and warm glass glow, the black tin does not.</summary>
         static Material LanternGlassMaterial(Material atlas) {
             string path = Root + "/Materials/SearchLanternGlass.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -197,18 +188,13 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 post.gameObject.SetActive(false); // keep its own collider out of the clearance checks
                 Vector3 ground = LanternGround(spot, post);
                 post.gameObject.SetActive(true);
-                Vector3 toSpot = spot.position - ground; toSpot.y = 0f;
-                // The gallows arm points along the post's forward. Turned sideways to the record, the
-                // lantern hangs beside it instead of over it, out of the top of the view while reading.
-                Vector3 arm = toSpot.sqrMagnitude > 0.01f ? Vector3.Cross(Vector3.up, toSpot) : spot.right;
-                post.SetPositionAndRotation(ground, Quaternion.LookRotation(arm));
-                Renderer glass = null;
-                foreach (var renderer in post.GetComponentsInChildren<Renderer>())
-                    if (renderer.name.EndsWith("_lantern")) glass = renderer;
+                // Set down at a slant to the spot, each a little differently, as someone left it.
+                post.SetPositionAndRotation(ground, Quaternion.Euler(0f, Mathf.Repeat(i * 137.5f, 360f), 0f));
+                Renderer glass = post.GetComponentInChildren<Renderer>();
                 glows[i] = glass;
                 if (glass != null) lamp.transform.position = glass.bounds.center;
                 lamp.range = LanternRange;
-                lamp.intensity = intensity;
+                lamp.intensity = intensity * LanternBrightness(i);
                 lamp.shadows = LightShadows.None;
                 // Important, so the huge terrain's eight per-object light slots go to lamps before the pack's dim bounce lights.
                 lamp.renderMode = LightRenderMode.ForcePixel;
@@ -217,23 +203,22 @@ namespace Universes.UniverseData.classic_horror.Editor {
             EditorUtility.SetDirty(map);
         }
 
-        /// <summary>A grave lantern: the glass's height on its post, its warm colour, and its reach against a search lamp's.</summary>
-        const float LanternGlassHeight = 2.4f, GraveLampReach = 0.7f;
+        /// <summary>A grave lantern: the flame's height off the ground, its warm colour, and its reach against a search lamp's.</summary>
+        const float LanternGlassHeight = 0.2f, GraveLampReach = 0.7f;
         static readonly Color GraveLampColour = new(1f, 0.72f, 0.42f);
 
         /// <summary>
-        /// A lantern post standing at <paramref name="ground"/> with its arm along <paramref name="arm"/>, and a dim warm
-        /// light in its glass. Used by the story set to light the singers' graves for the Act II shot and for searchers.
+        /// A storm lantern set down at <paramref name="ground"/> facing <paramref name="facing"/>, with a dim warm light in
+        /// its glass. Used by the story set to light the singers' stones from below for the Act II shot and for searchers.
         /// </summary>
-        internal static Light PlaceLanternPost(Transform parent, string name, Vector3 ground, Vector3 arm, float brightness) {
+        internal static Light PlaceGroundLantern(Transform parent, string name, Vector3 ground, Vector3 facing, float brightness) {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(SearchLanternPath);
             if (prefab == null) throw new System.InvalidOperationException("Rebuild the map lighting first: the search lantern prefab is missing.");
             var post = ((GameObject)PrefabUtility.InstantiatePrefab(prefab, parent)).transform;
             post.name = name;
-            post.SetPositionAndRotation(ground, Quaternion.LookRotation(arm));
-            Vector3 glass = ground + Vector3.up * LanternGlassHeight; // until the glass mesh is found
-            foreach (var renderer in post.GetComponentsInChildren<Renderer>())
-                if (renderer.name.EndsWith("_lantern")) glass = renderer.bounds.center;
+            post.SetPositionAndRotation(ground, Quaternion.LookRotation(facing));
+            Renderer body = post.GetComponentInChildren<Renderer>();
+            Vector3 glass = body != null ? body.bounds.center : ground + Vector3.up * LanternGlassHeight;
             var lamp = new GameObject("Light").AddComponent<Light>();
             lamp.transform.SetParent(post, false);
             lamp.transform.position = glass;
@@ -642,21 +627,25 @@ namespace Universes.UniverseData.classic_horror.Editor {
             client.cutscenes = root.AddComponent<CH_CutsceneDirector>();
             client.apparitions = root.AddComponent<CH_Apparitions>();
             client.hidingView = root.AddComponent<CH_HidingView>();
-            client.boatIcon = HudKit.Icon("compass");
-            client.choirIcon = HudKit.Icon("tombstone");
-            client.bellIcon = HudKit.Icon("crowned_skull");
-            client.solvedIcon = HudKit.Icon("laurels_trophy");
-            client.failedIcon = HudKit.Icon("skull");
+            // One family (game-icons silhouettes) for the acts and endings: the ferry's outboard, the singers' candles, his bell.
+            client.boatIcon = HudKit.Icon(BoatIcon);
+            client.choirIcon = HudKit.Icon("candle_light");
+            client.bellIcon = HudKit.Icon("ringing_bell");
+            client.endingIcons = new Sprite[CH_Story.EndingCount];
+            client.endingIcons[CH_Story.EndingTrue] = HudKit.Icon("musical_notes"); // Lily's music box
+            client.endingIcons[CH_Story.EndingEscaped] = HudKit.Icon(BoatIcon);
+            client.endingIcons[CH_Story.EndingDrowned] = HudKit.Icon("wave_crest");
 
             // Everything a cutscene fades away; the subtitles, scares and cutscene layer live outside it.
             RectTransform gameplay = UIKit.Fill(canvas, "Gameplay");
             client.cutscenes.gameplayHud = gameplay.gameObject.AddComponent<CanvasGroup>();
             client.cutscenes.gameplayHud.blocksRaycasts = false;
-            BuildCaseStatus(gameplay, client);
+            BuildObjectiveCard(gameplay, client);
             BuildCompass(gameplay, client);
 
             RectTransform reticle = UIKit.Pinned(gameplay, "Reticle", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(6f, 6f));
             UIKit.Rounded(reticle, UIColorRole.TextPrimary, 3f, 0.75f, raycast: false);
+            client.reticle = reticle.gameObject;
 
             RectTransform interaction = HudKit.KeyPrompt(gameplay, "Interaction", "E", "Take", Amber, out client.interactionLabel, out UnityEngine.UI.Image key, 46f);
             interaction.anchorMin = interaction.anchorMax = interaction.pivot = new Vector2(0.5f, 0.5f);
@@ -669,7 +658,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             BuildHiding(canvas, client);
             BuildRadio(canvas, client.radio);
             BuildJournal(canvas, client.journal);
-            client.shop = ShopPanelAuthoring.AddTo(canvas, CH_Shop.Catalog);
+            client.shop = ShopPanelAuthoring.AddTo(canvas, CH_Shop.Catalog, ShopLook);
             BuildEnding(canvas, client);
             BuildCutsceneLayer(canvas, client.cutscenes);
             BuildAudio(root, client);
@@ -679,6 +668,14 @@ namespace Universes.UniverseData.classic_horror.Editor {
             BuildApparitions(client);
             UIKit.SavePrefab(root, Root + "/Prefabs/InvestigationHUD.prefab");
         }
+
+        const string BoatIcon = "boat_engine";
+
+        /// <summary>Mara's shop in the HUD's palette: amber tabs and buttons, dark tiles, "Carried" on what you have on.</summary>
+        static readonly ShopStyle ShopLook = new() {
+            tabOn = new Color(0.62f, 0.42f, 0.2f), tabOff = new Color(0.17f, 0.15f, 0.14f),
+            equip = new Color(0.62f, 0.42f, 0.2f), worn = new Color(0.3f, 0.25f, 0.19f), wornLabel = "Carried", centreGrid = true
+        };
 
         // Sorting above the shared HUD (top bar, player list, chat): the cutscene layer, then the subtitles over it, then scares.
         const int CutsceneSortingOrder = 800, SubtitleSortingOrder = 850;
@@ -743,7 +740,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
 
         /// <summary>Hiding: the room through the crack of a wardrobe door, and a line that says how to get out.</summary>
         const float JournalKeyCapHeight = 26f;
-        const float HidingKeyCapHeight = 30f, HidingLabelWidth = 90f;
+        const float HidingKeyCapHeight = 30f, HidingHintBelowSlat = 18f;
 
         static void BuildHiding(RectTransform canvas, CH_ClientController client) {
             RectTransform view = UIKit.Fill(canvas, "Hiding");
@@ -763,24 +760,34 @@ namespace Universes.UniverseData.classic_horror.Editor {
             // The crack's own shadow falls off towards its edges.
             Panel("Crack shadow left", view, new Vector2(CrackLeft, SlatBottom), new Vector2(CrackLeft + 0.014f, SlatTop), new Color(0f, 0f, 0f, 0.55f));
             Panel("Crack shadow right", view, new Vector2(CrackRight - 0.014f, SlatBottom), new Vector2(CrackRight, SlatTop), new Color(0f, 0f, 0f, 0.55f));
-            // "E Leave" as the shared key cap and a word, above the shared hotbar (which keeps the bottom of the screen).
-            RectTransform hint = UIKit.Node(view, "Hint");
-            hint.anchorMin = new Vector2(0f, 0.2f); hint.anchorMax = new Vector2(1f, 0.26f); hint.offsetMin = hint.offsetMax = Vector2.zero;
+            // "E Leave" as the shared key cap and a word on the bottom slat, under the crack (never over the only view out)
+            // and above the shared hotbar. The row hugs its content so the pair is centred on the crack.
+            RectTransform hint = UIKit.Pinned(view, "Hint", new Vector2(0.5f, SlatBottom), new Vector2(0f, -HidingHintBelowSlat), new Vector2(0f, HidingKeyCapHeight));
+            hint.pivot = new Vector2(0.5f, 1f);
             UIKit.Row(hint.gameObject, 8f, null, TextAnchor.MiddleCenter);
+            UIKit.FitContent(hint.gameObject, true, false);
             client.hidingKey = KeyCap(hint, "E", HidingKeyCapHeight).gameObject;
             client.hidingLabel = UIKit.Text(hint, "Label", "Leave", UIText.Strong, UIColorRole.TextSecondary, TextAlignmentOptions.Left);
             client.hidingLabel.textWrappingMode = TextWrappingModes.NoWrap;
             client.hidingLabel.overflowMode = TextOverflowModes.Overflow;
-            UIKit.Size(client.hidingLabel, HidingLabelWidth, HidingKeyCapHeight);
         }
 
-        /// <summary>The boarding countdown: big, centred above the prompt, impossible to miss.</summary>
+        /// <summary>The red of danger and of a night lost: the boarding card, the failed ending.</summary>
+        static readonly Color Danger = new(0.86f, 0.24f, 0.2f);
+        const float BoardingCardWidth = 280f, BoardingIconSize = 40f;
+
+        /// <summary>The boarding countdown, "Boat leaves in 7": big, centred above the prompt, impossible to miss.</summary>
         static void BuildBoarding(RectTransform canvas, CH_ClientController client) {
-            RectTransform card = HudKit.Card(canvas, "Boarding", new Vector2(0.5f, 0.5f), new Vector2(0f, 170f), new Vector2(200f, 76f));
-            HudKit.AccentStripe(card, new Color(0.86f, 0.24f, 0.2f), 4f);
-            UIKit.Row(card.gameObject, 12f, new RectOffset(22, 26, 10, 10), TextAnchor.MiddleCenter);
-            HudKit.Icon(card, "directions_run", 34f, new Color(0.86f, 0.24f, 0.2f));
-            client.boardingLabel = UIKit.Text(card, "Countdown", "25", UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            RectTransform card = HudKit.Card(canvas, "Boarding", new Vector2(0.5f, 0.5f), new Vector2(0f, 170f), new Vector2(BoardingCardWidth, 88f));
+            HudKit.AccentStripe(card, Danger, 4f);
+            UIKit.Row(card.gameObject, 16f, new RectOffset(24, 28, 12, 12), TextAnchor.MiddleCenter);
+            UIKit.FitContent(card.gameObject, true, true);
+            HudKit.Icon(card, BoatIcon, BoardingIconSize, Danger);
+            RectTransform words = UIKit.Node(card, "Words");
+            UIKit.Column(words.gameObject, 0f, null, TextAnchor.MiddleLeft);
+            TMP_Text caption = UIKit.Text(words, "Caption", "Boat leaves in", UIText.Small, UIColorRole.TextSecondary);
+            caption.fontSize = HudSmallText;
+            client.boardingLabel = UIKit.Text(words, "Countdown", "25", UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Left);
             client.boardingPopup = card.GetComponent<RyanAssets.UI.GameHud.HudPopup>();
         }
 
@@ -793,12 +800,12 @@ namespace Universes.UniverseData.classic_horror.Editor {
             voice.world = Spatial(Source(root.transform, "VoiceWorld"), 2f, 45f);
             // The subtitle's emblem says where a voice comes from: the radio, the priest, a whisper, the dead, or Mara in person.
             voice.radioIcon = UIThemeAssets.Icon("pocket_radio");
-            voice.defaultIcon = UIThemeAssets.Icon("candle");
+            voice.defaultIcon = UIThemeAssets.Icon("candle_light");
             voice.styles = new[] {
                 new CH_VoicePlayer.SpeakerStyle { speaker = "MARA", caption = new Color(0.95f, 0.76f, 0.46f), icon = UIThemeAssets.Icon("person") },
-                new CH_VoicePlayer.SpeakerStyle { speaker = "FATHER CRANE", caption = new Color(0.9f, 0.3f, 0.26f), icon = UIThemeAssets.Icon("crowned_skull") },
-                new CH_VoicePlayer.SpeakerStyle { speaker = "LILY", caption = new Color(0.68f, 0.84f, 1f), icon = UIThemeAssets.Icon("ghost") },
-                new CH_VoicePlayer.SpeakerStyle { speaker = "???", caption = new Color(0.62f, 0.6f, 0.66f), icon = UIThemeAssets.Icon("eye") },
+                new CH_VoicePlayer.SpeakerStyle { speaker = "FATHER CRANE", caption = new Color(0.9f, 0.3f, 0.26f), icon = UIThemeAssets.Icon("ringing_bell") },
+                new CH_VoicePlayer.SpeakerStyle { speaker = "LILY", caption = new Color(0.68f, 0.84f, 1f), icon = UIThemeAssets.Icon("musical_notes") },
+                new CH_VoicePlayer.SpeakerStyle { speaker = "WHISPER", caption = new Color(0.62f, 0.6f, 0.66f), icon = UIThemeAssets.Icon("hearing") },
             };
         }
 
@@ -1020,20 +1027,25 @@ namespace Universes.UniverseData.classic_horror.Editor {
             return material;
         }
 
-        /// <summary>Top centre: the act, the objective, what it needs, progress, the clock and what you are carrying.</summary>
-        static void BuildCaseStatus(RectTransform canvas, CH_ClientController client) {
-            RectTransform card = UIKit.Pinned(canvas, "CaseStatus", new Vector2(0.5f, 1f), new Vector2(0f, -64f), new Vector2(560f, 100f));
-            client.caseStatusCard = card.gameObject;
+        /// <summary>The smallest text on the HUD (chips, captions, page numbers): readable from a sofa.</summary>
+        const float HudSmallText = 15f, HudKickerText = 13f, HudKickerSpacing = 6f, HudChipHeight = 30f;
+
+        /// <summary>Top centre: the act, the objective, tonight's progress, the clock and the journal key.</summary>
+        static void BuildObjectiveCard(RectTransform canvas, CH_ClientController client) {
+            RectTransform card = UIKit.Pinned(canvas, "ObjectiveCard", new Vector2(0.5f, 1f), new Vector2(0f, -64f), new Vector2(560f, 100f));
+            client.objectiveCard = card.gameObject;
             HudKit.Glass(card, 16f);
             UIKit.Row(card.gameObject, 14f, new RectOffset(14, 20, 12, 12), TextAnchor.MiddleLeft);
             UIKit.FitContent(card.gameObject, true, true); // hugs the few words of the objective
-            HudKit.Emblem(card, "Emblem", "compass", 58f, Amber, out _, out client.caseIcon);
+            HudKit.Emblem(card, "Emblem", BoatIcon, 58f, Amber, out _, out client.actIcon);
 
             RectTransform text = UIKit.Node(card, "Text");
             UIKit.Size(text, -1f, -1f, 1f);
             UIKit.Column(text.gameObject, 3f, null, TextAnchor.MiddleLeft);
-            client.chapterLabel = UIKit.Text(text, "Chapter", CH_Story.Title, UIText.Caption, UIColorRole.TextMuted);
+            client.chapterLabel = UIKit.Text(text, "Act", CH_Story.Title, UIText.Caption, UIColorRole.TextMuted);
             client.chapterLabel.color = Amber;
+            client.chapterLabel.fontSize = HudKickerText;
+            client.chapterLabel.characterSpacing = HudKickerSpacing;
             Object.DestroyImmediate(client.chapterLabel.GetComponent<UIThemeColor>());
             client.objectiveLabel = UIKit.Text(text, "Objective", string.Empty, UIText.Strong);
             client.objectiveLabel.fontSize = 18f;
@@ -1042,22 +1054,32 @@ namespace Universes.UniverseData.classic_horror.Editor {
             client.detailLabel.textWrappingMode = TextWrappingModes.Normal;
 
             RectTransform chips = UIKit.Node(text, "Chips");
-            UIKit.Row(chips.gameObject, 8f, new RectOffset(0, 0, 4, 0), TextAnchor.MiddleLeft);
-            client.progressChip = HudKit.Chip(chips, "Progress", "compass", "0 / 3", Amber, 28f, UIText.Small);
-            client.timerChip = HudKit.Chip(chips, "Time", "hourglass", "00:00", Amber, 28f, UIText.Small);
+            UIKit.Row(chips.gameObject, 10f, new RectOffset(0, 0, 4, 0), TextAnchor.MiddleLeft);
+            client.progressChip = SmallChip(chips, "Progress", BoatIcon, "0/4 ready");
+            client.timerChip = SmallChip(chips, "Clock", "pocket_watch", "00:00");
             // What you carry sits just above the hotbar, where your hands are, not in the crowded objective row.
-            client.carryChip = HudKit.Chip(canvas, "Carrying", "pan_tool", "Fuel", Amber, 34f, UIText.Strong);
+            client.carryChip = HudKit.Chip(canvas, "Carrying", "backpack", "Fuel", Amber, 34f, UIText.Strong);
             var carry = (RectTransform)client.carryChip.transform;
             carry.anchorMin = carry.anchorMax = new Vector2(0.5f, 0f);
             carry.pivot = new Vector2(0.5f, 0f);
             carry.anchoredPosition = new Vector2(0f, CarryChipAboveBottom);
             client.carryChip.gameObject.SetActive(false);
+            // "F Journal", as the minigame card writes its keys: a cap and the word.
             RectTransform journal = UIKit.Node(chips, "JournalHint");
             UIKit.Row(journal.gameObject, 6f, new RectOffset(6, 0, 0, 0), TextAnchor.MiddleLeft);
             KeyCap(journal, "F", JournalKeyCapHeight);
+            TMP_Text journalWord = UIKit.Text(journal, "Label", "Journal", UIText.Small, UIColorRole.TextSecondary);
+            journalWord.fontSize = HudSmallText;
+            journalWord.textWrappingMode = TextWrappingModes.NoWrap;
             client.journal.hint = journal;
-            RyanAssets.UI.GameHud.HudChip badge = HudKit.Chip(chips, "NewEntry", "notebook", "New", Amber, 28f, UIText.Small);
+            RyanAssets.UI.GameHud.HudChip badge = SmallChip(chips, "NewEntry", "notebook", "New");
             client.journal.newEntryBadge = HudKit.Popup(badge, false);
+        }
+
+        static RyanAssets.UI.GameHud.HudChip SmallChip(Transform parent, string name, string icon, string text) {
+            RyanAssets.UI.GameHud.HudChip chip = HudKit.Chip(parent, name, icon, text, Amber, HudChipHeight, UIText.Small);
+            chip.label.fontSize = HudSmallText;
+            return chip;
         }
 
         /// <summary>Pixels from the bottom of the screen to the carried item's chip: clear of the hotbar, under the hiding hint.</summary>
@@ -1078,13 +1100,15 @@ namespace Universes.UniverseData.classic_horror.Editor {
             client.objectiveCompass.Configure(pill.gameObject, pointer, readout, "OBJECTIVE");
         }
 
+        const float RadioMinWidth = 420f, RadioMaxWidth = 820f, RadioPaddingLeft = 22f, RadioPaddingRight = 26f, RadioEmblemSize = 52f, RadioSpacing = 16f;
+
         /// <summary>Bottom centre: the subtitles, as a card that fades in for each line (with static over Mara's radio).</summary>
         static void BuildRadio(RectTransform canvas, CH_RadioFeed radio) {
-            RectTransform card = HudKit.Card(canvas, "RadioTranscript", new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(820f, 120f), seeThrough: true);
+            RectTransform card = HudKit.Card(canvas, "RadioTranscript", new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(RadioMaxWidth, 120f), seeThrough: true);
             HudKit.AccentStripe(card, Amber, 4f, left: true);
-            UIKit.Row(card.gameObject, 16f, new RectOffset(22, 26, 18, 18), TextAnchor.UpperLeft);
+            UIKit.Row(card.gameObject, RadioSpacing, new RectOffset((int)RadioPaddingLeft, (int)RadioPaddingRight, 18, 18), TextAnchor.UpperLeft);
             UIKit.FitContent(card.gameObject, false, true);
-            HudKit.Emblem(card, "Emblem", "pocket_radio", 52f, Amber, out _, out radio.emblem);
+            HudKit.Emblem(card, "Emblem", "pocket_radio", RadioEmblemSize, Amber, out _, out radio.emblem);
             RectTransform text = UIKit.Node(card, "Text");
             UIKit.Size(text, -1f, -1f, 1f);
             UIKit.Column(text.gameObject, 4f, null, TextAnchor.UpperLeft);
@@ -1096,12 +1120,18 @@ namespace Universes.UniverseData.classic_horror.Editor {
             radio.transcript.textWrappingMode = TextWrappingModes.Normal;
             radio.transcript.richText = true;
             radio.popup = card.GetComponent<RyanAssets.UI.GameHud.HudPopup>();
+            // The card hugs each line between these widths, so a short line does not sit in a long empty box.
+            radio.card = card;
+            radio.widthRange = new Vector2(RadioMinWidth, RadioMaxWidth);
+            radio.chromeWidth = RadioPaddingLeft + RadioPaddingRight + RadioEmblemSize + RadioSpacing;
             // Subtitles read over the cutscene letterbox too.
             OwnCanvas(card.gameObject, SubtitleSortingOrder);
         }
 
         /// <summary>The journal entry's height: a caption is one or two lines, so the card stays small.</summary>
-        const float JournalBodyHeight = 170f;
+        const float JournalBodyHeight = 220f, JournalBodyText = 21f, JournalButtonSize = 42f;
+        /// <summary>A page button that cannot be pressed (first or last page) fades to this.</summary>
+        static readonly Color JournalButtonDisabled = new(1f, 1f, 1f, 0.3f);
 
         /// <summary>The field journal: a readable card with page buttons; the world keeps running behind it.</summary>
         static void BuildJournal(RectTransform canvas, CH_Journal journal) {
@@ -1119,12 +1149,13 @@ namespace Universes.UniverseData.classic_horror.Editor {
             UIKit.Column(titles.gameObject, 0f, null, TextAnchor.MiddleLeft);
             UIKit.Text(titles, "Title", "Journal", UIText.Title);
             journal.pageLabel = UIKit.Text(titles, "Page", "1 / 1", UIText.Small, UIColorRole.TextMuted);
+            journal.pageLabel.fontSize = HudSmallText;
             journal.close = UIKit.IconButton(header, "Close", "close", 40f, UIColorRole.SurfaceInset, 20f, out _, out _);
             UIKit.Divider(card);
 
             journal.body = UIKit.Text(card, "Entry", string.Empty, UIText.Body, UIColorRole.TextPrimary, TextAlignmentOptions.TopLeft);
-            journal.body.fontSize = 23f;
-            journal.body.lineSpacing = 12f;
+            journal.body.fontSize = JournalBodyText;
+            journal.body.lineSpacing = 10f;
             journal.body.textWrappingMode = TextWrappingModes.Normal;
             journal.body.overflowMode = TextOverflowModes.Overflow;
             journal.body.richText = true;
@@ -1133,8 +1164,16 @@ namespace Universes.UniverseData.classic_horror.Editor {
             RectTransform footer = UIKit.Node(card, "Footer");
             UIKit.Row(footer.gameObject, 10f, null, TextAnchor.MiddleLeft);
             UIKit.Size(UIKit.Node(footer, "Spacer"), -1f, -1f, 1f);
-            journal.previous = UIKit.IconButton(footer, "Previous", "arrow_back", 42f, UIColorRole.SurfaceInset, 21f, out _, out _);
-            journal.next = UIKit.IconButton(footer, "Next", "arrow_forward", 42f, UIColorRole.Accent, 21f, out _, out _);
+            journal.previous = UIKit.IconButton(footer, "Previous", "arrow_back", JournalButtonSize, UIColorRole.SurfaceInset, JournalButtonSize * 0.5f, out _, out _);
+            // Forward is the one to press: the HUD's amber with a dark arrow, not the shared blue.
+            journal.next = UIKit.IconButton(footer, "Next", "arrow_forward", JournalButtonSize, UIColorRole.Accent, JournalButtonSize * 0.5f, out UnityEngine.UI.Image nextFace, out UnityEngine.UI.Image nextArrow);
+            Paint(nextFace, Amber);
+            Paint(nextArrow, new Color(0.12f, 0.08f, 0.04f));
+            foreach (UnityEngine.UI.Button button in new[] { journal.previous, journal.next }) {
+                UnityEngine.UI.ColorBlock colours = button.colors;
+                colours.disabledColor = JournalButtonDisabled;
+                button.colors = colours;
+            }
             card.gameObject.SetActive(false);
             // The journal opens and closes by script, not through HudPopup.
             Object.DestroyImmediate(card.GetComponent<RyanAssets.UI.GameHud.HudPopup>());
@@ -1142,34 +1181,51 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>The night's ending: which one, the epilogue, the night in numbers and when the next night starts.</summary>
-        const float EndingChipHeight = 34f, EndingRecordChipHeight = 28f;
-        static readonly Color RecordChip = new(0.62f, 0.58f, 0.52f);
+
+        const float EndingStatValueText = 22f, EndingStatWidth = 108f;
 
         static void BuildEnding(RectTransform canvas, CH_ClientController client) {
-            RectTransform card = HudKit.Card(canvas, "CaseEnding", new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(860f, 420f));
+            RectTransform card = HudKit.Card(canvas, "EndingCard", new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(860f, 420f));
             client.endingStripe = HudKit.AccentStripe(card, Amber, 5f);
             UIKit.Column(card.gameObject, 10f, new RectOffset(48, 48, 32, 30), TextAnchor.UpperCenter);
             UIKit.FitContent(card.gameObject, false, true);
-            HudKit.Emblem(card, "Emblem", "laurels_trophy", 92f, Amber, out client.endingDisc, out client.endingIcon);
-            client.endingTitle = UIKit.Text(card, "Title", "YOU ESCAPED", UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            HudKit.Emblem(card, "Emblem", BoatIcon, 92f, Amber, out client.endingDisc, out client.endingIcon);
+            client.endingTitle = UIKit.Text(card, "Title", "OUT ON THE WATER", UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             Object.DestroyImmediate(client.endingTitle.GetComponent<UIThemeColor>());
             client.endingLabel = UIKit.Text(card, "Epilogue", string.Empty, UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
             client.endingLabel.fontSize = 20f;
             client.endingLabel.lineSpacing = 8f;
             client.endingLabel.textWrappingMode = TextWrappingModes.Normal;
-            // The night in numbers as icon chips (singers freed, lives lost, time, next night), then the record in a quieter row.
-            RectTransform chips = UIKit.Node(card, "Chips");
-            UIKit.Row(chips.gameObject, 10f, new RectOffset(0, 0, 6, 0), TextAnchor.MiddleCenter);
-            client.endingFreed = HudKit.Chip(chips, "Freed", "groups", "3/3", Amber, EndingChipHeight, UIText.Small);
-            client.endingLivesLost = HudKit.Chip(chips, "LivesLost", "skull", "0", Amber, EndingChipHeight, UIText.Small);
-            client.endingTime = HudKit.Chip(chips, "Time", "timer", "00:00", Amber, EndingChipHeight, UIText.Small);
-            client.endingNextCase = HudKit.Chip(chips, "NextNight", "replay", "20s", Amber, EndingChipHeight, UIText.Small);
-            // The record across nights: smaller, quieter chips (endings found, best time).
-            RectTransform record = UIKit.Node(card, "Record");
-            UIKit.Row(record.gameObject, 10f, null, TextAnchor.MiddleCenter);
-            client.endingEndings = HudKit.Chip(record, "Endings", "menu_book", "1/3", RecordChip, EndingRecordChipHeight, UIText.Small);
-            client.endingBest = HudKit.Chip(record, "Best", "trophy", "00:00", RecordChip, EndingRecordChipHeight, UIText.Small);
+            // The night in numbers, each value over its caption, then the record across nights in the same row, quieter.
+            RectTransform stats = UIKit.Node(card, "Stats");
+            UIKit.Row(stats.gameObject, 4f, new RectOffset(0, 0, 10, 2), TextAnchor.MiddleCenter);
+            client.endingFreed = EndingStat(stats, "Freed", "Singers freed", out _);
+            client.endingLivesLost = EndingStat(stats, "LivesLost", "Lives lost", out _);
+            client.endingTime = EndingStat(stats, "Time", "Night", out _);
+            client.endingEndings = EndingStat(stats, "Endings", "Endings found", out client.endingEndingsStat, record: true);
+            client.endingBest = EndingStat(stats, "Best", "Best night", out client.endingBestStat, record: true);
+            client.endingNextNight = UIKit.Text(card, "NextNight", "Next night in 20s", UIText.Small, UIColorRole.TextMuted, TextAlignmentOptions.Center);
+            client.endingNextNight.fontSize = HudSmallText;
             client.endingPopup = card.GetComponent<RyanAssets.UI.GameHud.HudPopup>();
+        }
+
+        /// <summary>Takes a graphic off the theme and gives it <paramref name="colour"/>.</summary>
+        static void Paint(UnityEngine.UI.Graphic graphic, Color colour) {
+            if (graphic.TryGetComponent(out UIThemeColor themed)) Object.DestroyImmediate(themed);
+            graphic.color = colour;
+        }
+
+        /// <summary>One number on the ending card over its caption; the record's two (<paramref name="record"/>) are dimmer.</summary>
+        static TMP_Text EndingStat(Transform parent, string name, string caption, out GameObject stat, bool record = false) {
+            RectTransform column = UIKit.Node(parent, name);
+            UIKit.Size(column, EndingStatWidth, -1f);
+            UIKit.Column(column.gameObject, 0f, null, TextAnchor.UpperCenter);
+            TMP_Text value = UIKit.Text(column, "Value", "0", UIText.Strong, record ? UIColorRole.TextSecondary : UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            value.fontSize = EndingStatValueText;
+            TMP_Text label = UIKit.Text(column, "Caption", caption, UIText.Small, UIColorRole.TextMuted, TextAlignmentOptions.Center);
+            label.fontSize = HudSmallText;
+            stat = column.gameObject;
+            return value;
         }
     }
 }

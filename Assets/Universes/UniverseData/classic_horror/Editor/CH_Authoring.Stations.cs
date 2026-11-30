@@ -51,6 +51,56 @@ namespace Universes.UniverseData.classic_horror.Editor {
             public const float StrapTurn = 25f;
         }
 
+        /// <summary>The altar's dressing: its frontal, the waterline the flood left on it, a linen runner and two candlesticks.</summary>
+        static class AltarDress {
+            public static readonly Color Frontal = new(0.22f, 0.06f, 0.07f), Tide = new(0.09f, 0.06f, 0.05f), Linen = new(0.5f, 0.47f, 0.4f);
+            /// <summary>How far the flood came up the frontal (metres from the floor), and how thick the cloth is.</summary>
+            public const float TideHeight = 0.35f, Cloth = 0.012f, RunnerOverhang = 0.18f, RunnerWidth = 0.42f;
+            public const float CandlestickHeight = 0.34f, CandleHeight = 0.22f, CandlestickInset = 0.16f;
+        }
+
+        /// <summary>
+        /// Dresses an altar of <paramref name="width"/> x <paramref name="depth"/> whose top is <paramref name="top"/> above
+        /// <paramref name="floor"/>: a wine frontal on the nave side with a dark tide band at its foot (the flood reached the
+        /// altar), a linen runner across the top hanging over both ends, and two brass candlesticks, one knocked over.
+        /// The group's forward is <paramref name="nave"/>.
+        /// </summary>
+        internal const float AltarClothThickness = AltarDress.Cloth;
+
+        internal static void DressAltar(Transform parent, Vector3 floor, Vector3 nave, float top, float width, float depth) {
+            var dress = new GameObject("Altar dressing").transform;
+            dress.SetParent(parent, false);
+            dress.SetPositionAndRotation(floor, Quaternion.LookRotation(nave));
+            float front = depth * 0.5f + AltarDress.Cloth;
+            Material frontal = Material("AltarFrontal", AltarDress.Frontal), tide = Material("AltarFrontalTide", AltarDress.Tide), linen = Material("AltarLinen", AltarDress.Linen);
+            Shape("Frontal", PrimitiveType.Cube, dress, new Vector3(0f, (top + AltarDress.TideHeight) * 0.5f, front), new Vector3(width, top - AltarDress.TideHeight, AltarDress.Cloth), frontal);
+            Shape("Frontal (waterline)", PrimitiveType.Cube, dress, new Vector3(0f, AltarDress.TideHeight * 0.5f, front), new Vector3(width, AltarDress.TideHeight, AltarDress.Cloth), tide);
+            float runnerLength = width + AltarDress.RunnerOverhang * 2f;
+            Shape("Runner", PrimitiveType.Cube, dress, new Vector3(0f, top + AltarDress.Cloth * 0.5f, 0f), new Vector3(runnerLength, AltarDress.Cloth, AltarDress.RunnerWidth), linen);
+            foreach (float end in new[] { -1f, 1f })
+                Shape("Runner end", PrimitiveType.Cube, dress, new Vector3(end * (width * 0.5f + AltarDress.Cloth), top - AltarDress.RunnerOverhang * 0.5f, 0f),
+                    new Vector3(AltarDress.Cloth, AltarDress.RunnerOverhang, AltarDress.RunnerWidth), linen);
+            Material brass = Metal("LockBrass", LockBrass, 0.9f, 0.6f);
+            float x = width * 0.5f - AltarDress.CandlestickInset;
+            Candlestick(dress, new Vector3(-x, top, 0f), Quaternion.identity, brass);
+            // The other lies where it fell when the water came in.
+            Candlestick(dress, new Vector3(x, top + 0.035f, -0.05f), Quaternion.Euler(0f, 30f, 90f), brass);
+        }
+
+        static void Candlestick(Transform parent, Vector3 foot, Quaternion lie, Material brass) {
+            var stick = new GameObject("Candlestick").transform;
+            stick.SetParent(parent, false);
+            stick.localPosition = foot;
+            Shape("Base", PrimitiveType.Cylinder, stick, new Vector3(0f, 0.012f, 0f), new Vector3(0.11f, 0.012f, 0.11f), brass);
+            Shape("Stem", PrimitiveType.Cylinder, stick, new Vector3(0f, AltarDress.CandlestickHeight * 0.5f, 0f), new Vector3(0.03f, AltarDress.CandlestickHeight * 0.5f, 0.03f), brass);
+            Shape("Drip pan", PrimitiveType.Cylinder, stick, new Vector3(0f, AltarDress.CandlestickHeight, 0f), new Vector3(0.075f, 0.008f, 0.075f), brass);
+            var candle = new GameObject("Candle").transform;
+            candle.SetParent(stick, false);
+            candle.localPosition = new Vector3(0f, AltarDress.CandlestickHeight + 0.008f, 0f);
+            FitHeight(Model(KayKitDungeon + "candle_thin.fbx", candle, "ItemCandleWax", new Color(0.86f, 0.82f, 0.7f)), AltarDress.CandleHeight);
+            stick.localRotation = lie; // laid down only once built: the candle is sized standing
+        }
+
         static Material Metal(string name, Color colour, float metallic, float smoothness) {
             Material material = Material(name, colour);
             material.SetFloat("_Metallic", metallic);

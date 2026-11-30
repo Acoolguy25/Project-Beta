@@ -34,6 +34,8 @@ namespace RyanAssets.Shop.Client {
         public Color equipColor = new(0.25f, 0.5f, 0.95f);
         public Color wornColor = new(0.2f, 0.65f, 0.4f);
         public Color mutedText = new(0.72f, 0.74f, 0.8f);
+        [Tooltip("The word beside the tick on an equipped item's button (empty: the tick alone).")]
+        public string wornLabel = string.Empty;
 
         public string ItemId { get; private set; }
         public RectTransform Rect => (RectTransform)transform;
@@ -46,7 +48,7 @@ namespace RyanAssets.Shop.Client {
             swatch.color = item.Tint;
             glyph.sprite = icons.Get(item.icon);
             glyph.enabled = glyph.sprite != null && !string.IsNullOrEmpty(item.icon);
-            glyph.color = Luminance(item.Tint) > 0.55f ? new Color(0.1f, 0.1f, 0.14f) : Color.white;
+            glyph.color = item.GlyphTint ?? (Luminance(item.Tint) > 0.55f ? new Color(0.1f, 0.1f, 0.14f) : Color.white);
             // A card that prints its description needs no tooltip repeating it.
             if (hover != null) hover.SetText(descriptionLabel != null ? null : item.description);
             if (descriptionLabel != null) {
@@ -77,7 +79,7 @@ namespace RyanAssets.Shop.Client {
             equipBackground.color = equipped ? wornColor : equipColor;
             equipIcon.sprite = equipped ? checkIcon : null;
             equipIcon.enabled = equipped;
-            equipLabel.text = equipped ? string.Empty : "Equip";
+            equipLabel.text = equipped ? wornLabel : "Equip";
             equipButton.onClick.RemoveAllListeners();
             equipButton.onClick.AddListener(() => equip(item));
         }

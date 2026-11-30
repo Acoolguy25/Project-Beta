@@ -129,10 +129,10 @@ MonoBehaviour:
     seconds: 4.965533
   - id: taking_1
     speaker: MARA
-    text: It's running! Get in!
+    text: She's running! Get in!
     clip: {fileID: 8300000, guid: 8b4fa0442c1d79fd8b19287ea086bd3f, type: 3}
     radio: 0
-    seconds: 4.0578003
+    seconds: 2.6297731
   - id: taking_2
     speaker: FATHER CRANE
     text: No one leaves my parish.
@@ -162,13 +162,13 @@ MonoBehaviour:
     text: Agnes Pell's.
     clip: {fileID: 8300000, guid: 06261c598834d59cc9eea3ceb1144e6d, type: 3}
     radio: 0
-    seconds: 6.483175
+    seconds: 5.8666215
   - id: relic_thomas
     speaker: LILY
     text: Thomas Hale's.
     clip: {fileID: 8300000, guid: a5c387e0bd26c0742815cf96f4af69e2, type: 3}
     radio: 0
-    seconds: 5.515669
+    seconds: 5.601043
   - id: relic_ruth
     speaker: LILY
     text: Ruth Ellery's.
@@ -180,25 +180,25 @@ MonoBehaviour:
     text: Elias Grey's.
     clip: {fileID: 8300000, guid: 5cbe8a84b50aacb60bdefb0552297a4a, type: 3}
     radio: 0
-    seconds: 5.6958957
+    seconds: 6.302948
   - id: relic_margaret
     speaker: LILY
-    text: Margaret Lowe's.
+    text: Aunt Margaret's.
     clip: {fileID: 8300000, guid: 7b3be5baff618a5979bb5da32503b72a, type: 3}
     radio: 0
-    seconds: 4.7188888
+    seconds: 5.819206
   - id: freed_agnes
     speaker: AGNES PELL
     text: Thank you.
     clip: {fileID: 8300000, guid: a6a0f0ca477aff0ecb2fd6cc82872e03, type: 3}
     radio: 0
-    seconds: 6.097347
+    seconds: 6.294059
   - id: freed_thomas
     speaker: THOMAS HALE
-    text: I can leave.
+    text: I should see to the boat.
     clip: {fileID: 8300000, guid: a90e13ec093d49d6485b6650028f2a9a, type: 3}
     radio: 0
-    seconds: 5.433424
+    seconds: 5.8022676
   - id: freed_ruth
     speaker: RUTH ELLERY
     text: Thank you, child.
@@ -207,10 +207,10 @@ MonoBehaviour:
     seconds: 6.3432426
   - id: freed_elias
     speaker: ELIAS GREY
-    text: At last.
+    text: I can put the spade down now.
     clip: {fileID: 8300000, guid: 4087a64eaf7a3b9f2a65cea5fa64ce97, type: 3}
     radio: 0
-    seconds: 5.580952
+    seconds: 5.335057
   - id: freed_margaret
     speaker: MARGARET LOWE
     text: Tell Lily I'm sorry.
@@ -243,10 +243,10 @@ MonoBehaviour:
     seconds: 6.6539
   - id: bell_take
     speaker: FATHER CRANE
-    text: That. Is. Mine.
+    text: Thief. In my own church.
     clip: {fileID: 8300000, guid: c47ea24483a98b5b1a966316c7a7cf85, type: 3}
     radio: 0
-    seconds: 5.70356
+    seconds: 6.048662
   - id: mara_free
     speaker: MARA
     text: I'm out! Bring the bell!
@@ -273,10 +273,10 @@ MonoBehaviour:
     seconds: 1.6429251
   - id: escape_2
     speaker: FATHER CRANE
-    text: You will come back.
+    text: I'll keep your seat.
     clip: {fileID: 8300000, guid: 56ad6241b917fda96af5f32dd2f95dfe, type: 3}
     radio: 0
-    seconds: 5.6881633
+    seconds: 5.753288
   - id: escape_true
     speaker: LILY
     text: My music box. Goodbye.
@@ -309,16 +309,16 @@ MonoBehaviour:
     seconds: 4.643016
   - id: taunt_1
     speaker: FATHER CRANE
-    text: I can hear your heart.
+    text: I hear you breathing.
     clip: {fileID: 8300000, guid: caa02ec33d4550ad283c461083b5fbbd, type: 3}
     radio: 0
-    seconds: 3.8644671
+    seconds: 4.698163
   - id: taunt_2
     speaker: FATHER CRANE
-    text: Run, little lamb. Run.
+    text: The whole lake is my parish now.
     clip: {fileID: 8300000, guid: 98d9427f27ce7770d8748202b6ebf610, type: 3}
     radio: 0
-    seconds: 4.098934
+    seconds: 4.34644
   - id: taunt_3
     speaker: FATHER CRANE
     text: There is room in the choir.
@@ -387,40 +387,40 @@ MonoBehaviour:
     seconds: 3.4346032
   - id: wardrobe_found
     speaker: FATHER CRANE
-    text: There you are.
+    text: You're late for the service.
     clip: {fileID: 8300000, guid: 72e0026c15cfa7de1be84131372e4723, type: 3}
     radio: 0
-    seconds: 3.904331
+    seconds: 4.7640815
   - id: whisper_behind
-    speaker: ???
-    text: Behind you.
+    speaker: WHISPER
+    text: He's counting the pews.
     clip: {fileID: 8300000, guid: c2383e4f591714ecaab03997159116ce, type: 3}
     radio: 0
-    seconds: 1.5498186
+    seconds: 2.2629251
   - id: whisper_dont
-    speaker: ???
-    text: Don't turn around.
+    speaker: WHISPER
+    text: Don't sing yet.
     clip: {fileID: 8300000, guid: 21d137400d90b71ce828250240cbd14c, type: 3}
     radio: 0
-    seconds: 1.7096598
+    seconds: 1.6112925
   - id: whisper_sees
-    speaker: ???
-    text: He sees you.
+    speaker: WHISPER
+    text: He saw the door move.
     clip: {fileID: 8300000, guid: 097251155e428f0a997542061ae6f5a2, type: 3}
     radio: 0
-    seconds: 1.6850567
+    seconds: 1.7957143
   - id: whisper_join
-    speaker: ???
-    text: Join us.
+    speaker: WHISPER
+    text: There's a seat by Agnes.
     clip: {fileID: 8300000, guid: 812ba1852450631489bb6c5f874c21cd, type: 3}
     radio: 0
-    seconds: 1.3039229
+    seconds: 2.115374
   - id: engine_tip
     speaker: MARA
-    text: Pull when the needle hits green.
+    text: Pull as the needle hits the mark.
     clip: {fileID: 8300000, guid: bd6949b7c5c3bfdcb97d6aa97c9278f6, type: 3}
     radio: 1
-    seconds: 6.39356
+    seconds: 5.418322
   - id: engine_miss
     speaker: MARA
     text: Too early! He heard!
@@ -447,10 +447,10 @@ MonoBehaviour:
     seconds: 5.6424265
   - id: lock_tip
     speaker: MARA
-    text: Turn each dial till it's hot.
+    text: Turn till it catches, then set it.
     clip: {fileID: 8300000, guid: d24cfae79da7d42fca5f30712141ec84, type: 3}
     radio: 1
-    seconds: 5.6389117
+    seconds: 5.8595014
   - id: lock_open
     speaker: MARA
     text: It's loose. Take it.
@@ -464,13 +464,13 @@ MonoBehaviour:
     radio: 0
     seconds: 3.291315
   - id: hush_1
-    speaker: ???
+    speaker: WHISPER
     text: Hush.
     clip: {fileID: 8300000, guid: 2a84a70bd2b9774a7be95c809774a5e5, type: 3}
     radio: 0
     seconds: 1.2424489
   - id: hush_2
-    speaker: ???
+    speaker: WHISPER
     text: Hush. He's listening.
     clip: {fileID: 8300000, guid: 84b270c361171b4219365a003fd884c8, type: 3}
     radio: 0

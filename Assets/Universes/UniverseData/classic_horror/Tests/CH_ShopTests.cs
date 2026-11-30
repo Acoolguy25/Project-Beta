@@ -21,6 +21,15 @@ namespace Universes.UniverseData.classic_horror.Tests {
                 if (!item.IsFree) Assert.Greater(CH_LanternSkins.BeamOf(item.id).a, 0f, item.id);
         }
 
+        [Test] public void EveryCardHasAVisibleTileAndIcon() {
+            foreach (string slot in new[] { CH_Shop.PerkSlot, CH_Shop.LanternSlot })
+                foreach (ShopItem item in CH_Shop.Catalog.InSlot(slot)) {
+                    Assert.AreEqual(1f, item.Tint.a, $"{item.id}: an invisible tile (the catalog read its colours before they were set).");
+                    Assert.IsTrue(item.GlyphTint.HasValue && item.GlyphTint.Value.a > 0f, $"{item.id}: an invisible icon.");
+                    Assert.IsFalse(string.IsNullOrEmpty(item.icon), item.id);
+                }
+        }
+
         [Test] public void TwoPerksStackAndNothingStacksToNothing() {
             CH_PerkEffects both = CH_PerkEffects.Combine(new[] { CH_PerkIds.SecondWind, CH_PerkIds.LastBreath });
             Assert.AreEqual(1.3f, both.StaminaScale, 1e-4f);

@@ -64,7 +64,22 @@
       "scattergun": {"src": "delapouite/sawed-off-shotgun.svg", "rotate": -30},
       "marksman_rifle": {"src": "skoll/winchester-rifle.svg", "rotate": -45},
       "bullets": "lorc/bullets.svg",
-      "health_capsule": "delapouite/health-capsule.svg"
+      "health_capsule": "delapouite/health-capsule.svg",
+      "boat_engine": "delapouite/boat-engine.svg",
+      "ringing_bell": "lorc/ringing-bell.svg",
+      "musical_notes": "delapouite/musical-notes.svg",
+      "padlock": "lorc/padlock.svg",
+      "flashlight": "delapouite/flashlight.svg",
+      "wave_crest": "lorc/wave-crest.svg",
+      "binoculars": "delapouite/binoculars.svg",
+      "running_shoe": "delapouite/running-shoe.svg",
+      "gloves": "delapouite/gloves.svg",
+      "footsteps": "skoll/footsteps.svg",
+      "holy_water": "delapouite/holy-water.svg",
+      "lungs": "delapouite/lungs.svg",
+      "candle_light": "lorc/candle-light.svg",
+      "pocket_watch": "skoll/pocket-watch.svg",
+      "knapsack": "lorc/knapsack.svg"
     }
   }
 }
