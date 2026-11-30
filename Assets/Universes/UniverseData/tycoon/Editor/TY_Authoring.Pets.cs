@@ -64,7 +64,8 @@ namespace Universes.UniverseData.tycoon.Editor {
             var glow = Empty("Glow", root.transform, new Vector3(0f, 1.7f, 0f));
             var light = glow.AddComponent<Light>();
             light.type = LightType.Point; light.color = purple; light.range = 5f; light.intensity = 2.5f; light.shadows = LightShadows.None;
-            var sparkle = Empty("Sparkle", glow.transform, new Vector3(0f, 0.3f, 0f));
+            // Low enough that the spinning gem's corner never pokes into the price sign above it.
+            var sparkle = Empty("Sparkle", glow.transform, Vector3.zero);
             sparkle.AddComponent<Spinner>().degreesPerSecond = new Vector3(0f, 90f, 0f);
             Bit(PrimitiveType.Cube, "Gem", sparkle.transform, Vector3.zero, Vector3.one * 0.3f, Kit.Mat("CrateGem", purple, emission: 2f, smoothness: 0.9f))
                 .transform.localRotation = Quaternion.Euler(45f, 0f, 45f);

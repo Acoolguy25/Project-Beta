@@ -59,7 +59,8 @@ namespace Universes.UniverseData.tycoon.Client {
         [Min(0.05f)] public float landingShakeSeconds = 0.3f;
         public Color dustColor = new(0.85f, 0.8f, 0.72f);
         [Tooltip("Confetti tint (multiplies the kit's colours); white keeps them as designed.")]
-        public Color confettiColor = Color.white;
+        // Warm, so the kit's rainbow pieces come out in the game's brick-and-gold palette.
+        public Color confettiColor = new(1f, 0.82f, 0.55f);
         [Tooltip("Height above the ground where the landing confetti bursts.")]
         [Min(0f)] public float confettiHeight = 1f;
 
@@ -118,16 +119,18 @@ namespace Universes.UniverseData.tycoon.Client {
 
         [Header("Rebirth")]
         [Tooltip("Screen flash colour; alpha is the peak opacity.")]
-        public Color rebirthFlash = new(1f, 0.42f, 0.84f, 0.65f);
-        public Color rebirthColor = new(1f, 0.42f, 0.84f);
+        // The game's gold (the coin, the title): the old hot pink read as a different game's celebration.
+        public Color rebirthFlash = new(1f, 0.82f, 0.4f, 0.4f);
+        public Color rebirthColor = new(1f, 0.78f, 0.22f);
         [Tooltip("Colour of a banner's second line (what a rebirth gives).")]
         public Color bannerSubtitleColor = new(1f, 0.96f, 0.9f);
         [Min(0.05f)] public float rebirthFlashSeconds = 0.6f;
         [Tooltip("Size of the shockwave ring over the plot.")]
         [Min(0f)] public float shockwaveScale = 9f;
-        [Min(0f)] public float rebirthConfettiScale = 4f;
-        [Tooltip("Height above the plot centre where the rebirth confetti bursts.")]
-        [Min(0f)] public float rebirthConfettiHeight = 2f;
+        [Tooltip("Size of the gold spark burst over the plot (a world-space burst; screen-sized confetti pieces passed right in front of the camera).")]
+        [Min(0f)] public float rebirthBurstScale = 2f;
+        [Tooltip("Height above the plot centre where the rebirth burst goes off.")]
+        [Min(0f)] public float rebirthBurstHeight = 4f;
         [Range(0f, 1f)] public float rebirthShake = 0.8f;
         [Min(1f)] public float rebirthShakeRadius = 60f;
         [Tooltip("Seconds over which the old build is torn down, one item after another.")]
@@ -355,12 +358,27 @@ namespace Universes.UniverseData.tycoon.Client {
             nextLuckyCallout = Time.unscaledTime + luckyCalloutCooldown;
             GameFeelSettings settings = GameFeelSettings.Active;
             if (settings == null) return;
+            ReserveScreen(at, luckyCalloutSeconds);
             Color word = tier == TY_LuckyTier.Cosmic ? cosmicCallout : diamondCallout;
             FloatingText.Spawn(at, TY_LuckyBricks.Name(tier).ToUpperInvariant() + "!",
                 settings.floatingText.money.WithColor(word).Scaled(popupSize * luckyCalloutSize).WithDuration(luckyCalloutSeconds));
         }
 
         float nextLuckyCallout = float.NegativeInfinity;
+
+        [Tooltip("Room (share of the screen, across and up) kept clear of world plates and tags around a lucky callout while it shows.")]
+        public Vector2 calloutClearance = new(0.36f, 0.09f);
+
+        /// <summary>A callout is up over this screen rect (pixels) for that many seconds: world plates and price tags under it fold away.</summary>
+        public event System.Action<Rect, float> ScreenReserved;
+
+        void ReserveScreen(Vector3 world, float seconds) {
+            Camera view = Camera.main;
+            if (view == null || ScreenReserved == null) return;
+            Vector3 centre = view.WorldToScreenPoint(world);
+            Vector2 size = new(calloutClearance.x * Screen.width, calloutClearance.y * Screen.height);
+            ScreenReserved(new Rect((Vector2)centre - size * 0.5f, size), seconds);
+        }
 
         /// <summary>
         /// Whether a callout over <paramref name="brick"/> belongs on screen: the brick is in view or just past its edge
@@ -396,7 +414,6 @@ namespace Universes.UniverseData.tycoon.Client {
             GameFx.Play(FxKind.CoinBurst, at, goldColor, luckyBurstScale);
             if (tier != TY_LuckyTier.Gold) GameFx.Play(FxKind.Sparks, at, LuckyColor(tier), luckyBurstScale * 1.4f);
             if (tier == TY_LuckyTier.Cosmic) {
-                GameFx.Play(FxKind.Confetti, at, LuckyColor(tier), luckyBurstScale);
                 ScreenFx.Flash(cosmicFlash);
                 // One fanfare at a time: a rush hour's or a rebirth's banner already has its own.
                 if (!BannerShowing) GameSfx.PlayAt(SfxCue.Win, furnace);
@@ -407,7 +424,7 @@ namespace Universes.UniverseData.tycoon.Client {
         float bannerUntil = float.NegativeInfinity;
 
         /// <summary>Whether a big screen banner (rebirth, rush hour, landmark, pet) is up.</summary>
-        bool BannerShowing => Time.unscaledTime < bannerUntil;
+        public bool BannerShowing => Time.unscaledTime < bannerUntil;
 
         /// <summary>A big screen banner; noted so smaller callouts and fanfares hold back while it shows.</summary>
         void Banner(string text, Color color, float seconds, float size) {
@@ -566,7 +583,7 @@ namespace Universes.UniverseData.tycoon.Client {
         /// <summary>What everyone nearby sees when a plot rebirths: shockwave, confetti, a boom and a shake.</summary>
         public void RebirthWorld(Vector3 plotCentre) {
             GameFx.Play(FxKind.ShockwaveRing, plotCentre, rebirthColor, shockwaveScale);
-            GameFx.Play(FxKind.Confetti, plotCentre + Vector3.up * rebirthConfettiHeight, rebirthColor, rebirthConfettiScale);
+            GameFx.Play(FxKind.Sparks, plotCentre + Vector3.up * rebirthBurstHeight, rebirthColor, rebirthBurstScale);
             GameSfx.PlayAt(SfxCue.ExplosionLarge, plotCentre);
             CameraShake.Explosion(plotCentre, rebirthShakeRadius, rebirthShake);
         }

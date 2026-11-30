@@ -46,7 +46,13 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Room (pixels) kept between two shown price tags; the later of two that would touch folds away.")]
         [SerializeField, Min(0f)] float tagGapPixels = 6f;
         [Tooltip("Camera distance (metres) beyond which another plot's price tags hide: from across the map they only crowd the view.")]
-        [SerializeField, Min(1f)] float foreignTagDistance = 34f;
+        [SerializeField, Min(1f)] float foreignTagDistance = 18f;
+        [Tooltip("Camera distance (metres) beyond which your own plot's price tags hide; the Build list and the pads' colours carry the rest.")]
+        [SerializeField, Min(1f)] float ownTagDistance = 26f;
+        [Tooltip("Objects at least this tall (metres) hide a price tag they stand in front of: machines, walls, buildings, gates. Lower ones (pads, bricks, bushes) never do.")]
+        [SerializeField, Min(0.1f)] float blockerMinHeight = 1.2f;
+        [Tooltip("Seconds between refreshes of the list of objects that can hide a tag (items appear as they are bought).")]
+        [SerializeField, Min(0.1f)] float blockerRefreshSeconds = 0.5f;
 
         [Header("Price tags")]
         [Tooltip("Camera distance (metres) up to which a pad's small price tag keeps its authored size; farther away it grows, so the price stays readable zoomed out.")]
@@ -196,6 +202,11 @@ namespace Universes.UniverseData.tycoon.Client {
         void CoverTags(Slot open) {
             Camera view = Camera.main;
             shownTags.Clear();
+            // A window, a banner or the rebirth summary is up: the world's labels step back so it reads alone.
+            if (windowOpen != null && windowOpen()) {
+                foreach (Tag tag in tags) SetCovered(tag, true);
+                return;
+            }
             if (open != null && TY_HudMask.ScreenRect(view, open.signBack, out Rect sign)) shownTags.Add(TY_HudMask.Grow(sign, tagClearancePixels));
             // The player's own plot claims its room first; another plot's tag shows only up close and where it is clear.
             for (int pass = 0; pass < 2; pass++)
@@ -205,12 +216,13 @@ namespace Universes.UniverseData.tycoon.Client {
                     GameObject root = tag.pad != null ? tag.pad.gameObject : tag.sign.transform.parent.gameObject;
                     if (root == null || !root.activeInHierarchy || (open != null && tag.pad == open.view)) continue;
                     bool covered = true;
+                    float reach = own ? ownTagDistance : foreignTagDistance;
                     if (TY_HudMask.ScreenRect(view, tag.back, out Rect rect)
-                        && (own || (view.transform.position - tag.back.transform.position).sqrMagnitude < foreignTagDistance * foreignTagDistance)) {
+                        && (view.transform.position - tag.back.transform.position).sqrMagnitude < reach * reach) {
                         float distance = Vector3.Distance(view.transform.position, tag.back.transform.position);
                         covered = (hud != null && hud.Covers(rect)) || OverlapsShown(TY_HudMask.Grow(rect, tagGapPixels * 0.5f))
                             || (plates != null && plates.CoveredByNearerPlate(rect, distance))
-                            || Occluded(view, tag.back.bounds.center, root.transform);
+                            || Blocked(view, tag.back.bounds, root.transform);
                         if (!covered) shownTags.Add(TY_HudMask.Grow(rect, tagGapPixels * 0.5f));
                     }
                     SetCovered(tag, covered);
@@ -220,17 +232,49 @@ namespace Universes.UniverseData.tycoon.Client {
         readonly List<Rect> shownTags = new();
 
         /// <summary>
-        /// Whether a solid object (a dropper's frame, a wall, a gate post) stands between the camera and a tag's
-        /// centre: a tag sliced by it showed only ".000", so it folds away whole instead. Players and the pad itself
-        /// never count.
+        /// Whether anything tall (a dropper's frame, a wall, a gate, a building) stands between the camera and the tag's
+        /// left end, centre or right end. Tags are drawn with depth, so a tag that is partly behind a machine would show
+        /// cut ("$2,5"); it folds away whole instead, and shows again once its pad is in the clear.
         /// </summary>
-        static bool Occluded(Camera view, Vector3 tagCentre, Transform pad) {
-            Vector3 from = view.transform.position;
-            if (!Physics.Linecast(from, tagCentre, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                return false;
-            Collider blocker = hit.collider;
-            return blocker.attachedRigidbody == null && !(blocker is CharacterController) && !blocker.transform.IsChildOf(pad);
+        bool Blocked(Camera view, Bounds tag, Transform pad) {
+            RefreshBlockers();
+            Vector3 eye = view.transform.position;
+            Vector3 across = view.transform.right * tag.extents.magnitude * 0.8f;
+            foreach (Vector3 point in new[] { tag.center - across, tag.center, tag.center + across }) {
+                Vector3 toPoint = point - eye;
+                var ray = new Ray(eye, toPoint);
+                float reach = toPoint.magnitude;
+                foreach (Renderer blocker in blockers) {
+                    if (blocker == null || !blocker.enabled || blocker.transform.IsChildOf(pad)) continue;
+                    if (blocker.bounds.IntersectRay(ray, out float hit) && hit < reach) return true;
+                }
+            }
+            return false;
         }
+
+        readonly List<Renderer> blockers = new();
+        readonly List<MeshRenderer> scratch = new();
+        float blockersRefreshAt = float.NegativeInfinity;
+        Transform blockerRoot;
+
+        /// <summary>The root whose tall solid objects hide tags behind them (the map: every plot and the plaza).</summary>
+        public void UseBlockers(Transform root) => blockerRoot = root;
+
+        void RefreshBlockers() {
+            if (Time.unscaledTime < blockersRefreshAt) return;
+            blockersRefreshAt = Time.unscaledTime + blockerRefreshSeconds;
+            blockers.Clear();
+            if (blockerRoot == null) return;
+            blockerRoot.GetComponentsInChildren(false, scratch);
+            foreach (MeshRenderer renderer in scratch) {
+                // Solid geometry only: world text and sign plates are labels, not walls.
+                if (renderer.GetComponent<TMP_Text>() != null || renderer.bounds.size.y < blockerMinHeight) continue;
+                Material material = renderer.sharedMaterial;
+                if (material != null && material.renderQueue > 2500) continue;
+                blockers.Add(renderer);
+            }
+        }
+
         TY_PlateMask plates;
 
         /// <summary>Lets the price tags give way to nearer world plates (the plaza board, a dropper's rate).</summary>

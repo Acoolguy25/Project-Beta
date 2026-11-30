@@ -520,11 +520,11 @@ namespace Universes.UniverseData.tycoon.Editor {
             Backing(toast, 16f, raycast: false);
             UIKit.Row(toast.gameObject, 12f, new RectOffset(0, 22, 0, 0), TextAnchor.MiddleLeft);
             UIKit.FitContent(toast.gameObject, true, false);
-            // Its own canvas, just above the shop window: a toast that arrives while the shop is open reads whole
-            // instead of half under the window's top edge.
+            // Its own canvas, just above the shop window and the game menu: a toast that arrives while one is open
+            // reads whole instead of half under the window's top edge.
             var layer = toast.gameObject.AddComponent<Canvas>();
             layer.overrideSorting = true;
-            layer.sortingOrder = RyanAssets.Shop.Editor.ShopPanelAuthoring.SortingOrder + 1;
+            layer.sortingOrder = Mathf.Max(RyanAssets.Shop.Editor.ShopPanelAuthoring.SortingOrder, RyanAssets.UI.Editor.GameMenuAuthoring.SortingOrder) + 1;
             hud.toast = toast.gameObject.AddComponent<CanvasGroup>();
             hud.toast.blocksRaycasts = false;
             hud.toast.interactable = false;
