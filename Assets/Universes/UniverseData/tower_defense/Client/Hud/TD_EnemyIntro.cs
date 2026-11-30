@@ -19,7 +19,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             public TMP_Text title, counter;
         }
 
-        [Range(0f, 1f)] public float frameTint = 0.32f;
+        [Range(0f, 1f)] public float frameTint = 0.12f;
 
         public TD_Fader fader;
         public TMP_Text heading;
@@ -43,7 +43,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                     r.portrait.enabled = r.portrait.sprite != null;
                 }
                 Color accent = TD_Palette.Enemy(kind);
-                if (r.frame != null) r.frame.color = new Color(accent.r, accent.g, accent.b, frameTint);
+                if (r.frame != null) r.frame.color = new Color(1f, 1f, 1f, frameTint); // the wave chips' neutral backing
                 string color = ColorUtility.ToHtmlStringRGB(accent);
                 r.title.text = stats.name;
                 r.counter.text = $"<color=#{color}>{stats.trait}</color>\n<color=#7D8796>Use</color>  {stats.counter}";

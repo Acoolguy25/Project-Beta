@@ -17,6 +17,12 @@ namespace Universes.UniverseData.tower_defense {
             new(0.3f, 1f, 0.8f),     // Laser
         };
 
+        /// <summary>
+        /// The enemy army's one backing colour (drone bursts and other enemy-side effects): the rust of their hull
+        /// paint, so the HUD repeats the world instead of a rainbow of per-kind colours.
+        /// </summary>
+        public static readonly Color Hostile = new(0.78f, 0.42f, 0.32f);
+
         static readonly Color[] Enemies = {
             new(0.72f, 0.85f, 0.45f), // Scout
             new(0.95f, 0.75f, 0.35f), // APC

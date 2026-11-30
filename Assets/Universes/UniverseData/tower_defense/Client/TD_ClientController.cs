@@ -788,7 +788,10 @@ namespace Universes.UniverseData.tower_defense.Client {
         void GameOver(bool won) {
             Vector3 at = map.baseModel != null ? map.baseModel.position : TD_Rules.Lane[^1];
             if (won) {
-                GameFx.Play(FxKind.Confetti, at, tuning.victoryConfettiScale);
+                // Smaller the closer the camera is (Spiral's base sits right by it): a burst in the lens is a wall of cards.
+                var cam = Camera.main;
+                float near = cam != null ? Mathf.InverseLerp(tuning.victoryConfettiNear, tuning.victoryConfettiFar, Vector3.Distance(cam.transform.position, at)) : 1f;
+                if (near > 0.4f) GameFx.Play(FxKind.Confetti, at, tuning.victoryConfettiScale * near);
                 confettiLeft = tuning.victoryScreenBursts;
                 nextConfetti = Time.unscaledTime;
                 GameSfx.Play(SfxCue.Win);

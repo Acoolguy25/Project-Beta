@@ -209,7 +209,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         /// <summary>A Carrier breaking open: a ring and sparks in the drone colour and a callout, so the swarm it lets loose reads.</summary>
         void SplitBurst(Vector3 position) {
             if (tuning.carrierBurstScale <= 0f) return;
-            Color color = TD_Palette.Enemy(TD_EnemyKind.Drone);
+            Color color = TD_Palette.Hostile;
             GameFx.Play(FxKind.ShockwaveRing, position + Vector3.up * tuning.ringLift, color, tuning.carrierBurstScale);
             GameFx.Play(FxKind.Sparks, position, color, tuning.carrierBurstScale * 0.6f);
             if (!string.IsNullOrEmpty(tuning.carrierBurstText))
@@ -219,7 +219,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         /// <summary>A Sky Fortress launching a drone flight: a burst in the drone colour where they leave its belly.</summary>
         public void DronesLaunched(Vector3 position) {
             if (tuning.launchBurstScale <= 0f) return;
-            Color color = TD_Palette.Enemy(TD_EnemyKind.Drone);
+            Color color = TD_Palette.Hostile;
             GameFx.Play(FxKind.ShockwaveRing, position, color, tuning.launchBurstScale);
             GameFx.Play(FxKind.Sparks, position, color, tuning.launchBurstScale * 0.5f);
             GameSfx.PlayAt(tuning.launchSound, position);

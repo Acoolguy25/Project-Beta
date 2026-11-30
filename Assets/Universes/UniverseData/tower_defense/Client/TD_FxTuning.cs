@@ -264,7 +264,9 @@ namespace Universes.UniverseData.tower_defense.Client {
 
         [Header("Game over")]
         [Tooltip("Confetti burst at the base on victory.")]
-        [Min(0f)] public float victoryConfettiScale = 3f;
+        [Min(0f)] public float victoryConfettiScale = 1.6f;
+        [Tooltip("Camera distance (m) at which the base's victory burst is skipped / shown at full size.")]
+        [Min(0f)] public float victoryConfettiNear = 10f, victoryConfettiFar = 45f;
         [Tooltip("Bursts in front of the camera on victory, beside the result card, so the celebration is seen from any camera.")]
         [Min(0)] public int victoryScreenBursts = 4;
         [Min(0f)] public float victoryScreenBurstInterval = 0.35f;
@@ -280,7 +282,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Min(0f)] public float ruinSmokeScale = 1.6f;
         [Min(0.1f)] public float ruinSmokeInterval = 0.9f;
         [Min(0f)] public float ruinSmokeLift = 7f;
-        public Color ruinSmokeTint = new(0.5f, 0.48f, 0.46f);
+        public Color ruinSmokeTint = new(0.72f, 0.7f, 0.68f);
 
         [Header("Toasts (seconds)")]
         [Min(0.3f)] public float shortToastSeconds = 1.5f;
@@ -296,7 +298,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Tooltip("Badges hide this close to the left or right screen edge (viewport fraction).")]
         [Range(0f, 0.3f)] public float badgeEdgeMargin = 0.04f;
         [Tooltip("Viewport areas of fixed HUD panels (ability column, level pill, chat corner): tower stars and enemy bars never show under them.")]
-        public Rect[] keepClearViewport = { new(0.85f, 0.5f, 0.15f, 0.5f), new(0f, 0f, 0.16f, 0.12f), new(0f, 0.75f, 0.2f, 0.25f) };
+        public Rect[] keepClearViewport = { new(0.85f, 0.5f, 0.15f, 0.5f), new(0f, 0f, 0.16f, 0.12f), new(0f, 0.75f, 0.2f, 0.25f), new(0.33f, 0.74f, 0.34f, 0.1f), new(0.15f, 0f, 0.7f, 0.2f) }; // ..., the boss/speed pill row, the hotbar
 
         /// <summary>Whether a world marker at this viewport point stays on screen, clear of the HUD's top band, edges and ability column.</summary>
         public bool MarkerVisible(Vector3 viewport, float topMargin = 0f) =>

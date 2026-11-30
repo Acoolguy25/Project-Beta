@@ -100,7 +100,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
         /// </summary>
         /// <remarks>Every material slot of the model gets the one hull material, so only use it on models without glass or glowing parts.</remarks>
         static readonly Dictionary<TD_EnemyKind, (string texture, Color tint)> HullPaint = new() {
-            [TD_EnemyKind.SkyFortress] = ("Assets/CartoonMilitaryModelPack/Textures/Bomber_Texture/Bomber_03_Texture.png", new Color(0.62f, 0.27f, 0.32f)),
+            [TD_EnemyKind.SkyFortress] = ("Assets/CartoonMilitaryModelPack/Textures/Bomber_Texture/Bomber_03_Texture.png", new Color(0.62f, 0.3f, 0.26f)),
         };
 
         /// <summary>

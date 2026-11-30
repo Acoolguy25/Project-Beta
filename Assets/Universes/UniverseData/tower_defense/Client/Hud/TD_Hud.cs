@@ -346,7 +346,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                     bool isNew = TD_Rules.IsNew((TD_EnemyKind)i, state.wave);
                     if (chip.trait != null) {
                         chip.trait.gameObject.SetActive(isNew);
-                        if (isNew) chip.trait.text = $"<color=#{ColorUtility.ToHtmlStringRGB(theme.warning)}>NEW</color>"; // one colour for every chip: an enemy-coloured tag vanished on its own chip
+                        if (isNew) chip.trait.text = $"<mark=#{ColorUtility.ToHtmlStringRGBA(theme.warning)} padding=\"6,6,2,2\"><color=#1A1D24>NEW</color></mark>"; // a filled orange tag with dark text: reads on every chip
                     }
                 }
             }

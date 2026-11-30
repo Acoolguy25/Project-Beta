@@ -95,7 +95,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 box.size = new Vector3(b.size.x * 0.45f, b.size.y, b.size.z * 0.45f);
             }
             if (IsLandform(path)) {
-                // The pack's hills keep its raw lime grass; the meadow's tiles are tinted, so tint these to match.
+                // The pack's hills and trees keep its raw lime and jade; the meadow's tiles are tinted, so tint these to match.
                 var grass = HillGrass;
                 foreach (var r in model.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(_ => grass).ToArray();
             }
@@ -106,7 +106,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
 
         static bool IsLandform(string path) {
             string file = Path.GetFileName(path);
-            return path.StartsWith(Nature, System.StringComparison.Ordinal) && (file.StartsWith("hill") || file.StartsWith("mountain"));
+            // Trees too: the hill tiles' pines take the tint, so loose trees match them instead of a glossy second style.
+            return path.StartsWith(Nature, System.StringComparison.Ordinal) && (file.StartsWith("hill") || file.StartsWith("mountain") || file.StartsWith("tree"));
         }
 
         /// <summary>The pack atlas tinted a step darker than the meadow's lush tiles: hills sit behind the field, not over it.</summary>
@@ -401,7 +402,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             // Beside and behind the bunker, clear of its interior, close enough to bury its walls.
             float side = half + wall + 4f;
             Vector3[] mounds = {
-                new(-side, 0f, -length * 0.3f), new(side, 0f, -length * 0.3f), new(-side, 0f, -length * 0.85f), new(side, 0f, -length * 0.85f),
+                new(-side, 0f, -length * 0.85f), new(side, 0f, -length * 0.85f), // none by the mouth: a bare dirt mound read as a heap
                 new(-8f, 0f, -length - 12f), new(8f, 0f, -length - 14f),
             };
             // Hill tiles are hexagons: turned in 60° steps (in world space) they sit on the field's hex grid like the
@@ -410,9 +411,16 @@ namespace Universes.UniverseData.tower_defense.Editor {
             for (int i = 0; i < mounds.Length; i++)
                 Kay(Nature + hills[random.Next(hills.Length)], root.transform, mounds[i] + Vector3.down * 4.5f, 14f + i % 3 * 3f, 60f * random.Next(6) - gridYaw);
             // A wooded hill sunk onto the roof, so only the portal shows and trees break the outline.
-            float roofHill = Mathf.Max(width + wall * 2f + 6f, length * 0.48f);
-            Kay(Nature + "hills_A_trees", root.transform, new Vector3(0f, height + wall - 8f, -length * 0.3f), roofHill, -gridYaw);
-            Kay(Nature + "hills_B_trees", root.transform, new Vector3(0f, height + wall - 8f, -length * 0.78f), roofHill, 60f - gridYaw);
+            float roofHill = width + wall * 2f - 1f; // inside the roof: no dirt sides hanging over the walls
+            Kay(Nature + "hills_A_trees", root.transform, new Vector3(0f, height + wall - 7f, -length * 0.3f), roofHill, -gridYaw);
+            Kay(Nature + "hills_B_trees", root.transform, new Vector3(0f, height + wall - 7f, -length * 0.78f), roofHill, 60f - gridYaw);
+            // Trees along both roof edges break the box's straight top line, so the roof reads as a wooded bank.
+            string[] edgeTrees = { "trees_A_small", "trees_B_small" };
+            // Kept low (under the Sky Fortress's flight height) and away from the mouth, where it climbs out.
+            for (int i = 1; i < 4; i++)
+                foreach (float x in new[] { -half - wall * 0.5f, half + wall * 0.5f })
+                    Kay(Nature + edgeTrees[random.Next(edgeTrees.Length)], root.transform,
+                        new Vector3(x + (float)(random.NextDouble() - 0.5), height + wall, -length * (0.12f + 0.24f * i)), 3.5f + (float)random.NextDouble(), random.Next(360));
             // A darker plinth course where the walls meet the grass.
             var plinth = TD_Authoring.Kit.Mat("TunnelPlinth", new Color(0.43f, 0.41f, 0.38f), smoothness: 0.05f);
             Part("PlinthLeft", new Vector3(-half - wall * 0.5f, 0.2f, -length * 0.5f), new Vector3(wall + 0.3f, 0.4f, length + 0.3f), plinth);
@@ -480,11 +488,15 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 p.y = LiftAt(p);
                 bool nearSpawn = tunnels.Any(t => (Flat(p) - t).sqrMagnitude < SpawnClearRadius * SpawnClearRadius);
                 if (nearSpawn) {
-                    if (o > 20f) Kay(Nature + Pick(hills), parent, p, Range(10f, 14f), Range(0f, 360f)); // low wooded hills instead
+                    if (o > 20f) Kay(Nature + Pick(hills), parent, p + Vector3.down * 3.5f, Range(10f, 14f), 60f * random.Next(6)); // low wooded hills instead
                     continue;
                 }
                 if (o > 55f) Kay(Nature + Pick(mountains), parent, p, Range(26f, 40f), Range(0f, 360f));
-                else if (o > 20f) Kay(Nature + Pick(i % 2 == 0 ? hills : trees), parent, p, i % 2 == 0 ? Range(14f, 22f) : Range(8f, 12f), Range(0f, 360f));
+                else if (o > 20f) {
+                    // Hill tiles are hexagons: 60° turns keep them on the field's grid, sunk into the terrace.
+                    if (i % 2 == 0) Kay(Nature + Pick(hills), parent, p + Vector3.down * 3.5f, Range(14f, 22f), 60f * random.Next(6));
+                    else Kay(Nature + Pick(trees), parent, p, Range(8f, 12f), Range(0f, 360f));
+                }
                 else Kay(Nature + Pick(i % 4 == 0 ? rocks : trees), parent, p, i % 4 == 0 ? Range(2f, 4f) : Range(7f, 11f), Range(0f, 360f));
             }
 

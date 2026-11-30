@@ -368,11 +368,12 @@ namespace Universes.UniverseData.tower_defense.Editor {
             for (int i = 0; i < hud.enemyChips.Length; i++) {
                 var kind = (TD_EnemyKind)i;
                 RectTransform chip = Node(panel, TD_Rules.Enemy(kind).name);
-                // Backed in the enemy's own colour (as on the intro card), so look-alike vehicles tell apart at a glance.
+                // One light neutral backing for the whole army: the rust hulls stand out on it and the portraits tell kinds apart
+                // (per-kind colours read as a rainbow; a rust backing swallowed the rust hulls).
                 Image chipBack = Rounded(chip, UIColorRole.SurfaceInset, 16f, raycast: false);
                 Object.DestroyImmediate(chip.GetComponent<UIThemeColor>());
-                Color chipTint = TD_Palette.Enemy(kind);
-                chipTint.a = 0.28f;
+                Color chipTint = Color.Lerp(Theme.surfaceRaised, Color.white, 0.12f);
+                chipTint.a = 1f; // opaque: the ground behind must not shift the colour
                 chipBack.color = chipTint;
                 Row(chip.gameObject, 4f, Pad(6, 2), TextAnchor.MiddleLeft);
                 Size(chip, -1f, 36f, 0f);
