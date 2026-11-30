@@ -7,7 +7,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
     /// <summary>
     /// Stops drawing another character while the camera is inside or right against it. A bot walking
     /// through you, or the death and result cameras ending up in a robot, filled the screen with the inside
-    /// of its mesh (round-4 review). Uses <see cref="Renderer.forceRenderingOff"/>, so it never fights code
+    /// of its mesh. Uses <see cref="Renderer.forceRenderingOff"/>, so it never fights code
     /// that shows or hides a body.
     /// </summary>
     public sealed class CTF_NearCameraHider : MonoBehaviour {

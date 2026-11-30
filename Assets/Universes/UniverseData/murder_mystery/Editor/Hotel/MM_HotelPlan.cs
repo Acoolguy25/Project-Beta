@@ -5,10 +5,15 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
     /// <summary>
     /// The finishes a slab, wall or block can be built from (see <see cref="MM_HotelMaterials"/>). Glow is the
     /// warm glass of a ceiling fixture: it emits, so a fill light has a visible source. LitGlass is the outside
-    /// windows' pane, glowing like a lamp-lit room behind it (they face the garden wall's brick); FrostedGlass is
-    /// the windows between rooms. Field is the dark meadow beyond the garden wall; DarkPlaster the mansion's ceilings.
+    /// windows' pane seen from the garden, glowing like a lamp-lit room behind it, and NightGlass the same pane seen
+    /// from inside (the dark night beyond it); FrostedGlass is the windows between rooms. Field is the dark meadow
+    /// beyond the garden wall. DarkPlaster, MansionFloor and MansionPlaster are the mansion's ceilings, floors and walls
+    /// (<see cref="MM_MansionLighting"/>).
     /// </summary>
-    public enum Finish { Lawn, Paving, Cobbles, Marble, Parquet, Planks, DarkPlanks, KitchenTiles, Carpet, Stucco, Brick, Wood, Roof, Glass, Water, PoolTile, Glow, FrostedGlass, LitGlass, Field, DarkPlaster }
+    public enum Finish {
+        Lawn, Paving, Cobbles, Marble, Parquet, Planks, DarkPlanks, KitchenTiles, Carpet, Stucco, Brick, Wood, Roof, Glass, Water, PoolTile, Glow,
+        FrostedGlass, LitGlass, NightGlass, Field, DarkPlaster, MansionFloor, MansionPlaster,
+    }
 
     /// <summary>A hole in a wall, measured along the wall from its start point (plan metres).</summary>
     public readonly struct Gap {

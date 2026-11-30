@@ -37,8 +37,10 @@ namespace RyanAssets.Cameras {
         [SerializeField] LayerMask blockers = Physics.DefaultRaycastLayers;
 
         readonly List<Camera> muted = new();
+        /// <summary>Reused for <see cref="Camera.GetAllCameras"/>, which fills it without allocating each frame.</summary>
+        Camera[] cameraBuffer = new Camera[8];
         Camera shot;
-        bool copied, wanted;
+        bool copied, requested;
         Vector3 focus;
         float heading;
 
@@ -57,26 +59,30 @@ namespace RyanAssets.Cameras {
         public static Vector3 OrbitSpot(Vector3 focus, float heading, float distance, float height) =>
             focus + Quaternion.Euler(0f, heading, 0f) * Vector3.forward * distance + Vector3.up * height;
 
-        /// <summary>Circles <paramref name="point"/>, starting from the side <paramref name="from"/> points to (flattened).</summary>
+        /// <summary>
+        /// Circles <paramref name="point"/>, starting from the side <paramref name="from"/> points to (flattened).
+        /// A second call while showing just moves the shot: the live camera is already muted, so its look is
+        /// not copied again.
+        /// </summary>
         public void Show(Vector3 point, Vector3 from) {
             if (shot == null) Build();
             focus = point;
             heading = HeadingOf(from);
             copied = false;
-            wanted = true;
+            requested = true;
             Begin();
         }
 
         public void Hide() {
-            wanted = false;
+            requested = false;
             End();
         }
 
         void Begin() {
             Place(true);
             shot.gameObject.SetActive(true);
+            shot.gameObject.tag = MainTag; // TakeOver skips the shot by reference, so tagging it first is safe
             TakeOver();
-            shot.gameObject.tag = MainTag;
         }
 
         /// <summary>Hands the view and the MainCamera tag back to the cameras it muted.</summary>
@@ -87,6 +93,7 @@ namespace RyanAssets.Cameras {
             }
             foreach (Camera live in muted) {
                 if (live == null) continue;
+                // Only MainCamera-tagged cameras are ever muted, so the tag they get back is the one they had.
                 live.gameObject.tag = MainTag;
                 live.enabled = true;
             }
@@ -107,7 +114,11 @@ namespace RyanAssets.Cameras {
         /// cover the shot. Muted cameras lose the MainCamera tag until <see cref="End"/>.
         /// </summary>
         void TakeOver() {
-            foreach (Camera live in Camera.allCameras) {
+            if (cameraBuffer.Length < Camera.allCamerasCount) cameraBuffer = new Camera[Camera.allCamerasCount * 2];
+            int count = Camera.GetAllCameras(cameraBuffer);
+            for (int i = 0; i < count; i++) {
+                Camera live = cameraBuffer[i];
+                cameraBuffer[i] = null;
                 if (live == shot || !live.CompareTag(MainTag)) continue;
                 if (!copied) Copy(live);
                 live.enabled = false;
@@ -116,7 +127,11 @@ namespace RyanAssets.Cameras {
             }
         }
 
-        /// <summary>Takes the live camera's look (sky, culling, post-processing) so the cut does not change the picture.</summary>
+        /// <summary>
+        /// Takes the live camera's look (sky, culling, post-processing) so the cut does not change the picture.
+        /// The renderer index, volume trigger and stack and depth-texture request are deliberately not copied:
+        /// the shot is a plain scene view on the default renderer, and the volumes are global in these games.
+        /// </summary>
         void Copy(Camera live) {
             shot.CopyFrom(live);
             shot.fieldOfView = fieldOfView;
@@ -140,22 +155,32 @@ namespace RyanAssets.Cameras {
 
         void Place(bool snap) {
             Vector3 look = focus + Vector3.up * lookHeight;
-            Vector3 wanted = OrbitSpot(focus, heading, distance, height);
-            // Pull in in front of a wall rather than film its back.
-            Vector3 offset = wanted - look;
-            Vector3 direction = offset.normalized;
-            float near = Mathf.Min(ignoreNear, offset.magnitude);
-            if (Physics.SphereCast(look + direction * near, clearance, direction, out RaycastHit hit, offset.magnitude - near, blockers, QueryTriggerInteraction.Ignore))
-                wanted = look + direction * (near + hit.distance);
-            if (!snap) wanted = Vector3.Lerp(shot.transform.position, wanted, 1f - Mathf.Exp(-easeSharpness * Time.deltaTime));
-            shot.transform.SetPositionAndRotation(wanted, Quaternion.LookRotation(look - wanted, Vector3.up));
+            Vector3 spot = PulledIn(look, OrbitSpot(focus, heading, distance, height), ignoreNear, clearance, blockers);
+            if (!snap) spot = Vector3.Lerp(shot.transform.position, spot, 1f - Mathf.Exp(-easeSharpness * Time.deltaTime));
+            shot.transform.SetPositionAndRotation(spot, Quaternion.LookRotation(look - spot, Vector3.up));
+        }
+
+        /// <summary>
+        /// <paramref name="spot"/>, or pulled in towards <paramref name="look"/> to just in front of the first
+        /// blocker between them, so the shot films the focus rather than the back of a wall. Blockers within
+        /// <paramref name="ignoreNear"/> of the look point (the stand being filmed) do not count.
+        /// </summary>
+        public static Vector3 PulledIn(Vector3 look, Vector3 spot, float ignoreNear, float clearance, LayerMask blockers) {
+            Vector3 offset = spot - look;
+            float length = offset.magnitude;
+            if (length < FlatEpsilon) return spot;
+            Vector3 direction = offset / length;
+            float near = Mathf.Min(ignoreNear, length);
+            return Physics.SphereCast(look + direction * near, clearance, direction, out RaycastHit hit, length - near, blockers, QueryTriggerInteraction.Ignore)
+                ? look + direction * (near + hit.distance)
+                : spot;
         }
 
         // A HUD switched off and on mid-result keeps its shot: End hands the view back, Begin takes it again.
         void OnDisable() => End();
 
         void OnEnable() {
-            if (wanted && shot != null) Begin();
+            if (requested && shot != null) Begin();
         }
 
         void OnDestroy() {

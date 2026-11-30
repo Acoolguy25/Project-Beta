@@ -25,8 +25,18 @@ namespace RyanAssets.Shared.Combat {
         public static event System.Action<Vector3, Vector3, Vector3, bool> ShotShown;
 #pragma warning restore CS0414
 
+        /// <summary>
+        /// Whether <see cref="Play"/> draws the kit's plain tracer. A game that draws its own tracers from
+        /// <see cref="ShotShown"/> turns this off while its effect is live, so each shot shows one streak,
+        /// not two; the impact spark is drawn either way.
+        /// </summary>
+        public static bool DrawDefaultTracer { get; set; } = true;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => ShotShown = null;
+        static void ResetStatics() {
+            ShotShown = null;
+            DrawDefaultTracer = true;
+        }
 
         /// <summary>
         /// Plays one shot's presentation. <paramref name="impactPoint"/> is where the tracer ends,
@@ -45,7 +55,7 @@ namespace RyanAssets.Shared.Combat {
             if (muzzleFlash != null)
                 muzzleFlash.Play();
 
-            GunVisualEffects.VisualizeBullet(muzzlePosition, impactPoint, impactNormal, hasImpact);
+            GunVisualEffects.VisualizeBullet(muzzlePosition, impactPoint, impactNormal, hasImpact, DrawDefaultTracer);
 
             if (fireAudio != null && audioSource != null && audioSource.isActiveAndEnabled)
                 MusicService.CreateOneShot(audioSource, fireAudio);

@@ -87,6 +87,21 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             /// <see cref="NameOutlineWidth"/> is not used: null draws the font's own plain material.
             /// </summary>
             public Material NameMaterial;
+            /// <summary>
+            /// With <see cref="DeclutterNames"/>: geometry on these layers hides a name it stands in front of (both ends
+            /// of the name must be in clear view), so a name is never sliced by a pillar or door frame. Nothing (0) keeps
+            /// names drawn through the world as before.
+            /// </summary>
+            public LayerMask NameOccluders;
+            /// <summary>
+            /// Draws each character name on a dark chip sized to the name, so it reads as a label rather
+            /// than loose text over a busy scene. Null draws no chip.
+            /// </summary>
+            public Sprite NameChipSprite;
+            /// <summary>Colour of the <see cref="NameChipSprite"/> chip.</summary>
+            public Color NameChipColor = new(0.05f, 0.06f, 0.08f, 0.7f);
+            /// <summary>Space round the name inside its chip, as a share of the name's height (x: each side, y: top and bottom).</summary>
+            public Vector2 NameChipPadding = new(0.45f, 0.18f);
 
             internal ViewOverride() { }
 
@@ -183,6 +198,8 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             public Color TeamColor = Color.white;
             /// <summary>The style last applied to <see cref="Name"/>; null until the first.</summary>
             public NameStyle? Style;
+            /// <summary>The backing chip behind <see cref="Name"/>, made on first use.</summary>
+            public UnityEngine.UI.Image Chip;
         }
 
         /// <summary>One world entity's tag, and how far above the entity's root it floats.</summary>
@@ -401,6 +418,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         /// </summary>
         void PlaceCharacterTag(CharacterTag tag, Camera mainCamera) {
             StyleName(tag);
+            FitChip(tag);
             Transform body = tag.Character.transform;
             Vector3 offset = Vector3.Scale(nameTagOffset, tag.Character.BodyScale);
             Transform tagTransform = tag.Canvas.transform;
@@ -408,6 +426,43 @@ namespace RyanAssets.Client.ClientUI.NameTag {
             if (mainCamera != null)
                 tagTransform.forward = mainCamera.transform.forward;
             FitToView(tag.Canvas, tag.Group, tag.BaseScale, nameTagSize.y, mainCamera);
+        }
+
+        /// <summary>
+        /// Sizes the name's backing chip to the rendered name (names differ in length), or hides it when
+        /// no override asks for one. The chip is the name's sibling just behind it, so it shares its scale.
+        /// </summary>
+        void FitChip(CharacterTag tag) {
+            if (tag.Name == null) return;
+            ViewOverride view = ViewOverrides.Count > 0 ? ViewOverrides[^1] : null;
+            bool want = view != null && view.NameChipSprite != null && tag.Name.text.Length > 0;
+            if (!want) {
+                if (tag.Chip != null && tag.Chip.enabled) tag.Chip.enabled = false;
+                return;
+            }
+            if (tag.Chip == null) {
+                var holder = new GameObject("NameChip", typeof(RectTransform));
+                holder.transform.SetParent(tag.Name.transform.parent, false);
+                holder.transform.SetSiblingIndex(tag.Name.transform.GetSiblingIndex());
+                tag.Chip = holder.AddComponent<UnityEngine.UI.Image>();
+                tag.Chip.raycastTarget = false;
+                tag.Chip.type = UnityEngine.UI.Image.Type.Sliced;
+            }
+            UnityEngine.UI.Image chip = tag.Chip;
+            chip.enabled = true;
+            chip.sprite = view.NameChipSprite;
+            chip.color = view.NameChipColor;
+            Bounds glyphs = tag.Name.textBounds;
+            RectTransform rect = chip.rectTransform, name = tag.Name.rectTransform;
+            float pad = glyphs.size.y;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.localScale = name.localScale;
+            rect.localRotation = name.localRotation;
+            rect.sizeDelta = new Vector2(glyphs.size.x + pad * view.NameChipPadding.x * 2f, glyphs.size.y + pad * view.NameChipPadding.y * 2f);
+            rect.position = name.TransformPoint(glyphs.center);
+            // Sliced corners are authored in sprite pixels; scaled to the chip's height they stay round, not squashed.
+            float cornerPixels = view.NameChipSprite.border.y > 0f ? view.NameChipSprite.border.y : view.NameChipSprite.rect.height * 0.5f;
+            chip.pixelsPerUnitMultiplier = cornerPixels / Mathf.Max(0.01f, rect.sizeDelta.y * 0.5f);
         }
 
         /// <summary>
@@ -610,7 +665,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                     PlaceCharacterTag(tag, mainCamera);
             }
             if (ViewOverrides.Count > 0 && ViewOverrides[^1].DeclutterNames && mainCamera != null)
-                DeclutterNames(mainCamera, ViewOverrides[^1].ScreenEdgeMargin, ViewOverrides[^1].NameGap);
+                DeclutterNames(mainCamera, ViewOverrides[^1]);
 
             for (int i = entityNameTags.Count - 1; i >= 0; i--) {
                 EntityTag tag = entityNameTags[i];
@@ -654,7 +709,9 @@ namespace RyanAssets.Client.ClientUI.NameTag {
         /// Nearest names first: each one that overlaps (or comes within <paramref name="gap"/> pixels of) a name already kept, or reaches into the screen's side
         /// margins, is faded to nothing for this frame (its canvas stays up, so it returns the moment it is clear).
         /// </summary>
-        void DeclutterNames(Camera camera, float edgeMargin, float gap) {
+        void DeclutterNames(Camera camera, ViewOverride view) {
+            float edgeMargin = view.ScreenEdgeMargin, gap = view.NameGap;
+            int occluders = view.NameOccluders;
             declutterOrder.Clear();
             Vector3 eye = camera.transform.position;
             foreach (CharacterTag tag in nameTags)
@@ -668,7 +725,7 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                 Rect rect = ScreenRect(tag.Name, camera, out bool inFront);
                 // Grown by half the gap on every side, so two kept names are at least the gap apart.
                 rect = new Rect(rect.x - gap * 0.5f, rect.y - gap * 0.5f, rect.width + gap, rect.height + gap);
-                bool clear = inFront && rect.xMin >= left && rect.xMax <= right;
+                bool clear = inFront && rect.xMin >= left && rect.xMax <= right && (occluders == 0 || InClearView(eye, occluders));
                 for (int i = 0; clear && i < keptNameRects.Count; i++)
                     if (keptNameRects[i].Overlaps(rect))
                         clear = false;
@@ -676,7 +733,18 @@ namespace RyanAssets.Client.ClientUI.NameTag {
                     keptNameRects.Add(rect);
                 else
                     tag.Group.alpha = 0f;
+                // The chip is part of the name's footprint, so a hidden name takes its chip with it (same group).
             }
+        }
+
+        /// <summary>
+        /// Whether both ends of the name last measured by <see cref="ScreenRect"/> (the middles of its left and right
+        /// edges) can be seen from <paramref name="eye"/> past <paramref name="occluders"/>.
+        /// </summary>
+        bool InClearView(Vector3 eye, int occluders) {
+            Vector3 leftEnd = (nameCorners[0] + nameCorners[2]) * 0.5f, rightEnd = (nameCorners[1] + nameCorners[3]) * 0.5f;
+            return !Physics.Linecast(eye, leftEnd, occluders, QueryTriggerInteraction.Ignore)
+                && !Physics.Linecast(eye, rightEnd, occluders, QueryTriggerInteraction.Ignore);
         }
 
         /// <summary>The screen rectangle of the text's rendered glyphs.</summary>

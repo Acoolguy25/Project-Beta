@@ -1,15 +1,20 @@
 using System.IO;
 using System.Linq;
+using RyanAssets.GameFeel;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 namespace Universes.UniverseData.murder_mystery.Editor {
     /// <summary>
     /// Ryan > Murder Mystery > Render Map Previews: renders each map from its "Preview View" child (a camera
     /// pose authored in the scene, or by the hotel's builder) into a sprite in Materials/MapPreviews and sets
-    /// it as the map's <see cref="MM_MapSite.preview"/>, the picture on the map vote. Run it from a client
-    /// (non-server) Editor after moving a view or changing a map.
+    /// it as the map's <see cref="MM_MapSite.preview"/>, the picture on the map vote. The map is drawn as a player
+    /// sees it: under its own night and sky, with the HUD's post-processing look (<see cref="MM_Authoring.HudMood"/>)
+    /// and dithering. Run it from a client (non-server) Editor after moving a view or changing a map (Light Mansion
+    /// renders the mansion's again itself).
     /// </summary>
     public static class MM_MapPreviews {
         public const string ViewName = "Preview View";
@@ -18,6 +23,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const int Width = 480, Height = 270;
         const float FieldOfView = 60f;
         const float FarClip = 3000f;
+        /// <summary>The look's volume wins over any other global volume in the scene while a preview is drawn.</summary>
+        const float MoodPriority = 100f;
 
         [MenuItem("Ryan/Murder Mystery/Render Map Previews")]
         public static void RenderAll() {
@@ -54,6 +61,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             MM_MapSite[] sites = Sites(scene);
             bool[] wasActive = sites.Select(s => s.gameObject.activeSelf).ToArray();
             GameObject cameraObject = new("MM Preview Camera") { hideFlags = HideFlags.HideAndDontSave };
+            GameObject moodObject = new("MM Preview Mood") { hideFlags = HideFlags.HideAndDontSave };
             RenderTexture target = RenderTexture.GetTemporary(Width, Height, 24);
             try {
                 foreach (MM_MapSite other in sites)
@@ -63,15 +71,28 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 camera.transform.SetPositionAndRotation(view.position, view.rotation);
                 camera.fieldOfView = FieldOfView;
                 camera.farClipPlane = FarClip;
-                camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = RenderSettings.fogColor;
+                camera.clearFlags = CameraClearFlags.Skybox;
+                camera.allowHDR = true;
                 camera.targetTexture = target;
+                UniversalAdditionalCameraData data = camera.GetUniversalAdditionalCameraData();
+                data.renderPostProcessing = true;
+                data.dithering = true;
+                VolumeProfile mood = GameFeelSettings.Active != null ? GameFeelSettings.Active.Mood(MM_Authoring.HudMood) : null;
+                if (mood != null) {
+                    Volume volume = moodObject.AddComponent<Volume>();
+                    volume.isGlobal = true;
+                    volume.priority = MoodPriority;
+                    volume.sharedProfile = mood;
+                } else {
+                    Debug.LogWarning($"[MM] No {MM_Authoring.HudMood} mood profile (Ryan > Game Feel > Rebuild): {site.name}'s preview is drawn without the game's look.", site);
+                }
                 camera.Render();
                 site.preview = SaveSprite(target, $"{Folder}/{site.id}.png");
                 EditorUtility.SetDirty(site);
             } finally {
                 RenderTexture.ReleaseTemporary(target);
                 Object.DestroyImmediate(cameraObject);
+                Object.DestroyImmediate(moodObject);
                 for (int i = 0; i < sites.Length; i++)
                     sites[i].gameObject.SetActive(wasActive[i]);
                 MM_MapSite shown = sites.FirstOrDefault(s => s.gameObject.activeSelf);

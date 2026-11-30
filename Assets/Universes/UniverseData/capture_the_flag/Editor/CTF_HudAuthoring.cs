@@ -33,14 +33,14 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const float TickLength = 9f, TickWidth = 2f, TickGap = 6f, DotSize = 3f, RingSize = 34f, OverchargeRingSize = 52f;
         const string RingTexture = "CrosshairRing";
         /// <summary>The respawn card: just the count, the killer and two short lines.</summary>
-        const float RespawnCardWidth = 260f;
+        const float RespawnCardWidth = 300f;
         /// <summary>Starting height of the respawn card; it fits its lines from there.</summary>
         const float RespawnCardHeight = 120f;
         /// <summary>Share of the theme scrim drawn over the world at the result.</summary>
         const float ResultsScrimOpacity = 1f;
         /// <summary>
         /// Lower third, in the objective pill's place (the pill hides while you are dead): the death camera keeps
-        /// your body in the middle, and the upper third belongs to the capture banner (try 4: the card covered it).
+        /// your body in the middle, and the upper third belongs to the capture banner (the card covered it).
         /// </summary>
         static readonly Vector2 RespawnCardAnchor = new(0.5f, 0.13f);
         internal const string PrefabPath = CTF_Authoring.Root + "/Prefabs/FlagWarsHUD.prefab";
@@ -81,7 +81,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
 
             // Waypoints first so every card draws over them.
             hud.waypoints = BuildWaypoints(root);
-            // At the result the world dims behind the banner, board and XP card (try-3 review: the cards
+            // At the result the world dims behind the banner, board and XP card (the cards
             // floated over whatever prop the camera happened to face).
             RectTransform scrim = UIKit.Fill(root, "ResultsScrim");
             UIKit.Rounded(scrim, UIColorRole.Scrim, 0f, ResultsScrimOpacity, raycast: false);
@@ -96,12 +96,12 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             hud.toasts = HudKit.ToastFeed(root, "Feed", new Vector2(1f, FlagFeedHeight), new Vector2(-20f, 0f), 420f, solidRows: true);
             hud.toasts.maxVisible = FlagFeedRows;
             // The big banner is for the result (and its MVP line); a capture during play gets a smaller one, higher
-            // up but below the bots and twist chips (try 1: at 230 it covered both), above the respawn card.
+            // up but below the bots and twist chips (at 230 it covered both), above the respawn card.
             hud.banner = HudKit.Banner(root, "Banner", new Vector2(0.5f, 0.5f), new Vector2(0f, ResultBannerY), RosterWidth, "flying_flag", new Color(1f, 0.79f, 0.24f), 84f);
             hud.captureBanner = HudKit.Banner(root, "CaptureBanner", new Vector2(0.5f, 0.5f), new Vector2(0f, 160f), 420f, "flying_flag", new Color(1f, 0.79f, 0.24f), 54f);
 
             var gunFeel = root.gameObject.AddComponent<CTF_GunFeel>();
-            // Each gun's held model, sound, tracer and flash, and its name on the hotbar (try-1 review: every gun was the pistol).
+            // Each gun's held model, sound, tracer and flash, and its name on the hotbar (every gun was the pistol).
             gunFeel.looks = CTF_GunAuthoring.AddTo(root.gameObject);
             var combat = BuildCombat(root, gunFeel);
             BuildLoadoutCard(root, hud);
@@ -116,7 +116,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             hud.minimap = CTF_MinimapAuthoring.Build(root, hud, new Vector2(StackLeft, LevelChipBottom + LevelChipClearance));
             combat.hud = hud;
             combat.waypoints = hud.waypoints;
-            // Edge markers never sit on the right-hand feeds (try-3 review: a flag marker hid a kill feed line).
+            // Edge markers never sit on the right-hand feeds (a flag marker hid a kill feed line).
             hud.waypoints.keepClear = new[] { (RectTransform)combat.killFeed.transform, (RectTransform)hud.toasts.transform };
             // Never draw the inside of a robot the camera ends up in.
             root.gameObject.AddComponent<CTF_NearCameraHider>();
@@ -163,7 +163,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             var aboveStack = new RetentionPlacement(Vector2.zero, new Vector2(StackLeft, LevelChipBottom + LevelChipClearance));
             kit.SetPlacement(RetentionHudPart.ChallengesPanel, aboveStack);
             // The card hangs from under the top bar and the chat's resting lines (it grows down), so a long card
-            // never covers the bar's buttons (try-1 shakedown: grown up from the stack, a full card reached the
+            // never covers the bar's buttons (grown up from the stack, a full card reached the
             // menu and gold) and the kit's "account level" chat line stays readable above it.
             kit.SetPlacement(RetentionHudPart.SummaryCard, new RetentionPlacement(new Vector2(0f, 1f),
                 new Vector2(StackLeft, -(UIKit.Theme.screenMargin + UIKit.Theme.topbarHeight + ChatLinesClearance))));
@@ -583,38 +583,16 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             UIKit.Column(card.gameObject, 2f, new RectOffset(24, 24, 18, 20), TextAnchor.UpperCenter);
             UIKit.FitContent(card.gameObject, false, true);
             HudKit.AccentStripe(card, new Color(1f, 0.3f, 0.25f));
+            // Three lines: what the number is, the number, and who did it (with the Payback nudge after the name).
+            TMP_Text caption = UIKit.Text(card, "Caption", "RESPAWN IN", UIText.Caption, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
+            caption.characterSpacing = 6f;
             combat.respawnCount = UIKit.Text(card, "Count", "4", UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             combat.respawnCount.fontSize = 56f;
             combat.respawnBy = UIKit.Text(card, "By", "", UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
             combat.respawnBy.richText = true;
-            // The fight that killed you (heart: damage taken, crosshair: dealt), and the nudge to get even.
-            RectTransform fight = UIKit.Node(card, "Fight");
-            UIKit.Row(fight.gameObject, 18f, null, TextAnchor.MiddleCenter);
-            UIKit.Size(fight, RespawnCardWidth - 48f, 26f);
-            combat.respawnTaken = FightStat(fight, "Taken", "favorite", CTF_DeathRecap.TakenHex);
-            combat.respawnDealt = FightStat(fight, "Dealt", "my_location", CTF_DeathRecap.DealtHex);
-            combat.respawnFight = fight.gameObject;
-            fight.gameObject.SetActive(false);
-            combat.respawnPayback = UIKit.Text(card, "Payback", "", UIText.Body, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
-            combat.respawnPayback.richText = true;
-            Object.DestroyImmediate(combat.respawnPayback.GetComponent<UIThemeColor>());
-            combat.respawnPayback.color = new Color(1f, 0.8f, 0.25f);
-            UIKit.Size(combat.respawnPayback, RespawnCardWidth - 48f);
+            UIKit.Size(combat.respawnBy, RespawnCardWidth - 48f);
             combat.respawnCard = card.GetComponent<HudPopup>();
             return combat;
-        }
-
-        /// <summary>One side of the respawn card's fight line: an icon and its number in the same colour, in their own group (hidden together).</summary>
-        static TMP_Text FightStat(RectTransform row, string name, string icon, string hex) {
-            ColorUtility.TryParseHtmlString(hex, out Color color);
-            RectTransform group = UIKit.Node(row, name);
-            UIKit.Row(group.gameObject, 5f, null, TextAnchor.MiddleCenter);
-            HudKit.Icon(group, icon, 19f, color);
-            TMP_Text value = UIKit.Text(group, "Value", "0", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.MidlineLeft);
-            Object.DestroyImmediate(value.GetComponent<UIThemeColor>());
-            value.color = color;
-            value.fontSize = 17f;
-            return value;
         }
 
         /// <summary>Four ticks and a dot at the screen centre, with a cooldown ring around them.</summary>

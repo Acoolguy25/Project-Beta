@@ -41,7 +41,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         /// <summary>Enemies eliminated while they carried your flag.</summary>
         public int carrierKills;
 
-        // ---- retention pass try 2 (bot tier by results)
+        // ---- bot tier by results
         /// <summary>The bots' tier this player has earned (<see cref="CTF_BotSkill"/>): up after a clear win, down after a clear loss, capped by level.</summary>
         public int botTier;
         /// <summary>Matches lost in a row (a draw leaves it as it was).</summary>

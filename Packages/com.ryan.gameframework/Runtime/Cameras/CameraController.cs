@@ -29,7 +29,7 @@ namespace RyanAssets.Cameras
         /// <summary>
         /// The local character is dead. Modes that ride on the living body (first and third person) then give way to
         /// the death camera: first person sits above it in <see cref="GameCameraType"/>, so it used to stay active and
-        /// follow the falling ragdoll's head into the floor (Flag Wars round-4 review).
+        /// follow the falling ragdoll's head into the floor.
         /// </summary>
         private bool characterDead;
         public ICamera activeCamera { get; private set; }

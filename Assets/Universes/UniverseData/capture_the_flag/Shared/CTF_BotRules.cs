@@ -135,7 +135,7 @@ namespace Universes.UniverseData.capture_the_flag {
 
         /// <summary>The default tiers, from a bot that mostly misses to one that rarely does.</summary>
         public static CTF_BotSkillTuning[] DefaultTiers() => new[] {
-            // Recruit: slow to react and loose (try-1 shakedown: at 0.95 s / 3.2 degrees a level-1 player's team lost 0-3 twice).
+            // Recruit: slow to react and loose (at 0.95 s / 3.2 degrees a level-1 player's team lost 0-3 twice).
             new CTF_BotSkillTuning(CTF_BotSkill.Recruit, 1.2f, 0.8f, 4.5f, 3.5f, 42f, 13.5f, false, 0.35f, CTF_Weapon.Sidearm),
             new CTF_BotSkillTuning(CTF_BotSkill.Regular, 0.65f, 0.35f, 2f, 1.8f, 55f, 15.5f, true, 0.45f, CTF_Weapon.Sidearm, CTF_Weapon.BurstRifle),
             new CTF_BotSkillTuning(CTF_BotSkill.Veteran, 0.45f, 0.2f, 1.2f, 1.2f, 65f, 17f, true, 0.5f, CTF_Weapon.Sidearm, CTF_Weapon.BurstRifle, CTF_Weapon.Scattergun),

@@ -27,5 +27,20 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             Assert.AreEqual(0f, Vector3.Dot(from, Blue - Red), 1e-3f, "square to the line between the stands");
             Assert.Greater(from.magnitude, 0f);
         }
+
+        [Test]
+        public void AFlagFacesAcrossTheFieldSoItsClothShowsBroadside() {
+            Quaternion red = CTF_MapMath.FacingField(Red, Blue + Vector3.up * 3f);
+            Assert.Greater(Vector3.Dot(red * Vector3.forward, Vector3.right), 0.999f, "flat, towards Blue");
+            Assert.AreEqual(0f, Vector3.Dot(red * Vector3.right, Blue - Red), 1e-3f, "the cloth (local x) runs square to the field");
+            Assert.AreEqual(Quaternion.identity, CTF_MapMath.FacingField(Red, Red));
+        }
+
+        [Test]
+        public void EqualStandsOnADrawStillGiveAShot() {
+            CTF_MapMath.ResultsShot(Red, Red, 1, 1, out Vector3 focus, out Vector3 from);
+            Assert.AreEqual(Red, focus);
+            Assert.AreEqual(Vector3.zero, from, "no direction: the camera starts at heading 0");
+        }
     }
 }

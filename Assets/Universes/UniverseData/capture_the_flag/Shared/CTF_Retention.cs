@@ -31,14 +31,14 @@ namespace Universes.UniverseData.capture_the_flag {
         /// <summary>
         /// The track's last level: the last unlock, so every level up to the cap brings something new
         /// (<see cref="Rules"/> holds the kit's level cap here). Try 2 moved it from 23 to 30 and added two
-        /// late unlocks others see (try 1: the whole track was over in three to five days).
+        /// late unlocks others see (the whole track was over in three to five days).
         /// </summary>
         public const int MaxLevel = 30;
 
         /// <summary>
         /// Flag Wars' level curve: level 2 costs 160 XP and each level 55 more than the last, so at six
         /// matches a day the last gun lands on day 3 and the cap on day 11 to 13 (see the pacing test,
-        /// which models the XP measured in try 1's natural matches).
+        /// which models the XP measured in natural matches).
         /// </summary>
         public const int FirstLevelXp = 160, ExtraXpPerLevel = 55;
 

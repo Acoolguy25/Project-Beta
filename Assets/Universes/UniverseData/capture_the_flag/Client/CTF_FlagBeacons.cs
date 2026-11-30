@@ -18,8 +18,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public ParticleSystem beamPrefab;
         [Tooltip("Size of the light pillar.")]
         [Min(0.1f)] public float beamScale = 2.5f;
-        [Tooltip("Size of the trail behind a carrier.")]
-        [Min(0.1f)] public float trailScale = 1.6f;
+        [Tooltip("Size of the trail behind a carrier: a carrier running past the lens left a screen-wide smear at 1.6.")]
+        [Min(0.1f)] public float trailScale = 1f;
         [Tooltip("Where the trail starts, in the carrier's local space (the robot root is scaled).")]
         public Vector3 trailOffset = new(0f, 0.8f, -0.15f);
         [Header("Flag Trail (unlock at level 24)")]

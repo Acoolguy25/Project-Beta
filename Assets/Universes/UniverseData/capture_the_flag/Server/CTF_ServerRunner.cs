@@ -43,7 +43,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         [SerializeField, Min(1)] int capturesToWin = CTF_Rules.CapturesToWin;
         [Tooltip("Time up with the score level: this many seconds of sudden death (next capture wins, both flags go home). 0 = a draw at once.")]
         [SerializeField, Min(0)] int suddenDeathSeconds = 120;
-        [Tooltip("Seconds before a player or bot comes back. Long enough that a team that wipes a defence can run a flag home (try 1: at 4 s an 8-minute match saw 56 grabs and 1 capture).")]
+        [Tooltip("Seconds before a player or bot comes back. Long enough that a team that wipes a defence can run a flag home (at 4 s an 8-minute match saw 56 grabs and 1 capture).")]
         [SerializeField, Min(0.5f)] float respawnSeconds = 6f;
         [Tooltip("A player who joins after this share of the match has gone only shares a win by making a flag play (grab, capture or return).")]
         [SerializeField, Range(0f, 1f)] float lateJoinWinShare = 0.5f;
@@ -64,7 +64,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         [Tooltip("Overcharge: reload time multiplier, so the one-round sidearm gains as much as the automatics.")]
         [SerializeField, Range(0.2f, 1f)] float overchargeReload = 0.6f;
         [SerializeField, Min(0.5f)] float overchargeSeconds = 10f;
-        [Tooltip("Seconds of speed boost for taking a flag off its stand, so the carrier can clear the base before the defenders respawn beside it (try 1: 1 to 3 captures in an 8-minute match without it). 0 turns it off.")]
+        [Tooltip("Seconds of speed boost for taking a flag off its stand, so the carrier can clear the base before the defenders respawn beside it (1 to 3 captures in an 8-minute match without it). 0 turns it off.")]
         [SerializeField, Min(0f)] float grabHeadStartSeconds = 5f;
         [Tooltip("Seconds a carrier cannot be hurt after taking a flag off its stand (live run before this: the carrier died within 2 s of 39 of 40 grabs). 0 turns it off.")]
         [SerializeField, Min(0f)] float grabShieldSeconds = 0.8f;
@@ -130,7 +130,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             PlayerData.OnPlayerRemoved += OnPlayerLeft;
             // The daily challenges and the twist read the same clock, so a QA day offset moves both.
             // The level chip and the match summary already show a player their new level, so their own chat
-            // stays clear of the "reached account level" line (round-4 review: it sat on screen all match).
+            // stays clear of the "reached account level" line (it sat on screen all match).
             retention = new RetentionService<CTF_SaveData>(CTF_Retention.Rules(retentionTuning), save => save.retention,
                 () => daily.Now(DateTime.UtcNow)) {
                 AnnounceLevelToSelf = false,
@@ -304,6 +304,9 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             base.OnCharacterAdded(character);
             var actor = ActorOf(character.Owner);
             character.SetTeam(new TeamConfig(Color(actor.Team)));
+            // Painted in the team colour like the bots, not the random robot paint: your own body in the death
+            // view (and everyone's in play) says which side it is on.
+            if (character.TryGetComponent(out RobotColor paint)) paint.ApplyColor(Color(actor.Team));
             character.Init(characterHealth);
             // PlayerData.OnPlayerAdded and the character spawn are separate subscribers: make sure the loadout exists.
             foreach (var tool in Loadout) ServerTool.Instance.SpawnTool(character.NetworkObject, tool);

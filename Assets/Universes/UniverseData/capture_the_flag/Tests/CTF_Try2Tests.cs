@@ -31,7 +31,7 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             foreach (var other in new[] { CTF_Weapon.Sidearm, CTF_Weapon.BurstRifle, CTF_Weapon.Marksman })
                 Assert.That(Ttk(CTF_Weapon.Scattergun, 8f), Is.LessThan(Ttk(other, 8f)), $"Scattergun beats {other} at 8 m");
             foreach (float r in new[] { 40f, 70f })
-                Assert.That(Ttk(CTF_Weapon.Marksman, r), Is.LessThan(Ttk(CTF_Weapon.Sidearm, r)), $"Marksman beats the sidearm at {r} m (try 1: slower everywhere)");
+                Assert.That(Ttk(CTF_Weapon.Marksman, r), Is.LessThan(Ttk(CTF_Weapon.Sidearm, r)), $"Marksman beats the sidearm at {r} m (slower everywhere)");
             Assert.That(Ttk(CTF_Weapon.Marksman, 110f), Is.LessThan(float.PositiveInfinity), "the marksman reaches across the arena");
             Assert.That(Ttk(CTF_Weapon.Sidearm, 110f), Is.EqualTo(float.PositiveInfinity));
             Assert.That(Ttk(CTF_Weapon.Scattergun, 40f), Is.EqualTo(float.PositiveInfinity), "the scattergun is a close gun");

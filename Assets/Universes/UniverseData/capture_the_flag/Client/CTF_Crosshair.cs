@@ -80,7 +80,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             bool show = held != null && character != null && !character.IsDead && !results;
             if (show != shown) {
                 shown = show;
-                crosshair.SetVisible(show);
+                // A death cuts it at once: its fade-out sat on the body's back in the death view's first frames.
+                if (!show && character != null && character.IsDead) crosshair.HideImmediate();
+                else crosshair.SetVisible(show);
             }
             float left = cooldownStop - Time.time;
             float fill = show && left > 0f && cooldownStop > cooldownStart ? left / (cooldownStop - cooldownStart) : 0f;

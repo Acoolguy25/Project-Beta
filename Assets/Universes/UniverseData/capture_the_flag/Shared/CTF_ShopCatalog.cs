@@ -59,7 +59,7 @@ namespace Universes.UniverseData.capture_the_flag {
 
         /// <summary>
         /// Cosmetics share one glyph per kind, tinted with the item's colour, so the grid reads as a set of
-        /// swatches (round-4 review: an eye, a heart and a fire icon for three tracer colours read as random).
+        /// swatches (an eye, a heart and a fire icon for three tracer colours read as random).
         /// </summary>
         const string TracerIcon = "bullets", TrailIcon = "flying_flag";
         /// <summary>

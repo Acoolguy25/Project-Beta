@@ -38,19 +38,9 @@ namespace Universes.UniverseData.capture_the_flag {
         public CTF_Duel Get(int opponentId) => duels.TryGetValue(opponentId, out var duel) ? duel : default;
 
         /// <summary>
-        /// The card's fight line, numbers only: damage taken in red, dealt in green ("-200  +35").
-        /// Empty when no hits were seen (a fall, or a join mid-fight).
-        /// </summary>
-        public const string TakenHex = "#FF6B5E", DealtHex = "#7BE08A";
-
-        public static string FightLine(CTF_Duel duel) {
-            if (!duel.Any) return "";
-            return $"<color={TakenHex}>-{duel.damageTaken}</color>   <color={DealtHex}>+{duel.damageDealt}</color>";
-        }
-
-        /// <summary>
-        /// The nudge under it: get even for the Payback medal's XP, sharper when you had them nearly
-        /// beaten (you dealt at least <paramref name="nearlyShare"/> of their health).
+        /// The nudge after the killer's name: get even for the Payback medal's XP, sharper when you had them
+        /// nearly beaten (you dealt at least <paramref name="nearlyShare"/> of their health). The damage numbers
+        /// themselves are left off the card: "-200 +35" under a heart read as a health change, not a duel.
         /// </summary>
         public static string PaybackLine(CTF_Duel duel, long maxHealth, float nearlyShare, int paybackXp) {
             bool nearly = maxHealth > 0 && duel.damageDealt >= maxHealth * nearlyShare;

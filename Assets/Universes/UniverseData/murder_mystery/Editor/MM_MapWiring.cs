@@ -22,13 +22,20 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// <summary>The night sky's gradient, a half-float texture (so its dark blues have no 8-bit steps) the sky material maps round the world.</summary>
         const string NightSkyGradientPath = MM_Authoring.Root + "/Materials/MM_NightSkyGradient.asset";
 
-        // ---- the night sky (sRGB colours): deep navy overhead, a lighter blue haze along the horizon, dark ground under it
-        /// <summary>Straight up: deep navy, about #0B1226, not black.</summary>
-        static readonly Color NightZenith = new(0.043f, 0.071f, 0.15f);
-        /// <summary>At the horizon, over the roofs and garden walls: a hazy mid blue.</summary>
-        static readonly Color NightHorizon = new(0.16f, 0.22f, 0.35f);
-        /// <summary>Below the horizon (seen only past the edge of the ground).</summary>
-        static readonly Color NightGround = new(0.03f, 0.03f, 0.04f);
+        // ---- the night sky (sRGB colours): a hazy blue at the horizon, deepening to navy overhead, dark ground under it.
+        // These are scene colours: the maps' grade (the HUD's WarmIndoor mood: ACES and +0.35 EV) darkens colours this
+        // dark to between a third and a half, so on screen the zenith shows about #0A112B and the haze about #161C38. The range from
+        // horizon to zenith is kept small on purpose: in red and green these blues sit at the bottom of the grade's
+        // 8-bit lookup table, where each step is visible, and a gentle gradient crosses as few steps as possible.
+        /// <summary>
+        /// The night haze along the horizon. The hotel's fog is this same colour (<see cref="Hotel.MM_HotelLighting.FogColor"/>),
+        /// so the meadow fades into the sky's horizon instead of a black band under a lighter sky.
+        /// </summary>
+        public static readonly Color NightHaze = new(0.11f, 0.14f, 0.21f);
+        /// <summary>Straight up: deep navy, not black.</summary>
+        static readonly Color NightZenith = new(0.075f, 0.1f, 0.18f);
+        /// <summary>Below the horizon (seen only past the edge of the ground): the haze, a little darker.</summary>
+        static readonly Color NightGround = new(0.08f, 0.1f, 0.14f);
         /// <summary>
         /// How the sky darkens with height: the blend from horizon to zenith follows the sine of the elevation to
         /// this power, so below 1 the haze stays low and most of the sky is the zenith's navy.
@@ -84,9 +91,15 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// blue horizon to deep navy overhead, so an open court or a window shows night instead of a day sky or a void.
         /// <para>
         /// It used to be Unity's procedural sky, which works its colour out per vertex of a coarse sphere and draws it
-        /// in 8 bits: across such dark blues that showed as about six hard, wavy steps (they read as posterised
-        /// clouds). Now the gradient is worked out per row of a half-float lat-long texture, and the panoramic sky
-        /// shader samples it per pixel, so it is smooth (the camera's dithering hides the last 8-bit step).
+        /// in 8 bits. Now the gradient is worked out per row of a half-float lat-long texture, and the panoramic sky
+        /// shader samples it per pixel, so the sky itself is smooth.
+        /// </para>
+        /// <para>
+        /// The bands still seen in play are not the sky's: with the URP asset's Grading Mode on Low Dynamic Range, the
+        /// grade is applied through an 8-bit lookup table of linear colour after tonemapping, so a dark blue's red and
+        /// green come out in steps of 1/255 linear (0, 13, 22 in sRGB), and the vignette bends those steps into wavy
+        /// bands. Dithering comes after the table and cannot hide a 13-level step. High Dynamic Range grading (a
+        /// half-float, log-encoded table) removes them; here the gradient is kept gentle so it crosses few steps.
         /// </para>
         /// </summary>
         public static Material NightSky() {
@@ -130,9 +143,9 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 Color c;
                 if (elevation >= 0f) {
                     float up = Mathf.Pow(Mathf.Sin(elevation * Mathf.Deg2Rad), NightSkyFalloff);
-                    c = Color.Lerp(NightHorizon.linear, NightZenith.linear, up);
+                    c = Color.Lerp(NightHaze.linear, NightZenith.linear, up);
                 } else {
-                    c = Color.Lerp(NightHorizon.linear, NightGround.linear, Mathf.SmoothStep(0f, 1f, -elevation / NightHorizonBlur));
+                    c = Color.Lerp(NightHaze.linear, NightGround.linear, Mathf.SmoothStep(0f, 1f, -elevation / NightHorizonBlur));
                 }
                 c.a = 1f;
                 for (int column = 0; column < NightSkyColumns; column++)

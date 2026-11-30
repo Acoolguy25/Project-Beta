@@ -97,6 +97,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// <summary>The results card is one name column wide: the row icon carries the role.</summary>
         const float ResultsCardWidth = 540f;
         const string StartScene = Root + "/murder_mystery_start.unity";
+        /// <summary>The post-processing look the HUD applies in play (every map); the map previews are rendered under it too.</summary>
+        internal const MoodPreset HudMood = MoodPreset.WarmIndoor;
         const string Sounds = "Assets/Universes/UniverseData/classic_horror/Flooded_Grounds/Content/Sounds/";
         const string OwnSounds = Root + "/Audio/";
         // Sixth Sense ping: a low chapel bell from the horror game's sounds.
@@ -137,9 +139,12 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         // renderer's banding as blotches). The ambient is the only light most of a wall gets: the map's walls
         // and floors are a few huge meshes, and URP gives each object only its 8 most important lights, so a
         // wall far from those reads black (it looked like a hole in the house) unless the ambient lifts it.
-        static readonly Color AmbientSky = new(0.32f, 0.36f, 0.48f);
-        static readonly Color AmbientEquator = new(0.28f, 0.3f, 0.35f);
-        static readonly Color AmbientGround = new(0.2f, 0.21f, 0.27f);
+        // About a fifth above the first tuning, and the horizon and ground a touch warmer: under the HUD's ACES grade
+        // the halls between lamps read murky rather than moody, and the lighter floors and plaster of Light Mansion
+        // only show where some light reaches them. The lamp pools still stand out against it.
+        static readonly Color AmbientSky = new(0.38f, 0.42f, 0.54f);
+        static readonly Color AmbientEquator = new(0.36f, 0.35f, 0.38f);
+        static readonly Color AmbientGround = new(0.26f, 0.25f, 0.28f);
         static readonly Color TungstenLight = new(1f, 0.74f, 0.45f);
         // The fills are a bounce, not a source: almost white, so characters keep their own colours.
         static readonly Color FillLight = new(1f, 0.93f, 0.84f);
@@ -1079,7 +1084,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             // Bottom right is free of the chat (left), the player list (top right) and the E prompt (centre).
             hud.shop.SetOpenButtonPlacement(new Vector2(1f, 0f), new Vector2(-CornerMargin, CornerMargin));
 
-            hud.mood = MoodPreset.WarmIndoor;
+            hud.mood = HudMood;
             AssignSounds(hud);
 
             MM_KnifeFx knives = root.gameObject.AddComponent<MM_KnifeFx>();
@@ -1230,7 +1235,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             Transform tableHeader = hud.resultsRows.transform.Find("Header");
             if (tableHeader != null)
                 tableHeader.gameObject.SetActive(false);
-            hud.resultsMore = UIKit.Text(card, "More", string.Empty, UIText.Small, UIColorRole.TextMuted, TextAlignmentOptions.Center);
+            hud.resultsMore = UIKit.Text(card, "More", string.Empty, UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
 
             RectTransform footer = UIKit.Node(card, "Footer");
             UIKit.Row(footer.gameObject, 10f, new RectOffset(0, 0, 6, 0), TextAnchor.MiddleCenter);

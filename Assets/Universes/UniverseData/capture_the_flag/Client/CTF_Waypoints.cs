@@ -33,6 +33,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public RectTransform[] keepClear = new RectTransform[0];
         [Tooltip("Extra gap around those rectangles, in pixels (about half a marker).")]
         [Min(0f)] public float keepClearPadding = 28f;
+        [Tooltip("Half a marker's width with its distance label, in pixels: a marker moved off a feed is centred this far left " +
+                 "of the padded rows, so its edge (not its centre) clears them.")]
+        [Min(0f)] public float markerHalfWidth = 40f;
 
         [Header("Crosshair clearance")]
         [Tooltip("Within this distance of the screen centre (share of the screen height) a marker fades so the crosshair stays readable.")]
@@ -41,7 +44,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Range(0f, 1f)] public float centreAlpha = 0.2f;
 
         [Header("Stacking")]
-        [Tooltip("Two markers closer than this (pixels) are pulled apart, so both icons and distances read (try 1: carrying " +
+        [Tooltip("Two markers closer than this (pixels) are pulled apart, so both icons and distances read (carrying " +
                  "while your flag was taken stacked two on one spot).")]
         [Min(0f)] public float stackGap = 64f;
 
@@ -96,7 +99,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 arrowDegrees = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f;
             }
             point = KeepClear(point, inner);
-            point = Unstack(point, inner);
+            // Unstacking moves a marker up or down, which can land it back on a feed: clear it again after.
+            point = KeepClear(Unstack(point, inner), inner);
             float alpha = 1f;
             if (!offScreen && centreClear > 0f) {
                 float fromCentre = Vector2.Distance(point, new Vector2(w * 0.5f, h * 0.5f)) / (h * centreClear);
@@ -136,6 +140,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 foreach (var rect in keepClear) {
                     if (rect == null || !rect.gameObject.activeInHierarchy || !TryRowBounds(rect, out Rect r)) continue;
                     r = Rect.MinMaxRect(r.xMin - keepClearPadding, r.yMin - keepClearPadding, r.xMax + keepClearPadding, r.yMax + keepClearPadding);
+                    // The marker's own width counts: a centre just outside the rows still drew it over them.
+                    r.xMin -= markerHalfWidth;
                     if (r.Contains(point)) point.x = Mathf.Max(inner.xMin, r.xMin);
                 }
             return point;

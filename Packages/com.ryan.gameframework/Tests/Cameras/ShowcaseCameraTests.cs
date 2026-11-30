@@ -112,5 +112,50 @@ namespace RyanAssets.Cameras.Tests {
                 Assert.AreEqual(16f, flat.magnitude, 1e-3f);
             }
         }
+
+        [Test]
+        public void ACameraThatTurnsOnMidResultIsMutedToo() {
+            LiveCamera();
+            ShowcaseCamera showcase = Showcase();
+            showcase.Show(Vector3.zero, Vector3.forward);
+            Camera respawned = LiveCamera("Respawned");
+            Message(showcase, "LateUpdate");
+            Assert.IsFalse(respawned.enabled);
+            showcase.Hide();
+            Assert.IsTrue(respawned.enabled);
+            Assert.AreEqual("MainCamera", respawned.tag);
+        }
+
+        [Test]
+        public void AMutedCameraDestroyedBeforeHideIsSkipped() {
+            Camera live = LiveCamera();
+            ShowcaseCamera showcase = Showcase();
+            showcase.Show(Vector3.zero, Vector3.forward);
+            Object.DestroyImmediate(live.gameObject);
+            Assert.DoesNotThrow(showcase.Hide);
+            Assert.AreEqual("Untagged", showcase.Shot.tag, "the shot gives the tag back");
+        }
+
+        [Test]
+        public void AWallBetweenPullsTheShotInInFrontOfIt() {
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            made.Add(wall);
+            wall.transform.position = new Vector3(0f, 0f, 10f);
+            wall.transform.localScale = new Vector3(20f, 20f, 1f);
+            Physics.SyncTransforms();
+            Vector3 spot = ShowcaseCamera.PulledIn(Vector3.zero, new Vector3(0f, 0f, 20f), 2f, 0.5f, Physics.DefaultRaycastLayers);
+            Assert.Less(spot.z, 9.5f);
+            Assert.Greater(spot.z, 8f);
+        }
+
+        [Test]
+        public void AClearLineOrABlockerAtTheFocusLeavesTheSpot() {
+            Vector3 wanted = new(0f, 0f, 20f);
+            Assert.AreEqual(wanted, ShowcaseCamera.PulledIn(Vector3.zero, wanted, 2f, 0.5f, Physics.DefaultRaycastLayers));
+            var stand = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            made.Add(stand);
+            Physics.SyncTransforms();
+            Assert.AreEqual(wanted, ShowcaseCamera.PulledIn(Vector3.zero, wanted, 2f, 0.5f, Physics.DefaultRaycastLayers), "the stand being filmed is ignored");
+        }
     }
 }

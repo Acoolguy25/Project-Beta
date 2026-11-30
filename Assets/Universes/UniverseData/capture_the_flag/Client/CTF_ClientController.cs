@@ -135,15 +135,19 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Height of a name tag above a character's feet (the shared tag's offset, times the body scale).")]
         public float nameTagHeight = 5.5f;
         [Tooltip("Tags higher on screen than this (0-1) and within the scoreboard's column are hidden, so no tag shows " +
-                 "over the score (try 1: a bot tag across it). At the result every tag is hidden.")]
+                 "over the score (a bot tag across it). At the result every tag is hidden.")]
         [Range(0.5f, 1f)] public float nameTagTopBand = 0.76f;
         [Range(0f, 0.5f)] public float scoreboardHalfWidth = 0.24f;
         [Tooltip("Tags fade between these distances and never cover more than this share of the screen (the shared defaults, 60-95 m and 0.07, kept far tags at full size; names past 30 m are clutter).")]
         [Min(0f)] public float tagFadeStart = 18f;
         [Min(0f)] public float tagFadeEnd = 30f;
-        [Range(0.01f, 0.2f)] public float tagMaxScreen = 0.045f;
-        [Tooltip("Dark outline around names (share of the glyph): the plain blue name vanished against sky and blue robots.")]
-        [Range(0f, 0.5f)] public float tagNameOutline = 0.42f;
+        [Range(0.01f, 0.2f)] public float tagMaxScreen = 0.035f;
+        [Tooltip("Dark outline around names (share of the glyph); light, since each name sits on a dark chip.")]
+        [Range(0f, 0.5f)] public float tagNameOutline = 0.15f;
+        [Tooltip("Each name sits on a dark rounded chip (the theme's rounded sprite) of this colour.")]
+        public Color tagChipColor = new(0.05f, 0.06f, 0.08f, 0.72f);
+        [Tooltip("Names that overlap a nearer one are hidden for that frame, so a crowd never merges into one word.")]
+        public bool tagDeclutter = true;
         [Tooltip("How far names are lifted from the team colour toward white, so dark blue reads at range.")]
         [Range(0f, 1f)] public float tagNameLift = 0.45f;
         [Tooltip("While the roster board is open, no tag draws over it.")]
@@ -159,7 +163,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Where a carried flag rides, relative to the carrier (world metres along its up/forward).")]
         public float carriedHeight = 2.1f;
         public float carriedBack = 0.4f;
-        [Tooltip("The flag you carry yourself rides this far behind your camera, so it never blocks your own view (its cloth reaches about a metre, and the try-1 run showed 1.5 m let it into the bottom of the view).")]
+        [Tooltip("The flag you carry yourself rides this far behind your camera, so it never blocks your own view (its cloth reaches about a metre, and a test run showed 1.5 m let it into the bottom of the view).")]
         [Min(0f)] public float ownCarriedBack = 3.5f;
         [Range(0.1f, 1f)] public float carriedScale = 0.55f;
         [Min(1f)] public float carriedFollow = 30f;
@@ -257,6 +261,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             tagView.NameOutlineWidth = tagNameOutline;
             tagView.NameColorLift = tagNameLift;
             tagView.NameOutlineColor = Color.black;
+            tagView.NameChipSprite = RyanAssets.UI.UITheme.Active.roundedSprite;
+            tagView.NameChipColor = tagChipColor;
+            tagView.DeclutterNames = tagDeclutter;
             LaunchPad.Launched += OnLaunched;
         }
 
@@ -306,7 +313,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             for (int i = 0; i < 2; i++) {
                 if (map.flagPrefabs[i] == null) continue;
                 // The cloth runs along the flag's local x: face the field so it shows broadside, not edge-on.
-                views[i] = Instantiate(map.flagPrefabs[i], map.flagStands[i].position, FacingField((CTF_Team)i), map.transform).GetComponent<CTF_FlagView>();
+                views[i] = Instantiate(map.flagPrefabs[i], map.flagStands[i].position, CTF_MapMath.FacingField(map.flagStands[i].position, map.flagStands[1 - i].position), map.transform).GetComponent<CTF_FlagView>();
                 shown[i] = map.flagStands[i].position;
             }
             MoodVolume.Apply(mood, moodFadeSeconds);
@@ -360,7 +367,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 manager.Broadcast(new CTF_StateRequest());
             }
             SyncLevelChip();
-            if (speedLinesUntil > 0f && Time.time >= speedLinesUntil) {
+            // Speed lines belong to a moving body: a death ends them at once rather than over the death view.
+            if (speedLinesUntil > 0f && (Time.time >= speedLinesUntil || !Alive)) {
                 speedLinesUntil = 0f;
                 ScreenFx.SetSpeedLines(0f);
             }
@@ -444,7 +452,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             chipKeys[i] = key;
             // A flag at home is the normal case and needs no chip: the chip appears when it moves.
             chip.SetVisible(snap.state != CTF_FlagState.Home);
-            // The icon says the state; a few words say it plainly (round-4 review: a bare name, a bare "30%" or an
+            // The icon says the state; a few words say it plainly (a bare name, a bare "30%" or an
             // icon alone read as a placeholder).
             (Sprite icon, string text) = snap.state switch {
                 CTF_FlagState.Carried => (carriedIcon, snap.carrierId == MyId ? "You have it" : $"{CarrierName(snap.carrierId)} has it"),
@@ -593,7 +601,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             // In play only: during the countdown the loadout card's G/H keys say what to do. Not while dead
             // either: the respawn card has the word then, and the pill sat over your body in the death view.
             bool show = hasTeam && Alive && state.phase == CTF_Phase.Playing;
-            objective.SetVisible(show);
+            // A death cuts the pill at once: its fade-out sat over the body in the death view's first frames.
+            if (!show && !Alive) objective.HideImmediate();
+            else objective.SetVisible(show);
             if (!show) {
                 objectiveKey = -1;
                 return;
@@ -731,8 +741,15 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         }
 
         /// <summary>The final score in team colours, red first like the score bar and the board below: "0 - 3".</summary>
-        static string ScoreLine(CTF_EventBroadcast message) =>
-            $"<size=140%><b><color={CTF_Rules.Hex(CTF_Team.Red)}>{message.redScore}</color> - <color={CTF_Rules.Hex(CTF_Team.Blue)}>{message.blueScore}</color></b></size>";
+        /// <summary>
+        /// The final score, your team's first (as the XP card's "Victory 3-2" reads), each in its team colour;
+        /// red first for a spectator.
+        /// </summary>
+        string ScoreLine(CTF_EventBroadcast message) {
+            CTF_Team first = hasTeam ? myTeam : CTF_Team.Red, second = CTF_Rules.Other(first);
+            int Score(CTF_Team team) => team == CTF_Team.Red ? message.redScore : message.blueScore;
+            return $"<size=140%><b><color={CTF_Rules.Hex(first)}>{Score(first)}</color> - <color={CTF_Rules.Hex(second)}>{Score(second)}</color></b></size>";
+        }
 
         /// <summary>"MVP name" on its own line (the board below has their numbers), or nothing when nobody earned it.</summary>
         string MvpLine(CTF_EventBroadcast message) {
@@ -834,13 +851,6 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                 if (toolbarCanvas == null) return;
             }
             if (toolbarCanvas.enabled != shown) toolbarCanvas.enabled = shown;
-        }
-
-        /// <summary>A rotation whose forward points from the team's stand across the field (flat).</summary>
-        Quaternion FacingField(CTF_Team team) {
-            Vector3 across = map.Stand(CTF_Rules.Other(team)) - map.Stand(team);
-            across.y = 0f;
-            return across.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(across, Vector3.up) : Quaternion.identity;
         }
 
         static T Pick<T>(T red, T blue, CTF_Team team) => team == CTF_Team.Red ? red : blue;

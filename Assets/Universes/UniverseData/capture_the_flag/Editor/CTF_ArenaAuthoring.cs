@@ -59,6 +59,10 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const float BackWallHeight = 9f;
         const float FlagF = -4f;
         const float StandRadius = 3.4f;
+        /// <summary>The dais: a dark metal disc this tall, over a team-coloured rim this much wider and this tall.</summary>
+        const float StandHeight = 0.3f, StandRimWidth = 0.18f, StandRimHeight = 0.2f;
+        /// <summary>Glow of the team trim (edge strips, stand rims): an accent, not the brightest thing on screen.</summary>
+        const float TrimEmission = 0.3f;
         static readonly float[] SpawnF = { 6f, 10f };
         static readonly float[] SpawnR = { -13f, -4.5f, 4.5f, 13f };
 
@@ -132,7 +136,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         static readonly Vector3 SunEuler = new(42f, -35f, 0f);
         const float SunIntensity = 1.35f;
         const float TeamLightIntensity = 3f, TeamLightRange = 55f;
-        /// <summary>How far each base floor's tiles are tinted toward the team colour (0.4 made the red base a saturated orange slab, try-5 review).</summary>
+        /// <summary>How far each base floor's tiles are tinted toward the team colour (0.4 made the red base a saturated orange slab).</summary>
         const float BaseFloorTint = 0.15f;
         /// <summary>Metres one repeat of the base floor texture covers.</summary>
         const float BaseFloorTileMetres = 4f;
@@ -168,6 +172,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         sealed class Mats {
             public Material grass, road, concrete, wall, sandbag, space, proto, medieval, crate;
             public Material[] floor, parapet, trim, banner;
+            public Material standMetal;
         }
 
         /// <summary>
@@ -241,15 +246,16 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
                 // The crates share the medieval palette with rocks, trees and hills, which keep their colour.
                 crate = Atlas("KayKitCrate", NeutralAtlas("CrateNeutral", Medieval + "tiles/base/hexagons_medieval.png", CrateWash)),
                 floor = new Material[2], parapet = new Material[2], trim = new Material[2], banner = new Material[2],
+                standMetal = kit.Mat("StandMetal", new Color(0.16f, 0.17f, 0.19f), smoothness: 0.55f, metallic: 0.7f),
             };
             for (int t = 0; t < 2; t++) {
                 var team = (CTF_Team)t;
                 Color color = CTF_Rules.Color(team);
                 // Outdoor pavers tinted toward the team colour. The old high-contrast square tiles read as a
-                // dev checkerboard (try-3 review).
+                // dev checkerboard.
                 m.floor[t] = Surface($"BaseFloor{team}", "cobblestone_floor_01", Color.Lerp(Color.white, color, BaseFloorTint), BaseDepth / BaseFloorTileMetres, BaseWidth / BaseFloorTileMetres, concrete);
                 m.parapet[t] = Surface($"Parapet{team}", "white_stucco", Color.Lerp(new Color(0.62f, 0.62f, 0.62f), color, 0.45f), 4f, 1f, concrete);
-                m.trim[t] = kit.Mat($"Team{team}", color, emission: 0.8f);
+                m.trim[t] = kit.Mat($"Team{team}", color, emission: TrimEmission);
                 m.banner[t] = kit.Mat($"Flag{team}", color, emission: 0.35f);
             }
             return m;
@@ -487,8 +493,11 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
 
             // Flag dais and the point the server uses.
             Vector3 standAt = At(FlagF, BaseHeight, 0f);
-            Primitive(PrimitiveType.Cylinder, "FlagStand", root, standAt + Vector3.up * 0.15f, new Vector3(StandRadius, 0.15f, StandRadius), m.trim[t]);
-            var stand = Empty($"{CTF_Rules.Name(team)}FlagPoint", mapRoot, standAt + Vector3.up * 0.3f);
+            // A dark metal dais with a thin team rim showing round its foot, rather than a disc of solid team glow.
+            Primitive(PrimitiveType.Cylinder, "FlagStand", root, standAt + Vector3.up * (StandHeight * 0.5f), new Vector3(StandRadius, StandHeight * 0.5f, StandRadius), m.standMetal);
+            float rim = StandRadius + StandRimWidth * 2f;
+            Primitive(PrimitiveType.Cylinder, "FlagStandRim", root, standAt + Vector3.up * (StandRimHeight * 0.5f), new Vector3(rim, StandRimHeight * 0.5f, rim), m.trim[t]);
+            var stand = Empty($"{CTF_Rules.Name(team)}FlagPoint", mapRoot, standAt + Vector3.up * StandHeight);
 
             int k = 0;
             foreach (float f in SpawnF)
@@ -500,7 +509,7 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         // ---------------------------------------------------------------- centre and lanes
         /// <summary>
         /// The bridge over the mid lane: high ground in the middle, the speed power-up on top. No floating
-        /// "FLAG WARS" title over it any more: the critics read it as placeholder world text (try 5).
+        /// "FLAG WARS" title over it any more: the critics read it as placeholder world text.
         /// </summary>
         static void Centre(Transform world, Mats m) {
             var centre = Empty("Centre", world).transform;
