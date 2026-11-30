@@ -100,7 +100,7 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Tint of the light pillar over your gold coin, so you can find it.")]
         // A pale gold, slim pillar: the old saturated orange one smeared across every view of the plot.
         public Color beaconColor = new(1f, 0.87f, 0.55f);
-        [Min(0f)] public float beaconScale = 0.9f;
+        [Min(0f)] public float beaconScale = 0.5f;
         [Min(0f)] public float coinBurstScale = 1.8f;
         [Tooltip("Size of the sparkle when a coin appears.")]
         [Min(0f)] public float coinAppearBurstScale = 0.9f;
@@ -260,11 +260,26 @@ namespace Universes.UniverseData.tycoon.Client {
         void MoneyPopup(Vector3 at, long amount, float size) {
             // Off screen, a popup pulled into the view would float over unrelated things: the toast or wallet says it.
             if (KeptInView(at + Vector3.up * popupHeight, out Vector3 shown))
-                FloatingText.Money(shown, amount, TY_Catalog.Money, size);
+                FloatingText.Money(shown, amount, TY_Catalog.Money, size * ScreenSizeScale(shown));
         }
 
-        [Tooltip("Part of the view (0-1 across and up) a \"+$\" popup's centre is kept inside, so a big payout is never cut by the screen's edge.")]
-        public Rect popupViewport = Rect.MinMaxRect(0.15f, 0.12f, 0.85f, 0.85f);
+        [Tooltip("Part of the view (0-1 across and up) a \"+$\" popup's centre is kept inside: the middle half, so a payout reads as part of the action, never as a stray number by the player list.")]
+        public Rect popupViewport = Rect.MinMaxRect(0.25f, 0.2f, 0.75f, 0.72f);
+        [Tooltip("Camera distance (metres) at which a popup shows at its own size; nearer, it shrinks so it never outgrows the wallet's figure on screen.")]
+        [Min(1f)] public float popupReferenceDistance = 24f;
+        [Tooltip("Smallest share of its size a popup shrinks to up close.")]
+        [Range(0.1f, 1f)] public float popupMinScale = 0.35f;
+
+        /// <summary>
+        /// The kit's popups are world-sized, so one beside the camera filled the screen. This keeps a popup's on-screen
+        /// size about the same at any distance up to <see cref="popupReferenceDistance"/>.
+        /// </summary>
+        float ScreenSizeScale(Vector3 at) {
+            Camera view = Camera.main;
+            if (view == null) return 1f;
+            float distance = Vector3.Distance(view.transform.position, at);
+            return Mathf.Clamp(distance / popupReferenceDistance, popupMinScale, 1f);
+        }
 
         /// <summary>
         /// False when <paramref name="at"/> is off screen; otherwise <paramref name="shown"/> is <paramref name="at"/>
@@ -296,6 +311,17 @@ namespace Universes.UniverseData.tycoon.Client {
         }
 
         /// <summary>A light pillar that follows the coin; stop the handle when the coin goes.</summary>
+        [Tooltip("Metres from the camera within which the coin counts as found and its beacon goes out.")]
+        [Min(0f)] public float beaconHideDistance = 26f;
+
+        /// <summary>Whether the coin at <paramref name="coin"/> is near or on screen, so it needs no beacon.</summary>
+        public bool CoinInSight(Camera view, Vector3 coin) {
+            if (view == null) return false;
+            if ((view.transform.position - coin).sqrMagnitude < beaconHideDistance * beaconHideDistance) return true;
+            Vector3 point = view.WorldToViewportPoint(coin);
+            return point.z > 0f && point.x > 0.05f && point.x < 0.95f && point.y > 0.05f && point.y < 0.95f;
+        }
+
         public FxHandle StartBeacon(Transform coin) => GameFx.Attach(FxKind.BeaconBeam, coin, Vector3.zero, beaconColor, beaconScale);
 
         public void CoinGrabbed(Vector3 coin, long amount) {

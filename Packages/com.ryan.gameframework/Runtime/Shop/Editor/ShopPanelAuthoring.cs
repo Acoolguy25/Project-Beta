@@ -304,7 +304,8 @@ namespace RyanAssets.Shop.Editor {
             SetColor(card, "brokeColor", Theme.surfaceHover);
             SetColor(card, "equipColor", Theme.accent);
             SetColor(card, "wornColor", Theme.success);
-            SetColor(card, "mutedText", Theme.textMuted);
+            // Secondary, not muted, text on the grey "can't afford yet" button: muted fell to about 2:1 there.
+            SetColor(card, "mutedText", Theme.textSecondary);
             return card;
         }
 

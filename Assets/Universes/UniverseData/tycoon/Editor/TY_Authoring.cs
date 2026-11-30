@@ -206,8 +206,10 @@ namespace Universes.UniverseData.tycoon.Editor {
                 claim = Kit.Mat("Claim", new Color(0.3f, 1f, 0.6f), tile, 1.4f),
                 collect = Kit.Mat("Collect", new Color(0.3f, 0.75f, 1f), tile, 1.1f),
                 padReady = Kit.Mat("PadReady", new Color(0.25f, 0.9f, 0.35f), tile, 0.9f),
-                padExpensive = Kit.Mat("PadExpensive", new Color(0.95f, 0.3f, 0.25f), tile, 0.4f),
-                padLocked = Kit.Mat("PadLocked", new Color(0.45f, 0.47f, 0.52f), tile, 0.05f),
+                // Not yet affordable is a calm warm grey (the lane colour stays on the rim, the price on the tag): four
+                // salmon-red slabs read as errors across the plot. Locked is a darker, colder grey.
+                padExpensive = Kit.Mat("PadExpensive", new Color(0.66f, 0.63f, 0.58f), tile, 0.08f),
+                padLocked = Kit.Mat("PadLocked", new Color(0.36f, 0.38f, 0.43f), tile, 0.02f),
                 padForeign = Kit.Mat("PadForeign", new Color(0.62f, 0.64f, 0.68f), tile, 0.1f),
                 landmarkBase = Kit.Mat("LandmarkBase", TY_Lanes.Color(TY_ItemKind.Landmark), tile, 0.5f, smoothness: 0.6f, metallic: 0.4f),
                 upgradeFields = new[] {
@@ -337,14 +339,15 @@ namespace Universes.UniverseData.tycoon.Editor {
         }
 
         /// <summary>Tile behind a pad sign's item picture: a step lighter than the sign, so dark pictures read.</summary>
-        static readonly Color PictureBackColor = new(0.17f, 0.2f, 0.27f, 1f);
+        static readonly Color PictureBackColor = new(0.2f, 0.23f, 0.31f, 1f);
         /// <summary>Side (sign units) of that tile: a margin around the picture box (1.2), clear of the text column.</summary>
         const float PictureTile = 1.4f;
         static readonly Color LockBadgeColor = new(0.9f, 0.92f, 0.96f, 1f);
         const float LockBadgeScale = 0.6f;
 
         /// <summary>Backing of every dark world sign (pads, plates, chest, crate): fully opaque, so nothing behind shows through the text.</summary>
-        static readonly Color SignBackColor = new(0.06f, 0.08f, 0.12f, 1f);
+        // Slate, like the HUD's cards: pure black read as holes cut in the world.
+        static readonly Color SignBackColor = new(0.12f, 0.135f, 0.19f, 1f);
 
         /// <summary>
         /// A lane's buy pad with two floating signs: a small price tag seen from afar, and the full card
@@ -474,7 +477,7 @@ namespace Universes.UniverseData.tycoon.Editor {
         }
 
         /// <summary>A raw brick's moulded red (the first stage, and the heaps in the droppers' hoppers).</summary>
-        static readonly Color RawBrickColor = new(0.8f, 0.3f, 0.22f);
+        static readonly Color RawBrickColor = new(0.88f, 0.24f, 0.18f);
 
         /// <summary>Size of a brick riding the belt.</summary>
         static readonly Vector3 BrickSize = new(1f, 0.46f, 0.56f);
@@ -587,19 +590,32 @@ namespace Universes.UniverseData.tycoon.Editor {
         /// <summary>Height (metres) of a dropper's hopper.</summary>
         const float HopperHeight = 0.9f;
 
-        /// <summary>A few raw studded bricks lying in a hopper's mouth, tilted at random but the same every rebuild.</summary>
+        /// <summary>
+        /// Raw studded bricks stacked in a hopper's mouth like a toy set: a bottom layer laid in rows and a smaller layer
+        /// across it, each brick nudged a little (the same every rebuild) so the stack reads as handled, not a grid.
+        /// </summary>
         static void BrickHeap(Transform parent, Vector3 at, float width, int seed, Material mat) {
             var heap = Empty("Heap", parent, at).transform;
-            int count = width > 2f ? 6 : 4;
-            for (int i = 0; i < count; i++) {
-                float a = Hash(seed, i), b = Hash(i, seed + 3f), c = Hash(seed + i, 11f);
-                var brick = new GameObject($"Brick{i}", typeof(MeshFilter), typeof(MeshRenderer));
-                brick.transform.SetParent(heap, false);
-                brick.transform.localPosition = new Vector3((a - 0.5f) * width * 0.5f, 0.2f + 0.14f * (i % 2), (b - 0.5f) * width * 0.5f);
-                brick.transform.localRotation = Quaternion.Euler((c - 0.5f) * 30f, a * 360f, (b - 0.5f) * 30f);
-                brick.transform.localScale = Vector3.one * 0.6f;
-                brick.GetComponent<MeshFilter>().sharedMesh = StuddedBrickMesh();
-                brick.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            const float scale = 0.6f;
+            float length = BrickSize.x * scale, depth = BrickSize.z * scale, height = BrickSize.y * scale;
+            int rows = width > 2f ? 3 : 2;
+            int index = 0;
+            for (int layer = 0; layer < 2; layer++) {
+                // The top layer turns a quarter and has one row less, the way bricks are stacked to lock together.
+                int layerRows = rows - layer;
+                float yaw = layer * 90f;
+                for (int row = 0; row < layerRows; row++)
+                    for (int col = 0; col < 2; col++, index++) {
+                        float a = Hash(seed, index), b = Hash(index, seed + 3f);
+                        var brick = new GameObject($"Brick{index}", typeof(MeshFilter), typeof(MeshRenderer));
+                        brick.transform.SetParent(heap, false);
+                        var cell = new Vector3((col - 0.5f) * (length + 0.04f), 0.1f + height * (layer + 0.5f), (row - (layerRows - 1) * 0.5f) * (depth + 0.05f));
+                        brick.transform.localPosition = Quaternion.Euler(0f, yaw, 0f) * cell + new Vector3((a - 0.5f) * 0.06f, 0f, (b - 0.5f) * 0.06f);
+                        brick.transform.localRotation = Quaternion.Euler(0f, yaw + (a - 0.5f) * 10f, 0f);
+                        brick.transform.localScale = Vector3.one * scale;
+                        brick.GetComponent<MeshFilter>().sharedMesh = StuddedBrickMesh();
+                        brick.GetComponent<MeshRenderer>().sharedMaterial = mat;
+                    }
             }
         }
 
@@ -1013,8 +1029,7 @@ namespace Universes.UniverseData.tycoon.Editor {
             }
         }
 
-        /// <summary>Size (metres) of the giant brick turning on the plaza's plinth, and of the title board above it.</summary>
-        static readonly Vector3 GiantBrickScale = new(4.2f, 4.2f, 4.2f);
+        /// <summary>Size (metres) of the title board above the plaza's giant brick.</summary>
         static readonly Vector2 TitleBoardSize = new(13f, 2.8f);
         /// <summary>Height (metres) of the plinth's steel cap top, where the giant brick sits.</summary>
         const float PlinthTop = 2.25f;
@@ -1028,23 +1043,35 @@ namespace Universes.UniverseData.tycoon.Editor {
             var root = Empty("PlazaSign", parent, Vector3.zero).transform;
             map.landmark = root.gameObject;
             var steel = Kit.Mat("MachineFrame", new Color(0.3f, 0.32f, 0.36f), smoothness: 0.55f, metallic: 0.6f);
-            Primitive(PrimitiveType.Cylinder, "PlinthBase", root, new Vector3(0f, 0.3f, 0f), new Vector3(6f, 0.3f, 6f), p.stone);
-            Cube("Plinth", root, new Vector3(0f, 1.3f, 0f), new Vector3(3.4f, 1.4f, 3.4f), p.stone);
+            // Plain warm sandstone: the shared stone texture's panel lines read as a filing cabinet at this size.
+            var sandstone = Kit.Mat("Sandstone", new Color(0.84f, 0.74f, 0.56f), smoothness: 0.25f);
+            Primitive(PrimitiveType.Cylinder, "PlinthBase", root, new Vector3(0f, 0.3f, 0f), new Vector3(6f, 0.3f, 6f), sandstone);
+            Cube("Plinth", root, new Vector3(0f, 1.3f, 0f), new Vector3(3.4f, 1.4f, 3.4f), sandstone);
             Cube("PlinthCap", root, new Vector3(0f, PlinthTop - 0.125f, 0f), new Vector3(3.8f, 0.25f, 3.8f), steel);
-            // The brick body is centred on its pivot: lift it by half its height so it sits on the cap.
-            var spin = Empty("GiantBrick", root, new Vector3(0f, PlinthTop + BrickSize.y * GiantBrickScale.y * 0.5f, 0f));
-            spin.AddComponent<Spinner>().degreesPerSecond = new Vector3(0f, 30f, 0f);
-            var brick = new GameObject("Body", typeof(MeshFilter), typeof(MeshRenderer));
-            brick.transform.SetParent(spin.transform, false);
-            brick.transform.localScale = GiantBrickScale;
-            brick.GetComponent<MeshFilter>().sharedMesh = StuddedBrickMesh();
-            brick.GetComponent<MeshRenderer>().sharedMaterial = Kit.Mat("MonumentBrick", new Color(0.85f, 0.18f, 0.12f), smoothness: 0.6f);
+            GiantBrick(root, Kit.Mat("MonumentBrick", new Color(0.88f, 0.2f, 0.14f), smoothness: 0.6f));
             Transform board = DarkSign(root, new Vector3(0f, 6.6f, 0f), TitleBoardSize, new Color(1f, 0.78f, 0.25f));
             var title = WorldText("Title", board, new Vector3(0f, -0.05f, -0.02f), "BRICK TYCOON", 9f, new Color(1f, 0.82f, 0.3f), TitleBoardSize - new Vector2(0.8f, 0.6f));
             title.fontStyle = FontStyles.Bold;
             title.characterSpacing = 6f;
             title.fontSharedMaterial = OutlinedFontMaterial(title, "TitleOutline", new Color(0.27f, 0.16f, 0.03f), 0.22f);
             title.sortingOrder = 2;
+        }
+
+        /// <summary>
+        /// The plaza's giant toy brick, turning on the plinth: a plain body with a 2x4 grid of separate studs (the small
+        /// bricks' two merged studs fused into one blob at this size).
+        /// </summary>
+        static void GiantBrick(Transform root, Material mat) {
+            Vector3 body = new(4.2f, 1.9f, 2.35f);
+            const float studRadius = 0.34f, studHeight = 0.32f;
+            var spin = Empty("GiantBrick", root, new Vector3(0f, PlinthTop + body.y * 0.5f, 0f));
+            spin.AddComponent<Spinner>().degreesPerSecond = new Vector3(0f, 30f, 0f);
+            Cube("Body", spin.transform, Vector3.zero, body, mat, false);
+            for (int x = 0; x < 4; x++)
+                for (int z = 0; z < 2; z++) {
+                    var position = new Vector3((x - 1.5f) * body.x / 4f, body.y * 0.5f + studHeight * 0.5f, (z - 0.5f) * body.z / 2f);
+                    Primitive(PrimitiveType.Cylinder, $"Stud{x}{z}", spin.transform, position, new Vector3(studRadius * 2f, studHeight * 0.5f, studRadius * 2f), mat, false);
+                }
         }
 
         /// <summary>A saved copy of <paramref name="text"/>'s font material with a solid outline (so no per-object material leaks into the scene).</summary>

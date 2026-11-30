@@ -3,6 +3,8 @@ using FishNet;
 using FishNet.Managing.Client;
 using FishNet.Transporting;
 using RyanAssets.GameFeel;
+using RyanAssets.Client.ClientUI.Chat;
+using RyanAssets.Client.ClientUI.NameTag;
 using UnityEngine;
 
 namespace Universes.UniverseData.tycoon.Client {
@@ -196,6 +198,8 @@ namespace Universes.UniverseData.tycoon.Client {
         }
 
         void OnDestroy() {
+            RestoreChat();
+            nameView?.Dispose();
             if (hud != null && hud.offlineCard != null && feedback != null) hud.offlineCard.Closed -= feedback.OfflineCollected;
             // The game-feel kit outlives this scene: stop the coin beacons.
             if (visuals != null) foreach (var v in visuals) v.beacon.Stop(true);
@@ -224,6 +228,54 @@ namespace Universes.UniverseData.tycoon.Client {
             ScrollBelts(Time.deltaTime);
             PopAutoEarnings();
             RefreshChest();
+            UpdateBeacons();
+            QuietChat();
+            nameView ??= NameTagManager.OverrideView(nameFadeStart, Mathf.Max(nameFadeStart, nameFadeEnd));
+        }
+
+        // ---------------------------------------------------------------- chat
+        [Tooltip("How visible chat lines stay once the chat is idle: joins and plot claims are not worth a permanent corner of the screen.")]
+        [SerializeField, Range(0f, 1f)] float idleChatAlpha = 0f;
+        ClientChat quietedChat;
+        [Tooltip("Player name tags fade out between these camera distances (m): a neighbour's name across the map read as a stray line under the chat.")]
+        [SerializeField, Min(0f)] float nameFadeStart = 32f, nameFadeEnd = 46f;
+        NameTagManager.ViewOverride nameView;
+        float chatIdleAlpha;
+        bool chatSystemWakes;
+
+        /// <summary>System lines no longer wake the chat, and idle lines fade out; restored when the game ends.</summary>
+        void QuietChat() {
+            ClientChat chat = ClientChat.Instance;
+            if (chat == null || chat == quietedChat) return;
+            RestoreChat();
+            quietedChat = chat;
+            chatIdleAlpha = chat.IdleMessagesAlpha;
+            chatSystemWakes = chat.SystemMessagesWake;
+            chat.IdleMessagesAlpha = idleChatAlpha;
+            chat.SystemMessagesWake = false;
+        }
+
+        void RestoreChat() {
+            if (quietedChat != null) {
+                quietedChat.IdleMessagesAlpha = chatIdleAlpha;
+                quietedChat.SystemMessagesWake = chatSystemWakes;
+            }
+            quietedChat = null;
+        }
+
+        /// <summary>
+        /// A light pillar over your own gold coin, only while the coin itself is out of sight: it finds a coin across
+        /// the plot, and stays off once the coin is in view so it never stands through the avatar.
+        /// </summary>
+        void UpdateBeacons() {
+            Camera view = Camera.main;
+            int local = LocalClientId;
+            foreach (PlotVisual v in visuals) {
+                if (v.golden == null) continue;
+                bool wanted = v.golden.activeInHierarchy && v.state.ownerId == local && !feedback.CoinInSight(view, v.golden.transform.position);
+                if (wanted && !v.beacon.IsPlaying) v.beacon = feedback.StartBeacon(v.golden.transform);
+                else if (!wanted && v.beacon.IsPlaying) v.beacon.Stop();
+            }
         }
 
         // ---------------------------------------------------------------- state
@@ -390,10 +442,6 @@ namespace Universes.UniverseData.tycoon.Client {
                 if (show) v.golden.transform.localPosition = state.goldenPosition;
                 if (v.golden.activeSelf != show) v.golden.SetActive(show);
                 if (appeared && mine && live) feedback.CoinAppeared(v.golden.transform.position);
-                // A light pillar over your own coin, so it can be found from anywhere on the plot.
-                bool beacon = show && mine;
-                if (beacon && !v.beacon.IsPlaying) v.beacon = feedback.StartBeacon(v.golden.transform);
-                else if (!beacon && v.beacon.IsPlaying) v.beacon.Stop();
             }
             if (!owned) ClearOre(v);
             if (v.chest != null && v.chest.gameObject.activeSelf != mine) v.chest.gameObject.SetActive(mine);

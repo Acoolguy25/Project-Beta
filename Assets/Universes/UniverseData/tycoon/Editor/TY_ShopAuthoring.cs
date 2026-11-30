@@ -16,10 +16,13 @@ namespace Universes.UniverseData.tycoon.Editor {
         /// <summary>Where the shop's round button sits (bottom-left corner, above the goal and wallet stack).</summary>
         static readonly Vector2 ButtonAnchor = new(1f, 0f), ButtonOffset = new(-16f, 330f);
 
+        /// <summary>The equipped skin or trail says so in words, not with a bare tick.</summary>
+        static readonly ShopStyle Style = new() { wornLabel = "Equipped" };
+
         public static ShopPanel AddTo(RectTransform root, TY_Hud hud) {
             TY_BrickPictures.DrawAll();
             TY_TrailPictures.DrawAll();
-            ShopPanel panel = ShopPanelAuthoring.AddTo(root, TY_Shop.Catalog, pictures: TY_BrickPictures.Load);
+            ShopPanel panel = ShopPanelAuthoring.AddTo(root, TY_Shop.Catalog, Style, TY_BrickPictures.Load);
             panel.SetOpenButtonPlacement(ButtonAnchor, ButtonOffset);
             hud.shopPanel = panel;
             return panel;

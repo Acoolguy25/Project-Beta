@@ -17,7 +17,7 @@
         "Unity.InputSystem", "RyanAssets.Input",
         "RyanAssets.UI",
         "RyanAssets.Retention", "RyanAssets.Shop", "RyanAssets.Shop.Client",
-        "RyanAssets.Retention.Client"
+        "RyanAssets.Retention.Client", "RyanAssets.Client.ClientUI.Chat", "RyanAssets.UI.ListGrid", "RyanAssets.Client.ClientUI.NameTag"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

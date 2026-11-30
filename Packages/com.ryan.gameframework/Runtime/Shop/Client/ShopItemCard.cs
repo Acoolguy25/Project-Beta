@@ -92,10 +92,11 @@ namespace RyanAssets.Shop.Client {
             buyBackground.color = buyButton.interactable ? affordableColor : brokeColor;
             buyIcon.sprite = buyButton.interactable ? goldIcon : lockIcon;
             buyIcon.color = buyButton.interactable ? onGoldText : mutedText;
-            // An owned item's next purchase is a rank-up, not a second copy: the button says so.
+            // An owned item's next purchase is a rank-up, not a second copy: the button says so (with its price,
+            // affordable or not, so an owned skill never looks like one still to buy).
             buyLabel.text = locked ? $"Lv {item.MinLevel}"
+                : rank > 0 ? $"Upgrade · {price:N0}"
                 : !affordable ? $"Need {(ulong)price - gold:N0}"
-                : rank > 0 ? $"Upgrade  {price:N0}"
                 : price.ToString("N0");
             buyLabel.color = buyButton.interactable ? onGoldText : mutedText;
             buyButton.onClick.RemoveAllListeners();

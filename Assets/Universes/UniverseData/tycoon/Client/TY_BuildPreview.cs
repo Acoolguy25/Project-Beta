@@ -209,7 +209,8 @@ namespace Universes.UniverseData.tycoon.Client {
                         && (own || (view.transform.position - tag.back.transform.position).sqrMagnitude < foreignTagDistance * foreignTagDistance)) {
                         float distance = Vector3.Distance(view.transform.position, tag.back.transform.position);
                         covered = (hud != null && hud.Covers(rect)) || OverlapsShown(TY_HudMask.Grow(rect, tagGapPixels * 0.5f))
-                            || (plates != null && plates.CoveredByNearerPlate(rect, distance));
+                            || (plates != null && plates.CoveredByNearerPlate(rect, distance))
+                            || Occluded(view, tag.back.bounds.center, root.transform);
                         if (!covered) shownTags.Add(TY_HudMask.Grow(rect, tagGapPixels * 0.5f));
                     }
                     SetCovered(tag, covered);
@@ -217,6 +218,19 @@ namespace Universes.UniverseData.tycoon.Client {
         }
 
         readonly List<Rect> shownTags = new();
+
+        /// <summary>
+        /// Whether a solid object (a dropper's frame, a wall, a gate post) stands between the camera and a tag's
+        /// centre: a tag sliced by it showed only ".000", so it folds away whole instead. Players and the pad itself
+        /// never count.
+        /// </summary>
+        static bool Occluded(Camera view, Vector3 tagCentre, Transform pad) {
+            Vector3 from = view.transform.position;
+            if (!Physics.Linecast(from, tagCentre, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return false;
+            Collider blocker = hit.collider;
+            return blocker.attachedRigidbody == null && !(blocker is CharacterController) && !blocker.transform.IsChildOf(pad);
+        }
         TY_PlateMask plates;
 
         /// <summary>Lets the price tags give way to nearer world plates (the plaza board, a dropper's rate).</summary>

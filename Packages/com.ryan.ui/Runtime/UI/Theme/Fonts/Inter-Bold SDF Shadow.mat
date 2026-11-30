@@ -53,10 +53,10 @@ Material:
     - _StencilWriteMask: 255
     - _TextureHeight: 2048
     - _TextureWidth: 1024
-    - _UnderlayDilate: 0.7
-    - _UnderlayOffsetX: 0.04
+    - _UnderlayDilate: 0.35
+    - _UnderlayOffsetX: 0.05
     - _UnderlayOffsetY: -0.08
-    - _UnderlaySoftness: 0.45
+    - _UnderlaySoftness: 0.06
     - _VertexOffsetX: 0
     - _VertexOffsetY: 0
     - _WeightBold: 0.75
