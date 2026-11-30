@@ -17,9 +17,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             public readonly string texture;
             public readonly float metres, smoothness;
             public readonly Color tint;
+            /// <summary>A faint glow of its own (black for none): for a surface no lamp reaches that must still read at night.</summary>
+            public readonly Color glow;
 
-            public Look(string texture, float metres, Color tint, float smoothness = 1f) {
-                this.texture = texture; this.metres = metres; this.tint = tint; this.smoothness = smoothness;
+            public Look(string texture, float metres, Color tint, float smoothness = 1f, Color glow = default) {
+                this.texture = texture; this.metres = metres; this.tint = tint; this.smoothness = smoothness; this.glow = glow;
             }
         }
 
@@ -41,24 +43,69 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         static readonly Color FrostColor = new(0.86f, 0.9f, 0.92f);
 
         // Tints that set a finish's overall shade: each is the wanted colour divided by its texture's average
-        // (stucco about 84% grey, the grass a mid olive #978459, the patio tiles a terracotta #B18156), since the texture
-        // multiplies the tint.
-        /// <summary>The flat roof: tar and gravel, about #4A443E (from #57524C over the stucco), so it reads as a roof from above at night, not a void.</summary>
-        static readonly Color RoofTint = new(0.344f, 0.322f, 0.298f);
-        /// <summary>The meadow beyond the garden wall: dark grass, about #344028 (from the grass's colour); still darker than the lawn, so the grounds read as the lit place.</summary>
-        static readonly Color FieldTint = new(0.344f, 0.486f, 0.449f);
-        /// <summary>The mansion's ceilings: dark warm plaster, about #2A2420 (from #322B26 over the stucco).</summary>
-        static readonly Color DarkPlasterTint = new(0.196f, 0.169f, 0.153f);
+        // (stucco about 84% grey, #D7D3CF; the grass a mid olive #978459; the patio tiles a terracotta #B18156; the
+        // cobbles a grey-brown #8E826D), since the texture multiplies the tint.
+        /// <summary>
+        /// The flat roof: tar and gravel, about #57524C. It is the cobbles' texture at a small repeat (<see cref="RoofGravelMetres"/>),
+        /// so the stones read as loose gravel from above, not as one flat slab (the stucco's grain did).
+        /// </summary>
+        static readonly Color RoofTint = new(0.613f, 0.631f, 0.697f);
+        /// <summary>Metres per repeat of the roof's gravel: the cobbles' stones at this repeat are a few centimetres across.</summary>
+        const float RoofGravelMetres = 0.8f;
+        /// <summary>
+        /// The meadow beyond the garden wall: dark grass, about #5A6A44 (from the grass's colour). Lit only by the moon (the
+        /// garden wall hides it from every lantern), it went to #060C0B on screen at #485838; it is lighter still, and glows
+        /// faintly (<see cref="FieldGlow"/>), so it reads as dark grass (about #1C2418) and is still darker than the lawn.
+        /// </summary>
+        static readonly Color FieldTint = new(0.596f, 0.81f, 0.764f);
+        /// <summary>The meadow's own faint glow (moonlit dew): just enough to lift it off black under the night grade.</summary>
+        static readonly Color FieldGlow = new(0.08f, 0.1f, 0.065f);
+        /// <summary>
+        /// The mansion's ceilings: warm plaster, about #5E5247 (from #706259 over the stucco). At #473E38 the tall halls'
+        /// ceilings (out of every lamp's reach) still read as a black lid (#030000 on screen); this is still darker than the
+        /// walls, so the rooms keep a top.
+        /// </summary>
+        static readonly Color DarkPlasterTint = new(0.45f, 0.39f, 0.34f);
         /// <summary>The mansion's floors: worn stone flags, about #4A4540 (from the patio tiles' terracotta), calm enough that the lamp pools read on them.</summary>
         static readonly Color MansionFloorTint = new(0.417f, 0.533f, 0.743f);
-        /// <summary>The mansion's walls: warm taupe plaster, about #6B5E52 (from #7F7265 over the stucco).</summary>
-        static readonly Color MansionPlasterTint = new(0.497f, 0.446f, 0.395f);
+        /// <summary>
+        /// The mansion's walls: warm light plaster, about #9C8A78 (over the stucco). At #6B5E52 the lit walls read #23150D
+        /// on screen and the halls murky; this is about a stop lighter, so a lamp-lit wall reads about #5A4636.
+        /// </summary>
+        static readonly Color MansionPlasterTint = new(0.73f, 0.645f, 0.56f);
+        /// <summary>
+        /// The pool court's walls: a warm sand plaster, about #8A7E70 (over the stucco). The court is open to the moon and
+        /// the sky, which turned the hotel's cream plaster a cold lavender (#635968) against its shaded beige side; this is
+        /// darker and warmer, and matte, so it holds its own colour under the moon.
+        /// </summary>
+        static readonly Color CourtPlasterTint = new(0.642f, 0.597f, 0.542f);
+        /// <summary>The roof's plant housings and skylight curbs: galvanised grey, about #6E7072 (over the stucco), with a dull sheen.</summary>
+        static readonly Color RoofUnitTint = new(0.512f, 0.53f, 0.55f);
+        const float RoofUnitSmoothness = 0.6f;
+        /// <summary>
+        /// How glossy the mansion's plaster is (a multiplier on the stucco's own smoothness). At full gloss the walls and
+        /// ceilings mirrored the scene's default sky reflection (a bright blue: the start scene has no baked lighting), and
+        /// that blue sheen beat the taupe; matte plaster shows its own colour.
+        /// </summary>
+        const float MansionPlasterSmoothness = 0.3f;
+        /// <summary>
+        /// The hotel's rugs (<see cref="MM_HotelPlan"/>): a deep teal border (#24404A) round a muted gold field (#9A7A48),
+        /// both matte pile, so a rug reads as a bordered carpet on any floor, wine-red guest carpet included.
+        /// </summary>
+        static readonly Color RugBorderTint = new(0.168f, 0.3f, 0.345f), RugFieldTint = new(0.717f, 0.567f, 0.336f);
+        const float RugSmoothness = 0.15f;
         /// <summary>
         /// The inner face of an outside window (<see cref="Finish.NightGlass"/>): the dark of the night outside, opaque, and
         /// glossy enough to pick up a faint reflection of the room's lamps.
         /// </summary>
         static readonly Color NightGlassColor = new(0.05f, 0.065f, 0.09f);
         const float NightGlassSmoothness = 0.92f;
+        /// <summary>
+        /// The pool's surface: a deep night teal (about #2A6F8F once it is over the tiles), see-through, with a soft glow from
+        /// its underwater lights. A brighter cyan read as flat, saturated paint at night.
+        /// </summary>
+        static readonly Color WaterColor = new(0.12f, 0.4f, 0.52f, 0.62f), WaterGlow = new(0.02f, 0.12f, 0.2f);
+        const float WaterSmoothness = 0.98f;
 
         static readonly Dictionary<Finish, Look> Looks = new() {
             [Finish.Lawn] = new("leafy_grass", 4f, new Color(0.78f, 0.86f, 0.72f)),
@@ -77,16 +124,21 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             [Finish.Brick] = new("large_red_bricks", 2.5f, new Color(0.92f, 0.86f, 0.82f)),
             // Joinery, frames and the desk: a mid oak, light enough to keep its grain in lamplight.
             [Finish.Wood] = new("brown_planks_05", 2f, new Color(0.74f, 0.52f, 0.34f)),
-            // A flat roof's tar and gravel: the stucco's grain at a small repeat reads as grit, matte. (The clay tiles
-            // were too dark a brown to show at all under the moon.)
-            [Finish.Roof] = new("white_stucco", 1.2f, RoofTint, 0.4f),
+            // A flat roof's gravel: the cobbles at a small repeat read as loose stones, matte. (The clay tiles were too dark
+            // a brown to show at all under the moon, and the stucco's grain read as one flat slab from above.)
+            [Finish.Roof] = new("cobblestone_floor_01", RoofGravelMetres, RoofTint, 0.3f),
             [Finish.PoolTile] = new("interior_tiles", 1f, new Color(0.55f, 0.8f, 0.95f)),
             // The meadow past the garden wall, darker than the lawn so the grounds still read as the lit place.
-            [Finish.Field] = new("leafy_grass", 6f, FieldTint),
-            [Finish.DarkPlaster] = new("white_stucco", 3f, DarkPlasterTint),
+            [Finish.Field] = new("leafy_grass", 6f, FieldTint, 1f, FieldGlow),
+            [Finish.DarkPlaster] = new("white_stucco", 3f, DarkPlasterTint, MansionPlasterSmoothness),
             // Stone flags at about 0.6 m: the patio tiles are low in contrast, so the floor reads calm, not as camouflage.
             [Finish.MansionFloor] = new("patio_tiles", 3f, MansionFloorTint, 0.6f),
-            [Finish.MansionPlaster] = new("white_stucco", 3f, MansionPlasterTint),
+            [Finish.MansionPlaster] = new("white_stucco", 3f, MansionPlasterTint, MansionPlasterSmoothness),
+            [Finish.CourtPlaster] = new("white_stucco", 3f, CourtPlasterTint, MansionPlasterSmoothness),
+            [Finish.RoofUnit] = new("white_stucco", 2f, RoofUnitTint, RoofUnitSmoothness),
+            // The rugs' pile: the stucco's grain at a small repeat.
+            [Finish.RugBorder] = new("white_stucco", 1f, RugBorderTint, RugSmoothness),
+            [Finish.RugField] = new("white_stucco", 1.2f, RugFieldTint, RugSmoothness),
         };
 
         readonly string folder;
@@ -148,6 +200,10 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             material.SetTexture("_OcclusionMap", mask);
             material.SetFloat("_OcclusionStrength", 1f);
             material.EnableKeyword("_OCCLUSIONMAP");
+            if (look.glow.maxColorComponent > 0f)
+                Emit(material, look.glow);
+            else
+                NoGlow(material);
             EditorUtility.SetDirty(material);
             return cache[name] = material;
         }
@@ -182,7 +238,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         static Color WithAlpha(Color color, float alpha) => new(color.r, color.g, color.b, alpha);
 
         /// <summary>The pool's surface: see-through blue that glows a little, so the court has a centre at night.</summary>
-        Material Water() => Transparent("Water", new Color(0.18f, 0.55f, 0.8f, 0.62f), 0.98f, new Color(0.04f, 0.22f, 0.36f));
+        Material Water() => Transparent("Water", WaterColor, WaterSmoothness, WaterGlow);
 
         /// <summary>
         /// A ceiling fixture's glass: opaque, warm and glowing, its strength capped at
@@ -207,6 +263,13 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
         }
 
+        /// <summary>Makes a material stop glowing: a saved material that used to glow (the frosted panes did) must stop.</summary>
+        static void NoGlow(Material material) {
+            material.SetColor("_EmissionColor", Color.black);
+            material.DisableKeyword("_EMISSION");
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+        }
+
         Material Transparent(string name, Color color, float smoothness, Color emission) {
             if (cache.TryGetValue(name, out Material cached)) return cached;
             Material material = LoadOrCreate(name, "Universal Render Pipeline/Lit");
@@ -220,14 +283,10 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             material.SetOverrideTag("RenderType", "Transparent");
             material.renderQueue = (int)RenderQueue.Transparent;
             material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            if (emission.maxColorComponent > 0f) {
+            if (emission.maxColorComponent > 0f)
                 Emit(material, emission);
-            } else {
-                // A saved material that used to glow (the frosted panes did) must stop.
-                material.SetColor("_EmissionColor", Color.black);
-                material.DisableKeyword("_EMISSION");
-                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
-            }
+            else
+                NoGlow(material);
             EditorUtility.SetDirty(material);
             return cache[name] = material;
         }

@@ -20,16 +20,24 @@ namespace Universes.UniverseData.murder_mystery.Editor {
     /// and cave-like render: floors in stone flags (<see cref="FloorFinish"/>), walls in taupe plaster
     /// (<see cref="WallFinish"/>) and ceilings in dark warm plaster (<see cref="CeilingFinish"/>); doors, metal and
     /// trim keep their own look. Then it probes the floors on a grid (collider
-    /// hits with a ceiling over them and the mansion's NavMesh under them) and adds, against the walls, a KayKit
-    /// standing lamp with a furniture set roughly every <see cref="LampSpacing"/>, and a warm ceiling fill under a
+    /// hits with a ceiling over them and the mansion's NavMesh under them) and adds, against the walls, a lamp
+    /// (standing, table or sconce) with a furniture set roughly every <see cref="LampSpacing"/>, and a warm ceiling fill under a
     /// flush fixture wherever a spot is still dark, about every <see cref="FillSpacing"/>. A light that would push
     /// a surface past the per-object limit is left out, and the worst surface is logged.
     /// </para>
     /// <para>
     /// The lamp groups must not look stamped from one template: each takes one of several <see cref="Sets"/> by a
-    /// hash of where it stands (never the same set as a group close by), its spacing varies, some slots are left
-    /// empty on purpose, every piece is turned a few degrees off square, and about half hang a painting from the
-    /// hotel's (<see cref="MM_HotelPaintings"/>) flush on the wall behind them, where that wall is flat and clear.
+    /// hash of where it stands, never one of the same <see cref="SetFamily"/> as a group (or an Apply Atmosphere corner)
+    /// within <see cref="SetRepeatDistance"/>, since two sets built round the same piece read as one; its lamp is a
+    /// standing lamp, a table lamp on the set's table or cabinet, or a lantern sconce on the wall (<see cref="LampKind"/>);
+    /// its spacing varies, some slots are left empty on purpose, every piece is turned a few degrees off square, and
+    /// about half hang a painting from the hotel's (<see cref="MM_HotelPaintings"/>) flush on the wall behind them,
+    /// where that wall is flat and clear.
+    /// </para>
+    /// <para>
+    /// The middle of each big hall gets a centrepiece (a rug, a table with chairs and a chandelier with its own light,
+    /// <see cref="PlaceCentrepieces"/>), every wall a skirting board and a picture rail (<see cref="PlaceTrim"/>), and the
+    /// mansion's vote picture is framed on what was furnished (<see cref="FramePreview"/>).
     /// </para>
     /// Everything it makes is under one root (<see cref="RootName"/>) in the mansion's root, and the tile meshes
     /// are one asset (<see cref="TileMeshPath"/>): running it again replaces both. Decoration has no colliders.
@@ -38,7 +46,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
     /// </summary>
     public static class MM_MansionLighting {
         public const string RootName = "MM_MansionDressing";
-        const string TilesName = "Surface Tiles", FillsName = "Fills", LampsName = "Lamp Groups";
+        const string TilesName = "Surface Tiles", FillsName = "Fills", LampsName = "Lamp Groups", TrimName = "Wall Trim", HallsName = "Hall Centrepieces";
         const string TileMeshPath = MM_Authoring.Root + "/map1/MM_MansionTiles.asset";
         /// <summary>The mansion's own lamps glow with this (MM_Authoring's lamp shade); ours match them.</summary>
         const string LampGlowMaterialPath = MM_Authoring.Root + "/Materials/MM_LampGlow.mat";
@@ -105,7 +113,15 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// <summary>A wall hit counts when its normal is this close to level.</summary>
         const float WallNormalMaxY = 0.2f;
 
-        const string LampModel = "furniture/lamp_standing";
+        /// <summary>A vase for a cabinet's top: the kitchen's tall jar reads as one.</summary>
+        const string VaseModel = "restaurant/jar_A_large";
+
+        // ---- the lamps (see LampKind)
+        const string StandingLampModel = "furniture/lamp_standing", TableLampModel = "furniture/lamp_table", SconceModel = "halloween/lantern_hanging";
+        /// <summary>A table lamp is drawn at this share of KayKit's size, so its shade does not swamp a small cabinet's top.</summary>
+        const float TableLampScale = 0.8f;
+        /// <summary>A sconce hangs from this height on the wall (metres; KayKit's lantern hangs about a metre below its hook).</summary>
+        const float SconceHeight = 2.4f;
         /// <summary>The footprint check only needs to know whether anything is there.</summary>
         static readonly Collider[] FootprintHits = new Collider[1];
 
@@ -118,10 +134,17 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const float SkipShare = 0.2f;
         /// <summary>Each piece is turned up to this many degrees either way off its set's angle, as furniture stands in a lived-in room.</summary>
         const float PieceYawJitter = 8f;
-        /// <summary>No set is used again within this distance (metres, same storey).</summary>
-        const float SetRepeatDistance = 20f;
+        /// <summary>No set, nor another of its family, is used again within this distance (metres, same storey) where another will do.</summary>
+        const float SetRepeatDistance = 40f;
+        /// <summary>
+        /// How much a set already near weighs against choosing it again: one of the same family counts this much, the very
+        /// same set this much more. The set with the least weight near it is taken.
+        /// </summary>
+        const int FamilyClash = 2, SetClash = 1;
+        /// <summary>Marks a family entry that is an Apply Atmosphere corner rather than one of <see cref="Sets"/>.</summary>
+        const int NoSet = -1;
         // Salts: one per choice, so the choices at one spot do not follow each other.
-        const int SaltSpacing = 1, SaltSkip = 2, SaltSet = 3, SaltPainting = 4, SaltCanvas = 5, SaltScene = 6, SaltMirror = 7;
+        const int SaltSpacing = 1, SaltSkip = 2, SaltSet = 3, SaltPainting = 4, SaltCanvas = 5, SaltScene = 6, SaltMirror = 7, SaltLamp = 8;
         /// <summary>The yaw salts of a group's pieces start here (one each).</summary>
         const int SaltPieceBase = 100;
 
@@ -153,45 +176,151 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// <summary>No scene hangs again within this distance (metres, same storey).</summary>
         const float PaintingRepeatDistance = 40f;
 
-        /// <summary>One piece of a lamp group: a model, how far along the wall from the lamp (right is +), and its turn (0 faces the room).</summary>
+        /// <summary>
+        /// One piece of a lamp group: a model, how far along the wall from the lamp (right is +), its turn (0 faces the
+        /// room) and how high it stands (metres; a sconce hangs on the wall). A piece that stands <see cref="on"/> an
+        /// earlier one of its set (books on a cabinet) stands on that piece's top instead, <see cref="along"/> then being a
+        /// share of the piece's width from its middle.
+        /// </summary>
         readonly struct Piece {
             public readonly string model;
-            public readonly float along, yaw;
-            public Piece(string model, float along, float yaw = 0f) { this.model = model; this.along = along; this.yaw = yaw; }
+            public readonly float along, yaw, height;
+            public readonly int on;
+            public Piece(string model, float along, float yaw = 0f, float height = 0f, int on = OnFloor) {
+                this.model = model; this.along = along; this.yaw = yaw; this.height = height; this.on = on;
+            }
         }
 
-        /// <summary>A furniture set beside a lamp, and where along the wall (metres, right of the lamp is +) a painting over it hangs.</summary>
-        readonly struct FurnitureSet {
-            public readonly string name;
-            public readonly float paintingAlong;
-            public readonly Piece[] pieces;
-            public FurnitureSet(string name, float paintingAlong, params Piece[] pieces) { this.name = name; this.paintingAlong = paintingAlong; this.pieces = pieces; }
+        /// <summary>A <see cref="Piece"/> that stands on the floor (or hangs on the wall), not on another piece.</summary>
+        const int OnFloor = -1;
+
+        /// <summary>
+        /// What a set is built round, as the eye reads it from across a hall: two sets of one family (an armchair corner
+        /// and a pair of armchairs; a sideboard and a console) look like the same group twice, so the repeat check treats
+        /// them as one.
+        /// </summary>
+        enum SetFamily { Seating, Cabinet, Table, Chairs }
+
+        /// <summary>The family of a placed model by its name (Apply Atmosphere's corners name their pieces by model); the more specific name comes first.</summary>
+        static readonly (string prefix, SetFamily family)[] FamilyPrefixes = {
+            ("armchair", SetFamily.Seating), ("couch", SetFamily.Seating), ("cabinet", SetFamily.Cabinet), ("table", SetFamily.Table), ("chair", SetFamily.Chairs),
+        };
+
+        /// <summary>The lamp a group stands round.</summary>
+        enum LampKind {
+            /// <summary>KayKit's standing lamp on the floor (the house's own lamps are these).</summary>
+            Standing,
+            /// <summary>A lantern on the wall over the set (<see cref="SconceHeight"/>).</summary>
+            Sconce,
+            /// <summary>KayKit's table lamp on the set's <see cref="FurnitureSet.surface"/> piece.</summary>
+            Table,
         }
 
         /// <summary>
+        /// A furniture set beside a lamp: its family, where along the wall (metres, right of the lamp is +) a painting over
+        /// it hangs, and which of its pieces has a plain top a table lamp can stand on (<see cref="NoSurface"/> when none).
+        /// </summary>
+        readonly struct FurnitureSet {
+            public readonly string name;
+            public readonly SetFamily family;
+            public readonly float paintingAlong;
+            public readonly int surface;
+            public readonly Piece[] pieces;
+            public FurnitureSet(string name, SetFamily family, float paintingAlong, int surface, params Piece[] pieces) {
+                this.name = name; this.family = family; this.paintingAlong = paintingAlong; this.surface = surface; this.pieces = pieces;
+            }
+        }
+
+        /// <summary>A set with no piece a table lamp can stand on (decorated cabinets already carry their own clutter).</summary>
+        const int NoSurface = -1;
+
+        /// <summary>
         /// The sets a lamp group can be: shallow pieces with their backs to the wall, all within
-        /// <see cref="GroupHalfWidth"/> of the lamp. Only one has a plant, so the house is not lined with cacti.
+        /// <see cref="GroupHalfWidth"/> of the lamp. No plants: KayKit's only ones are cacti, which read wrong in a house,
+        /// and its decorated cabinets carry one, so the cabinets are plain ones dressed with books and a vase.
         /// </summary>
         static readonly FurnitureSet[] Sets = {
-            new("Reading Corner", -1.15f, new Piece("furniture/armchair", 1f, -20f), new Piece("furniture/table_small", -0.8f)),
-            new("Sideboard", -1.1f, new Piece("furniture/cabinet_medium_decorated", -1f)),
+            new("Reading Corner", SetFamily.Seating, -1.15f, 1, new Piece("furniture/armchair", 1f, -20f), new Piece("furniture/table_small", -0.8f)),
+            new("Armchairs", SetFamily.Seating, 1.15f, NoSurface, new Piece("furniture/armchair_pillows", 1f, -15f), new Piece("furniture/armchair_pillows", -1.05f, 15f)),
+            new("Sideboard", SetFamily.Cabinet, -1.1f, NoSurface, new Piece("furniture/cabinet_medium", -1f),
+                new Piece("furniture/book_set", -0.22f, 0f, 0f, 0), new Piece(VaseModel, 0.25f, 0f, 0f, 0)),
             // KayKit's shelf_B is a wall shelf: stood on the floor it read as litter (a blank frame at the skirting).
-            new("Console", -1.15f, new Piece("furniture/cabinet_small", -0.95f)),
-            new("Writing Corner", -1.15f, new Piece("furniture/cabinet_small_decorated", -0.8f), new Piece("furniture/chair_A_wood", 0.9f, -15f)),
-            new("Plant Stand", -1.15f, new Piece("furniture/cabinet_small_decorated", -0.75f), new Piece("furniture/cactus_medium_A", 0.9f)),
-            new("Waiting Chairs", -1.15f, new Piece("furniture/chair_B_wood", -0.8f, 12f), new Piece("furniture/chair_B_wood", -1.42f, -8f)),
-            new("Armchairs", 1.15f, new Piece("furniture/armchair_pillows", 1f, -15f), new Piece("furniture/armchair_pillows", -1.05f, 15f)),
+            new("Console", SetFamily.Cabinet, -1.15f, 0, new Piece("furniture/cabinet_small", -0.95f)),
+            new("Writing Corner", SetFamily.Cabinet, -1.15f, NoSurface, new Piece("furniture/cabinet_small", -0.8f), new Piece("furniture/book_set", 0f, 8f, 0f, 0),
+                new Piece("furniture/chair_A_wood", 0.9f, -15f)),
+            new("Side Table", SetFamily.Table, -1.15f, 0, new Piece("furniture/table_small", 0.85f), new Piece("furniture/chair_B_wood", -0.9f, 12f)),
+            new("Waiting Chairs", SetFamily.Chairs, -1.15f, NoSurface, new Piece("furniture/chair_B_wood", -0.8f, 12f), new Piece("furniture/chair_B_wood", -1.42f, -8f)),
         };
+
+        /// <summary>A set (or an Apply Atmosphere corner, <see cref="NoSet"/>) already standing, for the repeat check.</summary>
+        readonly struct PlacedSet {
+            public readonly Vector3 at;
+            public readonly SetFamily family;
+            public readonly int set;
+            public PlacedSet(Vector3 at, SetFamily family, int set) { this.at = at; this.family = family; this.set = set; }
+        }
+
+        // ---- hall centrepieces (metres; see PlaceCentrepieces)
+        /// <summary>A floor spot is the middle of a big hall when nothing stands within this of it in any direction.</summary>
+        const float HallClearance = 5f;
+        /// <summary>How far round a spot the hall is measured (up to this), to take the biggest halls first.</summary>
+        const float HallProbeReach = 15f;
+        /// <summary>No two centrepieces on one storey closer than this, and at most this many in the house.</summary>
+        const float HallSpacing = 18f;
+        const int MaxCentrepieces = 6;
+        /// <summary>The centrepiece's rug (along the hall's nearest wall, and across), its border's width, and the border's and field's thickness (the field a little higher, so the two never flicker).</summary>
+        static readonly Vector2 HallRugSize = new(4.6f, 3.4f);
+        const float HallRugBorder = 0.25f, HallRugBorderThickness = 0.012f, HallRugFieldThickness = 0.02f;
+        /// <summary>The table on the rug (KayKit's 1.5 m square one) and the chairs round it, this far from its middle along and across.</summary>
+        const string HallTableModel = "furniture/table_medium", HallChairModel = "furniture/chair_A_wood";
+        const float HallChairOutAlong = 1.15f, HallChairOutAcross = 1.15f;
+        /// <summary>What stands on the table (model, and where from its middle, along and across): a vase and a candle stand.</summary>
+        static readonly (string model, Vector2 at)[] HallTableTop = { (VaseModel, new Vector2(0.25f, 0.05f)), ("halloween/candle_triple", new Vector2(-0.3f, -0.1f)) };
+        /// <summary>The chandelier's bowl hangs this high over the floor where the ceiling allows; its rod is never shorter than this.</summary>
+        const float ChandelierBottom = 3.4f, MinChandelierDrop = 0.3f;
+        /// <summary>A bowl never hangs lower than this (a head would brush it): under a lower ceiling the hall gets no chandelier.</summary>
+        const float MinChandelierBottom = 2.5f;
+        /// <summary>The chandelier's candlelight (range in metres, intensity before the scale): about a standing lamp's, reaching the table and the rug.</summary>
+        static readonly Color ChandelierColor = new(1f, 0.78f, 0.5f);
+        const float ChandelierRange = 8f, ChandelierIntensity = 3f;
+
+        // ---- wall trim (metres; see PlaceTrim)
+        /// <summary>The skirting board: its height and how far it stands off the wall.</summary>
+        const float SkirtingHeight = 0.2f, SkirtingDepth = 0.025f;
+        /// <summary>The skirting's run is traced this high (over the board, under any doorway's head), so a doorway breaks it.</summary>
+        const float SkirtingTraceHeight = 0.4f;
+        /// <summary>The picture rail: its centre's height over the floor (above the paintings and the lamps), its thickness and how far it stands off the wall.</summary>
+        const float PictureRailHeight = 2.7f, PictureRailThickness = 0.05f, PictureRailDepth = 0.035f;
+        /// <summary>A run is traced in steps this long, and its ends found to within this many halvings of a step.</summary>
+        const float TrimStep = 0.25f;
+        const int TrimEdgeIterations = 4;
+        /// <summary>The wall under a run is probed from this far in front of it, and must be within this of the run's plane, facing the same way this squarely.</summary>
+        const float TrimProbeOut = 0.3f, TrimPlaneTolerance = 0.03f, TrimWallSquare = 0.98f;
+        /// <summary>Runs shorter than this are dropped; none is traced further than the longest.</summary>
+        const float MinTrimRun = 0.5f, MaxTrimRun = 150f;
+        /// <summary>Two wall hits within this of one plane are the same wall (traced once).</summary>
+        const float TrimSameWall = 0.05f;
+        /// <summary>The trim is the hotel's oak, as its skirting and dado rails are.</summary>
+        const Finish TrimFinish = Finish.Wood;
+
+        // ---- the vote picture (metres; see FramePreview)
+        /// <summary>The camera stands at a player's eye height (the third-person camera's), and aims this high.</summary>
+        const float PreviewEye = 2.6f, PreviewAimHeight = 1.2f;
+        /// <summary>Over a centrepiece: the camera stands this far behind it, looks at this share of the way to a lamp group, which must be within this distance.</summary>
+        const float PreviewBack = 4.5f, PreviewAimShare = 0.45f, PreviewGroupReach = 22f;
+        /// <summary>On a lamp group alone: the camera stands this far out into the room from it and this far to its right, for a three-quarter view.</summary>
+        const float PreviewGroupBack = 5.5f, PreviewGroupSide = 1.8f;
 
         // ---- finishes (see the class summary): the hotel's materials, UV-mapped flat on each face in metres
         /// <summary>A tiled triangle whose normals point down at least this steeply is ceiling, whatever the map drew it in.</summary>
         const float CeilingNormalMin = 0.7f;
         /// <summary>
         /// The map's structural materials (by name prefix): a tiled face in one of these is floor when it looks up (more
-        /// than <see cref="WallNormalMaxY"/>), ceiling when it looks down, and wall otherwise. Anything else (doors,
-        /// metal, white trim) keeps the map's material unless it is a ceiling.
+        /// than <see cref="WallNormalMaxY"/>), ceiling when it looks down, and wall otherwise. "White" is the map's
+        /// bare white wall paint, which read cold blue under the night light, so it takes the plaster too. Anything
+        /// else (doors, wood, metal) keeps the map's material unless it is a ceiling.
         /// </summary>
-        static readonly string[] StructuralMaterials = { "Floor", "Cement", "Stucco", BackdropName };
+        static readonly string[] StructuralMaterials = { "Floor", "Cement", "Stucco", "White", BackdropName };
         const Finish FloorFinish = Finish.MansionFloor, WallFinish = Finish.MansionPlaster, CeilingFinish = Finish.DarkPlaster;
         /// <summary>The faces a tile re-finishes; each gets an extra submesh after the source's own, in this order.</summary>
         enum SurfaceKind { Floor, Wall, Ceiling }
@@ -235,6 +364,7 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             Transform root = new GameObject(RootName).transform;
             root.SetParent(mansion, false);
             Transform tiles = Group(TilesName, root), fills = Group(FillsName, root), lampGroups = Group(LampsName, root);
+            Transform trim = Group(TrimName, root), halls = Group(HallsName, root);
             var materials = new MM_HotelMaterials(MM_HotelAssets.MaterialFolder);
 
             int tiled = TileSurfaces(mansion, root, tiles, tiledBefore, materials, out int tileCount);
@@ -243,14 +373,18 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             List<FloorSpot> spots = FindFloors(mansion, physics);
 
             var reach = new LightReach(mansion);
-            GroupCounts groups = PlaceLampGroups(mansion, physics, spots, lampGroups, reach, materials);
+            var placedGroups = new List<(Transform group, bool painted)>();
+            GroupCounts groups = PlaceLampGroups(mansion, physics, spots, lampGroups, reach, materials, placedGroups);
+            List<Centrepiece> centrepieces = PlaceCentrepieces(physics, spots, halls, reach, materials);
             int fillsAdded = PlaceFills(spots, fills, reach, materials, out int fillsBlocked);
+            int trimPieces = PlaceTrim(mansion, physics, spots, trim, reach, materials);
+            string framed = FramePreview(mansion, physics, centrepieces, placedGroups);
 
             (int most, string where) = reach.Worst();
             string summary = $"at most {most} lights reach one surface ({where})";
             Debug.Log($"[MM] Mansion lighting: {tiled} surfaces cut into {tileCount} tiles, {spots.Count} floor spots, {groups.placed} lamp groups "
-                + $"({groups.painted} with a painting, {groups.skipped} slots left empty), {fillsAdded} ceiling fills "
-                + $"({groups.blocked + fillsBlocked} left out at the light limit), {summary}.");
+                + $"({groups.painted} with a painting, {groups.skipped} slots left empty), {centrepieces.Count} hall centrepieces, {fillsAdded} ceiling fills "
+                + $"({groups.blocked + fillsBlocked} left out at the light limit), {trimPieces} pieces of skirting and picture rail, vote picture {framed}, {summary}.");
             if (most > MM_HotelLighting.MaxLightsPerObject)
                 Debug.LogWarning($"[MM] Mansion: {summary}, over URP's {MM_HotelLighting.MaxLightsPerObject} per object; lamp pools there will pop.");
         }
@@ -714,18 +848,23 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// within its spacing, where the wall behind is unbroken (no doorway) and the floor in front is clear. See the
         /// class summary for how the groups vary.
         /// </summary>
-        static GroupCounts PlaceLampGroups(Transform mansion, PhysicsScene physics, List<FloorSpot> spots, Transform parent, LightReach reach, MM_HotelMaterials materials) {
+        static GroupCounts PlaceLampGroups(Transform mansion, PhysicsScene physics, List<FloorSpot> spots, Transform parent, LightReach reach, MM_HotelMaterials materials,
+            List<(Transform group, bool painted)> placedGroups) {
             // Every slot taken so far: Apply Atmosphere's lamps, our groups, and the slots left empty on purpose.
             var taken = new List<Vector3>();
+            // Every family near each group: ours, and the furniture of Apply Atmosphere's corners.
+            var sets = new List<PlacedSet>();
             Transform atmosphere = mansion.Find(AtmosphereLampsName);
             if (atmosphere != null)
                 foreach (Transform lamp in atmosphere)
-                    if (lamp.GetComponentInChildren<Light>() != null)
+                    if (lamp.GetComponentInChildren<Light>() != null) {
                         taken.Add(lamp.position);
-            var sets = new List<(Vector3 at, int set)>();
+                        foreach (Transform piece in lamp)
+                            if (TryFamilyOf(piece.name, out SetFamily family))
+                                sets.Add(new PlacedSet(lamp.position, family, NoSet));
+                    }
             var paintings = new List<(Vector3 at, MM_HotelPaintings.Scene scene)>();
             Material glow = AssetDatabase.LoadAssetAtPath<Material>(LampGlowMaterialPath);
-            PropLight bulb = MM_HotelLighting.PropLightFor(LampModel);
             int placed = 0, painted = 0, skipped = 0, blocked = 0;
             foreach (FloorSpot spot in spots) {
                 float spacing = LampSpacing * Mathf.Lerp(SpacingMin, SpacingMax, Hash01(spot.floor, SaltSpacing)) * Scale;
@@ -740,14 +879,23 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                     skipped++;
                     continue;
                 }
-                Transform group = new GameObject($"Lamp Group {placed + 1:00}").transform;
+                int setIndex = ChooseSet(origin, sets);
+                FurnitureSet set = Sets[setIndex];
+                LampKind kind = ChooseLamp(origin, set);
+                Transform group = new GameObject($"Lamp Group {placed + 1:00} ({set.name}, {kind} lamp)").transform;
                 group.SetParent(parent, false);
                 group.SetPositionAndRotation(origin, facing);
-                Transform lampModel = AddPiece(group, new Piece(LampModel, 0f));
-                if (glow != null)
-                    foreach (MeshRenderer renderer in lampModel.GetComponentsInChildren<MeshRenderer>())
-                        renderer.sharedMaterial = glow;
+                var pieces = new Transform[set.pieces.Length];
+                for (int i = 0; i < set.pieces.Length; i++) {
+                    Piece piece = set.pieces[i];
+                    float turn = (Hash01(origin, SaltPieceBase + i) * 2f - 1f) * PieceYawJitter;
+                    pieces[i] = AddPiece(group, new Piece(piece.model, piece.along, piece.yaw + turn, piece.height, piece.on));
+                    if (piece.on != OnFloor)
+                        StandOn(pieces[i], pieces[piece.on], piece.along, group);
+                }
+                Transform lampModel = AddLamp(group, kind, set, pieces, glow);
                 Bounds lampBounds = MM_HotelBuilder.LocalBounds(lampModel, group);
+                PropLight bulb = MM_HotelLighting.PropLightFor(ModelOf(kind));
                 Vector3 bulbAt = group.TransformPoint(new Vector3(lampBounds.center.x, lampBounds.min.y + lampBounds.size.y * bulb.height, lampBounds.center.z));
                 float range = bulb.range * Scale;
                 if (!reach.Fits(bulbAt, range)) {
@@ -758,20 +906,17 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                 Light light = MM_HotelLighting.NewPointLight("Lamp Light", group, group.InverseTransformPoint(bulbAt), bulb.color, range, bulb.intensity * Scale * Scale);
                 reach.Add(light);
 
-                int setIndex = ChooseSet(origin, sets);
-                FurnitureSet set = Sets[setIndex];
-                group.name += $" ({set.name})";
-                for (int i = 0; i < set.pieces.Length; i++) {
-                    Piece piece = set.pieces[i];
-                    float turn = (Hash01(origin, SaltPieceBase + i) * 2f - 1f) * PieceYawJitter;
-                    AddPiece(group, new Piece(piece.model, piece.along, piece.yaw + turn));
-                }
-                if (Hash01(origin, SaltPainting) < PaintingShare && TryHangPainting(physics, mansion, group, set, lampBounds, paintings, materials))
+                // A standing lamp or a sconce stands at the group's middle and the painting keeps clear of it sideways; a
+                // table lamp is on a piece, which the painting already keeps clear of.
+                float lampReach = kind == LampKind.Table ? 0f : Mathf.Max(-lampBounds.min.x, lampBounds.max.x) / Scale;
+                bool hasPainting = Hash01(origin, SaltPainting) < PaintingShare && TryHangPainting(physics, mansion, group, set, lampReach, paintings, materials);
+                if (hasPainting)
                     painted++;
+                placedGroups.Add((group, hasPainting));
                 foreach (MeshRenderer renderer in group.GetComponentsInChildren<MeshRenderer>())
                     reach.Track(renderer);
                 taken.Add(origin);
-                sets.Add((origin, setIndex));
+                sets.Add(new PlacedSet(origin, set.family, setIndex));
                 placed++;
             }
             return new GroupCounts(placed, painted, skipped, blocked);
@@ -805,20 +950,92 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             return start;
         }
 
-        /// <summary>The set for a group at <paramref name="at"/>: hashed, but never one a group within <see cref="SetRepeatDistance"/> already has.</summary>
-        static int ChooseSet(Vector3 at, List<(Vector3 at, int set)> placed) =>
-            Pick(at, SaltSet, Sets.Length, set => placed.Any(p => p.set == set && Near(p.at, at, SetRepeatDistance * Scale)));
+        /// <summary>
+        /// The set for a group at <paramref name="at"/>: from a hashed start, the first with no set of its family (nor
+        /// itself) within <see cref="SetRepeatDistance"/>; when every one has, the one with the least near it
+        /// (<see cref="FamilyClash"/>, <see cref="SetClash"/>).
+        /// </summary>
+        static int ChooseSet(Vector3 at, List<PlacedSet> placed) {
+            float distance = SetRepeatDistance * Scale;
+            int start = Mathf.FloorToInt(Hash01(at, SaltSet) * Sets.Length), best = start, bestClash = int.MaxValue;
+            for (int k = 0; k < Sets.Length && bestClash > 0; k++) {
+                int choice = (start + k) % Sets.Length;
+                int clash = 0;
+                foreach (PlacedSet other in placed)
+                    if (Near(other.at, at, distance)) {
+                        if (other.family == Sets[choice].family)
+                            clash += FamilyClash;
+                        if (other.set == choice)
+                            clash += SetClash;
+                    }
+                if (clash < bestClash) {
+                    best = choice;
+                    bestClash = clash;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>The family of a placed piece named <paramref name="name"/> (see <see cref="FamilyPrefixes"/>); false for a lamp or anything else.</summary>
+        static bool TryFamilyOf(string name, out SetFamily family) {
+            foreach (var (prefix, kind) in FamilyPrefixes)
+                if (name.StartsWith(prefix, System.StringComparison.OrdinalIgnoreCase)) {
+                    family = kind;
+                    return true;
+                }
+            family = default;
+            return false;
+        }
+
+        /// <summary>The lamp for a group: hashed among a standing lamp, a sconce and (when the set has a top for it) a table lamp.</summary>
+        static LampKind ChooseLamp(Vector3 at, FurnitureSet set) {
+            int kinds = set.surface == NoSurface ? (int)LampKind.Table : (int)LampKind.Table + 1;
+            return (LampKind)Mathf.Min(Mathf.FloorToInt(Hash01(at, SaltLamp) * kinds), kinds - 1);
+        }
+
+        static string ModelOf(LampKind kind) => kind switch {
+            LampKind.Sconce => SconceModel,
+            LampKind.Table => TableLampModel,
+            _ => StandingLampModel,
+        };
+
+        /// <summary>
+        /// The group's lamp (see <see cref="LampKind"/>): a standing lamp at the group's middle, a sconce on the wall over
+        /// it, or a table lamp in the middle of the set's <see cref="FurnitureSet.surface"/> piece (one of
+        /// <paramref name="pieces"/>). KayKit's lamps glow with <paramref name="glow"/>; the lantern keeps its own look.
+        /// </summary>
+        static Transform AddLamp(Transform group, LampKind kind, FurnitureSet set, Transform[] pieces, Material glow) {
+            Transform lamp;
+            switch (kind) {
+                case LampKind.Sconce:
+                    return AddPiece(group, new Piece(SconceModel, 0f, 0f, SconceHeight));
+                case LampKind.Table:
+                    Bounds top = MM_HotelBuilder.LocalBounds(pieces[set.surface], group);
+                    lamp = AddPiece(group, new Piece(TableLampModel, 0f));
+                    lamp.localScale *= TableLampScale;
+                    // KayKit's lamp stands on its origin, in the middle of its base.
+                    lamp.localPosition = new Vector3(top.center.x, top.max.y, top.center.z);
+                    break;
+                default:
+                    lamp = AddPiece(group, new Piece(StandingLampModel, 0f));
+                    break;
+            }
+            if (glow != null)
+                foreach (MeshRenderer renderer in lamp.GetComponentsInChildren<MeshRenderer>())
+                    renderer.sharedMaterial = glow;
+            return lamp;
+        }
 
         // ---------------------------------------------------------------- paintings
 
         /// <summary>
         /// Hangs a painting over <paramref name="set"/>'s furniture at <see cref="PaintingHeight"/>, flush on the wall
-        /// the group backs onto, if a canvas fits there: <see cref="PaintingLampClearance"/> clear of the lamp
-        /// (<paramref name="lamp"/>, in the group's space) sideways, clear of every other piece of the group and of the
+        /// the group backs onto, if a canvas fits there: <see cref="PaintingLampClearance"/> clear sideways of a lamp
+        /// that reaches <paramref name="lampReach"/> (metres) either side of the group's middle, clear of every piece of the group and of the
         /// ceiling, inside the stretch of wall <see cref="CanStand"/> checked, on wall that is flat and square under
         /// the whole frame, with nothing of the map's in the way.
         /// </summary>
-        static bool TryHangPainting(PhysicsScene physics, Transform mansion, Transform group, FurnitureSet set, Bounds lamp,
+        static bool TryHangPainting(PhysicsScene physics, Transform mansion, Transform group, FurnitureSet set, float lampReach,
             List<(Vector3 at, MM_HotelPaintings.Scene scene)> hung, MM_HotelMaterials materials) {
             Vector3 origin = group.position, inward = group.forward;
             if (!physics.Raycast(origin + inward * (GroupDepth * 0.5f * Scale) + Vector3.up * (FootprintLift * Scale), Vector3.up, out RaycastHit ceiling,
@@ -831,8 +1048,6 @@ namespace Universes.UniverseData.murder_mystery.Editor {
                     pieces.Add(MM_HotelBuilder.LocalBounds(piece, group));
 
             float centreY = PaintingHeight * Scale, gap = PaintingClearance * Scale;
-            // How far the lamp reaches either side of its pole (its shade's rim), in metres.
-            float lampReach = Mathf.Max(-lamp.min.x, lamp.max.x) / Scale;
             int first = Mathf.FloorToInt(Hash01(origin, SaltCanvas) * PaintingCanvases.Length);
             for (int k = 0; k < PaintingCanvases.Length; k++) {
                 Vector2 canvas = PaintingCanvases[(first + k) % PaintingCanvases.Length];
@@ -943,22 +1158,335 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             return physics.OverlapBox(centre, half, FootprintHits, facing, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) == 0;
         }
 
+        /// <summary>
+        /// Stands <paramref name="top"/> on <paramref name="host"/>'s top, <paramref name="across"/> (a share of the host's
+        /// width) from its middle; KayKit's small pieces stand on their origin.
+        /// </summary>
+        static void StandOn(Transform top, Transform host, float across, Transform group) {
+            Bounds b = MM_HotelBuilder.LocalBounds(host, group);
+            top.localPosition = new Vector3(b.center.x + across * b.size.x, b.max.y, b.center.z);
+        }
+
         /// <summary>A KayKit model in a group, turned and with its back to the wall, with no collider.</summary>
         static Transform AddPiece(Transform group, Piece piece) {
-            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(MM_HotelProps.Load(piece.model), group);
-            model.name = piece.model[(piece.model.IndexOf('/') + 1)..];
-            model.transform.SetLocalPositionAndRotation(new Vector3(piece.along * Scale, 0f, 0f), Quaternion.Euler(0f, piece.yaw, 0f));
-            model.transform.localScale = Vector3.one * (MM_HotelProps.PackScale(piece.model) * Scale);
+            Transform model = AddModel(group, piece.model, new Vector3(piece.along * Scale, piece.height * Scale, 0f), piece.yaw);
+            // Push it back until its rearmost point is just off the wall.
+            Bounds bounds = MM_HotelBuilder.LocalBounds(model, group);
+            model.localPosition += Vector3.forward * (WallClearance * Scale - bounds.min.z);
+            return model;
+        }
+
+        /// <summary>A KayKit model ("pack/name") at <paramref name="localPosition"/> in <paramref name="parent"/>, turned <paramref name="yaw"/>, at the plan's size, with no collider or shadow.</summary>
+        static Transform AddModel(Transform parent, string modelName, Vector3 localPosition, float yaw) {
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(MM_HotelProps.Load(modelName), parent);
+            model.name = modelName[(modelName.IndexOf('/') + 1)..];
+            model.transform.SetLocalPositionAndRotation(localPosition, Quaternion.Euler(0f, yaw, 0f));
+            model.transform.localScale = Vector3.one * (MM_HotelProps.PackScale(modelName) * Scale);
             foreach (Collider collider in model.GetComponentsInChildren<Collider>())
                 Object.DestroyImmediate(collider);
-            // Push it back until its rearmost point is just off the wall.
-            Bounds bounds = MM_HotelBuilder.LocalBounds(model.transform, group);
-            model.transform.localPosition += Vector3.forward * (WallClearance * Scale - bounds.min.z);
             foreach (MeshRenderer renderer in model.GetComponentsInChildren<MeshRenderer>())
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
             GameObjectUtility.SetStaticEditorFlags(model, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic);
             return model.transform;
         }
+
+        // ---------------------------------------------------------------- hall centrepieces
+
+        /// <summary>A hall's centrepiece: where it stands (world space), which way its rug runs (along the nearest wall), and how open the hall is round it (metres).</summary>
+        readonly struct Centrepiece {
+            public readonly Vector3 floor;
+            public readonly Quaternion facing;
+            public readonly float clearance;
+            public Centrepiece(Vector3 floor, Quaternion facing, float clearance) { this.floor = floor; this.facing = facing; this.clearance = clearance; }
+        }
+
+        /// <summary>
+        /// A centrepiece in the middle of each big hall, biggest first (at most <see cref="MaxCentrepieces"/>, no two within
+        /// <see cref="HallSpacing"/>): a bordered rug, a table with chairs round it and things on it, and a chandelier over it
+        /// with its own candlelight (left out at the light limit). A hall 30 m deep with a lamp group at each wall read as an
+        /// empty box; this gives its middle something to look at and a warm light under its ceiling.
+        /// </summary>
+        static List<Centrepiece> PlaceCentrepieces(PhysicsScene physics, List<FloorSpot> spots, Transform parent, LightReach reach, MM_HotelMaterials materials) {
+            var candidates = new List<(FloorSpot spot, float clearance, Quaternion facing)>();
+            foreach (FloorSpot spot in spots)
+                if (HallMiddle(physics, spot.floor, out float clearance, out Quaternion facing))
+                    candidates.Add((spot, clearance, facing));
+            var placed = new List<Centrepiece>();
+            // Biggest halls first; among equals, grid order, so a rerun places the same.
+            foreach (var (spot, clearance, facing) in candidates.OrderByDescending(c => c.clearance)) {
+                if (placed.Count >= MaxCentrepieces)
+                    break;
+                if (placed.Any(c => Near(c.floor, spot.floor, HallSpacing * Scale)) || !FlatUnder(physics, spot.floor, facing, HallRugSize * 0.5f))
+                    continue;
+                Transform group = BuildCentrepiece(parent, spot, facing, reach, materials, placed.Count + 1);
+                foreach (MeshRenderer renderer in group.GetComponentsInChildren<MeshRenderer>())
+                    reach.Track(renderer);
+                placed.Add(new Centrepiece(spot.floor, facing, clearance));
+            }
+            return placed;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="floor"/> is the middle of a big hall: nothing within <see cref="HallClearance"/> in any
+        /// direction, at any of the opening probe heights. <paramref name="clearance"/> is how far the nearest thing is (up
+        /// to <see cref="HallProbeReach"/>), and <paramref name="facing"/> looks away from it, so the rug runs along that wall.
+        /// </summary>
+        static bool HallMiddle(PhysicsScene physics, Vector3 floor, out float clearance, out Quaternion facing) {
+            clearance = HallProbeReach;
+            Vector3 nearest = Vector3.forward;
+            foreach (float height in OpeningProbeHeights) {
+                Vector3 from = floor + Vector3.up * (height * Scale);
+                for (int i = 0; i < WallProbeDirections; i++) {
+                    Vector3 direction = Quaternion.Euler(0f, i * 360f / WallProbeDirections, 0f) * Vector3.forward;
+                    if (physics.Raycast(from, direction, out RaycastHit hit, HallProbeReach * Scale, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                        && hit.distance / Scale < clearance) {
+                        clearance = hit.distance / Scale;
+                        nearest = hit.normal;
+                    }
+                }
+            }
+            Vector3 level = Level(nearest);
+            facing = Quaternion.LookRotation(level == Vector3.zero ? Vector3.forward : level, Vector3.up);
+            return clearance >= HallClearance;
+        }
+
+        /// <summary>Whether the floor under a footprint <paramref name="halfSize"/> (metres, along and across) round <paramref name="centre"/> is level: no step, stair or drop.</summary>
+        static bool FlatUnder(PhysicsScene physics, Vector3 centre, Quaternion facing, Vector2 halfSize) {
+            float step = MaxFloorStep * Scale;
+            foreach (float along in new[] { -halfSize.x, halfSize.x })
+            foreach (float across in new[] { -halfSize.y, halfSize.y }) {
+                Vector3 corner = centre + facing * new Vector3(along, 0f, across) * Scale;
+                if (!physics.Raycast(corner + Vector3.up * step, Vector3.down, out RaycastHit ground, 2f * step, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                    || ground.normal.y < FloorNormalMin)
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>One centrepiece (see <see cref="PlaceCentrepieces"/>) at <paramref name="spot"/>, its rug running along <paramref name="facing"/>'s right.</summary>
+        static Transform BuildCentrepiece(Transform parent, FloorSpot spot, Quaternion facing, LightReach reach, MM_HotelMaterials materials, int number) {
+            Transform group = new GameObject($"Centrepiece {number:00}").transform;
+            group.SetParent(parent, false);
+            group.SetPositionAndRotation(spot.floor, facing);
+            // The rug: its border, with the field laid just above it, inset by the border's width.
+            FlatBox("Rug Border", group, HallRugSize, HallRugBorderThickness, Finish.RugBorder, materials);
+            FlatBox("Rug", group, HallRugSize - Vector2.one * (2f * HallRugBorder), HallRugFieldThickness, Finish.RugField, materials);
+            // The table, a chair at each side facing it (KayKit's chairs face +z), and what stands on it.
+            Transform table = AddModel(group, HallTableModel, Vector3.zero, 0f);
+            foreach (var (at, yaw) in new[] {
+                         (new Vector2(0f, -HallChairOutAcross), 0f), (new Vector2(0f, HallChairOutAcross), 180f),
+                         (new Vector2(-HallChairOutAlong, 0f), 90f), (new Vector2(HallChairOutAlong, 0f), -90f),
+                     })
+                AddModel(group, HallChairModel, new Vector3(at.x, 0f, at.y) * Scale, yaw + (Hash01(spot.floor, SaltPieceBase + (int)yaw) * 2f - 1f) * PieceYawJitter);
+            Bounds top = MM_HotelBuilder.LocalBounds(table, group);
+            foreach (var (model, at) in HallTableTop)
+                AddModel(group, model, new Vector3(top.center.x + at.x * Scale, top.max.y, top.center.z + at.y * Scale), 0f);
+            HangChandelier(group, spot, reach, materials);
+            return group;
+        }
+
+        /// <summary>
+        /// The centrepiece's chandelier (<see cref="MM_Chandelier"/>) from the ceiling over <paramref name="spot"/>, its bowl at
+        /// <see cref="ChandelierBottom"/> where the ceiling allows; none under a ceiling too low for a head to pass under it.
+        /// </summary>
+        static void HangChandelier(Transform group, FloorSpot spot, LightReach reach, MM_HotelMaterials materials) {
+            float height = (spot.ceiling - spot.floor.y) / Scale;
+            float drop = Mathf.Max(MinChandelierDrop, height - ChandelierBottom - MM_Chandelier.Height(0f));
+            if (height - MM_Chandelier.Height(drop) < MinChandelierBottom)
+                return;
+            Vector3 bowl = MM_Chandelier.Hang(group, Vector3.up * (spot.ceiling - spot.floor.y), drop, Scale, materials);
+            Vector3 at = group.TransformPoint(bowl);
+            if (!reach.Fits(at, ChandelierRange * Scale))
+                return;
+            reach.Add(MM_HotelLighting.NewPointLight("Chandelier Light", group, bowl, ChandelierColor, ChandelierRange * Scale, ChandelierIntensity * Scale * Scale));
+        }
+
+        /// <summary>A flat box on the floor (metres: its size along and across, and its thickness), with no collider or shadow.</summary>
+        static void FlatBox(string name, Transform parent, Vector2 size, float thickness, Finish finish, MM_HotelMaterials materials) {
+            Vector3 metres = new(size.x, thickness, size.y);
+            Block(name, parent, Vector3.up * (thickness * 0.5f * Scale), Quaternion.identity, metres, materials.For(finish, metres));
+        }
+
+        /// <summary>A box (<paramref name="metres"/> big, placed in <paramref name="parent"/>'s space), with no collider or shadow.</summary>
+        static void Block(string name, Transform parent, Vector3 localPosition, Quaternion localRotation, Vector3 metres, Material material) {
+            GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = name;
+            Object.DestroyImmediate(box.GetComponent<Collider>());
+            box.transform.SetParent(parent, false);
+            box.transform.SetLocalPositionAndRotation(localPosition, localRotation);
+            box.transform.localScale = metres * Scale;
+            MeshRenderer renderer = box.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            GameObjectUtility.SetStaticEditorFlags(box, StaticEditorFlags.BatchingStatic);
+        }
+
+        static Vector3 Level(Vector3 v) {
+            Vector3 level = new(v.x, 0f, v.z);
+            return level.sqrMagnitude > 1e-6f ? level.normalized : Vector3.zero;
+        }
+
+        // ---------------------------------------------------------------- skirting and picture rail
+
+        /// <summary>A straight run of trim along one wall: the wall's level normal and plane offset, the floor it stands on (world), and where it starts and ends along the wall.</summary>
+        readonly struct TrimRun {
+            public readonly Vector3 normal;
+            public readonly float offset, floorY, from, to;
+            public TrimRun(Vector3 normal, float offset, float floorY, float from, float to) {
+                this.normal = normal; this.offset = offset; this.floorY = floorY; this.from = from; this.to = to;
+            }
+            /// <summary>Along the wall to the right of someone facing it (as the plaster's UVs run).</summary>
+            public Vector3 Across => Vector3.Cross(normal, Vector3.up).normalized;
+        }
+
+        /// <summary>
+        /// A skirting board along the foot of every wall and a picture rail near its top (<see cref="SkirtingHeight"/>,
+        /// <see cref="PictureRailHeight"/>), as the hotel's rooms have: the bare plaster ran straight into the floor and the
+        /// ceiling. Each run is traced along its wall from where a floor spot's probe met it, and stops at a doorway, a
+        /// corner, a step in the floor or anything standing against the wall. Cut into pieces no longer than a surface tile,
+        /// for the per-object light limit, and counted with the lights already placed. Returns how many pieces.
+        /// </summary>
+        static int PlaceTrim(Transform mansion, PhysicsScene physics, List<FloorSpot> spots, Transform parent, LightReach reach, MM_HotelMaterials materials) {
+            int pieces = 0;
+            foreach (var (name, traceHeight, centreHeight, height, depth) in new[] {
+                         ("Skirting", SkirtingTraceHeight, SkirtingHeight * 0.5f, SkirtingHeight, SkirtingDepth),
+                         ("Picture Rail", PictureRailHeight, PictureRailHeight, PictureRailThickness, PictureRailDepth),
+                     })
+            foreach (TrimRun run in TraceTrim(mansion, physics, spots, traceHeight)) {
+                Vector3 across = run.Across;
+                Quaternion turn = Quaternion.LookRotation(run.normal, Vector3.up);
+                float length = run.to - run.from;
+                int count = Mathf.Max(1, Mathf.CeilToInt(length / (SurfaceTile * Scale) - 0.01f));
+                float step = length / count;
+                for (int i = 0; i < count; i++) {
+                    float mid = run.from + step * (i + 0.5f);
+                    Vector3 at = run.normal * (run.offset + depth * 0.5f * Scale) + across * mid + Vector3.up * (run.floorY + centreHeight * Scale);
+                    Vector3 metres = new(step / Scale, height, depth);
+                    Block(name, parent, parent.InverseTransformPoint(at), Quaternion.Inverse(parent.rotation) * turn, metres, materials.For(TrimFinish, metres));
+                    pieces++;
+                }
+            }
+            foreach (MeshRenderer renderer in parent.GetComponentsInChildren<MeshRenderer>())
+                reach.Track(renderer);
+            return pieces;
+        }
+
+        /// <summary>Every run of wall at <paramref name="height"/> (metres over its floor) that a floor spot's probe meets, each traced once.</summary>
+        static List<TrimRun> TraceTrim(Transform mansion, PhysicsScene physics, List<FloorSpot> spots, float height) {
+            var runs = new List<TrimRun>();
+            float reachOut = ProbeSpacing * Scale, keyOffset = TrimSameWall * Scale, keyFloor = MaxFloorStep * Scale;
+            foreach (FloorSpot spot in spots) {
+                Vector3 eye = spot.floor + Vector3.up * (height * Scale);
+                for (int i = 0; i < WallProbeDirections; i++) {
+                    Vector3 direction = Quaternion.Euler(0f, i * 360f / WallProbeDirections, 0f) * Vector3.forward;
+                    if (!physics.Raycast(eye, direction, out RaycastHit hit, reachOut, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || !IsTrimWall(hit, mansion))
+                        continue;
+                    Vector3 normal = Level(hit.normal);
+                    float offset = Vector3.Dot(normal, hit.point);
+                    var start = new TrimRun(normal, offset, spot.floor.y, 0f, 0f);
+                    float along = Vector3.Dot(start.Across, hit.point);
+                    // A wall already traced from another spot.
+                    if (runs.Any(r => Vector3.Dot(r.normal, normal) >= TrimWallSquare && Mathf.Abs(r.offset - offset) <= keyOffset
+                            && Mathf.Abs(r.floorY - spot.floor.y) <= keyFloor && along >= r.from - keyOffset && along <= r.to + keyOffset))
+                        continue;
+                    float from = TraceEnd(mansion, physics, start, height, along, -1f), to = TraceEnd(mansion, physics, start, height, along, 1f);
+                    if (to - from >= MinTrimRun * Scale)
+                        runs.Add(new TrimRun(normal, offset, spot.floor.y, from, to));
+                }
+            }
+            return runs;
+        }
+
+        /// <summary>
+        /// How far along its wall a run from <paramref name="along"/> goes in <paramref name="direction"/> (+1 or -1): in
+        /// steps of <see cref="TrimStep"/> while the wall stays flush and the floor level under it and nothing stands in the
+        /// way, then to within <see cref="TrimEdgeIterations"/> halvings of where it stops.
+        /// </summary>
+        static float TraceEnd(Transform mansion, PhysicsScene physics, TrimRun wall, float height, float along, float direction) {
+            float step = TrimStep * Scale, good = along;
+            for (float k = 1f; k * TrimStep <= MaxTrimRun; k++) {
+                float next = along + direction * k * step;
+                if (!TrimFits(mansion, physics, wall, height, good, next)) {
+                    float bad = next;
+                    for (int i = 0; i < TrimEdgeIterations; i++) {
+                        float mid = (good + bad) * 0.5f;
+                        if (TrimFits(mansion, physics, wall, height, good, mid))
+                            good = mid;
+                        else
+                            bad = mid;
+                    }
+                    return good;
+                }
+                good = next;
+            }
+            return good;
+        }
+
+        /// <summary>Whether a run that is good at <paramref name="from"/> carries on to <paramref name="to"/> (see <see cref="TraceEnd"/>).</summary>
+        static bool TrimFits(Transform mansion, PhysicsScene physics, TrimRun wall, float height, float from, float to) {
+            float probeOut = TrimProbeOut * Scale, tolerance = TrimPlaneTolerance * Scale;
+            Vector3 Origin(float along) => wall.normal * (wall.offset + probeOut) + wall.Across * along + Vector3.up * (wall.floorY + height * Scale);
+            Vector3 a = Origin(from), b = Origin(to);
+            // Nothing in the way along the wall (a corner's other wall, a pillar, the map's furniture).
+            if (physics.Raycast(a, b - a, (b - a).magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return false;
+            // The wall is there, flush with the run's (not a doorway, a niche or another wall).
+            if (!physics.Raycast(b, -wall.normal, out RaycastHit hit, probeOut + tolerance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                || !IsTrimWall(hit, mansion) || Mathf.Abs(hit.distance - probeOut) > tolerance || Vector3.Dot(Level(hit.normal), wall.normal) < TrimWallSquare)
+                return false;
+            // The floor in front of it is the run's (no step or stair).
+            float step = MaxFloorStep * Scale;
+            Vector3 foot = new(b.x, wall.floorY + step, b.z);
+            return physics.Raycast(foot, Vector3.down, out RaycastHit ground, 2f * step, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                && ground.normal.y >= FloorNormalMin;
+        }
+
+        /// <summary>A hit on an upright face of the mansion's own walls (not its furniture: a collider drawn in no structural material).</summary>
+        static bool IsTrimWall(RaycastHit hit, Transform mansion) =>
+            Mathf.Abs(hit.normal.y) <= WallNormalMaxY && hit.collider.transform.IsChildOf(mansion)
+            && (!hit.collider.TryGetComponent(out MeshRenderer renderer) || renderer.sharedMaterials.Any(IsStructural));
+
+        // ---------------------------------------------------------------- the vote picture
+
+        /// <summary>
+        /// Frames the mansion's vote picture (<see cref="MM_MapPreviews"/>) on what this pass furnished: from behind a hall's
+        /// centrepiece, at a player's eye height, looking over its table to the nearest lamp group (a painted one first), so
+        /// the card shows a lit, furnished room rather than a hall's black depths; failing that, a lamp group seen from across
+        /// its room. Every sight line must be clear. Leaves the view as it was when nothing frames well; says which it did.
+        /// </summary>
+        static string FramePreview(Transform mansion, PhysicsScene physics, List<Centrepiece> centrepieces, List<(Transform group, bool painted)> groups) {
+            Vector3 eye = Vector3.up * (PreviewEye * Scale), aim = Vector3.up * (PreviewAimHeight * Scale);
+            foreach (Centrepiece c in centrepieces) {
+                var near = groups.Where(g => Near(g.group.position, c.floor, PreviewGroupReach * Scale))
+                    .OrderByDescending(g => g.painted).ThenBy(g => (g.group.position - c.floor).sqrMagnitude);
+                foreach (var (group, _) in near) {
+                    Vector3 toward = Level(group.position - c.floor);
+                    if (toward == Vector3.zero)
+                        continue;
+                    Vector3 from = c.floor - toward * (PreviewBack * Scale) + eye;
+                    Vector3 at = Vector3.Lerp(c.floor, group.position, PreviewAimShare) + aim;
+                    if (Clear(physics, c.floor + eye, from) && Clear(physics, from, at) && Clear(physics, from, group.position + group.forward * (GroupDepth * Scale) + aim)) {
+                        MM_MapPreviews.PlaceView(mansion, mansion.InverseTransformPoint(from), mansion.InverseTransformPoint(at));
+                        return $"over a hall's centrepiece to {group.name}";
+                    }
+                }
+            }
+            foreach (var (group, _) in groups.OrderByDescending(g => g.painted)) {
+                Vector3 front = group.position + group.forward * (GroupDepth * Scale) + eye;
+                Vector3 from = group.position + group.forward * (PreviewGroupBack * Scale) + group.right * (PreviewGroupSide * Scale) + eye;
+                Vector3 at = group.position + aim;
+                if (Clear(physics, front, from) && Clear(physics, from, group.position + group.forward * (GroupDepth * Scale) + aim)) {
+                    MM_MapPreviews.PlaceView(mansion, mansion.InverseTransformPoint(from), mansion.InverseTransformPoint(at));
+                    return $"on {group.name}";
+                }
+            }
+            Debug.LogWarning("[MM] Mansion: no furnished spot with a clear view for the vote picture; its view is left where it was.");
+            return "left where it was";
+        }
+
+        /// <summary>Whether nothing stands between <paramref name="a"/> and <paramref name="b"/>.</summary>
+        static bool Clear(PhysicsScene physics, Vector3 a, Vector3 b) =>
+            !physics.Raycast(a, b - a, (b - a).magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
         // ---------------------------------------------------------------- ceiling fills
 

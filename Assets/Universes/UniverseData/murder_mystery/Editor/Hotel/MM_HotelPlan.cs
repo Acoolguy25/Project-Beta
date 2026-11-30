@@ -8,11 +8,20 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
     /// windows' pane seen from the garden, glowing like a lamp-lit room behind it, and NightGlass the same pane seen
     /// from inside (the dark night beyond it); FrostedGlass is the windows between rooms. Field is the dark meadow
     /// beyond the garden wall. DarkPlaster, MansionFloor and MansionPlaster are the mansion's ceilings, floors and walls
-    /// (<see cref="MM_MansionLighting"/>).
+    /// (<see cref="MM_MansionLighting"/>). RugBorder and RugField are a rug's edge and middle (<see cref="MM_HotelPlan"/>'s rugs).
+    /// CourtPlaster is the warm skin on the walls round the open pool court; RoofUnit the roof's plant housings and skylight curbs.
     /// </summary>
     public enum Finish {
         Lawn, Paving, Cobbles, Marble, Parquet, Planks, DarkPlanks, KitchenTiles, Carpet, Stucco, Brick, Wood, Roof, Glass, Water, PoolTile, Glow,
-        FrostedGlass, LitGlass, NightGlass, Field, DarkPlaster, MansionFloor, MansionPlaster,
+        FrostedGlass, LitGlass, NightGlass, Field, DarkPlaster, MansionFloor, MansionPlaster, RugBorder, RugField, CourtPlaster, RoofUnit,
+    }
+
+    /// <summary>What a piece of upholstered furniture is covered in (<see cref="MM_HotelUpholstery"/>).</summary>
+    public enum Upholstery {
+        /// <summary>KayKit's own: mustard with royal-blue cushions.</summary>
+        Pack,
+        /// <summary>Oxblood leather with brass-gold cushions, so one room's seating is not another's.</summary>
+        Oxblood,
     }
 
     /// <summary>A hole in a wall, measured along the wall from its start point (plan metres).</summary>
@@ -62,7 +71,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
     /// A floor area. Indoor rooms get a ceiling. <see cref="fill"/> hangs a grid of dim ceiling lights
     /// (one per <see cref="MM_HotelLighting.FillSpacing"/>) as a multiple of the fill strength, for rooms whose
     /// lamps alone would leave dark middles; 0 leaves the room to its lamps. Every indoor room gets a skirting
-    /// board round its walls; <see cref="dado"/> adds a dado rail at waist height too.
+    /// board round its walls; <see cref="dado"/> adds a dado rail at waist height too. With <see cref="chandeliers"/>, each
+    /// fill hangs in a chandelier (<see cref="MM_Chandelier"/>) instead of a flush fixture.
     /// </summary>
     public readonly struct RoomSpec {
         public readonly string name;
@@ -71,9 +81,10 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         public readonly bool indoor;
         public readonly float fill;
         public readonly bool dado;
+        public readonly bool chandeliers;
 
-        public RoomSpec(string name, float x0, float z0, float x1, float z1, Finish floor, bool indoor = true, float fill = 0f, bool dado = false) {
-            this.name = name; this.floor = floor; this.indoor = indoor; this.fill = fill; this.dado = dado;
+        public RoomSpec(string name, float x0, float z0, float x1, float z1, Finish floor, bool indoor = true, float fill = 0f, bool dado = false, bool chandeliers = false) {
+            this.name = name; this.floor = floor; this.indoor = indoor; this.fill = fill; this.dado = dado; this.chandeliers = chandeliers;
             area = Rect.MinMaxRect(Mathf.Min(x0, x1), Mathf.Min(z0, z1), Mathf.Max(x0, x1), Mathf.Max(z0, z1));
         }
     }
@@ -111,9 +122,13 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// out along its facing until its rearmost point is just off it (models differ in where their origin is).
         /// </summary>
         public readonly bool backed;
+        /// <summary>What an upholstered piece is covered in (<see cref="Upholstery.Pack"/> keeps the model's own).</summary>
+        public readonly Upholstery cover;
 
-        public PropSpec(string model, Vector3 at, float yaw = 0f, float scale = 1f, bool solid = true, bool lit = false, float height = 0f, bool backed = false) {
+        public PropSpec(string model, Vector3 at, float yaw = 0f, float scale = 1f, bool solid = true, bool lit = false, float height = 0f, bool backed = false,
+            Upholstery cover = Upholstery.Pack) {
             this.model = model; this.at = at; this.yaw = yaw; this.scale = scale; this.solid = solid; this.lit = lit; this.height = height; this.backed = backed;
+            this.cover = cover;
         }
     }
 
@@ -177,7 +192,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             new("Lounge", 0f, 0f, 16f, 12f, Finish.DarkPlanks, fill: 0.6f),
             new("Lobby", 16f, 0f, 40f, 12f, Finish.Marble, fill: 0.9f),
             new("Restaurant", 40f, 0f, 56f, 12f, Finish.Parquet, fill: 0.7f),
-            new("Ballroom", 0f, 12f, 16f, 30f, Finish.Parquet, fill: 0.8f),
+            // Wine carpet round a parquet dance floor (DanceFloorBlocks), under chandeliers.
+            new("Ballroom", 0f, 12f, 16f, 30f, Finish.Carpet, fill: 0.8f, chandeliers: true),
             new("Pool Court", 16f, 12f, 40f, 30f, Finish.Paving, indoor: false),
             new("Kitchen", 40f, 12f, 56f, 26f, Finish.KitchenTiles, fill: 1f),
             new("Manager's Office", 40f, 26f, 48f, 30f, Finish.Carpet, fill: 0.5f),
@@ -271,7 +287,50 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 new Vector3(BackBarPanelThickness, panelHeight, BackBarLength), Finish.DarkPlanks, solid: false));
             foreach (float top in new[] { BackBarShelfLow, BackBarShelfHigh })
                 blocks.Add(new("Back Bar Shelf", P(shelfX, top - BackBarShelfThickness * 0.5f, BackBarZ), new Vector3(BackBarShelfDepth, BackBarShelfThickness, BackBarLength), Finish.Wood, solid: false));
+            RugBlocks(blocks);
+            DanceFloorBlocks(blocks);
             return blocks.ToArray();
+        }
+
+        // ---- the ballroom's dance floor: parquet laid on the carpet round the columns, in an oak border
+        /// <summary>The dance floor's outer edge (plan x, z): the columns stand on it, a metre in from its corners.</summary>
+        static readonly Rect DanceFloor = Rect.MinMaxRect(4f, 15f, 12f, 23f);
+        /// <summary>The oak border's width, and the border's and the parquet's thickness (the parquet a little higher, so the two never flicker).</summary>
+        const float DanceFloorBorder = 0.25f, DanceFloorBorderThickness = 0.015f, DanceFloorThickness = 0.02f;
+
+        /// <summary>
+        /// The dance floor (<see cref="DanceFloor"/>): an oak border with the parquet just above it, inset by the border.
+        /// Both are cut into tiles (<see cref="MM_HotelLighting.MaxTile"/>) for the per-object light limit under the
+        /// chandeliers. No colliders: it is walked over and never changes the NavMesh.
+        /// </summary>
+        static void DanceFloorBlocks(List<BlockSpec> blocks) {
+            Rect d = DanceFloor;
+            Rect field = Rect.MinMaxRect(d.xMin + DanceFloorBorder, d.yMin + DanceFloorBorder, d.xMax - DanceFloorBorder, d.yMax - DanceFloorBorder);
+            // The border as four strips round the field: south and north full length, west and east between them.
+            Rect[] border = {
+                Rect.MinMaxRect(d.xMin, d.yMin, d.xMax, field.yMin), Rect.MinMaxRect(d.xMin, field.yMax, d.xMax, d.yMax),
+                Rect.MinMaxRect(d.xMin, field.yMin, field.xMin, field.yMax), Rect.MinMaxRect(field.xMax, field.yMin, d.xMax, field.yMax),
+            };
+            foreach (Rect strip in border)
+                TiledFlat(blocks, "Dance Floor Border", strip, DanceFloorBorderThickness, Finish.Wood);
+            TiledFlat(blocks, "Dance Floor", field, DanceFloorThickness, Finish.Parquet);
+        }
+
+        /// <summary>Every rug (<see cref="Rugs"/>) as a bordered rectangle: a dark border with a lighter field laid just above it.</summary>
+        static void RugBlocks(List<BlockSpec> blocks) {
+            foreach (var (x, z, width, depth) in Rugs()) {
+                blocks.Add(new("Rug Border", P(x, RugBorderThickness * 0.5f, z), new Vector3(width, RugBorderThickness, depth), Finish.RugBorder, solid: false));
+                blocks.Add(new("Rug", P(x, RugFieldThickness * 0.5f, z), new Vector3(width - 2f * RugBorder, RugFieldThickness, depth - 2f * RugBorder), Finish.RugField, solid: false));
+            }
+        }
+
+        /// <summary>A flat, walk-over block on the floor covering <paramref name="area"/>, in tiles no longer than <see cref="MM_HotelLighting.MaxTile"/>.</summary>
+        static void TiledFlat(List<BlockSpec> blocks, string name, Rect area, float thickness, Finish finish) {
+            int nx = Mathf.Max(1, Mathf.CeilToInt(area.width / MM_HotelLighting.MaxTile)), nz = Mathf.Max(1, Mathf.CeilToInt(area.height / MM_HotelLighting.MaxTile));
+            float w = area.width / nx, h = area.height / nz;
+            for (int ix = 0; ix < nx; ix++)
+            for (int iz = 0; iz < nz; iz++)
+                blocks.Add(new(name, P(area.xMin + w * (ix + 0.5f), thickness * 0.5f, area.yMin + h * (iz + 0.5f)), new Vector3(w, thickness, h), finish, solid: false));
         }
 
         static readonly BlockSpec[] FixedBlocks = {

@@ -61,7 +61,7 @@ namespace Universes.UniverseData.murder_mystery {
         public static readonly Definition[] All = {
             new(MM_Perk.None, MM_PerkSlot.Murderer, "No perk", "Nothing extra", "cancel", 0, Muted),
             new(MM_Perk.Haste, MM_PerkSlot.Murderer, "Haste", "Knife returns faster", "speed", 200, MurdererRed),
-            new(MM_Perk.Ninja, MM_PerkSlot.Murderer, "Ninja", "Quiet knife", "ghost", 450, MurdererRed),
+            new(MM_Perk.Ninja, MM_PerkSlot.Murderer, "Ninja", "Quiet knife", "visibility_off", 450, MurdererRed),
             new(MM_Perk.SixthSense, MM_PerkSlot.Murderer, "Sixth Sense", "See everyone, briefly", "visibility", 900, MurdererRed),
             new(MM_Perk.Lucky, MM_PerkSlot.Innocent, "Lucky", "Bigger coin bag", "paid", 120, InnocentGreen),
             new(MM_Perk.LightFeet, MM_PerkSlot.Innocent, "Light Feet", "Faster smoke, longer dash", "directions_run", 260, InnocentGreen),

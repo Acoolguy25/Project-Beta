@@ -22,20 +22,25 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// <summary>The night sky's gradient, a half-float texture (so its dark blues have no 8-bit steps) the sky material maps round the world.</summary>
         const string NightSkyGradientPath = MM_Authoring.Root + "/Materials/MM_NightSkyGradient.asset";
 
-        // ---- the night sky (sRGB colours): a hazy blue at the horizon, deepening to navy overhead, dark ground under it.
-        // These are scene colours: the maps' grade (the HUD's WarmIndoor mood: ACES and +0.35 EV) darkens colours this
-        // dark to between a third and a half, so on screen the zenith shows about #0A112B and the haze about #161C38. The range from
-        // horizon to zenith is kept small on purpose: in red and green these blues sit at the bottom of the grade's
-        // 8-bit lookup table, where each step is visible, and a gentle gradient crosses as few steps as possible.
+        // ---- the night sky (sRGB scene colours): a hazy blue at the horizon, deepening to navy overhead, with a moon.
+        // These are drawn for the grade every map is seen through (the HUD's WarmIndoor mood: ACES, +0.35 EV and a warm
+        // white balance). ACES has a long toe: it crushes colours this dark to a fifth to a seventh of their linear value
+        // and the warm balance takes more of the blue, so a zenith drawn at #13192E came out #03050E on screen and read as
+        // flat black. The colours below are that much lighter, so on screen the zenith shows about #0A112B and the haze
+        // about #161C38. The mood is the shared kit's (Packages/com.ryan.gameframework); the sky allows for it here
+        // rather than every game's look changing.
         /// <summary>
         /// The night haze along the horizon. The hotel's fog is this same colour (<see cref="Hotel.MM_HotelLighting.FogColor"/>),
         /// so the meadow fades into the sky's horizon instead of a black band under a lighter sky.
         /// </summary>
-        public static readonly Color NightHaze = new(0.11f, 0.14f, 0.21f);
+        public static readonly Color NightHaze = new(0.16f, 0.19f, 0.34f);
         /// <summary>Straight up: deep navy, not black.</summary>
-        static readonly Color NightZenith = new(0.075f, 0.1f, 0.18f);
-        /// <summary>Below the horizon (seen only past the edge of the ground): the haze, a little darker.</summary>
-        static readonly Color NightGround = new(0.08f, 0.1f, 0.14f);
+        static readonly Color NightZenith = new(0.12f, 0.155f, 0.29f);
+        /// <summary>
+        /// Below the horizon (seen past the edge of the ground, and from above): the haze itself, so where the meadow
+        /// gives out it meets the same colour the fog has faded it to, never a band darker than the sky over it.
+        /// </summary>
+        static readonly Color NightGround = NightHaze;
         /// <summary>
         /// How the sky darkens with height: the blend from horizon to zenith follows the sine of the elevation to
         /// this power, so below 1 the haze stays low and most of the sky is the zenith's navy.
@@ -44,13 +49,26 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// <summary>The horizon fades into the ground over this many degrees below it, so there is no hard line.</summary>
         const float NightHorizonBlur = 4f;
         /// <summary>
-        /// Rows from straight down to straight up (a fifth of a degree each), and columns round (the gradient is the
-        /// same all round, so a few columns are enough to filter between).
+        /// Rows from straight down to straight up and columns round, each about a third of a degree: fine enough for the
+        /// moon's disc to stay round (the sky's own gradient would need only a few columns).
         /// </summary>
-        const int NightSkyRows = 1024, NightSkyColumns = 4;
+        const int NightSkyRows = 512, NightSkyColumns = 1024;
+
+        // ---- the moon (degrees; an HDR colour, so its disc blooms a little under the grade)
+        /// <summary>Where the moon stands: turned this far from north (+z) towards east (+x), and this high over the horizon.</summary>
+        const float MoonAzimuth = 20f, MoonElevation = 24f;
+        /// <summary>The moon's disc: its angular radius, and how far its edge softens.</summary>
+        const float MoonRadius = 1.6f, MoonEdge = 0.35f;
+        /// <summary>The disc's colour (a cool ivory, past 1 so it glows) and the faint halo round it: its colour at the rim and how far it fades out.</summary>
+        static readonly Color MoonColor = new(1.6f, 1.55f, 1.4f), MoonHaloColor = new(0.1f, 0.11f, 0.15f);
+        const float MoonHaloRadius = 9f;
         /// <summary>The panoramic sky shader doubles its tint (unity_ColorSpaceDouble): mid grey leaves the gradient's colours as drawn.</summary>
         static readonly Color PanoramicNeutralTint = new(0.5f, 0.5f, 0.5f, 0.5f);
-        /// <summary>The mansion's vote picture is taken from here (world space; the mansion's root sits at the origin): the lamp-lit tiled hall by the distributor.</summary>
+        /// <summary>
+        /// The mansion's first vote-picture pose (world space; the mansion's root sits at the origin): the tiled hall by the
+        /// distributor. Only for a mansion that has no view yet: Light Mansion frames the picture on a furnished spot it has
+        /// dressed (<see cref="MM_MansionLighting"/>), and that view is kept.
+        /// </summary>
         static readonly Vector3 MansionViewFrom = new(990f, 28f, 1005f), MansionViewAt = new(1012f, 19f, 1050f);
 
         [MenuItem("Ryan/Murder Mystery/Wire Maps")]
@@ -75,7 +93,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             MM_MapSite mansion = root.GetComponent<MM_MapSite>();
             if (mansion.sky == null)
                 mansion.sky = NightSky();
-            MM_MapPreviews.PlaceView(root.transform, root.transform.InverseTransformPoint(MansionViewFrom), root.transform.InverseTransformPoint(MansionViewAt));
+            if (root.transform.Find(MM_MapPreviews.ViewName) == null)
+                MM_MapPreviews.PlaceView(root.transform, root.transform.InverseTransformPoint(MansionViewFrom), root.transform.InverseTransformPoint(MansionViewAt));
             foreach (GameObject part in scene.GetRootGameObjects())
                 if (MansionParts.Contains(part.name) || MansionLeftovers.Contains(part.name))
                     Undo.SetTransformParent(part.transform, root.transform, true, "Gather the mansion");
@@ -125,7 +144,10 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             return sky;
         }
 
-        /// <summary>The night sky's gradient texture (see <see cref="NightSky"/>), drawn again on every call; v 0 is straight down, 1 straight up.</summary>
+        /// <summary>
+        /// The night sky's texture (see <see cref="NightSky"/>), drawn again on every call: lat-long, v 0 straight down and
+        /// 1 straight up, u round the world as the panoramic shader reads it (u 0.25 looks north, +z).
+        /// </summary>
         static Texture2D NightSkyGradient() {
             Texture2D gradient = AssetDatabase.LoadAssetAtPath<Texture2D>(NightSkyGradientPath);
             bool created = gradient == null;
@@ -137,19 +159,36 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             gradient.wrapModeU = TextureWrapMode.Repeat;
             gradient.wrapModeV = TextureWrapMode.Clamp;
             gradient.filterMode = FilterMode.Bilinear;
+            Vector3 moon = Direction(MoonAzimuth * Mathf.Deg2Rad, MoonElevation * Mathf.Deg2Rad);
+            Color moonDisc = MoonColor.linear, moonHalo = MoonHaloColor.linear;
             var pixels = new Color[NightSkyColumns * NightSkyRows];
             for (int row = 0; row < NightSkyRows; row++) {
                 float elevation = ((row + 0.5f) / NightSkyRows - 0.5f) * 180f;
-                Color c;
+                Color sky;
                 if (elevation >= 0f) {
                     float up = Mathf.Pow(Mathf.Sin(elevation * Mathf.Deg2Rad), NightSkyFalloff);
-                    c = Color.Lerp(NightHaze.linear, NightZenith.linear, up);
+                    sky = Color.Lerp(NightHaze.linear, NightZenith.linear, up);
                 } else {
-                    c = Color.Lerp(NightHaze.linear, NightGround.linear, Mathf.SmoothStep(0f, 1f, -elevation / NightHorizonBlur));
+                    sky = Color.Lerp(NightHaze.linear, NightGround.linear, Mathf.SmoothStep(0f, 1f, -elevation / NightHorizonBlur));
                 }
-                c.a = 1f;
-                for (int column = 0; column < NightSkyColumns; column++)
+                for (int column = 0; column < NightSkyColumns; column++) {
+                    Color c = sky;
+                    // Only rows near the moon's height can hold any of it.
+                    if (Mathf.Abs(elevation - MoonElevation) < MoonHaloRadius) {
+                        // The panoramic shader's longitude: u = 0.5 - atan2(z, x) / 2pi.
+                        float longitude = (0.5f - (column + 0.5f) / NightSkyColumns) * 2f * Mathf.PI;
+                        float lat = elevation * Mathf.Deg2Rad;
+                        Vector3 look = new(Mathf.Cos(longitude) * Mathf.Cos(lat), Mathf.Sin(lat), Mathf.Sin(longitude) * Mathf.Cos(lat));
+                        float away = Vector3.Angle(look, moon);
+                        if (away < MoonHaloRadius) {
+                            float halo = 1f - away / MoonHaloRadius;
+                            c += moonHalo * (halo * halo);
+                            c = Color.Lerp(c, moonDisc, Mathf.SmoothStep(0f, 1f, (MoonRadius + MoonEdge - away) / (2f * MoonEdge)));
+                        }
+                    }
+                    c.a = 1f;
                     pixels[row * NightSkyColumns + column] = c;
+                }
             }
             gradient.SetPixels(pixels);
             gradient.Apply(false);
@@ -158,6 +197,22 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             else
                 EditorUtility.SetDirty(gradient);
             return gradient;
+        }
+
+        /// <summary>The world direction at <paramref name="azimuth"/> from north (+z) towards east (+x) and <paramref name="elevation"/> over the horizon (radians).</summary>
+        static Vector3 Direction(float azimuth, float elevation) =>
+            new(Mathf.Sin(azimuth) * Mathf.Cos(elevation), Mathf.Sin(elevation), Mathf.Cos(azimuth) * Mathf.Cos(elevation));
+
+        /// <summary>
+        /// How strongly every surface mirrors the scene's default reflection. The start scene has no baked lighting, so
+        /// that reflection is Unity's default daytime sky: at full strength it put a pale blue sheen on the mansion's plaster
+        /// (and washed the walls out in its vote picture). At night it is kept faint.
+        /// </summary>
+        const float NightReflectionIntensity = 0.2f;
+
+        /// <summary>The scene-wide night settings every map shares (the start scene must be the active one): see <see cref="NightReflectionIntensity"/>.</summary>
+        internal static void ApplySharedNight() {
+            RenderSettings.reflectionIntensity = NightReflectionIntensity;
         }
 
         /// <summary>Keeps the mansion's look as it is: its site takes the scene's fog, ambient light and moon.</summary>
