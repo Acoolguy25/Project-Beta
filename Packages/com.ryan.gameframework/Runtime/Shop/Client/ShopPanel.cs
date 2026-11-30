@@ -58,7 +58,7 @@ namespace RyanAssets.Shop.Client {
         [Tooltip("Share of the next row shown when a tab has more rows than fit, so it plainly scrolls.")]
         [SerializeField, Range(0f, 0.9f)] float peekRow = 0.4f;
         [Tooltip("A tab with fewer items than one row widens its cards up to this many times their width, so two cards fill the window instead of floating in its middle.")]
-        [SerializeField, Range(1f, 2f)] float shortRowStretch = 1.6f;
+        [SerializeField, Range(1f, 2f)] float shortRowStretch = 2f;
         [Tooltip("Fade over the grid's bottom edge, shown while a row is cut by it.")]
         [SerializeField] GameObject bottomFade;
 

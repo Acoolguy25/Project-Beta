@@ -347,7 +347,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                     plate.sortingOrder = RolePlateSortingOrder;
                     plate.size = Vector2.one;
                     role.GetComponent<Renderer>().sortingOrder = RolePlateSortingOrder + 1;
-                    // "FULL" under the count of a base at its cap (MAX beside 395 read as the cap) (the two-bar icon it replaces read as "paused").
+                    // "FULL" under a base at its cap; "MAX" beside 395 read as the cap itself, and the two-bar icon before it as "paused".
                     if (root.transform.Find("CapacityLabel") is { } oldCapacity)
                         Object.DestroyImmediate(oldCapacity.gameObject);
                     TextMeshPro capacity = Object.Instantiate(role, root.transform);
@@ -669,7 +669,7 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             Hint(controls, "RMB", "Stop a base sending");
             HudPopup controlsPopup = HudKit.Popup(controls, true);
 
-            HudBanner banner = HudKit.Banner(root, "MatchEnd", new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), 560f, "laurels_trophy", Color.cyan, 88f);  // no kicker line: the icon and VICTORY/DEFEAT say it all
+            HudBanner banner = HudKit.Banner(root, "MatchEnd", new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), 540f, "laurels_trophy", Color.cyan, 64f);  // no kicker line: the icon and VICTORY/DEFEAT say it all
 
             BuildCommander(root, hud);
             Set(hud, "perkPanel", BuildPerkPanel(root));

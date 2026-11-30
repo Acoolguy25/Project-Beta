@@ -30,7 +30,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [Tooltip("Board units a role label's box needs from every other base, label and the board edge to sit on its preferred side (above, then below, right, left).")]
         [SerializeField, Min(0f)] float labelClearRoom = 1f;
         [Tooltip("A corner label must be this many times nearer its own base than any other, or it reads as the other's.")]
-        [SerializeField, Min(1f)] float labelOwnershipMargin = 1.35f;
+        [SerializeField, Min(1f)] float labelOwnershipMargin = 1.6f;
 
         [Header("Pointer Assistance")]
         [SerializeField, Min(1f)] float minimumPickRadiusPixels = 24f;
@@ -197,7 +197,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     Vector3 a = boardCamera.WorldToScreenPoint(label.min), b = boardCamera.WorldToScreenPoint(label.max);
                     ownLabel = Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
                 }
-                card.Show(hoveredBase, pointer, state, RoleOf(hoveredBase), GetTeamColor, GetTeamName, basesOnScreen, ownLabel);
+                card.Show(hoveredBase, pointer, state, RoleOf(hoveredBase), GetTeamColor, GetTeamName, basesOnScreen, ownLabel, BoardFrameOnScreen());
             }
             else
                 card.Hide();
@@ -326,6 +326,14 @@ namespace Universes.UniverseData.dot_invaders.Client {
             RefreshInteraction();
         }
 
+        /// <summary>The board's frame on screen, or null without a camera.</summary>
+        Rect? BoardFrameOnScreen() {
+            if (boardCamera == null) return null;
+            Vector3 a = boardCamera.WorldToScreenPoint(ToWorld(new Vector2(-DI_Arena.HalfWidth, -DI_Arena.HalfHeight), 0f));
+            Vector3 b = boardCamera.WorldToScreenPoint(ToWorld(new Vector2(DI_Arena.HalfWidth, DI_Arena.HalfHeight), 0f));
+            return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+        }
+
         // Bases never move during a board, so label sides are picked once per board.
         Vector2[] labelSitePositions = System.Array.Empty<Vector2>();
         // Straight sides first (they read best), then the four corners for bases boxed in by roads.
@@ -377,7 +385,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     Vector2 meterAt = positions[i] + Vector2.up * (view.MeterReach * (offset.y < -0.01f ? 1f : -1f));
                     var meter = view.HasMeter ? new Rect(meterAt - meterHalf, meterHalf * 2f) : Rect.zero;
                     float room = LabelRoom(label, i, board);
-                    // A corner spot nearer another base than its own reads as that base's label: never take it.
+                    // A corner spot not clearly nearer its own base reads as another base's label: never take it.
+                    // (Straight sides sit tight on the count and are always the owner's.)
                     bool corner = Mathf.Abs(side.x) > 0.5f && Mathf.Abs(side.y) > 0.5f;
                     if (corner && !NearestToOwner(label, i, positions, bases))
                         continue;

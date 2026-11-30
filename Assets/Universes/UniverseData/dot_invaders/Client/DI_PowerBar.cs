@@ -34,6 +34,8 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] string youMarkerName = "You";
         [Tooltip("Smallest share that gets a percentage label; the hover card covers the rest.")]
         [SerializeField, Range(0f, 0.3f)] float labelMinShare = 0.06f;
+        [Tooltip("Pixels of air round your own segment's label when the segment is widened to fit it.")]
+        [SerializeField, Min(0f)] float ownLabelPadding = 12f;
         [Tooltip("How far other teams' segments are dimmed toward the track, so yours stands out.")]
         [SerializeField, Range(0f, 1f)] float othersDim = 0.3f;
         [SerializeField] Color dimColor = new(0.1f, 0.12f, 0.16f);
@@ -90,7 +92,13 @@ namespace Universes.UniverseData.dot_invaders.Client {
             if (total > 0)
                 foreach (var entry in powers) percents.Add((float)((double)entry.Value.Power / total) * 100f);
             int decimals = DI_Rules.ShareDecimals(percents);
+            // Your segment always carries its label, so it never draws narrower than a label needs ("4.9%" in 27 px
+            // read ".9%"); the others give up that width in proportion. The text still says the true share.
+            float yourShare = total > 0 && powers.TryGetValue(state.yourTeamId, out DI_TeamPower own) ? (float)((double)own.Power / total) : 0f;
+            float yourWidth = yourShare > 0f ? Mathf.Max(yourShare, labelMinShare, OwnLabelShare(state.yourTeamId, yourShare, decimals)) : 0f;
+            float othersScale = yourShare < 1f ? (1f - yourWidth) / (1f - yourShare) : 1f;
             float start = 0f;
+            // (yourWidth is a share of the bar; the others shrink to make room.)
             foreach (var entry in powers) {
                 int team = entry.Key;
                 DI_TeamPower power = entry.Value;
@@ -110,8 +118,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     segments.Add(team, segment);
                 }
                 float share = total > 0 ? (float)((double)power.Power / total) : 0f;
+                float width = team == state.yourTeamId ? yourWidth : share * othersScale;
                 segment.rect.anchorMin = new Vector2(start, 0f);
-                segment.rect.anchorMax = new Vector2(start + share, 1f);
+                segment.rect.anchorMax = new Vector2(start + width, 1f);
                 segment.rect.offsetMin = new Vector2(segmentGap * 0.5f, 0f);
                 segment.rect.offsetMax = new Vector2(-segmentGap * 0.5f, 0f);
                 bool yours = team == state.yourTeamId;
@@ -136,7 +145,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                     $"<color=#{label}>Bases</color><pos=46%>{power.bases}\n" +
                     $"<color=#{label}>Move speed</color><pos=46%>×{teamSpeed / Mathf.Max(0.01f, state.moveSpeed):0.##}  <color=#{note}>{speedNote}</color>\n" +
                     $"<size=85%><color=#{note}>{string.Format(footerFormat, DI_Rules.BasePower)}</color></size>";
-                start += share;
+                start += width;
             }
             UpdateHover();
         }
@@ -144,6 +153,15 @@ namespace Universes.UniverseData.dot_invaders.Client {
         public bool ContainsPointer(Vector2 position) => bar != null && bar.gameObject.activeInHierarchy &&
             (RectTransformUtility.RectangleContainsScreenPoint(bar, position) ||
              tooltip.gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(tooltip, position));
+
+        /// <summary>The share of the bar your segment needs to show its label in full, with a little air.</summary>
+        float OwnLabelShare(int team, float share, int decimals) {
+            float barWidth = bar != null ? bar.rect.width : 0f;
+            TextMeshProUGUI label = segmentTemplate != null ? segmentTemplate.GetComponentInChildren<TextMeshProUGUI>(true) : null;
+            if (barWidth <= 0f || label == null) return 0f;
+            float text = label.GetPreferredValues(DI_Rules.FormatShare(share * 100f, decimals) + "%").x;
+            return (text + ownLabelPadding + segmentGap) / barWidth;
+        }
 
         void Update() => UpdateHover();
 
