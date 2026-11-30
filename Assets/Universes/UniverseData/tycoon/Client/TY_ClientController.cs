@@ -47,9 +47,9 @@ namespace Universes.UniverseData.tycoon.Client {
         [SerializeField, Min(1f)] float luckyScale = 1.05f;
         [Tooltip("Degrees a lucky brick turns per second as it rides.")]
         [SerializeField] float luckySpinSpeed = 120f;
-        [Tooltip("How much a lucky brick's glow swells and fades as it rides (0.3 = ±30% of luckyEmission), so it throbs among the plain ones. "
+        [Tooltip("How much a lucky brick's glow swells and fades as it rides (0.5 = ±50% of luckyEmission), so it throbs among the plain ones. "
             + "Its size stays put: a swelling body puffed the studs into a pillow.")]
-        [SerializeField, Range(0f, 1f)] float luckyPulse = 0.33f;
+        [SerializeField, Range(0f, 1f)] float luckyPulse = 0.5f;
         [Tooltip("Glow pulses of a lucky brick per second.")]
         [SerializeField, Min(0.1f)] float luckyPulseRate = 2.5f;
         [Tooltip("Seconds between the sparkle bursts a lucky brick throws off as it rides.")]
@@ -699,8 +699,8 @@ namespace Universes.UniverseData.tycoon.Client {
 
         [Tooltip("Stage material a Diamond or Cosmic brick is drawn with (tinted to its tier): the fired stage, a solid non-metallic plastic. The metallic gold stage tinted purple or blue read as see-through jelly.")]
         [SerializeField, Min(0)] int luckyMaterialStage = 1;
-        [Tooltip("How strongly a lucky brick glows in its tier's colour.")]
-        [SerializeField, Range(0f, 2f)] float luckyEmission = 0.6f;
+        [Tooltip("How strongly a lucky brick glows in its tier's colour (low: brighter, the pale tiers bloomed until the studs melted into a pillow).")]
+        [SerializeField, Range(0f, 2f)] float luckyEmission = 0.25f;
 
         /// <summary>The look of a lucky brick: its tier's colour on a solid stage material, its own glow and a bigger body, with no light pool under it. Returns its tint.</summary>
         Color StyleLucky(Ore ore) {

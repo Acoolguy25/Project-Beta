@@ -17112,7 +17112,7 @@ MonoBehaviour:
   beltScrollDirection: 1
   luckyScale: 1.05
   luckySpinSpeed: 120
-  luckyPulse: 0.33
+  luckyPulse: 0.5
   luckyPulseRate: 2.5
   luckySparkleSeconds: 0.35
   autoPopupSeconds: 3
@@ -17127,7 +17127,7 @@ MonoBehaviour:
   nameFadeEnd: 46
   coinNearHide: 7
   luckyMaterialStage: 1
-  luckyEmission: 0.6
+  luckyEmission: 0.25
 --- !u!114 &7523678133117142180
 MonoBehaviour:
   m_ObjectHideFlags: 0
