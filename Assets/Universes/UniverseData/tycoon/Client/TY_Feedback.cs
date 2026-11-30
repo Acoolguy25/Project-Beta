@@ -69,11 +69,13 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Size of the sparkle bursts a riding lucky brick throws off (rarer tiers get a little more).")]
         [Min(0f)] public float luckySparkleScale = 0.5f;
         [Tooltip("Size of the light pillar that rises from a lucky brick as it rides (the gold coin's beacon, scaled down).")]
-        [Min(0f)] public float luckyBeamScale = 0.6f;
+        [Min(0f)] public float luckyBeamScale = 0.4f;
         [Tooltip("How far the light pillar's colour is lifted toward white, so even a Gold pillar reads against the sky.")]
         [Range(0f, 1f)] public float luckyBeamWhiten = 0.45f;
-        [Tooltip("Size of the tier's name that pops up over a Diamond or Cosmic brick, relative to a callout.")]
-        [Min(0f)] public float luckyCalloutSize = 0.7f;
+        [Tooltip("Size of the tier's name that pops up for a Diamond or Cosmic brick, relative to popupSize (it uses the '+$' popup's lettering, in the tier's colour).")]
+        [Min(0f)] public float luckyCalloutSize = 1.3f;
+        [Tooltip("Seconds after a lucky callout before another may show; lucky bricks dropping in between get their chime and sparkle only.")]
+        [Min(0f)] public float luckyCalloutCooldown = 20f;
         [Tooltip("Text colour of the Diamond and Cosmic callouts: deeper than the bricks' own pale colours, so the word reads over the pale floor.")]
         public Color diamondCallout = new(0.1f, 0.5f, 0.95f), cosmicCallout = new(0.6f, 0.2f, 0.95f);
         [Tooltip("Seconds a lucky callout stays up.")]
@@ -81,7 +83,8 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Size of the '+$' over someone else's lucky brick at their furnace, relative to popupSize.")]
         [Min(0f)] public float neighbourLuckyPopupScale = 0.7f;
         [Tooltip("Part of the view (0-1 across and up) a lucky callout's centre is kept inside, so the word never runs off the screen's edge.")]
-        public Rect calloutViewport = Rect.MinMaxRect(0.3f, 0.15f, 0.7f, 0.8f);
+        // Above the avatar's head (which sits around the middle of the view) and above the "+$" popups' band.
+        public Rect calloutViewport = Rect.MinMaxRect(0.35f, 0.68f, 0.65f, 0.8f);
         [Tooltip("How far past the screen's edge (share of the view) a lucky brick may be and still get its callout.")]
         [Range(0f, 1f)] public float calloutReach = 0.15f;
         [Tooltip("Metres from the camera past which a lucky brick gets no callout: from across the map the word would land on whatever stands in between (the gate board, another plot).")]
@@ -347,10 +350,17 @@ namespace Universes.UniverseData.tycoon.Client {
             if (!mine) return;
             GameSfx.PlayAt(SfxCue.Pickup, brick, luckyDropVolume, GameSfx.Semitones(PerTier(luckyDropSemitones, tier)));
             // A brick well out of view (the player is across the map) gets no callout: the toast and the furnace pay say it.
-            if (tier != TY_LuckyTier.Gold && !BannerShowing && NearView(brick, out Vector3 at))
-                FloatingText.Callout(at, TY_LuckyBricks.Name(tier).ToUpperInvariant() + "!",
-                    tier == TY_LuckyTier.Cosmic ? cosmicCallout : diamondCallout, luckyCalloutSize, luckyCalloutSeconds);
+            // One word at a time: a streak of lucky bricks shows the first one's name, not a stack of them.
+            if (tier == TY_LuckyTier.Gold || BannerShowing || Time.unscaledTime < nextLuckyCallout || !NearView(brick, out Vector3 at)) return;
+            nextLuckyCallout = Time.unscaledTime + luckyCalloutCooldown;
+            GameFeelSettings settings = GameFeelSettings.Active;
+            if (settings == null) return;
+            Color word = tier == TY_LuckyTier.Cosmic ? cosmicCallout : diamondCallout;
+            FloatingText.Spawn(at, TY_LuckyBricks.Name(tier).ToUpperInvariant() + "!",
+                settings.floatingText.money.WithColor(word).Scaled(popupSize * luckyCalloutSize).WithDuration(luckyCalloutSeconds));
         }
+
+        float nextLuckyCallout = float.NegativeInfinity;
 
         /// <summary>
         /// Whether a callout over <paramref name="brick"/> belongs on screen: the brick is in view or just past its edge

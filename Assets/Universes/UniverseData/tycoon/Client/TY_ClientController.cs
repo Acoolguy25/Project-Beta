@@ -24,7 +24,7 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("Height above the belt where a dropped brick appears.")]
         [SerializeField, Min(0f)] float brickDropHeight = 2.2f;
         [Tooltip("How much bigger a brick gets per upgrader it passes (0.1 = 10%).")]
-        [SerializeField, Min(0f)] float brickGrowthPerStage = 0.12f;
+        [SerializeField, Min(0f)] float brickGrowthPerStage = 0.03f;
         [Tooltip("Smallest centre-to-centre gap between bricks on the belt, in metres; keep it above a fully grown brick's length "
             + "so bricks never touch. A due dropper waits for a gap. Visual only: income is counted on the server.")]
         [SerializeField, Min(0.1f)] float minBrickSpacing = 1.4f;
@@ -35,7 +35,7 @@ namespace Universes.UniverseData.tycoon.Client {
         [Header("Brick glow")]
         [Tooltip("Strength (0..1) of the pool of light under a brick per upgrade stage (0 = raw), in that stage's colour; 0 hides it. "
             + "It lies on the dark belt, so upgraded bricks stand out without bloom.")]
-        [SerializeField] float[] brickGlowStrength = { 0f, 1f, 1f, 1f };
+        [SerializeField] float[] brickGlowStrength = { 0f, 0.45f, 0.5f, 0.6f };
 
         [Header("Belt texture")]
         [Tooltip("+1 or -1: whichever makes the belt's arrows move with the bricks.")]
@@ -43,11 +43,11 @@ namespace Universes.UniverseData.tycoon.Client {
 
         [Header("Lucky bricks")]
         [Tooltip("Size of a lucky brick against a plain one at the same stage.")]
-        [SerializeField, Min(1f)] float luckyScale = 1.3f;
+        [SerializeField, Min(1f)] float luckyScale = 1.15f;
         [Tooltip("Degrees a lucky brick turns per second as it rides.")]
         [SerializeField] float luckySpinSpeed = 120f;
         [Tooltip("How much a lucky brick swells and shrinks as it rides (0.1 = ±10%), so it throbs among the plain ones.")]
-        [SerializeField, Range(0f, 0.3f)] float luckyPulse = 0.12f;
+        [SerializeField, Range(0f, 0.3f)] float luckyPulse = 0.06f;
         [Tooltip("Swells of a lucky brick per second.")]
         [SerializeField, Min(0.1f)] float luckyPulseRate = 2.5f;
         [Tooltip("Seconds between the sparkle bursts a lucky brick throws off as it rides.")]
@@ -725,7 +725,10 @@ namespace Universes.UniverseData.tycoon.Client {
             ore.stage = -1;
             ore.luckyValue = message.value;
             ore.sparkleAt = 0f;
-            ore.beam = feedback.StartLuckyBeam(ore.t, message.tier);
+            // One light pillar per belt: a second lucky brick riding behind the first gets its sparkle, not another pillar.
+            bool beamOnBelt = false;
+            foreach (var other in v.ores) beamOnBelt |= other != ore && other.beam.IsPlaying;
+            ore.beam = beamOnBelt ? default : feedback.StartLuckyBeam(ore.t, message.tier);
             bool mine = v.state.ownerId == LocalClientId;
             feedback.LuckyBrickDropped(plot.TransformPoint(new Vector3(TY_Catalog.BeltStartX + drop, TY_Catalog.BeltTop, TY_Catalog.BeltZ)), message.tier, mine);
         }

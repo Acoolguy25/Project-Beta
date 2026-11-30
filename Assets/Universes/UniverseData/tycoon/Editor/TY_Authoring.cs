@@ -197,7 +197,8 @@ namespace Universes.UniverseData.tycoon.Editor {
                 belt = Tiled(Kit.Mat("Belt", Color.white, Kit.Tex("Arrows"), 0.15f, smoothness: 0.2f), 17f, 1f),
                 brickWall = Tiled(Kit.Mat("BrickWall", Color.white, Kit.Tex("Brick")), 10f, 1f),
                 steel = Kit.Mat("Steel", new Color(0.55f, 0.58f, 0.64f), smoothness: 0.7f, metallic: 0.8f),
-                dark = Kit.Mat("Dark", new Color(0.15f, 0.16f, 0.19f), smoothness: 0.4f),
+                // Dark steel, not black: wall caps, gate posts and machine feet keep their shading in sun and shade.
+                dark = Kit.Mat("Dark", new Color(0.28f, 0.3f, 0.34f), smoothness: 0.35f, metallic: 0.3f),
                 // One dark steel for every machine frame, so the yard reads as one factory, not a mix of pack palettes.
                 frame = Kit.Mat("MachineFrame", new Color(0.3f, 0.32f, 0.36f), smoothness: 0.55f, metallic: 0.6f),
                 heap = Kit.Mat("HeapBrick", RawBrickColor, smoothness: 0.6f),
@@ -214,9 +215,9 @@ namespace Universes.UniverseData.tycoon.Editor {
                 padForeign = Kit.Mat("PadForeign", new Color(0.62f, 0.64f, 0.68f), tile, 0.1f),
                 landmarkBase = Kit.Mat("LandmarkBase", TY_Lanes.Color(TY_ItemKind.Landmark), tile, 0.5f, smoothness: 0.6f, metallic: 0.4f),
                 upgradeFields = new[] {
-                    Kit.Mat("FieldPolish", new Color(1f, 0.45f, 0.35f), emission: 1.4f, alpha: 0.35f),
-                    Kit.Mat("FieldWash", new Color(0.35f, 0.75f, 1f), emission: 1.4f, alpha: 0.35f),
-                    Kit.Mat("FieldGlaze", new Color(1f, 0.8f, 0.25f), emission: 1.6f, alpha: 0.35f),
+                    Kit.Mat("FieldPolish", new Color(1f, 0.45f, 0.35f), emission: 0.5f, alpha: 0.22f),
+                    Kit.Mat("FieldWash", new Color(0.35f, 0.75f, 1f), emission: 0.5f, alpha: 0.22f),
+                    Kit.Mat("FieldGlaze", new Color(1f, 0.8f, 0.25f), emission: 0.6f, alpha: 0.22f),
                 },
             };
 
@@ -478,20 +479,26 @@ namespace Universes.UniverseData.tycoon.Editor {
             foreach (TMP_Text text in root.GetComponentsInChildren<TMP_Text>(true)) text.fontSharedMaterial = OverlayFontMaterial(text.fontSharedMaterial);
         }
 
-        /// <summary>Unity's UI sprite shader with its depth test set to Always (8), saved so prefabs keep it.</summary>
+        const string SignOnTopShader = "Tycoon/Sign On Top";
+        const string FontOnTopShader = "TextMeshPro/Mobile/Distance Field Overlay";
+
+        /// <summary>The sign-back material: a sprite shader with no depth test (Shaders/SignOnTop.shader), saved so prefabs keep it.</summary>
         static Material OverlaySpriteMaterial() {
             string path = $"{Root}/Materials/SignOnTop.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat == null) {
-                mat = new Material(Shader.Find("UI/Default"));
+                mat = new Material(Shader.Find(SignOnTopShader));
                 AssetDatabase.CreateAsset(mat, path);
             }
-            mat.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
+            mat.shader = Shader.Find(SignOnTopShader);
             EditorUtility.SetDirty(mat);
             return mat;
         }
 
-        /// <summary>A saved copy of a TMP font material with its depth test set to Always.</summary>
+        /// <summary>
+        /// A saved copy of a TMP font material on TMP's overlay shader (no depth test). It stays in the ordinary
+        /// transparent queue so the text's sorting order, not the queue, puts it over its own sign back.
+        /// </summary>
         static Material OverlayFontMaterial(Material font) {
             if (font == null) return null;
             string name = font.name.Replace(" (Instance)", "");
@@ -501,10 +508,11 @@ namespace Universes.UniverseData.tycoon.Editor {
             if (mat == null) {
                 mat = new Material(font) { name = name + " OnTop" };
                 AssetDatabase.CreateAsset(mat, path);
-            } else {
-                mat.CopyPropertiesFromMaterial(font);
             }
-            mat.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
+            mat.shader = Shader.Find(FontOnTopShader);
+            mat.CopyPropertiesFromMaterial(font);
+            mat.shader = Shader.Find(FontOnTopShader);
+            mat.renderQueue = (int)RenderQueue.Transparent;
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -607,15 +615,11 @@ namespace Universes.UniverseData.tycoon.Editor {
             ("drill_structure", 5f), ("drill_structure", 5.4f), ("drill_structure", 6.2f),
         };
 
-        static readonly Color[] TierColors = {
-            new(0.85f, 0.87f, 0.9f), new(0.45f, 0.7f, 1f), new(0.45f, 0.9f, 0.5f), new(1f, 0.7f, 0.3f),
-            new(0.95f, 0.4f, 0.4f), new(0.75f, 0.45f, 1f), new(1f, 0.85f, 0.25f)
-        };
-
-        /// <summary>A KayKit tripod straddling the belt, with a tier-coloured crate hopper on top. Origin on the belt line.</summary>
         /// <summary>
         /// A dropper: a KayKit frame painted one dark steel (the pack's red and purple legs fought the plot's colours),
-        /// carrying a steel hopper heaped with raw studded bricks, with the tier's colour only as a band round its rim.
+        /// carrying a steel hopper with a dark rim, heaped with the raw studded bricks it drops. Every tier drops the same
+        /// raw brick, so the hopper shows no tier colour (a different rim over the same bricks read as a mismatch); the
+        /// tier shows in the frame's size and the "$/s" plate. Origin on the belt line.
         /// </summary>
         static GameObject Dropper(Prefabs p, in TY_Item item, int tier, Mats m) {
             string name = item.name.Replace(" ", "");
@@ -624,9 +628,8 @@ namespace Universes.UniverseData.tycoon.Editor {
             var frame = Kay(p, Pack.Space, model, root.transform, size, Vector3.zero, 0f, m.frame);
             float top = RendererBounds(frame).max.y;
             float hopper = tier >= 4 ? 2.1f : 1.6f;
-            var band = Kit.Mat($"DropperTier{tier}", TierColors[tier % TierColors.Length], emission: tier >= 6 ? 0.3f : 0f, smoothness: 0.5f, metallic: tier >= 6 ? 0.5f : 0f);
             Cube("Hopper", root.transform, new Vector3(0f, top + HopperHeight * 0.5f - 0.15f, 0f), new Vector3(hopper, HopperHeight, hopper), m.steel);
-            Cube("Band", root.transform, new Vector3(0f, top + HopperHeight - 0.2f, 0f), new Vector3(hopper + 0.08f, 0.22f, hopper + 0.08f), band);
+            Cube("Band", root.transform, new Vector3(0f, top + HopperHeight - 0.2f, 0f), new Vector3(hopper + 0.08f, 0.22f, hopper + 0.08f), m.dark);
             BrickHeap(root.transform, new Vector3(0f, top + HopperHeight - 0.15f, 0f), hopper, tier, m.heap);
             PlatedLabel(root.transform, new Vector3(0f, top + HopperHeight + 1.7f, 0f), $"${item.value / item.interval:0.#}/s", RateLabelColor);
             return Kit.Save(root, "Items", name);
@@ -1121,15 +1124,17 @@ namespace Universes.UniverseData.tycoon.Editor {
             return true;
         }
 
-        /// <summary>Size (metres) of the title board above the plaza's giant brick.</summary>
-        static readonly Vector2 TitleBoardSize = new(13f, 2.8f);
+        /// <summary>Room (metres, across and up) for the game's name on each face of the plaza's plinth.</summary>
+        static readonly Vector2 PlinthTitleBox = new(3.9f, 0.9f);
+        /// <summary>Half the plinth's width (metres): where its faces are.</summary>
+        const float PlinthHalfWidth = 2.1f;
         /// <summary>Height (metres) of the plinth's steel cap top, where the giant brick sits.</summary>
         const float PlinthTop = 2.25f;
 
         /// <summary>
         /// The plaza's landmark: a low stone plinth with a steel cap, a giant red studded brick turning on it, and the
-        /// game's name on a dark board in outlined gold above, readable from every plot's gate. The board is a plated sign,
-        /// so the client folds it away while it would sit under the HUD (TY_PlateMask), as it does at the spawn.
+        /// game's name in outlined gold on all four faces of the plinth, like lettering cut into a monument (a board
+        /// floating above it read as a slab hung in the air).
         /// </summary>
         static void PlazaCentrepiece(Prefabs p, Transform parent, TY_Map map) {
             var root = Empty("PlazaSign", parent, Vector3.zero).transform;
@@ -1139,15 +1144,22 @@ namespace Universes.UniverseData.tycoon.Editor {
             var sandstone = Kit.Mat("Sandstone", new Color(0.84f, 0.74f, 0.56f), smoothness: 0.25f);
             Primitive(PrimitiveType.Cylinder, "PlinthBase", root, new Vector3(0f, 0.3f, 0f), new Vector3(6f, 0.3f, 6f), sandstone);
             // The cap is 0.4 m wider than the turning brick's longest side, so no corner ever overhangs it.
-            Cube("Plinth", root, new Vector3(0f, 1.3f, 0f), new Vector3(4.2f, 1.4f, 4.2f), sandstone);
+            Cube("Plinth", root, new Vector3(0f, 1.3f, 0f), new Vector3(PlinthHalfWidth * 2f, 1.4f, PlinthHalfWidth * 2f), sandstone);
             Cube("PlinthCap", root, new Vector3(0f, PlinthTop - 0.125f, 0f), new Vector3(4.6f, 0.25f, 4.6f), steel);
             GiantBrick(root, Kit.Mat("MonumentBrick", new Color(0.88f, 0.2f, 0.14f), smoothness: 0.6f));
-            Transform board = DarkSign(root, new Vector3(0f, 6.6f, 0f), TitleBoardSize, new Color(1f, 0.78f, 0.25f));
-            var title = WorldText("Title", board, new Vector3(0f, -0.05f, -0.02f), "BRICK TYCOON", 9f, new Color(1f, 0.82f, 0.3f), TitleBoardSize - new Vector2(0.8f, 0.6f));
-            title.fontStyle = FontStyles.Bold;
-            title.characterSpacing = 6f;
-            title.fontSharedMaterial = OutlinedFontMaterial(title, "TitleOutline", new Color(0.27f, 0.16f, 0.03f), 0.22f);
-            title.sortingOrder = 2;
+            for (int face = 0; face < 4; face++) {
+                float yaw = face * 90f;
+                Vector3 outward = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+                // TMP text reads from its -z side, so each face's text is turned to look back out of the plinth.
+                var title = WorldText($"Title{face}", root, new Vector3(0f, 1.3f, 0f) + outward * (PlinthHalfWidth + 0.01f), "BRICK TYCOON", 5f,
+                    new Color(1f, 0.82f, 0.3f), PlinthTitleBox, yaw + 180f);
+                title.fontStyle = FontStyles.Bold;
+                title.characterSpacing = 4f;
+                title.enableAutoSizing = true;
+                title.fontSizeMin = 2f;
+                title.fontSizeMax = 5f;
+                title.fontSharedMaterial = OutlinedFontMaterial(title, "TitleOutline", new Color(0.27f, 0.16f, 0.03f), 0.22f);
+            }
         }
 
         /// <summary>

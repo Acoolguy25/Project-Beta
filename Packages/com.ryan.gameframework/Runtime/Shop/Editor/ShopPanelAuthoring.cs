@@ -304,10 +304,12 @@ namespace RyanAssets.Shop.Editor {
             RectTransform rankBadge = Node(swatch, "RankBadge");
             rankBadge.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             rankBadge.anchorMin = rankBadge.anchorMax = rankBadge.pivot = new Vector2(1f, 1f);
-            rankBadge.sizeDelta = new Vector2(30f, 18f);
-            rankBadge.anchoredPosition = new Vector2(6f, 6f);
-            Rounded(rankBadge, UIColorRole.Surface, 9f, raycast: false);
-            TextMeshProUGUI rank = Text(rankBadge, "Rank", "1/3", UIText.Small, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            // Big enough to read at a glance on a 1080p screen scaled down to a laptop's window.
+            rankBadge.sizeDelta = new Vector2(40f, 24f);
+            rankBadge.anchoredPosition = new Vector2(8f, 8f);
+            Rounded(rankBadge, UIColorRole.Surface, 12f, raycast: false);
+            TextMeshProUGUI rank = Text(rankBadge, "Rank", "1/3", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            rank.fontSize = 16f;
             Stretch(rank.rectTransform);
             rank.overflowMode = TextOverflowModes.Overflow;
             TextMeshProUGUI description = Text(rect, "Description", "What it does", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Top);

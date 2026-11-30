@@ -292,10 +292,11 @@ namespace RyanAssets.UI.Editor {
             RectTransform cap = Node(parent, "KeyHint");
             Rounded(cap, UIColorRole.TextPrimary, 5f, HudKit.KeyCapOpacity, raycast: false);
             Row(cap.gameObject, 0f, Pad(6, 2), TextAnchor.MiddleCenter);
-            Size(cap, -1f, 22f, 0f);
+            Size(cap, -1f, 24f, 0f);
             TextMeshProUGUI text = Text(cap, "Key", key, UIText.Caption, foreground, TextAlignmentOptions.Center);
             text.characterSpacing = 0f;
-            text.fontSize = Theme.smallFontSize - 1f;
+            // Small, but still readable when a 1080p layout is scaled down to a laptop's window.
+            text.fontSize = Theme.smallFontSize + 1f;
             return cap;
         }
 
