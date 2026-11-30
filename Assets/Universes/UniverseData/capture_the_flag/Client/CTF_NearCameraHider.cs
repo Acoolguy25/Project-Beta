@@ -16,10 +16,12 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                  "Small: the bounds are a loose box, so an enemy in knife range must stay visible.")]
         [Min(0f)] public float hideDistance = 0.1f;
         [Tooltip("A living teammate is hidden while the camera is this close (metres) to its renderers' bounds: a squad-mate " +
-                 "beside you at the start or on the results view would otherwise fill a side of the screen.")]
-        [Min(0f)] public float teammateHideDistance = 1.8f;
-        [Tooltip("Another body on the ground is hidden while the camera is this close (metres) to its renderers' bounds: " +
-                 "the death camera looks down past bodies near yours.")]
+                 "squeezed against you at the start or on the results view would otherwise fill a side of the screen. Small " +
+                 "enough that one walking beside you stays drawn.")]
+        [Min(0f)] public float teammateHideDistance = 1f;
+        [Tooltip("While you are dead, another body on the ground is hidden while the camera is this close (metres) to its " +
+                 "renderers' bounds: the death camera looks down past bodies near yours. In play, a robot you just " +
+                 "eliminated keeps falling in view.")]
         [Min(0f)] public float bodyHideDistance = 3f;
         [Tooltip("Seconds between scans for characters that joined or left.")]
         [Min(0.1f)] public float rescanSeconds = 1f;
@@ -49,9 +51,18 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         /// <summary>How close the camera may come to <paramref name="character"/> before it is hidden.</summary>
         float HideDistance(GameCharacter character, GameCharacter own) {
-            if (character.IsDead) return bodyHideDistance;
             bool teammate = own != null && character.Team != null && own.Team != null && character.Team.realTeam == own.Team.realTeam;
-            return teammate ? teammateHideDistance : hideDistance;
+            return HideDistanceFor(character.IsDead, teammate, own != null && own.IsDead, hideDistance, teammateHideDistance, bodyHideDistance);
+        }
+
+        /// <summary>
+        /// The hide distance for a character that is <paramref name="dead"/> and/or a <paramref name="teammate"/>, seen while
+        /// you are alive or dead (<paramref name="viewerDead"/>): bodies clear the lens only in the death view.
+        /// </summary>
+        public static float HideDistanceFor(bool dead, bool teammate, bool viewerDead, float near, float teammateNear, float bodyNear) {
+            if (dead && viewerDead) return Mathf.Max(near, bodyNear);
+            if (teammate && !dead) return Mathf.Max(near, teammateNear);
+            return near;
         }
 
         void Hide(Renderer part, bool hide) {

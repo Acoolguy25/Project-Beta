@@ -58,6 +58,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Min(0f)] public float stackGap = 64f;
 
         Camera cam;
+        int camFrame = -1;
         Camera[] cameras = new Camera[8];
         readonly Vector3[] corners = new Vector3[4];
         readonly Vector2[] placed = new Vector2[4];
@@ -100,7 +101,10 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         /// side edge, its arrow pointing back in at the target; <paramref name="hideOnScreen"/> drops it while on screen.
         /// </summary>
         void Place(CTF_WaypointMarker marker, bool show, Vector3 target, Sprite icon, Color color, Vector2 avoidCentre, bool hideOnScreen) {
-            cam = ViewCamera();
+            if (camFrame != Time.frameCount) {
+                camFrame = Time.frameCount;
+                cam = ViewCamera();
+            }
             if (!show || cam == null) {
                 marker.Hide();
                 return;
@@ -237,6 +241,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
             for (int i = 0; i < feed.childCount; i++) {
                 if (!(feed.GetChild(i) is RectTransform row) || !row.gameObject.activeInHierarchy) continue;
+                // A row faded out (a toast on its way in or gone) covers nothing.
+                if (row.TryGetComponent(out CanvasGroup rowGroup) && rowGroup.alpha <= 0.01f) continue;
                 // The HUD canvas is screen-space overlay: world corners are screen pixels.
                 row.GetWorldCorners(corners);
                 xMin = Mathf.Min(xMin, corners[0].x);

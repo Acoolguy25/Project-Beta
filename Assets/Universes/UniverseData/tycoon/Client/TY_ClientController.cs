@@ -319,7 +319,7 @@ namespace Universes.UniverseData.tycoon.Client {
         }
 
         [Tooltip("Metres from the camera inside which a gold coin is hidden: right by the lens it filled the foreground as a cut-off, blooming disc.")]
-        [SerializeField, Min(0f)] float coinNearHide = 5f;
+        [SerializeField, Min(0f)] float coinNearHide = 7f;
 
         /// <summary>Hides a gold coin (body and light) while it sits right in front of the camera.</summary>
         void TuckCoin(PlotVisual v, Camera view) {
