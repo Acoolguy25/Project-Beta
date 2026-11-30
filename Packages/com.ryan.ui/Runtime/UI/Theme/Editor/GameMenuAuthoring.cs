@@ -194,13 +194,13 @@ namespace RyanAssets.UI.Editor {
             track.anchorMin = new Vector2(1f, 0f);
             track.anchorMax = new Vector2(1f, 1f);
             track.pivot = new Vector2(1f, 0.5f);
-            track.sizeDelta = new Vector2(4f, -16f);
+            track.sizeDelta = new Vector2(5f, -16f);
             track.anchoredPosition = new Vector2(-11f, 0f);
             Rounded(track, UIColorRole.SurfaceInset, 2f, raycast: false);
 
             RectTransform slide = Fill(track, "SlidingArea");
             RectTransform handle = Fill(slide, "Handle");
-            Image handleImage = Rounded(handle, UIColorRole.TextSecondary, 2f, 0.6f);
+            Image handleImage = Rounded(handle, UIColorRole.TextSecondary, 2.5f, 0.9f);
 
             var bar = track.gameObject.AddComponent<Scrollbar>();
             bar.direction = Scrollbar.Direction.BottomToTop;
