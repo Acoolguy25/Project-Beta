@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using static RyanAssets.Authoring.UniverseAuthoringKit;
@@ -27,6 +28,10 @@ namespace Universes.UniverseData.tower_defense.Editor {
         /// <summary>How far the hex ground and scenery extend past the field.</summary>
         const float Margin = 70f;
         const float RoadWidth = 9f;
+        /// <summary>Paint of the defended base: a slate blue, our side's colour, so it reads as ours and not as a white placeholder.</summary>
+        static readonly Color BaseTint = new(0.46f, 0.54f, 0.66f);
+        /// <summary>One repeat of the masonry texture (3 x 4 blocks) in metres: 3 m by 1.5 m stones.</summary>
+        static readonly Vector2 StoneTile = new(9f, 6f);
         /// <summary>How much wider than the road the grass verge under it is (both sides together).</summary>
         const float VergeExtra = 3f;
         const int Seed = 1337;
@@ -54,6 +59,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             var roots = new GameObject[TD_Rules.MapCount];
             var bases = new Transform[TD_Rules.MapCount];
             var spawns = new Vector3[TD_Rules.MapCount];
+            var tunnels = new Vector3[TD_Rules.MapCount];
             for (int i = 0; i < roots.Length; i++) {
                 TD_Rules.UseMap((TD_MapId)i);
                 var root = Empty($"Map_{(TD_MapId)i}", world.transform);
@@ -62,8 +68,9 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 Scenery(root.transform, i == 0 ? random : new System.Random(Seed + 101 * i));
                 roots[i] = root;
                 spawns[i] = SpawnSpot * TD_Rules.WorldScale;
-                if (i == 0) Backdrop(world.transform, random); // after map 0's copses: keeps that map's seeded layout as it was
+                tunnels[i] = Flat(DesignLane[1]);
             }
+            Backdrop(world.transform, random, tunnels); // after the maps' copses: keeps map 0's seeded layout as it was
             Boundary(world.transform);
             TD_Rules.UseMap(TD_MapId.Meadow);
             // Scaled last: the pack models are fitted to their design sizes in unscaled space, then the whole world shrinks.
@@ -87,10 +94,27 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 box.center = anchor.transform.InverseTransformPoint(b.center);
                 box.size = new Vector3(b.size.x * 0.45f, b.size.y, b.size.z * 0.45f);
             }
+            if (IsLandform(path)) {
+                // The pack's hills and trees keep its raw lime and jade; the meadow's tiles are tinted, so tint these to match.
+                // Lone trees get a lighter matte tint than the hills, so they don't read as black blobs on the meadow.
+                var grass = Path.GetFileName(path).StartsWith("tree") ? Foliage : HillGrass;
+                foreach (var r in model.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(_ => grass).ToArray();
+            }
             GameObjectUtility.SetStaticEditorFlags(anchor, StaticEditorFlags.BatchingStatic);
             foreach (Transform t in anchor.GetComponentsInChildren<Transform>()) GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic);
             return anchor;
         }
+
+        static bool IsLandform(string path) {
+            string file = Path.GetFileName(path);
+            // Trees too: the hill tiles' pines take the tint, so loose trees match them instead of a glossy second style.
+            return path.StartsWith(Nature, System.StringComparison.Ordinal) && (file.StartsWith("hill") || file.StartsWith("mountain") || file.StartsWith("tree"));
+        }
+
+        /// <summary>The pack atlas tinted a step darker than the meadow's lush tiles: hills sit behind the field, not over it.</summary>
+        static Material Foliage => TD_Authoring.Tinted("Foliage", KayKit + "tiles/base/hexagons_medieval.png", new Color(0.68f, 0.8f, 0.6f));
+
+        static Material HillGrass => TD_Authoring.Tinted("HillGrass", KayKit + "tiles/base/hexagons_medieval.png", new Color(0.46f, 0.56f, 0.44f));
 
         static void Ground(Transform world, System.Random random) {
             var parent = Empty("Ground", world).transform;
@@ -118,12 +142,12 @@ namespace Universes.UniverseData.tower_defense.Editor {
             // instead of one flat colour.
             string atlas = KayKit + "tiles/base/hexagons_medieval.png";
             Material[] shades = {
-                TD_Authoring.Tinted("HexGrassLush", atlas, new Color(0.5f, 0.64f, 0.5f)),
-                TD_Authoring.Tinted("HexGrass", atlas, new Color(0.6f, 0.7f, 0.56f)),
-                TD_Authoring.Tinted("HexGrassDry", atlas, new Color(0.68f, 0.7f, 0.5f)),
+                TD_Authoring.Tinted("HexGrassLush", atlas, new Color(0.54f, 0.66f, 0.5f)),
+                TD_Authoring.Tinted("HexGrass", atlas, new Color(0.6f, 0.7f, 0.55f)),
+                TD_Authoring.Tinted("HexGrassDry", atlas, new Color(0.64f, 0.69f, 0.5f)),
             };
             Material Shade(float x, float z) {
-                float n = Mathf.PerlinNoise(x * 0.018f + 31.7f, z * 0.018f + 12.3f) + 0.2f * (Mathf.PerlinNoise(x * 0.05f + 5f, z * 0.05f + 77f) - 0.5f);
+                float n = Mathf.PerlinNoise(x * 0.018f + 31.7f, z * 0.018f + 12.3f) + 0.08f * (Mathf.PerlinNoise(x * 0.05f + 5f, z * 0.05f + 77f) - 0.5f);
                 return shades[n < 0.4f ? 0 : n < 0.66f ? 1 : 2];
             }
             float minX = Field.xMin - Margin, maxX = Field.xMax + Margin, minZ = Field.yMin - Margin, maxZ = Field.yMax + Margin;
@@ -240,6 +264,21 @@ namespace Universes.UniverseData.tower_defense.Editor {
             var parent = Empty("Landmarks", world).transform;
             Tunnel(parent, lane[0], lane[1]);
             var baseModel = MilitaryModel(parent, "MilitaryBase_Prefeb", BaseSpot, 22f, Yaw(lane[^2] - lane[^1]));
+            // The pack paints the base flat white; our side's slate blue ties it to the blue flags and tents.
+            var paint = TD_Authoring.Tinted("BasePaint", "Assets/CartoonMilitaryModelPack/Textures/Building_Texture/MilitaryBase_Texture.png", BaseTint);
+            foreach (var r in baseModel.GetComponentsInChildren<Renderer>()) {
+                r.sharedMaterials = r.sharedMaterials.Select(_ => paint).ToArray();
+                // The pack's wire antennas render as stray black lattices from the play camera: none of them.
+                if (r.name.StartsWith("Antena")) r.enabled = false;
+            }
+            // A stone apron under the base, in the tunnel's stone, so it stands on a yard like the village houses.
+            var apronBounds = new Bounds(baseModel.transform.position, Vector3.zero);
+            foreach (var r in baseModel.GetComponentsInChildren<Renderer>()) if (r.enabled) apronBounds.Encapsulate(r.bounds);
+            float scale = parent.lossyScale.x; // the world may be scaled; the bounds are in world units
+            Vector3 apronCentre = parent.InverseTransformPoint(apronBounds.center);
+            var apron = Cube("BaseApron", parent, new Vector3(apronCentre.x, 0.12f, apronCentre.z),
+                new Vector3(apronBounds.size.x / scale * 1.15f, 0.24f, apronBounds.size.z / scale * 1.15f), TD_Authoring.Kit.Mat("TunnelStone", new Color(0.62f, 0.58f, 0.53f), TD_Authoring.Kit.Tex("Masonry"), smoothness: 0.08f), false);
+            apron.GetComponent<MeshFilter>().sharedMesh = TD_Meshes.TiledBox(TD_Authoring.Root + "/Meshes", apron.transform.localScale, StoneTile.x, StoneTile.y);
 #if !UNITY_SERVER
             baseModel.AddComponent<RyanAssets.GameFeel.HitFlash>(); // flashed by the client when enemies get through
 #endif
@@ -264,8 +303,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
             void Ours(string prop, Vector3 offset, float size, float yaw) => Kay(Props + prop, parent, b + ourCamp * offset, size, yaw + ourCamp.eulerAngles.y);
             Ours("flag_blue", new Vector3(-13f, 0f, -10f), 5.5f, 0f);
             Ours("flag_blue", new Vector3(13f, 0f, -10f), 5.5f, 0f);
-            Ours("tent", new Vector3(-18f, 0f, 2f), 6f, 100f);
-            Ours("tent", new Vector3(18f, 0f, 4f), 6f, -80f);
+            Ours("tent", new Vector3(-18f, 0f, 2f), 4.5f, 100f);
+            Ours("tent", new Vector3(18f, 0f, 4f), 4.5f, -80f);
             Ours("crate_long_A", new Vector3(-15f, 0f, -14f), 3f, 15f);
             Ours("sack", new Vector3(-16.5f, 0f, -12f), 1.4f, 0f);
             Ours("resource_stone", new Vector3(16f, 0f, -14f), 3f, 40f);
@@ -283,8 +322,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 ("blue", "building_home_A_blue", -60f, 60f, 9f, 180f), ("green", "building_home_B_green", -42f, 61f, 9f, 170f),
                 ("yellow", "building_tavern_yellow", -22f, 60f, 11f, 185f), ("blue", "building_church_blue", 0f, 61f, 13f, 180f),
                 ("green", "building_market_green", 22f, 60f, 11f, 175f), ("yellow", "building_home_A_yellow", 42f, 61f, 9f, 185f),
-                ("blue", "building_home_B_blue", 60f, 60f, 9f, 180f), ("red", "building_barracks_red", -30f, -70f, 12f, 0f),
-                ("red", "building_archeryrange_red", -4f, -71f, 12f, 5f), ("red", "building_blacksmith_red", 24f, -70f, 11f, 0f),
+                ("blue", "building_home_B_blue", 60f, 60f, 9f, 180f), ("blue", "building_barracks_blue", -30f, -70f, 12f, 0f),
+                ("green", "building_archeryrange_green", -4f, -71f, 12f, 5f), ("yellow", "building_blacksmith_yellow", 24f, -70f, 11f, 0f),
                 ("blue", "building_windmill_blue", 92f, 30f, 13f, -90f), ("blue", "building_watermill_blue", 92f, -22f, 12f, -90f),
                 ("blue", "building_well_blue", 86f, 14f, 4f, 0f),
             };
@@ -297,8 +336,10 @@ namespace Universes.UniverseData.tower_defense.Editor {
             for (int i = 0; i < houses.Length; i++) {
                 var h = houses[i];
                 bool row = Mathf.Abs(h.z) > 55f; // the north and south rows (the mills stand alone by the base)
-                var at = new Vector3(h.x + (row ? Jitter(2.5f) : 0f), 0f, h.z + (row ? Jitter(3.5f) : 0f));
-                Kay($"{Buildings}{h.folder}/{h.model}", village, at, h.size, h.yaw + (row ? Jitter(12f) : 0f), solid: true);
+                // Every other house steps back from the field, so a row reads as a hamlet's two lines of houses.
+                float stagger = row && i % 2 == 1 ? 8f * Mathf.Sign(h.z) : 0f;
+                var at = new Vector3(h.x + (row ? Jitter(2.5f) : 0f), 0f, h.z + stagger + (row ? Jitter(3.5f) : 0f));
+                Kay($"{Buildings}{h.folder}/{h.model}", village, at, h.size, h.yaw + (row ? Jitter(25f) : 0f), solid: true);
                 if (!row || i + 1 >= houses.Length || Mathf.Abs(houses[i + 1].z - h.z) > 6f) continue;
                 // Between this house and the next one in the row: two props and a tree.
                 var gap = (at + new Vector3(houses[i + 1].x, 0f, houses[i + 1].z)) * 0.5f;
@@ -324,13 +365,16 @@ namespace Universes.UniverseData.tower_defense.Editor {
             var root = Empty("EnemyTunnel", parent, mouth);
             Vector3 out_ = (mouth - inside).normalized;
             root.transform.rotation = Quaternion.LookRotation(out_); // local +z drives out of the tunnel
-            float length = Vector3.Distance(inside, mouth) + 4f, width = RoadWidth + 3f, height = 8f;
+            float length = Vector3.Distance(inside, mouth) + 4f, width = RoadWidth + 3f, height = 6.5f;
             var dark = TD_Authoring.Kit.Mat("TunnelDark", new Color(0.015f, 0.015f, 0.02f), smoothness: 0f);
-            var stone = TD_Authoring.Kit.Mat("TunnelStone", new Color(0.36f, 0.37f, 0.4f), smoothness: 0.1f);
+            var stone = TD_Authoring.Kit.Mat("TunnelStone", new Color(0.62f, 0.58f, 0.53f), TD_Authoring.Kit.Tex("Masonry"), smoothness: 0.08f);
             var hazard = TD_Authoring.Kit.Mat("Hazard", Color.white, TD_Authoring.Kit.Tex("Hazard"), 0.2f);
+            string meshes = TD_Authoring.Root + "/Meshes";
             GameObject Part(string name, Vector3 centre, Vector3 size, Material material) {
                 var part = Cube(name, root.transform, Vector3.zero, size, material);
                 part.transform.localPosition = centre;
+                // Stone gets UVs in metres, so every face shows real-sized blocks instead of one stretched panel.
+                if (material == stone) part.GetComponent<MeshFilter>().sharedMesh = TD_Meshes.TiledBox(meshes, size, StoneTile.x, StoneTile.y);
                 GameObjectUtility.SetStaticEditorFlags(part, StaticEditorFlags.BatchingStatic);
                 return part;
             }
@@ -339,7 +383,9 @@ namespace Universes.UniverseData.tower_defense.Editor {
             // opening is still a dark hole the enemies roll out of.
             Part("WallLeft", new Vector3(-half - wall * 0.5f, height * 0.5f, -length * 0.5f), new Vector3(wall, height, length), stone);
             Part("WallRight", new Vector3(half + wall * 0.5f, height * 0.5f, -length * 0.5f), new Vector3(wall, height, length), stone);
-            Part("Roof", new Vector3(0f, height + wall * 0.5f, -length * 0.5f), new Vector3(width + wall * 2f, wall, length), stone);
+            // The roof is turf (the hills sit on it), so no bare paving shows between them.
+            // Flat turf: the hex-tile atlas would stretch into stripes over a plain box.
+            Part("Roof", new Vector3(0f, height + wall * 0.5f, -length * 0.5f), new Vector3(width + wall * 2f, wall, length), TD_Authoring.Kit.Mat("TunnelTurf", new Color(0.42f, 0.53f, 0.12f), smoothness: 0.05f));
             Part("Back", new Vector3(0f, height * 0.5f, -length - wall * 0.5f), new Vector3(width + wall * 2f, height + wall, wall), stone);
             const float Lining = 0.12f;
             Part("LiningLeft", new Vector3(-half + Lining * 0.5f, height * 0.5f, -length * 0.5f), new Vector3(Lining, height, length), dark);
@@ -356,16 +402,34 @@ namespace Universes.UniverseData.tower_defense.Editor {
             // A bank of earth and rock heaped over and behind the bunker, so it reads as a tunnel into a hill.
             var random = new System.Random(Seed + 7);
             string[] hills = { "hill_single_A", "hill_single_B", "hill_single_C" };
-            // Beside and behind the bunker, clear of its interior.
-            float side = half + wall + 11f;
+            // Beside and behind the bunker, clear of its interior, close enough to bury its walls.
+            float side = half + wall + 4f;
             Vector3[] mounds = {
-                new(-side, 0f, -length * 0.3f), new(side, 0f, -length * 0.3f), new(-side, 0f, -length * 0.85f), new(side, 0f, -length * 0.85f),
+                new(-side, 0f, -length * 0.85f), new(side, 0f, -length * 0.85f), // none by the mouth: a bare dirt mound read as a heap
                 new(-8f, 0f, -length - 12f), new(8f, 0f, -length - 14f),
             };
+            // Hill tiles are hexagons: turned in 60° steps (in world space) they sit on the field's hex grid like the
+            // backdrop terraces instead of reading as tiles dropped at random angles.
+            float gridYaw = root.transform.eulerAngles.y;
             for (int i = 0; i < mounds.Length; i++)
-                Kay(Nature + hills[random.Next(hills.Length)], root.transform, mounds[i], 24f + i % 3 * 4f, (float)random.NextDouble() * 360f);
-            // A wooded mountain behind it, so the road visibly comes out of the hills.
-            Kay(Nature + "mountain_B_grass_trees", root.transform, new Vector3(0f, 0f, -length - 20f), 46f, 30f);
+                Kay(Nature + hills[random.Next(hills.Length)], root.transform, mounds[i] + Vector3.down * 4.5f, 14f + i % 3 * 3f, 60f * random.Next(6) - gridYaw);
+            // A wooded hill sunk onto the roof, so only the portal shows and trees break the outline.
+            float roofHill = width + wall * 2f - 1f; // inside the roof: no dirt sides hanging over the walls
+            Kay(Nature + "hills_A_trees", root.transform, new Vector3(0f, height + wall - 4.5f, -length * 0.3f), roofHill, -gridYaw);
+            Kay(Nature + "hills_B_trees", root.transform, new Vector3(0f, height + wall - 4.5f, -length * 0.78f), roofHill, 60f - gridYaw);
+            // Trees along both roof edges break the box's straight top line, so the roof reads as a wooded bank.
+            string[] edgeTrees = { "trees_A_small", "trees_B_small" };
+            // Kept low (under the Sky Fortress's flight height) and away from the mouth, where it climbs out.
+            for (int i = 1; i < 4; i++)
+                foreach (float x in new[] { -half - wall * 0.5f, half + wall * 0.5f })
+                    Kay(Nature + edgeTrees[random.Next(edgeTrees.Length)], root.transform,
+                        new Vector3(x + (float)(random.NextDouble() - 0.5), height + wall, -length * (0.12f + 0.24f * i)), 3.5f + (float)random.NextDouble(), random.Next(360));
+            // A darker plinth course where the walls meet the grass.
+            var plinth = TD_Authoring.Kit.Mat("TunnelPlinth", new Color(0.43f, 0.41f, 0.38f), smoothness: 0.05f);
+            Part("PlinthLeft", new Vector3(-half - wall * 0.5f, 0.2f, -length * 0.5f), new Vector3(wall + 0.3f, 0.4f, length + 0.3f), plinth);
+            Part("PlinthRight", new Vector3(half + wall * 0.5f, 0.2f, -length * 0.5f), new Vector3(wall + 0.3f, 0.4f, length + 0.3f), plinth);
+            // A low wooded hill behind it, so the road visibly comes out of the hills without a dark mountain over the spawn.
+            Kay(Nature + "hills_C_trees", root.transform, new Vector3(0f, -1.5f, -length - 14f), 20f, 60f * random.Next(6) - gridYaw);
         }
 
         static float Yaw(Vector3 dir) => Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
@@ -403,13 +467,16 @@ namespace Universes.UniverseData.tower_defense.Editor {
         }
 
         /// <summary>The terraced hills, forest and mountains around the field and the clouds over it (shared by every map).</summary>
-        static void Backdrop(Transform world, System.Random random) {
+        /// <summary>No mountains or big trees this close to a tunnel mouth: the fight's first stretch stays open and light.</summary>
+        const float SpawnClearRadius = 70f;
+
+        static void Backdrop(Transform world, System.Random random, Vector3[] tunnels) {
             var parent = Empty("Backdrop", world).transform;
             float Range(float a, float b) => a + (float)random.NextDouble() * (b - a);
             T Pick<T>(T[] items) => items[random.Next(items.Length)];
             string[] trees = { "trees_A_large", "trees_A_medium", "trees_B_large", "trees_B_medium", "tree_single_A", "tree_single_B" };
             string[] rocks = { "rock_single_A", "rock_single_B", "rock_single_C", "rock_single_D", "rock_single_E" };
-            string[] hills = { "hills_A_trees", "hills_B_trees", "hills_C_trees", "hill_single_A", "hill_single_B", "hill_single_C" };
+            string[] hills = { "hills_A_trees", "hills_B_trees", "hills_C_trees" }; // no lone hill tiles: they read as stray blocks on the flat ring
             string[] mountains = { "mountain_A_grass_trees", "mountain_B_grass_trees", "mountain_C_grass_trees", "mountain_A_grass", "mountain_B" };
 
             // Terraces: hills and forest on the first rings, mountains on the outer one.
@@ -422,8 +489,17 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 float o = Outside(new Vector2(p.x, p.z));
                 if (o < 6f) continue;
                 p.y = LiftAt(p);
-                if (o > 42f) Kay(Nature + Pick(mountains), parent, p, Range(26f, 40f), Range(0f, 360f));
-                else if (o > 20f) Kay(Nature + Pick(i % 2 == 0 ? hills : trees), parent, p, i % 2 == 0 ? Range(14f, 22f) : Range(8f, 12f), Range(0f, 360f));
+                bool nearSpawn = tunnels.Any(t => (Flat(p) - t).sqrMagnitude < SpawnClearRadius * SpawnClearRadius);
+                if (nearSpawn) {
+                    if (o > 20f) Kay(Nature + Pick(hills), parent, p + Vector3.down * 3.5f, Range(10f, 14f), 60f * random.Next(6)); // low wooded hills instead
+                    continue;
+                }
+                if (o > 55f) Kay(Nature + Pick(mountains), parent, p, Range(26f, 40f), 60f * random.Next(6));
+                else if (o > 20f) {
+                    // Hill tiles are hexagons: 60° turns keep them on the field's grid, sunk into the terrace.
+                    if (i % 2 == 0) Kay(Nature + Pick(hills), parent, p + Vector3.down * 3.5f, Range(14f, 22f), 60f * random.Next(6));
+                    else Kay(Nature + Pick(trees), parent, p, Range(8f, 12f), Range(0f, 360f));
+                }
                 else Kay(Nature + Pick(i % 4 == 0 ? rocks : trees), parent, p, i % 4 == 0 ? Range(2f, 4f) : Range(7f, 11f), Range(0f, 360f));
             }
 

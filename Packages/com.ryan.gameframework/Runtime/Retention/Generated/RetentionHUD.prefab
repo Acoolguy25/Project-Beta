@@ -2553,16 +2553,18 @@ MonoBehaviour:
   maxLines: 4
   defaultTitle: Match complete
   otherLinesFormat: "Bonuses \xD7{0}"
+  twoLinesFormat: '{0} & {1}'
+  namedMergeMaxLength: 26
   mergedLineFormat: "{0} \xD7{1}"
   detailLineFormat: '{0}  <size=85%><alpha=#99>{1}</size>'
   unlockKickerText: UNLOCKED
   unlockKickerManyFormat: UNLOCKED {0}/{1}
-  unlockTeaserKicker: NEW UNLOCK
+  unlockTeaserKicker: NEXT UNLOCK
   unlockTeaserKickerManyFormat: '{0} NEW UNLOCKS'
   unlockTeaserTitleFormat: Reach level {0}
   unlockTeaserIcon: {fileID: 0}
   streakFormat: Day {1} tomorrow
-  nextUnlockFormat: Lv {0}  {1}
+  nextUnlockFormat: 'Next unlock  Lv {0}  {1}'
   levelXpFormat: '{0} / {1} XP'
   maxLevelText: Max level
 --- !u!1 &2094653402308812351
@@ -7502,6 +7504,13 @@ MonoBehaviour:
   - visibility_off
   - warlord
   - warning
+  - smart_toy
+  - shopping_bag
+  - eco
+  - auto_awesome
+  - gesture
+  - cloud
+  - celebration
   sprites:
   - {fileID: 21300000, guid: f4017628d2bcfa535a7d62f9dcf78613, type: 3}
   - {fileID: 21300000, guid: 2b32f6f28df31238886bdc04e91ab954, type: 3}
@@ -7606,6 +7615,13 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 6e59a9966034b12ad9679dc2ed6438f2, type: 3}
   - {fileID: 21300000, guid: 7a05d8afc7b19346286ad1e238457ffb, type: 3}
   - {fileID: 21300000, guid: fdcf668b188e9a31ca3fa06109a1f9e8, type: 3}
+  - {fileID: 21300000, guid: c320533aa6a0415eb3189c51cff6833f, type: 3}
+  - {fileID: 21300000, guid: 31036723b825470fab65b827d7575505, type: 3}
+  - {fileID: 21300000, guid: f27b4e20a0024d18a6ef9838b21922c3, type: 3}
+  - {fileID: 21300000, guid: 21e7161c170840b6957373630d1aeab2, type: 3}
+  - {fileID: 21300000, guid: d286ee4ac019457489f579c8c25c4733, type: 3}
+  - {fileID: 21300000, guid: 3524c272254344dcac5a6280ed6635ac, type: 3}
+  - {fileID: 21300000, guid: 5e68564cbccd4f899ae941aa66b1e49c, type: 3}
   fallback: {fileID: 21300000, guid: 510245b9305d84cb9b6cd175099723f6, type: 3}
 --- !u!1 &4677427376567489422
 GameObject:

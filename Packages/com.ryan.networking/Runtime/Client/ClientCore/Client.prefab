@@ -268,8 +268,8 @@ MonoBehaviour:
   landingJumpDelay: 0
   coyoteTime: 0.1
   terminalFallSpeed: 53
-  upAlignSpeed: 540
   turnPivotHeight: 0.5
+  turnDepenetrationPasses: 3
   maxStepHeight: 0.6
   stepProbeDistance: 0.12
   collisionSkin: 0.03
@@ -283,6 +283,9 @@ MonoBehaviour:
   launchProtectionTime: 0.2
   wallContactGrace: 0.15
   wallJumpCooldown: 0.2
+  wallJumpTurnSeconds: 0.3
+  wallJumpTurnSmoothTime: 0.07
+  slipAcceleration: 60
 --- !u!1 &927006960755515547
 GameObject:
   m_ObjectHideFlags: 0
@@ -675,6 +678,7 @@ MonoBehaviour:
     m_Flags: 0
     m_Priority: 0
   alignToGravity: 1
+  gravityFollowSpeed: 1440
 --- !u!81 &6969761646436562824
 AudioListener:
   m_ObjectHideFlags: 0
@@ -856,6 +860,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: aeff7dd51bfd8fe40acf6800b88fafbc, type: 3}
   audioMixer: {fileID: 24100000, guid: a3706924799c36f459396edda30f4552, type: 2}
   fadeDuration: 1
+  switchCrossfade: 0.6
 --- !u!82 &8336438271952084663
 AudioSource:
   m_ObjectHideFlags: 0
@@ -1680,6 +1685,7 @@ MonoBehaviour:
     m_Flags: 0
     m_Priority: 0
   alignToGravity: 1
+  gravityFollowSpeed: 1440
 --- !u!81 &220102606621613566
 AudioListener:
   m_ObjectHideFlags: 0
@@ -2293,6 +2299,7 @@ MonoBehaviour:
   leftArrow: {fileID: 1929034496903239929}
   rightArrow: {fileID: 1857339920548500671}
   canvasGroupController: {fileID: 3663733868064365535}
+  teamColorSoftening: 0.45
 --- !u!1 &6529249817184391235
 GameObject:
   m_ObjectHideFlags: 0
@@ -2664,6 +2671,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a8d70e50adc47fd4e9ccc2caeb0900bf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: RyanAssets.Cameras::RyanAssets.Cameras.DeathController
+  holdStill: 1
+  pullBack: 5
+  rise: 2.5
+  clearance: 0.4
+  blockers:
+    serializedVersion: 2
+    m_Bits: 4294967291
+  maxPitch: 55
+  crampedDistance: 1.5
+  crampedRise: 5
+  crampedPullBack: 1.5
+  crampedMaxPitch: 70
+  roomyShare: 0.7
+  minHeight: 2.5
+  followBody: 1
+  followSharpness: 6
+  aimBelowAnchor: 0.8
+  followRange: 8
 --- !u!81 &2483725764000431081
 AudioListener:
   m_ObjectHideFlags: 0

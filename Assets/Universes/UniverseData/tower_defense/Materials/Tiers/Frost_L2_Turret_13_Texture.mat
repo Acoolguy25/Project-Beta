@@ -11,8 +11,7 @@ Material:
   m_Shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords:
-  - _EMISSION
+  m_ValidKeywords: []
   m_InvalidKeywords: []
   m_LightmapFlags: 0
   m_EnableInstancingVariants: 0
@@ -121,8 +120,8 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.47692645, g: 0.55984414, b: 0.59850776, a: 1}
-    - _Color: {r: 0.60294116, g: 0.59850776, b: 0.59850776, a: 1}
+    - _BaseColor: {r: 0.5034559, g: 0.56798387, b: 0.59850776, a: 1}
+    - _Color: {r: 0.5034559, g: 0.5679838, b: 0.59850776, a: 1}
     - _EmissionColor: {r: 0.053999998, g: 0.099599995, b: 0.12, a: 0.12}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []

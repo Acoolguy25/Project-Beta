@@ -3,7 +3,6 @@ using FishNet;
 using FishNet.Managing.Client;
 using FishNet.Transporting;
 using RyanAssets.Characters.Client;
-using RyanAssets.Client.ClientUI.Vote;
 using RyanAssets.GameFeel;
 using RyanAssets.Input;
 using RyanAssets.Retention;
@@ -86,6 +85,8 @@ namespace Universes.UniverseData.tower_defense.Client {
         HitFlash baseFlash;
         ClientManager manager;
         TD_StateBroadcast state;
+        /// <summary>When the tower in hand was last taken or placed (unscaled time).</summary>
+        float handUsedAt;
         bool hasState, ready, fastVote, toldRecord;
         int selected, focusedSlot = -1, sellSlot = -1, ghostKind = -1, confettiLeft;
         float nextConfetti;
@@ -118,6 +119,8 @@ namespace Universes.UniverseData.tower_defense.Client {
         TD_AbilityStateBroadcast abilities;
         bool hasProfile, hasAbilities, toldEndlessRecord, toldBlocked;
         float introUntil;
+        TD_MapVote mapVote;
+        Camera framedCamera, cameraCandidate;
         readonly List<Vector3> empTargets = new();
 
         /// <summary>The player's Tower Defense level (1 until the retention HUD has its first snapshot).</summary>
@@ -134,7 +137,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (map.baseModel != null) baseFlash = map.baseModel.GetComponentInChildren<HitFlash>();
             ghosts = new GameObject[TD_Rules.Towers.Length];
             ghostRenderers = new Renderer[TD_Rules.Towers.Length][];
-            ClientVote.RegisterImages(TD_Rules.MapVoteImageSet, map.mapPreviews); // the shared map vote's card pictures
+            mapVote = new TD_MapVote(hud, map.mapPreviews);
         }
 
         void Start() {
@@ -198,7 +201,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         }
 
         void OnDestroy() {
-            ClientVote.UnregisterImages(TD_Rules.MapVoteImageSet);
+            mapVote?.Dispose();
             ScreenFx.SetDanger(0f); // not ClearDanger, which can freeze a running flash on screen (see OnState)
             if (manager == null) return;
             manager.UnregisterBroadcast<TD_StateBroadcast>(OnState);
@@ -235,14 +238,41 @@ namespace Universes.UniverseData.tower_defense.Client {
             MoveEnemies(Time.deltaTime);
             TurnTowers(Time.deltaTime);
             UpdateBadges();
+            UpdateEnemyBars();
             ScreenConfetti();
+            RuinSmoke();
             fx.Update();
+            mapVote.Update();
+            FrameCamera();
             UpdateFocus();
             UpdateGhost();
         }
 
+        // ---------------------------------------------------------------- camera
+        /// <summary>
+        /// Starts each new player camera pulled back to <see cref="TD_FxTuning.startZoom"/>, so a player sees the
+        /// battlefield rather than the grass at their feet. Waits a frame for the camera's own Start, which resets
+        /// its zoom.
+        /// </summary>
+        void FrameCamera() {
+            var main = Camera.main;
+            if (main == null || main == framedCamera) return;
+            if (main != cameraCandidate) {
+                cameraCandidate = main;
+                return;
+            }
+            framedCamera = main;
+            if (!main.TryGetComponent(out RyanAssets.Cameras.ZoomComponent zoom)) return;
+            zoom.MaxZoom = Mathf.Max(zoom.MaxZoom, tuning.maxZoom);
+            zoom.SetZoom(tuning.startZoom, true);
+        }
+
         // ---------------------------------------------------------------- input
         void Select(int key) {
+            if (mapVote != null && mapVote.Active) {
+                mapVote.Vote(key - 1);
+                return;
+            }
             if (hasState && state.phase == TD_Phase.Vote) {
                 Vote(key - 1);
                 return;
@@ -268,6 +298,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             }
             selected = index;
             placing = true;
+            handUsedAt = Time.unscaledTime;
             GameSfx.Play(SfxCue.UiClick);
             RefreshPlacement();
         }
@@ -338,11 +369,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             UpdateFocus();
             if (focusedSlot < 0 || manager == null || !manager.Started) return;
             if (towerViews[focusedSlot] != null && TD_Elites.CanSpecialise(towerSnaps[focusedSlot].level, towerSnaps[focusedSlot].path)) {
-                if (click) {
-                    var kind = towerSnaps[focusedSlot].kind;
-                    hud.Toast($"{hud.InteractKey} {TD_Elites.Get(kind, TD_TowerPath.First).name}   {eliteKey} {TD_Elites.Get(kind, TD_TowerPath.Second).name}",
-                        TD_Hud.ToastKind.Info, tuning.shortToastSeconds);
-                } else Specialise(TD_TowerPath.First);
+                if (!click) Specialise(TD_TowerPath.First); // a click only selects: the card and prompt already show the two keys
                 return;
             }
             // Fully upgraded: nothing to buy (a click would only fetch a refusal).
@@ -354,6 +381,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                 return;
             }
             manager.Broadcast(new TD_BuildRequest { slot = (byte)focusedSlot, kind = (TD_TowerKind)selected });
+            handUsedAt = Time.unscaledTime;
         }
 
         void ReadKeys() {
@@ -622,6 +650,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (hasState && state.phase is not (TD_Phase.Build or TD_Phase.Wave)) hud.ClearFocus();
             else if (focusedSlot < 0 && placing && hasState) hud.ShowPlaceHint((TD_TowerKind)selected);
             else if (focusedSlot < 0 || !hasState) hud.ClearFocus();
+            else if (towerViews[focusedSlot] == null && !placing) hud.ClearFocus(); // an empty cell with nothing in hand: nothing to offer
             else if (towerViews[focusedSlot] != null)
                 hud.ShowFocusTower(towerSnaps[focusedSlot], state.cash, sellKey.ToString(), targetKey.ToString(), CanSell(towerSnaps[focusedSlot]), Perks.upgradeDiscount,
                     TD_Retention.Owns(Level, TD_Retention.EliteUnlock));
@@ -664,6 +693,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                 fastVote = false;
             }
             if (message.phase is TD_Phase.Victory or TD_Phase.Defeat) bannerWave = 0; // a new game starts again at wave 1
+            if (message.phase is TD_Phase.Waiting or TD_Phase.Vote or TD_Phase.Build) SetBaseRuined(false); // rebuilt for the next game
             // New enemies: their card shows through the build phase before their wave (and into it, see WaveStarted).
             if (message.phase == TD_Phase.Build) hud.ShowIntro(message.wave);
             if (message.phase is TD_Phase.Vote or TD_Phase.Victory or TD_Phase.Defeat or TD_Phase.Waiting) {
@@ -671,7 +701,10 @@ namespace Universes.UniverseData.tower_defense.Client {
                 introUntil = 0f;
                 toldBlocked = false;
             }
-            if (message.phase is TD_Phase.Vote || (message.phase == TD_Phase.Build && message.wave == 1)) toldRecord = toldEndlessRecord = false; // a new game: its bests may be told once
+            if (message.phase is TD_Phase.Vote || (message.phase == TD_Phase.Build && message.wave == 1)) {
+                toldRecord = toldEndlessRecord = false; // a new game: its bests may be told once
+                if (message.phase != previousPhase) ResetLeaks();
+            }
             if (!message.fastForwardAllowed) fastVote = false;
             lastBase = message.baseHealth;
             lastPhase = message.phase;
@@ -717,19 +750,20 @@ namespace Universes.UniverseData.tower_defense.Client {
 
         void WaveStarted(in TD_StateBroadcast message) {
             bannerWave = message.wave;
+            // A tower left in hand through the build phase goes back on the shelf as the fight starts: its card and
+            // prompt would otherwise sit over the battle the player is now watching.
+            if (placing && Time.unscaledTime - handUsedAt > tuning.staleHandSeconds) Drop();
             bool boss = TD_Rules.HasBoss(message.wave);
             string title = message.waveCount > 0 && message.wave >= message.waveCount ? "FINAL WAVE" : message.waveCount <= 0 ? $"ENDLESS WAVE {message.wave}" : $"WAVE {message.wave}";
-            string fresh = NewKinds(message.wave);
-            // The next-wave chips already listed the mix: the banner only calls out a boss or a new enemy.
-            hud.Banner(title, boss ? BossName(message.wave) : fresh.Length > 0 ? $"NEW: {fresh}" : "", boss);
+            // One line under the title, never a pill stack: the boss's name, or the early-start bonus. New enemies
+            // have their own card at the side, so the banner doesn't repeat them.
+            string early = message.earlyBonus > 0 ? $"Started early  <color=#{ColorUtility.ToHtmlStringRGB(tuning.earlyBonusColor)}>+${message.earlyBonus}</color>" : "";
+            hud.Banner(title, boss ? BossName(message.wave) : early, boss);
             GameSfx.Play(SfxCue.Horn);
+            if (message.earlyBonus > 0) GameSfx.Play(SfxCue.Coin);
             // The new-enemy card (up since the build phase, or from now for someone who just joined) stays a few seconds more.
             hud.ShowIntro(message.wave);
             introUntil = Time.unscaledTime + tuning.introWaveSeconds;
-            if (message.earlyBonus > 0) {
-                hud.Toast($"Early  +${message.earlyBonus}", TD_Hud.ToastKind.Money, tuning.toastSeconds);
-                GameSfx.Play(SfxCue.Coin);
-            }
         }
 
         /// <summary>
@@ -754,14 +788,55 @@ namespace Universes.UniverseData.tower_defense.Client {
         void GameOver(bool won) {
             Vector3 at = map.baseModel != null ? map.baseModel.position : TD_Rules.Lane[^1];
             if (won) {
-                GameFx.Play(FxKind.Confetti, at, tuning.victoryConfettiScale);
+                // Smaller the closer the camera is (Spiral's base sits right by it): a burst in the lens is a wall of cards.
+                var cam = Camera.main;
+                float near = cam != null ? Mathf.InverseLerp(tuning.victoryConfettiNear, tuning.victoryConfettiFar, Vector3.Distance(cam.transform.position, at)) : 1f;
+                if (near > 0.4f) GameFx.Play(FxKind.Confetti, at, tuning.victoryConfettiScale * near);
                 confettiLeft = tuning.victoryScreenBursts;
                 nextConfetti = Time.unscaledTime;
                 GameSfx.Play(SfxCue.Win);
             } else {
                 GameFx.Explosion(at, true, tuning.defeatShakeRadius);
                 GameSfx.Play(SfxCue.Lose);
+                SetBaseRuined(true);
             }
+        }
+
+        // ---------------------------------------------------------------- leaks (the defeat card names what broke through)
+        readonly int[] leaks = new int[System.Enum.GetValues(typeof(TD_EnemyKind)).Length];
+
+        void CountLeak(TD_EnemyKind kind) {
+            leaks[(int)kind]++;
+            int worst = 0;
+            for (int i = 1; i < leaks.Length; i++) if (leaks[i] > leaks[worst]) worst = i;
+            hud.SetWorstLeak((TD_EnemyKind)worst, leaks[worst]);
+        }
+
+        void ResetLeaks() {
+            System.Array.Clear(leaks, 0, leaks.Length);
+            hud.SetWorstLeak(TD_EnemyKind.Scout, 0);
+        }
+
+        // ---------------------------------------------------------------- the lost base
+        Renderer[] baseRenderers;
+        bool baseRuined;
+        float nextRuinSmoke;
+
+        /// <summary>After a defeat the base stands scorched and smoking under "BASE DESTROYED", until the next game starts.</summary>
+        void SetBaseRuined(bool ruined) {
+            if (ruined == baseRuined || map.baseModel == null) return;
+            baseRuined = ruined;
+            baseRenderers ??= map.baseModel.GetComponentsInChildren<Renderer>();
+            block.Clear();
+            if (ruined) block.SetColor(BaseColorId, tuning.ruinedBaseTint);
+            foreach (var r in baseRenderers) r.SetPropertyBlock(ruined ? block : null);
+            nextRuinSmoke = Time.unscaledTime;
+        }
+
+        void RuinSmoke() {
+            if (!baseRuined || tuning.ruinSmokeScale <= 0f || Time.unscaledTime < nextRuinSmoke) return;
+            nextRuinSmoke = Time.unscaledTime + tuning.ruinSmokeInterval;
+            GameFx.Play(FxKind.Smoke, map.baseModel.position + Vector3.up * tuning.ruinSmokeLift, tuning.ruinSmokeTint, tuning.ruinSmokeScale);
         }
 
         /// <summary>Victory bursts in front of the camera, one every interval, at the tuning's viewport points beside the card.</summary>
@@ -777,14 +852,6 @@ namespace Universes.UniverseData.tower_defense.Client {
             GameFx.Play(FxKind.Confetti, cam.ViewportToWorldPoint(new Vector3(p.x, p.y, tuning.victoryScreenBurstDepth)), tuning.victoryScreenBurstScale);
             confettiLeft--;
             nextConfetti = Time.unscaledTime + tuning.victoryScreenBurstInterval;
-        }
-
-        /// <summary>The enemies <paramref name="wave"/> brings for the first time, by name ("" for none).</summary>
-        static string NewKinds(int wave) {
-            var names = new List<string>();
-            for (int i = 0; i < TD_Rules.Enemies.Length; i++)
-                if (TD_Rules.IsNew((TD_EnemyKind)i, wave)) names.Add(TD_Rules.Enemies[i].name);
-            return string.Join(", ", names);
         }
 
         void ApplyTowers(TD_TowerSnap[] towers) {
@@ -956,8 +1023,8 @@ namespace Universes.UniverseData.tower_defense.Client {
                     float slow = e.slow > 0 ? e.slow / 255f : 1f; // TD_Rules.SlowFactor, as the server applied it
                     view.speed = TD_Daily.Speed(e.kind, Modifier) * slow * speed;
                     view.slowed = e.slowed;
-                    SetHealth(view, e.health / 255f);
                     SetShield(view, e.shield / 255f);
+                    SetHealth(view, e.health / 255f);
                     // Frost shell only for real slows; a shield bubble and frost never show together (shields shrug off frost).
                     bool frosted = e.slowed && e.shield == 0 && e.slow > 0;
                     if (view.slowTint != null && view.slowTint.gameObject.activeSelf != frosted) view.slowTint.gameObject.SetActive(frosted);
@@ -998,8 +1065,20 @@ namespace Universes.UniverseData.tower_defense.Client {
                 var view = enemyViews[id];
                 var kind = enemyKinds[id];
                 if (view.seen) {
-                    if (killedIds.Contains(id)) fx.Destroyed(kind, view.transform.position, TD_Daily.KillReward(kind, hasState ? state.mode : TD_Difficulty.Normal, Modifier));
-                    else if (leakedIds.Contains(id)) fx.Leaked(kind, view.transform.position);
+                    if (killedIds.Contains(id)) {
+                        fx.Destroyed(kind, view.transform.position, TD_Daily.KillReward(kind, hasState ? state.mode : TD_Difficulty.Normal, Modifier));
+                        if (TD_Rules.IsBoss(kind)) {
+                            // Every boss gets the blast; the banner is the Sky Fortress's alone (the wave's finale),
+                            // so a Heavy Tank dying after it can't replace it.
+                            bool finale = TD_Rules.BossRank(kind) == 2;
+                            fx.BossDown(view.transform.position, finale);
+                            if (finale) hud.Banner($"{TD_Rules.Enemy(kind).name.ToUpperInvariant()} DOWN", BossDownSubtitle(), true, tuning.bossDownBannerSeconds);
+                        }
+                    }
+                    else if (leakedIds.Contains(id)) {
+                        fx.Leaked(kind, view.transform.position);
+                        CountLeak(kind);
+                    }
                 }
                 Return(kind, view);
                 enemyViews.Remove(id);
@@ -1012,6 +1091,12 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (ids != null) foreach (var id in ids) set.Add(id);
         }
 
+        /// <summary>
+        /// Under "SKY FORTRESS DOWN": whether the wave is over, so the banner says what comes next. No count: the
+        /// status bar's counter is the live one, and a number here would go stale while the banner holds.
+        /// </summary>
+        string BossDownSubtitle() => hasState && state.enemiesLeft > 1 ? tuning.bossDownMopUpSubtitle : tuning.bossDownClearSubtitle;
+
         void SetHealth(TD_EnemyView view, float fraction) {
             if (fraction < view.health - 0.001f) view.hitFlash = 1f;
             view.health = fraction;
@@ -1021,6 +1106,15 @@ namespace Universes.UniverseData.tower_defense.Client {
                 block.SetColor(BaseColorId, Color.Lerp(tuning.enemyBarEmpty, tuning.enemyBarFull, fraction));
                 view.healthRenderer.SetPropertyBlock(block);
             }
+            ShowHealthBar(view);
+        }
+
+        /// <summary>An enemy's bar shows once it is hurt or while it has a shield to break: a fresh column carries no red staircase.</summary>
+        static void ShowHealthBar(TD_EnemyView view) {
+            if (view.healthFill == null) return;
+            var bar = view.healthFill.parent.gameObject;
+            bool show = view.barInView && (view.health < 0.999f || view.shield > 0f);
+            if (bar.activeSelf != show) bar.SetActive(show);
         }
 
         /// <summary>The shield bubble shows while the shield holds; its bar shows what is left of it.</summary>
@@ -1043,7 +1137,8 @@ namespace Universes.UniverseData.tower_defense.Client {
                 view.tinted = false;
                 return;
             }
-            Color color = view.slowed ? tuning.slowTint : Color.white;
+            // A slowed boss only takes a hint of the frost tint: the red bomber keeps its colour to the end.
+            Color color = !view.slowed ? Color.white : view.boss ? Color.Lerp(Color.white, tuning.slowTint, tuning.bossSlowTint) : tuning.slowTint;
             if (flashing) color = Color.LerpUnclamped(color, tuning.hitFlashColor * tuning.hitFlashBrightness, view.hitFlash * tuning.hitFlashStrength);
             block.Clear();
             block.SetColor(BaseColorId, color);
@@ -1099,14 +1194,32 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (cam == null) return;
             Vector3 eye = cam.transform.position;
             float near = tuning.badgeHideDistance * tuning.badgeHideDistance;
+            float bannerMargin = hud != null && hud.BannerShowing ? tuning.barBannerMargin : 0f;
             for (int i = 0; i < towerViews.Length; i++) {
                 var tower = towerViews[i];
                 if (tower == null || tower.badge == null) continue;
                 Vector3 at = tower.badge.position;
                 Vector3 v = cam.WorldToViewportPoint(at);
-                bool show = v.z > 0f && (at - eye).sqrMagnitude > near && v.y < tuning.badgeMaxViewportY
-                    && v.x > tuning.badgeEdgeMargin && v.x < 1f - tuning.badgeEdgeMargin;
+                bool show = (at - eye).sqrMagnitude > near && tuning.MarkerVisible(v, bannerMargin);
                 if (tower.badge.gameObject.activeSelf != show) tower.badge.gameObject.SetActive(show);
+            }
+        }
+
+        /// <summary>
+        /// Enemy bars follow the tower badges' rule (<see cref="TD_FxTuning.MarkerVisible"/>): none in the HUD band at
+        /// the top, under the ability column or against the screen edges, so world bars never poke through the interface.
+        /// </summary>
+        void UpdateEnemyBars() {
+            var cam = Camera.main;
+            if (cam == null) return;
+            float bannerMargin = hud != null && hud.BannerShowing ? tuning.barBannerMargin : 0f;
+            foreach (var view in enemyViews.Values) {
+                if (view.healthFill == null) continue;
+                Vector3 v = cam.WorldToViewportPoint(view.healthFill.parent.position);
+                bool inView = tuning.MarkerVisible(v, bannerMargin);
+                if (inView == view.barInView) continue;
+                view.barInView = inView;
+                ShowHealthBar(view);
             }
         }
 

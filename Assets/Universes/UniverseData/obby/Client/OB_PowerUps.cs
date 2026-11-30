@@ -37,8 +37,13 @@ namespace Universes.UniverseData.obby.Client {
         [Header("Racer visuals")]
         [Tooltip("The bubble drawn round a racer: a unit-diameter glowing sphere (the rush tints it through a property block).")]
         public GameObject bubblePrefab;
-        [Tooltip("Bubble diameter as a multiple of the racer's collider height.")]
-        [Min(0.5f)] public float bubbleScale = 1.15f;
+        [Tooltip("Bubble height as a multiple of the racer's collider height.")]
+        [Min(0.5f)] public float bubbleScale = 1.1f;
+        [Tooltip("Bubble width as a multiple of its height: an upright egg hugs the tall, narrow robot, so racers side by side on a " +
+                 "pad overlap far less than in round bubbles.")]
+        [Range(0.2f, 1f)] public float bubbleWidth = 0.4f;
+        [Tooltip("How see-through the bubble's middle is (0 clear, 1 solid); its rim glows regardless.")]
+        [Range(0f, 0.3f)] public float bubbleMiddleAlpha = 0.04f;
         [Tooltip("Hue cycles per second of the Rainbow Rush glow.")]
         [Min(0f)] public float rainbowSpeed = 1.5f;
         [Tooltip("Seconds of a timed power left when its pill starts blinking.")]
@@ -105,7 +110,6 @@ namespace Universes.UniverseData.obby.Client {
         int shownSeed;
         float pillAlpha;
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
-        static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
 
         Powers LocalPowers => powers.TryGetValue(LocalClientId, out Powers p) ? p : default;
         float RushSpeed => Rules.rushSpeed;
@@ -254,8 +258,10 @@ namespace Universes.UniverseData.obby.Client {
             Powers mine = LocalPowers;
             bool rush = now < mine.rushUntil, boots = now < mine.bootsUntil;
             bool any = mine.shield || rush || boots;
-            // The end-of-race summary card covers the pill's corner: the pill steps out of its way.
-            bool covered = controller != null && controller.retentionHud != null && controller.retentionHud.SummaryVisible;
+            // The end-of-race summary card covers the pill's corner: the pill steps out of its way. Past the finish line a
+            // power does nothing more, so its countdown goes too.
+            bool covered = controller != null && (controller.LocalFinished
+                || (controller.retentionHud != null && controller.retentionHud.SummaryVisible));
             pillAlpha = Mathf.MoveTowards(pillAlpha, any && !covered ? 1f : 0f, Time.unscaledDeltaTime / pillFadeSeconds);
             pill.alpha = pillAlpha;
             if (!any) return;
@@ -315,16 +321,17 @@ namespace Universes.UniverseData.obby.Client {
                 staleBubbles.Remove(pair.Key);
                 Bubble bubble = BubbleFor(pair.Key);
                 if (bubble == null) continue;
-                Bounds bounds = body.bounds;
                 float pulse = 1f + 0.04f * Mathf.Sin(now * (rush ? 14f : 4f));
-                float diameter = Mathf.Max(bounds.size.y, bounds.size.x) * bubbleScale * pulse;
-                bubble.go.transform.SetPositionAndRotation(bounds.center, Quaternion.identity);
-                bubble.go.transform.localScale = Vector3.one * diameter;
+                BodySize(body, out float bodyHeight, out float bodyWidth);
+                float height = bodyHeight * bubbleScale * pulse;
+                float width = Mathf.Max(height * bubbleWidth, bodyWidth * 1.3f);
+                bubble.go.transform.SetPositionAndRotation(body.bounds.center, Quaternion.identity);
+                bubble.go.transform.localScale = new Vector3(width, height, width);
                 Color colour = rush ? Rainbow(now + pair.Key * 0.37f) : OB_PowerUpInfo.Colour(OB_PowerUp.Shield);
                 block ??= new MaterialPropertyBlock();
                 bubble.renderer.GetPropertyBlock(block);
-                block.SetColor(BaseColor, colour.WithAlpha(rush ? 0.14f : 0.16f));
-                block.SetColor(EmissionColor, colour * (rush ? 0.9f : 0.8f));
+                // The alpha is the bubble's clear middle; its rim glows in the colour (OB_Bubble).
+                block.SetColor(BaseColor, colour.WithAlpha(bubbleMiddleAlpha));
                 bubble.renderer.SetPropertyBlock(block);
                 if (!bubble.go.activeSelf) bubble.go.SetActive(true);
             }
@@ -349,6 +356,22 @@ namespace Universes.UniverseData.obby.Client {
                 return pair.Value.TryGetComponent(out body) && body.enabled;
             }
             return false;
+        }
+
+        /// <summary>
+        /// The racer's height and width from its capsule (its bounds' box grows as the capsule turns, and a fresh spawn's
+        /// bounds read wide), or from its bounds for any other collider.
+        /// </summary>
+        static void BodySize(Collider body, out float height, out float width) {
+            if (body is CapsuleCollider capsule) {
+                Vector3 scale = capsule.transform.lossyScale;
+                height = capsule.height * Mathf.Abs(scale.y);
+                width = 2f * capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+                return;
+            }
+            Vector3 size = body.bounds.size;
+            height = size.y;
+            width = Mathf.Max(size.x, size.z);
         }
 
         static Vector3? CentreOf(int clientId) => TryGetBody(clientId, out Collider body) ? body.bounds.center : null;

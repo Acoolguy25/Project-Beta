@@ -163,20 +163,64 @@ namespace RyanAssets.UI {
         /// <summary>Raised whenever a theme asset is edited in the inspector.</summary>
         public static event System.Action<UITheme> Changed;
 
-        static UITheme active;
+        static UITheme sharedAsset;
+        static UITheme scoped;
 
-        /// <summary>The theme the game runs with. Falls back to the built-in defaults if the asset is missing.</summary>
-        public static UITheme Active {
+        /// <summary>
+        /// The theme the game runs with: a game's scoped theme while one is set (<see cref="SetScoped"/>), otherwise the
+        /// shared asset. Falls back to the built-in defaults if the asset is missing.
+        /// </summary>
+        public static UITheme Active => scoped != null ? scoped : Shared;
+
+        /// <summary>The shared theme asset, which the generated prefabs are baked from, whatever game is scoped.</summary>
+        public static UITheme Shared {
             get {
-                if (active == null) {
-                    active = Resources.Load<UITheme>(ResourcePath);
-                    if (active == null) {
-                        active = CreateInstance<UITheme>();
-                        active.hideFlags = HideFlags.DontSave;
+                if (sharedAsset == null) {
+                    sharedAsset = Resources.Load<UITheme>(ResourcePath);
+                    if (sharedAsset == null) {
+                        sharedAsset = CreateInstance<UITheme>();
+                        sharedAsset.hideFlags = HideFlags.DontSave;
                     }
                 }
-                return active;
+                return sharedAsset;
             }
+        }
+
+        /// <summary>
+        /// Lets one game restyle the shared interface (player list, chat, reward cards, shop) while it is loaded: every
+        /// <see cref="UIThemeColor"/> repaints from <paramref name="theme"/> at once, and inactive ones when they next show.
+        /// Text baked in one of the shared theme's fonts takes the scoped theme's font of the same weight where it
+        /// follows the theme (<see cref="ThemedFont"/>); sprites and sizes are baked into the prefabs. Clear it with
+        /// <see cref="ClearScoped"/> when the game unloads.
+        /// </summary>
+        public static void SetScoped(UITheme theme) {
+            if (scoped == theme)
+                return;
+            scoped = theme;
+            Changed?.Invoke(Active);
+        }
+
+        /// <summary>Goes back to the shared theme, if <paramref name="theme"/> is still the scoped one.</summary>
+        public static void ClearScoped(UITheme theme) {
+            if (theme == null || scoped != theme)
+                return;
+            scoped = null;
+            Changed?.Invoke(Active);
+        }
+
+        /// <summary>
+        /// The active theme's font for text baked in <paramref name="baked"/>: when that is one of the shared theme's
+        /// fonts and a scoped theme sets its own, the scoped font of the same weight; otherwise <paramref name="baked"/>.
+        /// </summary>
+        public static TMP_FontAsset FontFor(TMP_FontAsset baked) {
+            UITheme theme = Active, shared = Shared;
+            if (baked == null || theme == shared)
+                return baked;
+            TMP_FontAsset font = baked == shared.boldFont ? theme.boldFont
+                : baked == shared.semiBoldFont ? theme.semiBoldFont
+                : baked == shared.regularFont ? theme.regularFont
+                : null;
+            return font != null ? font : baked;
         }
 
         void OnValidate() => Changed?.Invoke(this);

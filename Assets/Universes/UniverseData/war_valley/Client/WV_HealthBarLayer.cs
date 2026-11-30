@@ -125,6 +125,9 @@ namespace Universes.UniverseData.war_valley.Client {
             public EntityBase Entity;
             public Kind Kind;
             public Collider Body;
+            /// <summary>A building's roof outline (see <see cref="WV_RoofOutline"/>), read once it stands; null otherwise.</summary>
+            public Vector3[] Roof;
+            public bool RoofRead;
             public WV_Constructable Site;
             public WV_HealthBar Bar;
             public bool IsBoss;
@@ -409,7 +412,7 @@ namespace Universes.UniverseData.war_valley.Client {
             // bar cut across the model) or far above it (its name drifted onto the next building). Buildings
             // pin their bar a fixed gap above the top of their own outline on screen, whatever the angle.
             if (entry.Kind == Kind.Structure && entry.Body != null)
-                screen.y = ScreenTop(camera, entry.Body.bounds) + structureBarGap * scaleFactor;
+                screen.y = StructureScreenTop(camera, entry) + structureBarGap * scaleFactor;
 
             Vector2 canvasPosition = new Vector2(screen.x, screen.y) / scaleFactor;
             // From the top-down camera the flag's cloth lies where its bar would be; lift the bar clear of it.
@@ -443,7 +446,7 @@ namespace Universes.UniverseData.war_valley.Client {
             // over a red swarm could not be read. Building names sit on the same plate, since they are
             // drawn over roofs and terrain of every shade.
             bar.SetName(named ? GetLabel(entry) : null,
-                entry.Kind == Kind.Flag ? flagColor : entry.IsBoss ? Color.white : nameColor,
+                entry.Kind == Kind.Flag ? flagColor : entry.IsBoss || entry.Kind == Kind.Structure ? Color.white : nameColor,
                 plated: entry.IsBoss || entry.Kind == Kind.Structure, emphasised: entry.IsBoss);
             return true;
         }
@@ -489,6 +492,21 @@ namespace Universes.UniverseData.war_valley.Client {
             if (isOwn != null && isOwn(entity))
                 return ownColor;
             return Color.Lerp(TeamConfig.TeamToColor(team.displayTeam), Color.white, allyColorSoftening);
+        }
+
+        /// <summary>
+        /// Where a building ends on screen: its roof outline once it is built (read once, as the model is
+        /// final then), or its collider's box while it rises or when the meshes cannot be read.
+        /// </summary>
+        static float StructureScreenTop(Camera camera, Entry entry) {
+            bool built = entry.Site == null || entry.Site.IsOperational;
+            if (built && !entry.RoofRead) {
+                entry.RoofRead = true;
+                entry.Roof = WV_RoofOutline.Sample(entry.Entity.transform);
+            }
+            return built && entry.Roof is { Length: > 0 }
+                ? WV_RoofOutline.ScreenTop(camera, entry.Entity.transform, entry.Roof)
+                : ScreenTop(camera, entry.Body.bounds);
         }
 
         /// <summary>The highest screen y of the eight corners of <paramref name="bounds"/>.</summary>

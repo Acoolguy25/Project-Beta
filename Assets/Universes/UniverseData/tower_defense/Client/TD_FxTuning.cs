@@ -71,15 +71,19 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Tooltip("Debris colour multiplied into the spark burst of a wreck.")]
         public Color debrisTint = new(0.45f, 0.42f, 0.38f);
         [Tooltip("Colour of the smoke a wreck leaves (dark, so it reads as burning metal, not cotton).")]
-        public Color smokeTint = new(0.32f, 0.3f, 0.29f);
+        public Color smokeTint = new(0.76f, 0.73f, 0.7f);
         [Tooltip("Height above a wreck at which the \"+$\" popup appears.")]
         [Min(0f)] public float rewardPopupHeight = 3f;
+        [Tooltip("Callouts (SHIELD DOWN, carrier burst) sit this far above the money popups, so the two never print on top of each other.")]
+        [Min(0f)] public float calloutLift = 1.8f;
+        [Tooltip("The early-start bonus on the wave banner.")]
+        public Color earlyBonusColor = new(1f, 0.8f, 0.3f);
         [Tooltip("Popup size for the smallest reward (rewardPopupSmallReward); rewards in between scale up to rewardPopupLargeSize.")]
         [Min(0.1f)] public float rewardPopupSmallSize = 0.5f;
         [Min(1)] public int rewardPopupSmallReward = 6;
         [Tooltip("Popup size for rewardPopupLargeReward and above (a boss).")]
-        [Min(0.1f)] public float rewardPopupLargeSize = 1.05f;
-        [Min(1)] public int rewardPopupLargeReward = 250;
+        [Min(0.1f)] public float rewardPopupLargeSize = 1.1f;
+        [Min(1)] public int rewardPopupLargeReward = 400;
         [Tooltip("Kills this close together (metres) within rewardMergeSeconds share one popup that shows the sum.")]
         [Min(0f)] public float rewardMergeRadius = 6f;
         [Tooltip("How long a popup waits for more kills nearby before it shows the summed reward.")]
@@ -111,7 +115,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Tooltip("Burst when a shield breaks (shield colour) and its callout.")]
         [Min(0f)] public float shieldBreakScale = 2.2f;
         public string shieldBreakText = "SHIELD DOWN";
-        [Min(0.1f)] public float shieldBreakTextSize = 0.6f;
+        [Min(0.1f)] public float shieldBreakTextSize = 0.42f;
         [Tooltip("Shields that break together (an EMP, a Tesla chain) share one callout: no new one for this many seconds.")]
         [Min(0f)] public float shieldBreakTextGap = 0.8f;
         public SfxSound shieldBreakSound = new();
@@ -141,7 +145,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Range(0f, 1f)] public float strikeSpread = 0.8f, strikeJitter = 0.25f;
         [Tooltip("The ring marking the strike, as a share of its radius.")]
         [Min(0f)] public float strikeRingScale = 0.5f;
-        [Min(0f)] public float strikeBlastInterval = 0.07f, strikeBlastScale = 2.2f;
+        [Min(0f)] public float strikeBlastInterval = 0.07f, strikeBlastScale = 1.5f;
         [Range(0f, 1f)] public float strikeShake = 0.85f;
         [Tooltip("Ground marker where the strike lands, shown from the call until the bombs fall.")]
         [Min(0f)] public float strikeMarkerScale = 3f;
@@ -173,6 +177,37 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Tooltip("The hatch opening: its own cue, so it never sounds like the players' Airstrike jet.")]
         public SfxSound launchSound = new();
 
+        [Header("Camera")]
+        [Tooltip("Zoom the camera starts at on joining: far enough out to see the road, the base and the cells around the player.")]
+        [Min(1f)] public float startZoom = 26f;
+        [Tooltip("Furthest the player may zoom out here (the shared camera's own limit is tuned for close third-person games).")]
+        [Min(1f)] public float maxZoom = 44f;
+
+        [Header("Boss down")]
+        [Tooltip("A boss destroyed: a second, wider blast with a shockwave and a smoke column on top of its normal explosion.")]
+        [Min(0f)] public float bossDownBlastScale = 2.2f;
+        [Tooltip("Kills above this height (flyers, the Sky Fortress) count as airborne: smaller blast, smoke on the ground.")]
+        [Min(0f)] public float airborneKillHeight = 6f;
+        [Range(0.1f, 1f)] public float airborneBlastScale = 0.6f;
+        [Range(0.1f, 1f)] public float airborneSmokeScale = 0.4f;
+        [Range(0f, 1f)] public float bossDownShake = 0.7f;
+        [Tooltip("A short white flash over the screen as the boss goes.")]
+        public Color bossDownFlash = new(1f, 0.95f, 0.85f, 0.55f);
+        [Min(0f)] public float bossDownFlashSeconds = 0.3f;
+        [Tooltip("The boss-down smoke rises from the ground under the wreck (this high, m), even for a flyer, scaled to this share of the blast, so it doesn't sit as a dark disc in front of the camera.")]
+        [Min(0f)] public float bossDownSmokeLift = 1.5f;
+        [Range(0f, 1f)] public float bossDownSmokeScale = 0.35f;
+        [Tooltip("How long \"SKY FORTRESS DOWN\" holds (the wave banner holds bannerSeconds).")]
+        [Min(0.5f)] public float bossDownBannerSeconds = 3.5f;
+        [Tooltip("The banner's subtitle when the fortress was the wave's last enemy (otherwise it counts the enemies left).")]
+        public string bossDownClearSubtitle = "The skies are clear";
+        [Tooltip("The banner's subtitle while enemies of the wave are still on the road.")]
+        public string bossDownMopUpSubtitle = "Mop up the rest of the wave";
+        [Tooltip("The boss-down smoke's tint (lighter than wreck smoke, so it never reads as a dark blot behind the banner).")]
+        public Color bossDownSmokeTint = new(0.7f, 0.68f, 0.66f);
+        [Tooltip("How much of slowTint a slowed boss takes (0 = none), so it keeps its own colour.")]
+        [Range(0f, 1f)] public float bossSlowTint = 0.3f;
+
         [Header("Popups and the HUD")]
         [Tooltip("Popups are kept below the HUD's top band (TD_ScreenGuard): their half height and the gap kept, as shares of the screen height.")]
         [Range(0f, 0.2f)] public float popupGuardHalfHeight = 0.04f, popupGuardMargin = 0.012f;
@@ -183,7 +218,9 @@ namespace Universes.UniverseData.tower_defense.Client {
 
         [Header("New enemies")]
         [Tooltip("The new-enemy card stays up this long into the wave it introduces (it shows from the build phase before).")]
-        [Min(0f)] public float introWaveSeconds = 10f;
+        [Min(0f)] public float introWaveSeconds = 5f;
+        [Tooltip("A tower held this long without placing is put away when a wave starts.")]
+        [Min(0f)] public float staleHandSeconds = 8f;
         [Tooltip("The first blocked hit of a game also says why in a toast, for this long.")]
         [Min(0.3f)] public float blockedHintSeconds = 4f;
 
@@ -227,17 +264,25 @@ namespace Universes.UniverseData.tower_defense.Client {
 
         [Header("Game over")]
         [Tooltip("Confetti burst at the base on victory.")]
-        [Min(0f)] public float victoryConfettiScale = 8f;
+        [Min(0f)] public float victoryConfettiScale = 1.6f;
+        [Tooltip("Camera distance (m) at which the base's victory burst is skipped / shown at full size.")]
+        [Min(0f)] public float victoryConfettiNear = 10f, victoryConfettiFar = 45f;
         [Tooltip("Bursts in front of the camera on victory, beside the result card, so the celebration is seen from any camera.")]
-        [Min(0)] public int victoryScreenBursts = 6;
+        [Min(0)] public int victoryScreenBursts = 4;
         [Min(0f)] public float victoryScreenBurstInterval = 0.35f;
         [Tooltip("Distance in front of the camera of those bursts (metres).")]
-        [Min(1f)] public float victoryScreenBurstDepth = 9f;
-        [Min(0f)] public float victoryScreenBurstScale = 1.6f;
+        [Min(1f)] public float victoryScreenBurstDepth = 32f;
+        [Min(0f)] public float victoryScreenBurstScale = 0.45f;
         [Tooltip("Viewport points (x, y) of the bursts, used in turn; keep them clear of the card in the middle and the status bar on top.")]
         public Vector2[] victoryScreenBurstPoints = { new(0.2f, 0.42f), new(0.8f, 0.42f), new(0.3f, 0.25f), new(0.7f, 0.25f), new(0.12f, 0.6f), new(0.88f, 0.6f) };
         [Tooltip("Shake radius of the base's final explosion.")]
         [Min(1f)] public float defeatShakeRadius = 90f;
+        [Tooltip("After a defeat: the base darkened to this and smoking (a puff every interval, lifted above the roof) until the next game.")]
+        public Color ruinedBaseTint = new(0.5f, 0.48f, 0.5f);
+        [Min(0f)] public float ruinSmokeScale = 1.6f;
+        [Min(0.1f)] public float ruinSmokeInterval = 0.9f;
+        [Min(0f)] public float ruinSmokeLift = 7f;
+        public Color ruinSmokeTint = new(0.72f, 0.7f, 0.68f);
 
         [Header("Toasts (seconds)")]
         [Min(0.3f)] public float shortToastSeconds = 1.5f;
@@ -248,8 +293,24 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Min(0f)] public float badgeHideDistance = 7f;
         [Tooltip("Badges hide above this viewport height, so none ever sits over the status bar.")]
         [Range(0.5f, 1f)] public float badgeMaxViewportY = 0.8f;
+        [Tooltip("Extra top band (viewport) kept free of enemy bars while a wave or boss banner shows.")]
+        [Range(0f, 0.4f)] public float barBannerMargin = 0.15f;
         [Tooltip("Badges hide this close to the left or right screen edge (viewport fraction).")]
         [Range(0f, 0.3f)] public float badgeEdgeMargin = 0.04f;
+        [Tooltip("Viewport areas of fixed HUD panels (ability column, level pill, chat corner): tower stars and enemy bars never show under them.")]
+        public Rect[] keepClearViewport = { new(0.85f, 0.5f, 0.15f, 0.5f), new(0f, 0f, 0.16f, 0.2f), new(0f, 0.75f, 0.2f, 0.25f), new(0.33f, 0.74f, 0.34f, 0.1f), new(0.15f, 0f, 0.7f, 0.2f), new(0f, 0.5f, 0.19f, 0.3f) }; // ..., the new-enemy card // ..., the boss/speed pill row, the hotbar
+
+        /// <summary>Whether a world marker at this viewport point stays on screen, clear of the HUD's top band, edges and ability column.</summary>
+        public bool MarkerVisible(Vector3 viewport, float topMargin = 0f) =>
+            viewport.z > 0f && viewport.y < badgeMaxViewportY - topMargin
+            && viewport.x > badgeEdgeMargin && viewport.x < 1f - badgeEdgeMargin
+            && !Covered(new Vector2(viewport.x, viewport.y));
+
+        bool Covered(Vector2 point) {
+            if (keepClearViewport != null)
+                foreach (var area in keepClearViewport) if (area.Contains(point)) return true;
+            return false;
+        }
 
         static readonly TowerFx SilentTower = new();
         static readonly EnemyFx PlainEnemy = new();

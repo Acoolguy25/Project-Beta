@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -20,6 +21,8 @@ namespace RyanAssets.UI {
         [SerializeField, HideInInspector] bool hasPainted;
 
         Graphic graphic;
+        // Text also follows the theme's font of its weight (play mode only: the Editor shows what is baked).
+        ThemedFont font;
 
         public UIColorRole Role {
             get => role;
@@ -38,13 +41,25 @@ namespace RyanAssets.UI {
             bool recolouredByScript = hasPainted && graphic != null && graphic.color != painted;
             if (!recolouredByScript)
                 Apply();
+            ApplyFont();
         }
 
         void OnDisable() => UITheme.Changed -= OnThemeChanged;
 
         void OnValidate() => Apply();
 
-        void OnThemeChanged(UITheme _) => Apply();
+        void OnThemeChanged(UITheme _) {
+            Apply();
+            ApplyFont();
+        }
+
+        void ApplyFont() {
+            if (!Application.isPlaying)
+                return;
+            if (font == null && GetComponent<Graphic>() is TMP_Text text)
+                font = new ThemedFont(text);
+            font?.Apply();
+        }
 
         public void Apply() {
             if (graphic == null)

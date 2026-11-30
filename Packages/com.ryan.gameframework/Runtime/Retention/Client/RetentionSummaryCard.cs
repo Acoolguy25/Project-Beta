@@ -76,8 +76,12 @@ namespace RyanAssets.Retention.Client {
 
         [Header("Text")]
         public string defaultTitle = "Match complete";
-        [Tooltip("Label of the line the smallest rewards are merged into: {0} = how many.")]
+        [Tooltip("Label of the line the smallest rewards are merged into, when they are too many to name: {0} = how many lines.")]
         public string otherLinesFormat = "Bonuses ×{0}";
+        [Tooltip("Label of a merged line that names its rewards (\"Coins & Stars\"): {0} and {1} = their labels.")]
+        public string twoLinesFormat = "{0} & {1}";
+        [Tooltip("Longest merged label (characters) that still names its rewards instead of counting them.")]
+        [Min(0)] public int namedMergeMaxLength = 26;
         [Tooltip("{0} = reward label, {1} = how many were merged.")]
         public string mergedLineFormat = "{0} ×{1}";
         [Tooltip("A line with a detail and a reward: {0} = label, {1} = detail (rich text; TextMeshPro has no </alpha>).")]
@@ -86,7 +90,7 @@ namespace RyanAssets.Retention.Client {
         [Tooltip("{0} = which unlock, {1} = how many this match.")]
         public string unlockKickerManyFormat = "UNLOCKED {0}/{1}";
         [Tooltip("Kicker of the locked teaser shown until the reveal, for one unlock.")]
-        public string unlockTeaserKicker = "NEW UNLOCK";
+        public string unlockTeaserKicker = "NEXT UNLOCK";
         [Tooltip("Kicker of the locked teaser for several unlocks: {0} = how many.")]
         public string unlockTeaserKickerManyFormat = "{0} NEW UNLOCKS";
         [Tooltip("Title of the locked teaser: {0} = level of the first unlock.")]
@@ -96,7 +100,7 @@ namespace RyanAssets.Retention.Client {
         [Tooltip("Footer under a match that paid the streak (the bonus itself is a line): {0} = streak day, {1} = tomorrow's day.")]
         public string streakFormat = "Day {1} tomorrow";
         [Tooltip("{0} = level, {1} = unlock title.")]
-        public string nextUnlockFormat = "Lv {0}  {1}";
+        public string nextUnlockFormat = "Next unlock  Lv {0}  {1}";
         [Tooltip("{0} = XP in the level, {1} = XP the level takes.")]
         public string levelXpFormat = "{0} / {1} XP";
         public string maxLevelText = "Max level";
@@ -441,6 +445,8 @@ namespace RyanAssets.Retention.Client {
             for (int i = 0; i < keep; i++) kept[order[i]] = true;
             var merged = new RetentionRewardView();
             var result = new System.Collections.Generic.List<RetentionRewardView>(maxLines);
+            string firstName = null, secondName = null;
+            int mergedLines = 0;
             for (int i = 0; i < shownLines.Count; i++) {
                 RetentionRewardView line = shownLines[i];
                 if (kept[i]) {
@@ -449,10 +455,14 @@ namespace RyanAssets.Retention.Client {
                 }
                 merged.xp += Mathf.Max(0, line.xp);
                 merged.gold += Mathf.Max(0, line.gold);
-                merged.count += Mathf.Max(1, line.count);
+                if (mergedLines == 0) firstName = line.label;
+                else if (mergedLines == 1) secondName = line.label;
+                mergedLines++;
             }
-            if (merged.count > 0) {
-                merged.label = Format(otherLinesFormat, merged.count);
+            if (mergedLines > 0) {
+                // One or two short rewards are named ("Coins & Stars"); more, or long ones, are counted.
+                string named = mergedLines == 1 ? firstName : mergedLines == 2 ? Format(twoLinesFormat, firstName, secondName) : null;
+                merged.label = named != null && named.Length <= namedMergeMaxLength ? named : Format(otherLinesFormat, mergedLines);
                 merged.count = 1;
                 result.Add(merged);
             }

@@ -49,6 +49,9 @@ namespace Universes.UniverseData.tower_defense {
             ? eliteSpinners[(int)shownPath - 1] : null;
 
         /// <summary>Shows the model, stars and scale of <paramref name="level"/> (1-based) and, at level 3, its elite form.</summary>
+        /// <summary>Gap between level stars on the badge (m, before the billboard's scaling): matches the authored layout.</summary>
+        const float StarSpacing = 0.85f;
+
         public void ShowLevel(int level, TD_TowerPath path = TD_TowerPath.None) {
             shownLevel = level;
             shownPath = level >= TD_Elites.Level ? path : TD_TowerPath.None;
@@ -59,7 +62,16 @@ namespace Universes.UniverseData.tower_defense {
                 for (int i = 0; i < tiers.Length; i++)
                     if (tiers[i] != null) tiers[i].SetActive(i == Mathf.Min(level, tiers.Length) - 1);
             if (levelStars != null)
-                for (int i = 0; i < levelStars.Length; i++) levelStars[i].SetActive(!elite && i < level);
+                for (int i = 0; i < levelStars.Length; i++) {
+                    bool on = !elite && i < level;
+                    levelStars[i].SetActive(on);
+                    // Centred over the tower whatever the count: one star sits on top, two straddle the middle.
+                    if (on) {
+                        Vector3 p = levelStars[i].transform.localPosition;
+                        p.x = (i - (Mathf.Min(level, levelStars.Length) - 1) * 0.5f) * StarSpacing;
+                        levelStars[i].transform.localPosition = p;
+                    }
+                }
             if (badge != null && badgeHeight != null && badgeHeight.Length > 0) {
                 Vector3 p = badge.localPosition;
                 p.y = badgeHeight[Mathf.Clamp(level - 1, 0, badgeHeight.Length - 1)];

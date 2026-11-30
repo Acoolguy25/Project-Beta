@@ -22,6 +22,8 @@ namespace Universes.UniverseData.tower_defense {
         public Transform shieldFill;
         [HideInInspector] public float shield, nextHealFx;
         [HideInInspector] public float shownDistance, targetDistance, speed, health = 1f, hitFlash;
-        [HideInInspector] public bool seen, slowed, tinted;
+        [HideInInspector] public bool seen, slowed, tinted, barInView = true;
+        [Tooltip("A boss (set by the authoring): keeps its own colour when slowed.")]
+        public bool boss;
     }
 }

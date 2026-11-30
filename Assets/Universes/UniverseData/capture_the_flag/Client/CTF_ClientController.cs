@@ -5,6 +5,7 @@ using FishNet.Object;
 using FishNet.Transporting;
 using RyanAssets.Client.ClientUI.Toolbar;
 using RyanAssets.Characters.Client;
+using RyanAssets.Cameras;
 using RyanAssets.Characters.Shared;
 using RyanAssets.Client.ClientUI.NameTag;
 using RyanAssets.Client.ClientUI.Topbar;
@@ -41,6 +42,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public HudPopup objective;
         [Tooltip("Dims the world behind the result cards.")]
         public HudPopup resultsScrim;
+        [Tooltip("The slow shot over the winners' base while the result is up, instead of whatever the player faced when the match ended (added at start when not set).")]
+        public ShowcaseCamera resultsShot;
         public Image objectiveDisc, objectiveIcon;
         public TMP_Text objectiveLabel;
 
@@ -56,7 +59,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Header("Icons")]
         public Sprite flagIcon;
         public Sprite homeIcon, carriedIcon, droppedIcon, defendIcon, victoryIcon, defeatIcon;
-        public Sprite speedIcon, radarIcon;
+        public Sprite speedIcon, radarIcon, healthIcon, overchargeIcon;
 
         [Header("Look")]
         [Tooltip("Post-processing mood applied while this game is loaded.")]
@@ -81,9 +84,6 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Min(0.1f)] public float takenRingScale = 2.5f;
         [Min(0.1f)] public float powerUpFxScale = 1.5f;
         [Range(0f, 1f)] public float speedLines = 0.6f;
-        [Tooltip("Centre text size for a power-up (1 = the countdown's size).")]
-        [Range(0.1f, 1f)] public float powerUpTextSize = 0.45f;
-        [Min(0.1f)] public float powerUpTextSeconds = 1.2f;
         [Min(0.5f)] public float winBannerSeconds = 8f;
         [Min(0.5f)] public float captureBannerSeconds = 3.5f;
         [Min(0.5f)] public float flagToastSeconds = 4f;
@@ -91,6 +91,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Seconds between state requests while this client has no state or team yet.")]
         [Min(0.5f)] public float stateRequestSeconds = 2f;
         public Color drawColor = new(0.85f, 0.87f, 0.9f);
+        [Tooltip("The DEFEAT banner's colour: muted, not the winners' team colour (that read as your own win).")]
+        public Color defeatColor = new(0.78f, 0.42f, 0.42f);
         public Color healthColor = new(0.35f, 1f, 0.45f);
         public Color speedColor = new(1f, 0.85f, 0.25f);
         [Tooltip("The side-lane radar (matches CTF_Authoring.PowerUpColor).")]
@@ -104,13 +106,14 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public Color launchColor = new(0.58f, 0.32f, 1f);
         [Min(0.1f)] public float launchRingScale = 1.6f;
         [Min(0f)] public float launchLinesSeconds = 0.8f;
-        [Tooltip("Perk effects (Adrenaline's burst, the healing perks): centre text size and the ring/heal effect size on the player.")]
-        [Range(0.1f, 1f)] public float perkTextSize = 0.35f;
+        [Tooltip("Perk effects (Adrenaline's burst, the healing perks): the ring/heal effect size on the player.")]
         [Min(0.1f)] public float perkFxScale = 1.2f;
 
         [Tooltip("The clock's slot at the result.")]
         public string finalText = "FINAL";
         [Min(6f)] public float finalTextSize = 18f;
+        [Tooltip("The clock's slot between matches, while the lobby fills (an empty slot read as broken).")]
+        public string warmUpText = "WARM-UP";
         [Tooltip("Sudden death's centre text.")]
         public Color suddenDeathColor = new(1f, 0.45f, 0.2f);
 
@@ -118,13 +121,15 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Edge vignette while an enemy carries your flag.")]
         public Color dangerColor = new(1f, 0.25f, 0.15f);
         [Range(0f, 1f)] public float dangerStrength = 0.55f;
-        [Range(0f, 1f)] public float dangerMaxAlpha = 0.22f;
+        [Range(0f, 1f)] public float dangerMaxAlpha = 0.14f;
         [Min(0f)] public float dangerPulsesPerSecond = 1.2f;
         [Tooltip("Seconds the warning takes to settle from the theft's flash to its resting level.")]
         [Min(0f)] public float dangerSettleSeconds = 2f;
         [Tooltip("Share left once settled: the flag chips and markers carry the rest of the carry.")]
         [Range(0f, 1f)] public float dangerRestingShare = 0.25f;
         [Min(0.1f)] public float dangerFlashSeconds = 1.2f;
+        [Tooltip("Peak strength of the edge flash when your flag is taken (the kit default of 0.55 washed out the whole view).")]
+        [Range(0f, 1f)] public float dangerFlashMaxAlpha = 0.2f;
 
         [Header("Name tags")]
         [Tooltip("Height of a name tag above a character's feet (the shared tag's offset, times the body scale).")]
@@ -287,6 +292,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             map = GetComponentInParent<CTF_Map>();
             loadout = GetComponent<CTF_LoadoutHud>();
             combat = GetComponent<CTF_CombatFeedback>();
+            // Authored by CTF_HudAuthoring; a HUD built before it existed still gets the default shot.
+            if (resultsShot == null) resultsShot = gameObject.AddComponent<ShowcaseCamera>();
             bodyOf = ActorBody;
             redScoreLabel.text = blueScoreLabel.text = "0";
             timerLabel.text = "--:--";
@@ -298,7 +305,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             beacons.Init(map.transform);
             for (int i = 0; i < 2; i++) {
                 if (map.flagPrefabs[i] == null) continue;
-                views[i] = Instantiate(map.flagPrefabs[i], map.flagStands[i].position, Quaternion.identity, map.transform).GetComponent<CTF_FlagView>();
+                // The cloth runs along the flag's local x: face the field so it shows broadside, not edge-on.
+                views[i] = Instantiate(map.flagPrefabs[i], map.flagStands[i].position, FacingField((CTF_Team)i), map.transform).GetComponent<CTF_FlagView>();
                 shown[i] = map.flagStands[i].position;
             }
             MoodVolume.Apply(mood, moodFadeSeconds);
@@ -310,6 +318,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             beacons.StopAll();
             MoodVolume.Clear(moodFadeSeconds);
             ClientTopbar.HideGameName = false;
+            if (resultsLayout) ClientHealthbar.Suppressed = false;
             ScreenFx.SetSpeedLines(0f);
             ScreenFx.CancelCountdown();
             ScreenFx.ClearDanger();
@@ -368,17 +377,17 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             int left = final ? -3 : !clock ? -2 : state.phase == CTF_Phase.Playing ? Mathf.Max(0, state.secondsLeft - (int)(Time.unscaledTime - stateAt)) : state.secondsLeft;
             if (left != shownLeft) {
                 shownLeft = left;
-                // At the result the clock's slot says the score is final (a blank slot read as missing); between
-                // matches it is blank: the top bar counts to the next one.
-                timerLabel.text = final ? finalText : clock ? RoundFormat.Clock(left) : "";
-                timerLabel.fontSize = final ? finalTextSize : timerSize;
+                // The clock's slot always says something: FINAL at the result, WARM-UP between matches (the top
+                // bar counts to the next one), the clock otherwise.
+                timerLabel.text = final ? finalText : clock ? RoundFormat.Clock(left) : warmUpText;
+                timerLabel.fontSize = clock ? timerSize : finalTextSize;
             }
             if (state.suddenDeath != shownSuddenDeath) {
                 shownSuddenDeath = state.suddenDeath;
-                // Sudden death is said once, big, then the clock stays in its colour.
+                // Sudden death is said once on the capture banner, then the clock stays in its colour.
                 timerLabel.color = shownSuddenDeath ? suddenDeathColor : timerColor;
                 if (shownSuddenDeath) {
-                    ScreenFx.ShowText("SUDDEN DEATH", suddenDeathColor, 2.4f, 0.6f);
+                    (captureBanner != null ? captureBanner : banner).Show(flagIcon, suddenDeathColor, "SUDDEN DEATH", "Next capture wins", captureBannerSeconds);
                     GameSfx.Play(SfxCue.Horn);
                 }
             }
@@ -409,7 +418,8 @@ namespace Universes.UniverseData.capture_the_flag.Client {
 
         /// <summary>A beating edge vignette while an enemy carries your flag; a flash when it is taken.</summary>
         void RefreshDanger() {
-            bool danger = hasTeam && state.phase == CTF_Phase.Playing && Snap(myTeam).state == CTF_FlagState.Carried;
+            // Not while dead: the death view is for seeing what happened, not for a warning you cannot act on.
+            bool danger = hasTeam && Alive && state.phase == CTF_Phase.Playing && Snap(myTeam).state == CTF_FlagState.Carried;
             if (danger == dangerOn) return;
             dangerOn = danger;
             CTF_EdgeVignette.Set(CTF_EdgeVignette.Source.FlagTaken, danger ? dangerStrength : 0f, dangerColor, dangerMaxAlpha, dangerPulsesPerSecond,
@@ -576,12 +586,13 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             waypoints.SetHome(carrying, carrying ? map.Stand(myTeam) : Vector3.zero, homeIcon, CTF_Rules.Color(myTeam));
         }
 
+        /// <summary>The local character is spawned and not dead.</summary>
+        static bool Alive => LocalPlayer.Character != null && !LocalPlayer.Character.IsDead;
+
         void RefreshObjective() {
             // In play only: during the countdown the loadout card's G/H keys say what to do. Not while dead
             // either: the respawn card has the word then, and the pill sat over your body in the death view.
-            var character = LocalPlayer.Character;
-            bool alive = character != null && !character.IsDead;
-            bool show = hasTeam && alive && state.phase == CTF_Phase.Playing;
+            bool show = hasTeam && Alive && state.phase == CTF_Phase.Playing;
             objective.SetVisible(show);
             if (!show) {
                 objectiveKey = -1;
@@ -660,7 +671,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             switch (message.kind) {
                 case CTF_EventKind.Taken:
                     Toast(carriedIcon, flagColor, $"{who} took it", ours ? SfxCue.Alarm : SfxCue.Pickup);
-                    if (ours) ScreenFx.DangerFlash(dangerColor, dangerFlashSeconds);
+                    if (ours && Alive) ScreenFx.DangerFlash(dangerColor, dangerFlashSeconds, dangerFlashMaxAlpha);
                     GameFx.Play(FxKind.ShockwaveRing, map.Stand(message.flag), flagColor, takenRingScale);
                     break;
                 case CTF_EventKind.Dropped:
@@ -685,12 +696,14 @@ namespace Universes.UniverseData.capture_the_flag.Client {
                         Celebrate(message.flag);
                         break;
                     }
-                    banner.Show(won || !hasTeam ? victoryIcon : defeatIcon, CTF_Rules.Color(message.flag),
+                    // Spectators see the winners' side of it; only a player on the losing team gets the defeat.
+                    bool cheer = won || !hasTeam;
+                    banner.Show(cheer ? victoryIcon : defeatIcon, cheer ? CTF_Rules.Color(message.flag) : defeatColor,
                         !hasTeam ? $"{CTF_Rules.Name(message.flag)} WINS" : won ? "VICTORY!" : "DEFEAT",
                         $"{ScoreLine(message)}{MvpLine(message)}", winBannerSeconds);
-                    GameSfx.Play(won || !hasTeam ? SfxCue.Win : SfxCue.Lose);
-                    // The losers see the winners' confetti at their stand, but no flash or shake of their own.
-                    Celebrate(message.flag, won || !hasTeam);
+                    GameSfx.Play(cheer ? SfxCue.Win : SfxCue.Lose);
+                    // No confetti for the losers: over a DEFEAT card it read as a party for the loss.
+                    if (cheer) Celebrate(message.flag);
                     if (won) ConfettiAhead(CTF_Rules.Color(message.flag));
                     break;
                 }
@@ -784,6 +797,12 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             resultsLayout = results;
             if (loadout != null) loadout.suppressed = results;
             if (resultsScrim != null) resultsScrim.SetVisible(results);
+            // The health pill has nothing to say at the result and sat between the clock and the cards.
+            ClientHealthbar.Suppressed = results;
+            if (resultsShot != null) {
+                if (results) ShowResultsShot();
+                else resultsShot.Hide();
+            }
             if (results) {
                 teamCard.Hide();
                 if (loadout != null) loadout.card.Hide();
@@ -796,6 +815,12 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             }
             if (hasTeam) teamCard.Show();
             if (loadout != null && loadout.HasLoadout) loadout.card.Show();
+        }
+
+        /// <summary>Films the winners' base from the field side, or the middle of the field on a draw (see <see cref="CTF_MapMath.ResultsShot"/>).</summary>
+        void ShowResultsShot() {
+            CTF_MapMath.ResultsShot(map.Stand(CTF_Team.Red), map.Stand(CTF_Team.Blue), state.redScore, state.blueScore, out Vector3 focus, out Vector3 from);
+            resultsShot.Show(focus, from);
         }
 
         /// <summary>
@@ -811,10 +836,17 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (toolbarCanvas.enabled != shown) toolbarCanvas.enabled = shown;
         }
 
+        /// <summary>A rotation whose forward points from the team's stand across the field (flat).</summary>
+        Quaternion FacingField(CTF_Team team) {
+            Vector3 across = map.Stand(CTF_Rules.Other(team)) - map.Stand(team);
+            across.y = 0f;
+            return across.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(across, Vector3.up) : Quaternion.identity;
+        }
+
         static T Pick<T>(T red, T blue, CTF_Team team) => team == CTF_Team.Red ? red : blue;
 
-        /// <summary>Two team-colour confetti bursts in front of the team's stand and a ring on it; with <paramref name="feel"/>, a screen flash and a shake too.</summary>
-        void Celebrate(CTF_Team team, bool feel = true) {
+        /// <summary>Two team-colour confetti bursts in front of the team's stand, a ring on it, a screen flash and a shake.</summary>
+        void Celebrate(CTF_Team team) {
             Color color = CTF_Rules.Color(team);
             Vector3 stand = map.Stand(team);
             Vector3 field = map.Stand(CTF_Rules.Other(team)) - stand;
@@ -825,7 +857,6 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             GameFx.Play(FxKind.Confetti, front + side * captureConfettiOffset.z, color, captureConfettiScale);
             GameFx.Play(FxKind.Confetti, front - side * captureConfettiOffset.z, color, captureConfettiScale);
             GameFx.Play(FxKind.ShockwaveRing, stand, color, captureRingScale);
-            if (!feel) return;
             CameraShake.Kick(captureShake, captureShakeSeconds);
             ScreenFx.Flash(new Color(color.r, color.g, color.b, captureFlashAlpha));
         }
@@ -856,12 +887,12 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             }
             if (message.kind == CTF_PowerUpKind.Overcharge) {
                 overcharge.Begin(message.playerId, ActorBody(message.playerId), message.seconds);
-                if (message.playerId == MyId) ScreenFx.ShowText("OVERCHARGE", color, powerUpTextSeconds, powerUpTextSize);
+                if (message.playerId == MyId) toasts.Push(overchargeIcon, color, $"Overcharge {message.seconds:0} s", powerUpToastSeconds);
                 return;
             }
             if (message.playerId != MyId) return;
             bool health = message.kind == CTF_PowerUpKind.Health;
-            ScreenFx.ShowText(health ? "+HEALTH" : "SPEED", color, powerUpTextSeconds, powerUpTextSize);
+            toasts.Push(health ? healthIcon : speedIcon, color, health ? "Health restored" : $"Speed boost {message.seconds:0} s", powerUpToastSeconds);
             if (!health) {
                 ScreenFx.SetSpeedLines(speedLines);
                 speedLinesUntil = Time.time + message.seconds;
@@ -877,7 +908,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             bool ours = team == myTeam;
             int seconds = Mathf.RoundToInt(message.seconds);
             if (minimap != null) minimap.Sweep(team, message.seconds);
-            if (message.playerId == MyId) ScreenFx.ShowText("RADAR", color, powerUpTextSeconds, powerUpTextSize);
+
             string who = CTF_Rules.PlayerLabel(ActorName(message.playerId), message.playerId == MyId, ours);
             toasts.Push(radarIcon, ours ? color : dangerColor,
                 ours ? $"{who}: radar {seconds} s" : $"<b>Spotted!</b> {seconds} s", powerUpToastSeconds + 1f);
@@ -910,7 +941,7 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             GameFx.Play(ring ? FxKind.ShockwaveRing : FxKind.Heal, message.position, color, perkFxScale);
             if (message.actorId != MyId) return;
             GameSfx.Play(speed ? SfxCue.Whoosh : SfxCue.Pickup);
-            ScreenFx.ShowText(CTF_Loadouts.Get(message.perk).title.ToUpperInvariant(), color, powerUpTextSeconds, perkTextSize);
+            toasts.Push(speed ? speedIcon : healthIcon, color, CTF_Loadouts.Get(message.perk).title, powerUpToastSeconds);
             if (speed && message.seconds > 0f) {
                 ScreenFx.SetSpeedLines(speedLines);
                 speedLinesUntil = Mathf.Max(speedLinesUntil, Time.time + message.seconds);

@@ -26,7 +26,7 @@ namespace Universes.UniverseData.tower_defense {
         public readonly TD_EnemyKind deployKind;
         public readonly float deployEvery;
         public readonly int deployTimes;
-        /// <summary>A word or two for the next-wave chip on why this enemy is a threat ("Shielded").</summary>
+        /// <summary>A short line for the new-enemy card on why this enemy is a threat ("Shield blocks weak hits").</summary>
         public readonly string trait;
         /// <summary>What beats it, for the new-enemy card the first time it comes ("Use Cannons, Snipers or Tesla").</summary>
         public readonly string counter;
@@ -93,6 +93,8 @@ namespace Universes.UniverseData.tower_defense {
         /// </summary>
         public const float WorldScale = 0.6f;
         public const float FlyHeight = 7f * WorldScale;
+        /// <summary>The Sky Fortress cruises higher than other flyers: over the towers' heads and the tunnel's roof, not through them.</summary>
+        public const float FortressAltitude = 14f * WorldScale;
         /// <summary>Metres between neighbouring tower cells.</summary>
         public const float CellSize = 4.5f;
         /// <summary>A player can build on, upgrade or sell a cell this close to their character.</summary>
@@ -161,16 +163,16 @@ namespace Universes.UniverseData.tower_defense {
         // The build area is the rectangle (x, z min and max) cells may cover.
         static readonly Layout[] Layouts = {
             // Meadow: the original zigzag across the field.
-            new("Long zigzag, room everywhere", new Vector4(-54f, -40f, 54f, 34f),
+            new("Long road, many corners", new Vector4(-54f, -40f, 54f, 34f),
                 new Vector3(-70f, 0f, -70f), new Vector3(-70f, 0f, -48f), new Vector3(-70f, 0f, 28f), new Vector3(-36f, 0f, 28f), new Vector3(-36f, 0f, -30f), new Vector3(0f, 0f, -30f),
                 new Vector3(0f, 0f, 40f), new Vector3(34f, 0f, 40f), new Vector3(34f, 0f, -44f), new Vector3(70f, 0f, -44f), new Vector3(70f, 0f, 10f)),
             // Switchback: long horizontal legs stacked like a snake, so one tower covers two or three of them.
-            new("Stacked legs, towers cover two", new Vector4(-52f, -36f, 38f, 34f),
+            new("Lanes run close: cover two", new Vector4(-52f, -36f, 38f, 34f),
                 new Vector3(-90f, 0f, 44f), new Vector3(-70f, 0f, 44f), new Vector3(50f, 0f, 44f), new Vector3(50f, 0f, 12f), new Vector3(-50f, 0f, 12f),
                 new Vector3(-50f, 0f, -20f), new Vector3(50f, 0f, -20f), new Vector3(50f, 0f, -48f), new Vector3(0f, 0f, -48f)),
             // Spiral: one long loop around the field that winds inward to a base in the middle, so towers inside
             // the loop reach two rings of road and the last ring passes right under the whole defence.
-            new("Spirals in to a central base", new Vector4(-48f, -36f, 46f, 30f),
+            new("Loops inward to the base", new Vector4(-48f, -36f, 46f, 30f),
                 new Vector3(-96f, 0f, -50f), new Vector3(-76f, 0f, -50f), new Vector3(50f, 0f, -50f), new Vector3(50f, 0f, 34f), new Vector3(-58f, 0f, 34f),
                 new Vector3(-58f, 0f, -22f), new Vector3(24f, 0f, -22f), new Vector3(24f, 0f, 8f), new Vector3(-22f, 0f, 8f)),
         };
@@ -180,8 +182,8 @@ namespace Universes.UniverseData.tower_defense {
 
         /// <summary>How many maps there are (<see cref="TD_MapId"/>).</summary>
         public static int MapCount => Layouts.Length;
-        /// <summary>The picture set clients register for the map vote (one picture per <see cref="TD_MapId"/>).</summary>
-        public const string MapVoteImageSet = "tower_defense.maps";
+        /// <summary>The map vote's title: clients draw a vote with this title on the HUD's own vote panel (TD_MapVote).</summary>
+        public const string MapVoteTitle = "PICK A MAP";
         /// <summary>The map vote card's line for <paramref name="id"/>.</summary>
         public static string MapPitch(TD_MapId id) => Layouts[Mathf.Clamp((int)id, 0, Layouts.Length - 1)].pitch;
         /// <summary>The map the road, cells and lane track describe now.</summary>
@@ -263,16 +265,16 @@ namespace Universes.UniverseData.tower_defense {
                 counter: "Cannons"),
             new("Tank", 650, 2.9f, 28, 10, false, 10f, trait: "Heavy armour",
                 counter: "Cannons, Snipers"),
-            new("Chopper", 260, 5.6f, 18, 6, true, 0f, trait: "Flies",
-                counter: "Needs air towers"),
-            new("Heavy Tank", 5200, 2.1f, 250, 40, false, 18f, trait: "Boss",
+            new("Chopper", 260, 5.6f, 18, 6, true, 0f, trait: "Flies: ground guns can't hit it",
+                counter: "Gunners, Snipers, Missiles"),
+            new("Heavy Tank", 5200, 2.1f, 250, 40, false, 18f, trait: "Thick armour, crushes the base",
                 counter: "Snipers, Frost, Airstrike"),
-            new("Shield Tank", 300, 3.4f, 24, 4, false, 6f, shield: 1.1f, trait: "Shielded",
+            new("Shield Tank", 300, 3.4f, 24, 4, false, 6f, shield: 1.1f, trait: "Shield blocks weak hits",
                 counter: "Cannons, Snipers, Tesla"),
-            new("Medic", 260, 4.2f, 20, 5, false, 2f, heal: 0.1f, trait: "Heals others",
-                counter: "Kill it first"),
-            new("Carrier", 520, 3.6f, 24, 8, false, 4f, splits: 4, trait: "Drops drones",
-                counter: "Kill before it splits"),
+            new("Medic", 260, 4.2f, 20, 5, false, 2f, heal: 0.1f, trait: "Heals others: kill it first",
+                counter: "Snipers, Cannons"),
+            new("Carrier", 520, 3.6f, 24, 8, false, 4f, splits: 4, trait: "Bursts into drones near the base",
+                counter: "Cannons, Snipers, then Tesla"),
             new("Drone", 40, 9f, 3, 1, true, 0f, trait: "Fast swarm",
                 counter: "Gunners, Tesla"),
             new("Raider", 140, 8.5f, 9, 3, false, 4f, trait: "Very fast",
@@ -283,7 +285,7 @@ namespace Universes.UniverseData.tower_defense {
                 counter: "Snipers, Lasers, Missiles"),
             // The final boss of a 20-wave game: a flying fortress that launches drone flights as it crosses the
             // field, so a defence with no anti-air (or only one gun for it) falls on the last wave.
-            new("Sky Fortress", 5600, 1.9f, 400, 45, true, 8f, trait: "Boss, launches drones",
+            new("Sky Fortress", 8000, 1.9f, 400, 45, true, 8f, trait: "Launches drone flights",
                 counter: "Snipers, Lasers, Missiles", deploy: 3, deployEvery: 7f, deployTimes: 6),
         };
 
@@ -407,11 +409,25 @@ namespace Universes.UniverseData.tower_defense {
 
         public static Vector3 EnemyPosition(TD_EnemyKind kind, float distance, out Vector3 forward) {
             Vector3 p = LaneTrack.Evaluate(distance, out forward);
-            if (Enemy(kind).flying) p.y += FlyHeight;
+            p.y += Altitude(kind);
             return p;
         }
 
+        /// <summary>How high above the road an enemy travels (0 for ground units).</summary>
+        public static float Altitude(TD_EnemyKind kind) =>
+            kind == TD_EnemyKind.SkyFortress ? FortressAltitude : Enemy(kind).flying ? FlyHeight : 0f;
+
         public static Vector3 EnemyPosition(TD_EnemyKind kind, float distance) => EnemyPosition(kind, distance, out _);
+
+        /// <summary>
+        /// Where the simulation measures splash, flak and chain distances: every flyer at <see cref="FlyHeight"/>.
+        /// The Sky Fortress only looks higher (<see cref="Altitude"/>), so it is as easy to reach as any other flyer.
+        /// </summary>
+        public static Vector3 CombatPosition(TD_EnemyKind kind, float distance) {
+            Vector3 p = LaneTrack.Evaluate(distance);
+            if (Enemy(kind).flying) p.y += FlyHeight;
+            return p;
+        }
 
         public static bool IsBossWave(int wave) => wave >= BossEvery && wave % BossEvery == 0;
 

@@ -124,12 +124,13 @@ namespace Universes.UniverseData.war_valley.Client {
         sealed class Tracked {
             public EntityBase Entity;
             public Action Unbind;
+            /// <summary>When this building next puffs damage smoke (each keeps its own beat).</summary>
+            public float NextSmoke;
         }
 
         readonly WV_BattleFeedbackTuning tuning;
         readonly WV_CommanderSelection selection;
         readonly Dictionary<EntityBase, Tracked> tracked = new();
-        float damagedSmokeTimer;
         readonly Queue<GameObject> ruins = new();
         bool enabled;
 
@@ -181,31 +182,45 @@ namespace Universes.UniverseData.war_valley.Client {
         /// Called every frame: a building at half health or less trails smoke from its roof, so the
         /// commander sees which part of the base is about to fall without reading a health bar.
         /// </summary>
-        public void Tick(float deltaTime) {
+        public void Tick() {
             if (!enabled)
                 return;
-            damagedSmokeTimer -= deltaTime;
-            if (damagedSmokeTimer > 0f)
-                return;
-            damagedSmokeTimer = tuning.damagedSmokeInterval;
+            float now = Time.time;
             foreach (Tracked entry in tracked.Values) {
-                if (entry.Entity is not StructureComponent || !IsBadlyDamaged(entry.Entity))
+                if (now < entry.NextSmoke || entry.Entity is not StructureComponent)
                     continue;
+                float damage = Damage(entry.Entity);
+                if (damage <= 0f)
+                    continue;
+                // Each building keeps its own loose beat, so a battered base never puffs in lockstep.
+                entry.NextSmoke = now + tuning.damagedSmokeInterval
+                                  * UnityEngine.Random.Range(1f - SmokeBeatJitter, 1f + SmokeBeatJitter);
                 Vector3 top = GetTop(entry.Entity);
                 if (!IsWorthShowing(top))
                     continue;
                 float cells = entry.Entity.TryGetComponent(out WV_Constructable site) ? Mathf.Sqrt(site.FootprintCells) : 1f;
-                GameFx.Play(FxKind.Smoke, top, tuning.damagedSmokeScale * cells);
+                // The closer to falling, the thicker the plume.
+                GameFx.Play(FxKind.Smoke, top, tuning.damagedSmokeScale * cells * Mathf.Lerp(1f, 1.8f, damage));
             }
         }
 
-        bool IsBadlyDamaged(EntityBase entity) {
+        /// <summary>Share either side of the smoke interval each building's beat may wander.</summary>
+        const float SmokeBeatJitter = 0.35f;
+
+        /// <summary>
+        /// 0 while a standing building is above <see cref="WV_BattleFeedbackTuning.damagedSmokeHealth"/> of its
+        /// health (or still rising), up to 1 as it nears zero.
+        /// </summary>
+        float Damage(EntityBase entity) {
             if (entity == null || entity.HealthComponent == null)
-                return false;
+                return 0f;
             if (entity.TryGetComponent(out WV_Constructable site) && !site.IsOperational)
-                return false;
+                return 0f;
             long max = entity.MaxHealth.Value, health = entity.Health.Value;
-            return max > 0 && health > 0 && health <= max * tuning.damagedSmokeHealth;
+            float threshold = max * tuning.damagedSmokeHealth;
+            if (max <= 0 || health <= 0 || health > threshold || threshold <= 0f)
+                return 0f;
+            return 1f - health / threshold;
         }
 
         // --- Tracking -----------------------------------------------------------

@@ -63,6 +63,21 @@ namespace RyanAssets.Client.ClientUI.Topbar {
             GameNameRuleChanged?.Invoke();
         }
 
+        static string statusOverride;
+
+        /// <summary>
+        /// Shows <paramref name="text"/> in the status pill instead of the server's shared message, for a line only this
+        /// player should read ("You win!" where everyone else sees "Ryan wins!"). Null or empty goes back to the server's.
+        /// Games clear it when they unload.
+        /// </summary>
+        public static void SetStatusOverride(string text) {
+            if (string.IsNullOrEmpty(text)) text = null;
+            if (statusOverride == text)
+                return;
+            statusOverride = text;
+            GameNameRuleChanged?.Invoke();
+        }
+
         void RefreshStatus() => OnTopMessageChanged(SharedGlobalEvents.Instance != null ? SharedGlobalEvents.Instance.TopMessage : null);
 
         void OnEnable() {
@@ -107,6 +122,8 @@ namespace RyanAssets.Client.ClientUI.Topbar {
         }
 
         void OnTopMessageChanged(string message) {
+            if (statusOverride != null)
+                message = statusOverride;
             bool showName = showGameNameWhenIdle && !hideGameName && !gameNameExpired;
             string text = string.IsNullOrEmpty(message) && showName
                 ? FormatGameName(ClientConnector.joinUniverseId)

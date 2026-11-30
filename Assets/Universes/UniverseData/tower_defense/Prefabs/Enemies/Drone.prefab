@@ -68,6 +68,8 @@ MonoBehaviour:
   seen: 0
   slowed: 0
   tinted: 0
+  barInView: 1
+  boss: 0
 --- !u!114 &5009202941230696737
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -82,12 +84,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Universes.UniverseData.tower_defense.Shared::Universes.UniverseData.tower_defense.TD_EnemyAnimator
   style: 4
   body: {fileID: 2807562267252242745}
-  wheelTurnsPerMetre: 1.0150188
-  rockHeight: 0.023519998
+  wheelTurnsPerMetre: 0.83589774
+  rockHeight: 0.028560001
   rockFrequency: 9
   pitchDegrees: 3
   rotorSpeed: 1800
-  hoverHeight: 0.0686
+  hoverHeight: 0.0833
   hoverFrequency: 2.2
   bankDegrees: 22
 --- !u!1 &2622016424319000925
@@ -117,8 +119,8 @@ Transform:
   m_GameObject: {fileID: 2622016424319000925}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.48999998, z: 0}
-  m_LocalScale: {x: 1.7639999, y: 1.7639999, z: 1.7639999}
+  m_LocalPosition: {x: 0, y: 0.595, z: 0}
+  m_LocalScale: {x: 2.142, y: 2.142, z: 2.142}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 5381624037462874685}
@@ -450,7 +452,7 @@ Transform:
   m_GameObject: {fileID: 8354143559369211929}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 2.572, z: 0}
+  m_LocalPosition: {x: 0, y: 2.8660002, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -502,7 +504,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
   m_LocalPosition: {x: 0, y: -4.1400003, z: 0}
-  m_LocalScale: {x: 1.568, y: 1.568, z: 1}
+  m_LocalScale: {x: 1.9040002, y: 1.9040002, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 5381624037462874685}
@@ -578,27 +580,27 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 472532, guid: debe308a6be824b239c65a42b6c0f1a4, type: 3}
       propertyPath: m_LocalScale.x
-      value: 0.31410086
+      value: 0.3814082
       objectReference: {fileID: 0}
     - target: {fileID: 472532, guid: debe308a6be824b239c65a42b6c0f1a4, type: 3}
       propertyPath: m_LocalScale.y
-      value: 0.31410086
+      value: 0.3814082
       objectReference: {fileID: 0}
     - target: {fileID: 472532, guid: debe308a6be824b239c65a42b6c0f1a4, type: 3}
       propertyPath: m_LocalScale.z
-      value: 0.31410086
+      value: 0.3814082
       objectReference: {fileID: 0}
     - target: {fileID: 472532, guid: debe308a6be824b239c65a42b6c0f1a4, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.00070893764
+      value: 0.0008609295
       objectReference: {fileID: 0}
     - target: {fileID: 472532, guid: debe308a6be824b239c65a42b6c0f1a4, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.064875275
+      value: 0.078777134
       objectReference: {fileID: 0}
     - target: {fileID: 472532, guid: debe308a6be824b239c65a42b6c0f1a4, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.0030047297
+      value: -0.0036486387
       objectReference: {fileID: 0}
     - target: {fileID: 472532, guid: debe308a6be824b239c65a42b6c0f1a4, type: 3}
       propertyPath: m_LocalRotation.w
@@ -632,6 +634,10 @@ PrefabInstance:
       propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2349936, guid: debe308a6be824b239c65a42b6c0f1a4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 80f143c3914e6d65ab5a3932784b1cde, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

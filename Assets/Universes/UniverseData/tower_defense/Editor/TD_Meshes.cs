@@ -95,6 +95,41 @@ namespace Universes.UniverseData.tower_defense.Editor {
             return result;
         }
 
+        /// <summary>
+        /// A unit cube (to be scaled to <paramref name="size"/> by its transform, like a primitive cube) whose UVs run in
+        /// world metres: one texture repeat covers <paramref name="tileWidth"/> by <paramref name="tileHeight"/> metres on every face
+        /// at that size, so a masonry texture keeps real-sized stones on long walls and short pillars alike.
+        /// Shared by every box of the same size.
+        /// </summary>
+        public static Mesh TiledBox(string folder, Vector3 size, float tileWidth, float tileHeight) {
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangles = new List<int>();
+            void Face(Vector3 normal, Vector3 u, Vector3 v) {
+                int start = vertices.Count;
+                Vector3 centre = normal * 0.5f;
+                Vector3 hu = u * 0.5f, hv = v * 0.5f;
+                // Metres along each face axis at the box's real size.
+                float uMetres = Vector3.Scale(u, size).magnitude, vMetres = Vector3.Scale(v, size).magnitude;
+                bool flat = Mathf.Abs(normal.y) > 0.5f; // top and bottom: the same repeat both ways
+                float su = uMetres / tileWidth, sv = vMetres / (flat ? tileWidth : tileHeight);
+                vertices.AddRange(new[] { centre - hu - hv, centre + hu - hv, centre + hu + hv, centre - hu + hv });
+                for (int k = 0; k < 4; k++) normals.Add(normal);
+                uvs.AddRange(new[] { new Vector2(0f, 0f), new Vector2(su, 0f), new Vector2(su, sv), new Vector2(0f, sv) });
+                triangles.AddRange(new[] { start, start + 2, start + 1, start, start + 3, start + 2 });
+            }
+            // u x v points away from each face's normal so the winding is clockwise seen from outside.
+            Face(Vector3.forward, Vector3.left, Vector3.up);
+            Face(Vector3.back, Vector3.right, Vector3.up);
+            Face(Vector3.right, Vector3.forward, Vector3.up);
+            Face(Vector3.left, Vector3.back, Vector3.up);
+            Face(Vector3.up, Vector3.right, Vector3.forward);
+            Face(Vector3.down, Vector3.right, Vector3.back);
+            string name = $"StoneBox_{size.x:0.##}x{size.y:0.##}x{size.z:0.##}".Replace('.', '_');
+            return Save(folder, name, vertices, normals, triangles, uvs);
+        }
+
         static Mesh Save(string folder, string name, List<Vector3> vertices, List<Vector3> normals, List<int> triangles, List<Vector2> uvs) {
             string path = $"{folder}/{name}.asset";
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);

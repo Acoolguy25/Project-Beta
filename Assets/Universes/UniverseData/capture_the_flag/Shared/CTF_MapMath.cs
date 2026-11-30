@@ -7,6 +7,21 @@ namespace Universes.UniverseData.capture_the_flag {
     /// half a circle, so every player has their own base on the left and attacks to the right.
     /// </summary>
     public static class CTF_MapMath {
+        /// <summary>
+        /// The results shot: the winners' stand seen from the field side (from it towards the losers' stand), or
+        /// on a draw the middle of the field seen side-on, square to the line between the stands.
+        /// </summary>
+        public static void ResultsShot(Vector3 redStand, Vector3 blueStand, int redScore, int blueScore, out Vector3 focus, out Vector3 from) {
+            if (redScore == blueScore) {
+                focus = (redStand + blueStand) * 0.5f;
+                from = Vector3.Cross(Vector3.up, blueStand - redStand);
+                return;
+            }
+            bool redWon = redScore > blueScore;
+            focus = redWon ? redStand : blueStand;
+            from = (redWon ? blueStand : redStand) - focus;
+        }
+
         /// <summary>Whether <paramref name="team"/> sees the map turned half a circle (its base is on the world's right).</summary>
         public static bool Flipped(CTF_Team team) => team == CTF_Team.Blue;
 

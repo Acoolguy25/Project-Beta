@@ -3,6 +3,7 @@
     "rootNamespace": "RyanAssets.Cameras.Tests",
     "references": [
         "RyanAssets.Cameras",
+        "RyanAssets.Shared.Declarations",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

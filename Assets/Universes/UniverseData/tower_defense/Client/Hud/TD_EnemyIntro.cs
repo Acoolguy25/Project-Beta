@@ -19,7 +19,8 @@ namespace Universes.UniverseData.tower_defense.Client {
             public TMP_Text title, counter;
         }
 
-        [Range(0f, 1f)] public float frameTint = 0.32f;
+        [Range(0f, 1f)] public float frameTint = 0.12f;
+        public Color traitColor = new(1f, 0.72f, 0.3f);
 
         public TD_Fader fader;
         public TMP_Text heading;
@@ -31,7 +32,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         public bool Show(int wave, Func<TD_EnemyKind, Sprite> portraitOf) {
             if (wave == shownWave) return fader.Visible;
             shownWave = wave;
-            int row = 0;
+            int row = 0, bosses = 0;
             for (int i = 0; i < TD_Rules.Enemies.Length && row < rows.Length; i++) {
                 var kind = (TD_EnemyKind)i;
                 if (!TD_Rules.IsNew(kind, wave)) continue;
@@ -42,14 +43,16 @@ namespace Universes.UniverseData.tower_defense.Client {
                     r.portrait.sprite = portraitOf?.Invoke(kind);
                     r.portrait.enabled = r.portrait.sprite != null;
                 }
-                Color accent = TD_Palette.Enemy(kind);
-                if (r.frame != null) r.frame.color = new Color(accent.r, accent.g, accent.b, frameTint);
+                // One warning amber for every trait (cyan only for the shield, which is what it shows): no per-kind rainbow.
+                Color accent = kind == TD_EnemyKind.Shield ? TD_Palette.Shield : traitColor;
+                if (r.frame != null) r.frame.color = new Color(1f, 1f, 1f, frameTint); // the wave chips' neutral backing
                 string color = ColorUtility.ToHtmlStringRGB(accent);
-                r.title.text = $"{stats.name}  <color=#{color}>{stats.trait}</color>";
-                r.counter.text = stats.counter;
+                r.title.text = stats.name;
+                r.counter.text = $"<color=#{color}>{stats.trait}</color>\n<color=#7D8796>Use</color>  {stats.counter}";
+                if (TD_Rules.IsBoss(kind)) bosses++;
             }
             for (int i = row; i < rows.Length; i++) rows[i].root.SetActive(false);
-            if (heading != null) heading.text = row > 1 ? "NEW ENEMIES" : "NEW ENEMY";
+            if (heading != null) heading.text = bosses == row ? (row > 1 ? "NEW BOSSES" : "NEW BOSS") : row > 1 ? "NEW ENEMIES" : "NEW ENEMY";
             fader.Set(row > 0);
             return row > 0;
         }

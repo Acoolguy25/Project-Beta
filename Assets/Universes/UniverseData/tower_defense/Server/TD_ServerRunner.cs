@@ -235,14 +235,15 @@ namespace Universes.UniverseData.tower_defense.Server {
         }
 
         /// <summary>
-        /// The shared vote panel asks for the battlefield. The coming game already has the rotation's map; the vote
+        /// The map vote (clients draw it on the HUD's vote panel, TD_MapVote) asks for the battlefield. The coming
+        /// game already has the rotation's map; the vote
         /// only moves it when one map clearly wins (no votes or a tie keeps the rotation). Skipped when pinned.
         /// </summary>
         async UniTask MapVoteAsync(CancellationToken token) {
             if (pinnedMap >= 0 || TD_Rules.MapCount < 2) return;
             var maps = Enumerable.Range(0, TD_Rules.MapCount).Select(i => (TD_MapId)i).ToArray();
-            var result = await ServerVote.StartDynamicVote("Pick a map", "", maps.Select(m => m.ToString()).ToArray(),
-                maps.Select(TD_Rules.MapPitch).ToArray(), mapVoteSeconds, token, imageSet: TD_Rules.MapVoteImageSet);
+            var result = await ServerVote.StartDynamicVote(TD_Rules.MapVoteTitle, "", maps.Select(m => m.ToString()).ToArray(),
+                maps.Select(TD_Rules.MapPitch).ToArray(), mapVoteSeconds, token);
             if (result.winner < 0 || result.winner == (int)TD_Rules.Map) return;
             map.ShowMap((TD_MapId)result.winner);
             ServerPlayerCharacter.Instance.SpawnAllPlayerCharacters(); // the players' spawn point moved with the map

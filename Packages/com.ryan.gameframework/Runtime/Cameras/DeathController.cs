@@ -22,16 +22,16 @@ namespace RyanAssets.Cameras {
         [SerializeField, Min(0.05f)] float clearance = 0.4f;
         [Tooltip("What the camera may not pass through.")]
         [SerializeField] LayerMask blockers = Physics.DefaultRaycastLayers;
-        [Tooltip("Most the view tips down towards the body (degrees).")]
-        [SerializeField, Range(0f, 89f)] float maxPitch = 20f;
+        [Tooltip("Most the view tips down towards the body (degrees); steep enough to keep a body on the floor in frame from the raised spot.")]
+        [SerializeField, Range(0f, 89f)] float maxPitch = 55f;
         [Tooltip("Closer than this (metres, along the ground) to the body, the camera is boxed in: it goes up over the body instead.")]
         [SerializeField, Min(0f)] float crampedDistance = 1.5f;
         [Tooltip("Boxed in: metres the camera rises over the body (stopping short of a ceiling).")]
         [SerializeField, Min(0f)] float crampedRise = 5f;
         [Tooltip("Boxed in: metres it also backs off along the roomiest side, so the view is not straight down.")]
         [SerializeField, Min(0f)] float crampedPullBack = 1.5f;
-        [Tooltip("Boxed in: most the view tips down towards the body (degrees).")]
-        [SerializeField, Range(0f, 89f)] float crampedMaxPitch = 55f;
+        [Tooltip("Boxed in: most the view tips down towards the body (degrees). Steeper than maxPitch, since the camera is right over the body.")]
+        [SerializeField, Range(0f, 89f)] float crampedMaxPitch = 70f;
         [Tooltip("A side with room for this share of the pull-back is good enough; otherwise the roomiest side wins.")]
         [SerializeField, Range(0.1f, 1f)] float roomyShare = 0.7f;
         [Tooltip("The placement starts at least this high (metres) over the ground under the body, so a body on the floor does not put the camera at floor level.")]
@@ -41,12 +41,14 @@ namespace RyanAssets.Cameras {
         [SerializeField] bool followBody = true;
         [Tooltip("How fast the view turns after the body (higher is snappier).")]
         [SerializeField, Min(0.1f)] float followSharpness = 6f;
-        [Tooltip("Metres below the body's camera anchor to aim at (the anchor is at head height; this frames the torso).")]
+        [Tooltip("With no visible mesh to frame, aim this many metres below the body's camera anchor (head height).")]
         [SerializeField, Min(0f)] float aimBelowAnchor = 0.8f;
-        [Tooltip("Stop following once the body is this far (metres) from where it fell: a respawn moves or hides it.")]
+        [Tooltip("Stop following once the body is this far (metres) from where it fell: a respawn moves or hides it. Keep it well above crampedDistance and the ragdoll's slide.")]
         [SerializeField, Min(0.5f)] float followRange = 8f;
 
-        Transform anchor;
+        Transform anchor, character;
+        readonly System.Collections.Generic.List<SkinnedMeshRenderer> skins = new();
+        readonly System.Collections.Generic.List<Renderer> bodyRenderers = new();
         Vector3 fellAt;
         float pitchLimit;
         bool placed;
@@ -63,6 +65,7 @@ namespace RyanAssets.Cameras {
                 return;
             }
             anchor = target != null ? target.CharacterCamera : null;
+            character = target != null ? target.transform : null;
             foreach (var cinemachine in GetComponentsInChildren<CinemachineCamera>(true))
                 cinemachine.LookAt = cinemachine.Follow = null;
         }
@@ -75,24 +78,58 @@ namespace RyanAssets.Cameras {
             Vector3 spot = DeathCameraPlacement.ClearSpotBehind(body, transform.forward, anchor.forward, anchor.root, settings, out Vector3 side);
             // Boxed in (the camera could barely leave the body): a pull-back there showed only the wall beside
             // it, so rise over the body instead and look down at it from just off the roomiest side.
-            bool cramped = Vector3.ProjectOnPlane(body - spot, Vector3.up).magnitude < crampedDistance;
+            bool cramped = DeathCameraPlacement.IsCramped(body, spot, crampedDistance);
             if (cramped) {
                 settings.pullBack = crampedPullBack;
                 settings.rise = crampedRise;
                 spot = DeathCameraPlacement.ClearSpotAlong(body, side, anchor.root, settings, out _);
             }
             fellAt = anchor.position;
+            // The character's own meshes only: its root may be a container shared with other players.
+            Transform own = character != null ? character : anchor;
+            own.GetComponentsInChildren(skins);
+            own.GetComponentsInChildren(bodyRenderers);
             pitchLimit = cramped ? crampedMaxPitch : maxPitch;
             placed = true;
             transform.position = spot;
-            transform.rotation = cramped
-                ? DeathCameraPlacement.ViewOver(spot, anchor.position, side, crampedMaxPitch)
-                : DeathCameraPlacement.ViewOver(spot, body, transform.forward, maxPitch);
+            transform.rotation = DeathCameraPlacement.ViewOver(spot, BodyCentre(), cramped ? side : transform.forward, pitchLimit);
         }
 
         public override void DisableCamera(Transform newCamera, GameCameraType newCameraType) {
             base.DisableCamera(newCamera, newCameraType);
             placed = false;
+        }
+
+        /// <summary>
+        /// The middle of the body: the skeleton's root bone (the hips) when it is skinned, since a ragdoll's
+        /// skinned bounds stay sized for the standing pose and sit metres above a body lying on the floor
+        /// (try-5 review: the view aimed over the body and left it at the bottom edge). Otherwise the middle
+        /// of its visible meshes, or a point under the anchor (head height) when none is drawn.
+        /// </summary>
+        Vector3 BodyCentre() {
+            // The largest skinned mesh is the body; a first-person arms or held-item mesh is smaller.
+            SkinnedMeshRenderer body = null;
+            float bodySize = 0f;
+            foreach (SkinnedMeshRenderer skin in skins) {
+                if (skin == null || skin.rootBone == null || !skin.gameObject.activeInHierarchy) continue;
+                float size = skin.localBounds.size.sqrMagnitude;
+                if (size > bodySize) {
+                    body = skin;
+                    bodySize = size;
+                }
+            }
+            if (body != null) return body.rootBone.position;
+            bool any = false;
+            Bounds bounds = default;
+            foreach (Renderer part in bodyRenderers) {
+                if (part == null || !part.enabled || !part.gameObject.activeInHierarchy || part is ParticleSystemRenderer) continue;
+                if (any) bounds.Encapsulate(part.bounds);
+                else {
+                    bounds = part.bounds;
+                    any = true;
+                }
+            }
+            return any ? bounds.center : anchor.position + Vector3.down * aimBelowAnchor;
         }
 
         /// <summary>Turns after the ragdoll as it falls (the camera itself stays put), until a respawn moves the body away.</summary>
@@ -102,7 +139,7 @@ namespace RyanAssets.Cameras {
                 placed = false;
                 return;
             }
-            Vector3 aim = anchor.position + Vector3.down * aimBelowAnchor;
+            Vector3 aim = BodyCentre();
             Quaternion want = DeathCameraPlacement.ViewOver(transform.position, aim, transform.forward, pitchLimit);
             transform.rotation = Quaternion.Slerp(transform.rotation, want, 1f - Mathf.Exp(-followSharpness * Time.deltaTime));
         }

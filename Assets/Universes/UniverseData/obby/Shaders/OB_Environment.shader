@@ -72,13 +72,11 @@ Shader "Universes/Obby/Environment"
         #endif
         }
 
-        // 4x4 ordered dither thresholds for screen-door transparency.
-        static const half kDither[16] = { 0.0625, 0.5625, 0.1875, 0.6875, 0.8125, 0.3125, 0.9375, 0.4375,
-                                          0.25, 0.75, 0.125, 0.625, 1.0, 0.5, 0.875, 0.375 };
+        // Screen-door threshold per pixel: interleaved gradient noise, which reads as fine grain (a 4x4 ordered
+        // matrix printed a visible grid over anything mid-fade).
         half Dither(float2 pixel)
         {
-            uint2 p = uint2(pixel) % 4;
-            return kDither[p.y * 4 + p.x];
+            return frac(52.9829189 * frac(dot(pixel, float2(0.06711056, 0.00583715))));
         }
 
         // Clips the pixel when the object is faded out or sits right in front of the camera.

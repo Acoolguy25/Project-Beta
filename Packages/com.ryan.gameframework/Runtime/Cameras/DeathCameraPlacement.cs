@@ -95,6 +95,13 @@ namespace RyanAssets.Cameras {
         }
 
         /// <summary>
+        /// Boxed in: the clear spot ended up closer than <paramref name="crampedDistance"/> to the body along the
+        /// ground, so a pull-back would only show the wall beside it and the camera should rise over it instead.
+        /// </summary>
+        public static bool IsCramped(Vector3 body, Vector3 spot, float crampedDistance) =>
+            Vector3.ProjectOnPlane(body - spot, Vector3.up).magnitude < crampedDistance;
+
+        /// <summary>
         /// Faces <paramref name="target"/> from <paramref name="spot"/>, tipped down no more than
         /// <paramref name="maxPitch"/> degrees (and never up), so the view keeps the horizon instead of a
         /// close-up of the floor. Straight above the target, it faces along <paramref name="fallback"/>.

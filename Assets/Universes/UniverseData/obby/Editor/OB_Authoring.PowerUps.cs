@@ -58,9 +58,15 @@ namespace Universes.UniverseData.obby.Editor {
             return Save(root, "PowerBlock");
         }
 
-        /// <summary>The bubble round a racer with a shield or a rush: a unit-diameter glowing sphere, no collider, no shadow.</summary>
+        /// <summary>
+        /// The bubble round a racer with a shield or a rush: a unit-diameter sphere with a glowing rim and a clear middle
+        /// (OB_Bubble), no collider, no shadow.
+        /// </summary>
         static GameObject BuildPowerBubble() {
-            var material = Mat("PowerBubble", OB_Palette.Gravity, emission: 0.8f, alpha: 0.16f, smoothness: 0.95f);
+            var material = MaterialAsset(Root + "/Materials/PowerBubble.mat", FindShader("Universes/Obby/Bubble"));
+            material.SetColor("_BaseColor", OB_Palette.Gravity.WithAlpha(0.04f));
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            EditorUtility.SetDirty(material);
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             go.name = "PowerBubble";
             Object.DestroyImmediate(go.GetComponent<Collider>());
@@ -84,8 +90,8 @@ namespace Universes.UniverseData.obby.Editor {
             var powers = root.AddComponent<OB_PowerUps>();
             powers.bubblePrefab = BuildPowerBubble();
             powers.shieldIcon = SpriteAt(Icons + "icon_shield.png");
-            // Cloud Boots give a jump in mid-air: an up chevron says "jump again" (the plane read as flying).
-            powers.bootsIcon = SpriteAt(ThemeIcons + "icon_keyboard_arrow_up.png");
+            // Cloud Boots: the runner, the same glyph the shop gives the Long Boots that stretch them (a bare chevron read as "collapse").
+            powers.bootsIcon = SpriteAt(ThemeIcons + "icon_directions_run.png");
             powers.rushIcon = SpriteAt(Icons + "icon_bolt.png");
 
             Vector2 topLeft = new(0f, 1f);

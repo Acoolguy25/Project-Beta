@@ -40,13 +40,25 @@ namespace RyanAssets.Shop.Client {
         [SerializeField] ShopItemCard cardTemplate;
         [SerializeField] ScrollRect scroll;
         [SerializeField] ShopIcons icons;
-        [Tooltip("The window's card: it shrinks to the rows the open tab needs (see maxRows).")]
-        [SerializeField] RectTransform windowCard;
-        [SerializeField] GridLayoutGroup grid;
 
         [Header("Look")]
         [SerializeField] Color tabOn = new(0.25f, 0.5f, 0.95f);
         [SerializeField] Color tabOff = new(0.2f, 0.22f, 0.28f);
+        [Tooltip("Label and icon colour on the selected tab, and on the other tabs.")]
+        [SerializeField] Color tabTextOn = Color.white;
+        [SerializeField] Color tabTextOff = Color.white;
+
+        [Header("Window size")]
+        [Tooltip("The window card; its height follows the open tab's rows, with its top edge kept in place.")]
+        [SerializeField] RectTransform windowCard;
+        [Tooltip("Height of the card around the grid: padding, header and the gap under it.")]
+        [SerializeField, Min(0f)] float windowChrome = 110f;
+        [Tooltip("Rows shown before the grid scrolls.")]
+        [SerializeField, Min(1)] int maxVisibleRows = 2;
+        [Tooltip("Share of the next row shown when a tab has more rows than fit, so it plainly scrolls.")]
+        [SerializeField, Range(0f, 0.9f)] float peekRow = 0.4f;
+        [Tooltip("Fade over the grid's bottom edge, shown while a row is cut by it.")]
+        [SerializeField] GameObject bottomFade;
 
         [Header("Input")]
         [Tooltip("Opens and closes the shop.")]
@@ -56,8 +68,6 @@ namespace RyanAssets.Shop.Client {
         [SerializeField] bool showOpenButton = true;
         [SerializeField] Vector2 openButtonAnchor = new(0f, 0f);
         [SerializeField] Vector2 openButtonOffset = new(16f, 124f);
-        [Tooltip("Rows of cards the window is authored to show; a tab with fewer rows shrinks the window from the bottom, more scroll.")]
-        [SerializeField, Min(1)] int maxRows = 2;
 
         readonly List<ShopItemCard> cards = new();
         readonly List<Button> tabs = new();
@@ -68,7 +78,6 @@ namespace RyanAssets.Shop.Client {
         float nextSyncTime;
         CursorLockMode cursorBefore;
         int slotIndex;
-        float fullHeight;
 
         public bool IsOpen => open;
         public ShopCatalog Catalog => catalog;
@@ -90,6 +99,18 @@ namespace RyanAssets.Shop.Client {
             openInput = new InputAction("Shop", InputActionType.Button, bindingPath);
             if (enabled) openInput.Enable();
             if (keyLabel != null) keyLabel.text = openInput.GetBindingDisplayString(0);
+        }
+
+        /// <summary>
+        /// Recolours the selected tab and the Equip buttons in a game's own accent, with <paramref name="onAccent"/>
+        /// for the text on it; the shared look's blue is the default.
+        /// </summary>
+        public void SetAccent(Color accent, Color onAccent) {
+            tabOn = accent;
+            tabTextOn = onAccent;
+            if (cardTemplate != null) cardTemplate.SetEquipColours(accent, onAccent);
+            foreach (ShopItemCard card in cards) card.SetEquipColours(accent, onAccent);
+            Refresh();
         }
 
         /// <summary>
@@ -138,35 +159,21 @@ namespace RyanAssets.Shop.Client {
             if (closeButton != null) closeButton.onClick.AddListener(Close);
             if (scrimButton != null) scrimButton.onClick.AddListener(Close);
             if (openButton != null) openButton.onClick.AddListener(Toggle);
+            if (scroll != null) scroll.onValueChanged.AddListener(OnScrolled);
             if (cardTemplate != null) cardTemplate.gameObject.SetActive(false);
             if (tabTemplate != null) tabTemplate.gameObject.SetActive(false);
-            PinWindowTop();
         }
 
-        /// <summary>The window keeps its top edge where it was authored, so a shorter tab shrinks it from the bottom (the tabs never move).</summary>
-        void PinWindowTop() {
-            if (windowCard == null) return;
-            fullHeight = windowCard.sizeDelta.y;
-            Vector2 top = windowCard.anchoredPosition + new Vector2(0f, (1f - windowCard.pivot.y) * fullHeight);
-            windowCard.pivot = new Vector2(windowCard.pivot.x, 1f);
-            windowCard.anchoredPosition = top;
-        }
-
-        /// <summary>Fits the window to <paramref name="items"/> cards: one row of two guns left two thirds of it empty.</summary>
-        void FitWindow(int items) {
-            if (windowCard == null || grid == null || fullHeight <= 0f) return;
-            int columns = grid.constraint == GridLayoutGroup.Constraint.FixedColumnCount ? Mathf.Max(1, grid.constraintCount) : 1;
-            int rows = Mathf.Clamp(Mathf.CeilToInt(items / (float)columns), 1, maxRows);
-            float row = grid.cellSize.y + grid.spacing.y;
-            windowCard.sizeDelta = new Vector2(windowCard.sizeDelta.x, fullHeight - (maxRows - rows) * row);
-        }
 
         void OnDestroy() {
             if (closeButton != null) closeButton.onClick.RemoveListener(Close);
             if (scrimButton != null) scrimButton.onClick.RemoveListener(Close);
             if (openButton != null) openButton.onClick.RemoveListener(Toggle);
+            if (scroll != null) scroll.onValueChanged.RemoveListener(OnScrolled);
             if (open) RestoreCursor();
         }
+
+        void OnScrolled(Vector2 _) => RefreshFade();
 
         void OnEnable() {
             needsSync = true;
@@ -287,8 +294,11 @@ namespace RyanAssets.Shop.Client {
             if (catalog == null || cardTemplate == null || !open) return;
             ShopSlot slot = catalog.Slots[Mathf.Clamp(slotIndex, 0, catalog.Slots.Count - 1)];
             for (int i = 0; i < tabs.Count; i++) {
+                bool selected = i == slotIndex;
                 var image = tabs[i].GetComponent<Image>();
-                if (image != null) image.color = i == slotIndex ? catalog.Slots[i].Accent ?? tabOn : tabOff;
+                if (image != null) image.color = selected ? catalog.Slots[i].Accent ?? tabOn : tabOff;
+                foreach (Graphic mark in tabs[i].GetComponentsInChildren<Graphic>(true))
+                    if (mark != image) mark.color = selected ? tabTextOn : tabTextOff;
             }
             ulong gold = PlayerData.localData != null ? PlayerData.localData.gold.Value : 0UL;
             int level = levelOf != null ? levelOf() : int.MaxValue;
@@ -303,8 +313,70 @@ namespace RyanAssets.Shop.Client {
                     goldSprite, lockSprite, checkSprite, Buy, Equip);
             }
             for (int i = used; i < cards.Count; i++) cards[i].gameObject.SetActive(false);
+            CentreLastRow(used);
             FitWindow(used);
             RefreshGold();
+        }
+
+        bool moreBelow;
+
+        // The fade stays while rows are hidden below, and goes once the grid is scrolled to its end.
+        void RefreshFade() {
+            if (bottomFade == null) return;
+            // Only a grid that actually overflows can be at its end; before its first layout it has no height yet.
+            bool atEnd = scroll != null && scroll.content != null && scroll.viewport != null
+                && scroll.content.rect.height > scroll.viewport.rect.height + 1f && scroll.verticalNormalizedPosition <= 0.01f;
+            bottomFade.SetActive(moreBelow && !atEnd);
+        }
+
+        /// <summary>
+        /// Sizes the window to the tab's rows: whole rows up to <see cref="maxVisibleRows"/>, plus a clear slice of the
+        /// next one when more follow, so a short tab leaves no empty panel and a long one never shows a clipped sliver.
+        /// </summary>
+        void FitWindow(int items) {
+            if (windowCard == null || gridRoot == null || !gridRoot.TryGetComponent(out GridLayoutGroup grid)) return;
+            int columns = grid.constraint == GridLayoutGroup.Constraint.FixedColumnCount ? Mathf.Max(1, grid.constraintCount) : 4;
+            int rows = Mathf.Max(1, Mathf.CeilToInt(items / (float)columns));
+            int shown = Mathf.Min(rows, maxVisibleRows);
+            int padding = grid.padding.top + (gridBottomPad >= 0 ? gridBottomPad : grid.padding.bottom);
+            float height = windowChrome + padding + shown * grid.cellSize.y + (shown - 1) * grid.spacing.y;
+            if (rows > shown) height += grid.spacing.y + peekRow * grid.cellSize.y;
+            moreBelow = rows > shown;
+            RefreshFade();
+            windowCard.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+        }
+
+        /// <summary>
+        /// A grid lays a part-filled last row out from the left; its cards are taken out of the grid and placed centred under
+        /// the full rows instead, so a tab of six reads as four over two in the middle.
+        /// </summary>
+        int gridBottomPad = -1;
+
+        void CentreLastRow(int items) {
+            if (gridRoot == null || !gridRoot.TryGetComponent(out GridLayoutGroup grid)) return;
+            // The authored card carries a LayoutElement; a panel built before it keeps the plain grid.
+            if (cardTemplate == null || !cardTemplate.TryGetComponent(out LayoutElement _)) return;
+            int columns = grid.constraint == GridLayoutGroup.Constraint.FixedColumnCount ? Mathf.Max(1, grid.constraintCount) : 4;
+            int inLastRow = items % columns, firstLoose = inLastRow == 0 ? items : items - inLastRow;
+            int row = items / columns;
+            Vector2 step = grid.cellSize + grid.spacing;
+            // The grid no longer counts the loose row in its height, so its bottom padding makes room for it.
+            if (gridBottomPad < 0) gridBottomPad = grid.padding.bottom;
+            grid.padding.bottom = gridBottomPad + (inLastRow > 0 ? Mathf.CeilToInt(step.y) : 0);
+            LayoutRebuilder.MarkLayoutForRebuild(gridRoot);
+            // Padding may be uneven: centre on the full rows, not on the content.
+            float centre = (grid.padding.left - grid.padding.right) * 0.5f;
+            for (int i = 0; i < items; i++) {
+                RectTransform rect = cards[i].Rect;
+                bool loose = i >= firstLoose;
+                if (!rect.TryGetComponent(out LayoutElement element)) continue;
+                element.ignoreLayout = loose;
+                if (!loose) continue;
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1f);
+                rect.sizeDelta = grid.cellSize;
+                float column = i - firstLoose - (inLastRow - 1) * 0.5f;
+                rect.anchoredPosition = new Vector2(centre + column * step.x, -(grid.padding.top + row * step.y));
+            }
         }
 
         ulong shownGold = ulong.MaxValue;

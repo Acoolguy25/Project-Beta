@@ -1,13 +1,17 @@
 using NUnit.Framework;
+using RyanAssets.Shared.Declarations;
 
 namespace RyanAssets.Cameras.Tests {
     /// <summary>Which camera mode the controller picks (indices follow GameCameraType).</summary>
     public class CameraSelectionTests {
-        const int Spectate = 0, ThirdPerson = 2, Death = 4, FirstPerson = 6;
+        const int Spectate = (int) GameCameraType.SpectateCamera;
+        const int ThirdPerson = (int) GameCameraType.ThirdPersonCamera;
+        const int Death = (int) GameCameraType.DeathCamera;
+        const int FirstPerson = (int) GameCameraType.FirstPersonCamera;
         const int Unlocked = -1;
 
         static bool[] Available(params int[] modes) {
-            var available = new bool[7];
+            var available = new bool[FirstPerson + 1];
             foreach (int mode in modes) available[mode] = true;
             return available;
         }
@@ -46,6 +50,13 @@ namespace RyanAssets.Cameras.Tests {
         public void TheFallbackBelowSkipsBodyModesWhileDead() {
             Assert.AreEqual(Spectate, CameraSelection.Below(Available(Spectate, ThirdPerson), Death, true));
             Assert.AreEqual(ThirdPerson, CameraSelection.Below(Available(Spectate, ThirdPerson), Death, false));
+        }
+
+        [Test]
+        public void ARemovedCharacterLeavesSpectate() {
+            // On removal the controller turns the body modes off and spectate on.
+            Assert.AreEqual(Spectate, CameraSelection.Best(Available(Spectate), Unlocked, false));
+            Assert.AreEqual(Spectate, CameraSelection.Best(Available(Spectate, FirstPerson), Unlocked, true));
         }
     }
 }

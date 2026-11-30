@@ -290,8 +290,11 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// <summary>How far toward <see cref="HitFlashTint"/> a hit pulls the body at its peak.</summary>
         public const float HitFlashStrength = 0.35f;
 
-        /// <summary>Spacing between units fanned out around a single group order.</summary>
-        public const float GroupFormationSpacing = 3.2f;
+        /// <summary>
+        /// Spacing between units fanned out around a single group order: the same as a rally formation's,
+        /// so the commander's marker rings never fuse into one blob after a move order.
+        /// </summary>
+        public const float GroupFormationSpacing = FormationSpacing;
 
         /// <summary>
         /// Where one member of a group order should actually stand. Index 0 takes the clicked point and

@@ -52,6 +52,10 @@ namespace Universes.UniverseData.obby {
         public int finishedCount;
         public int playerCount;
         public string headline;
+        /// <summary>ClientId of the racer the headline is about, or -1.</summary>
+        public int headlineSubject;
+        /// <summary>The top bar's line as that racer should read it ("You win!  Next in 5"); empty when no one is named.</summary>
+        public string subjectTopMessage;
     }
 
     /// <summary>One player's own progress.</summary>

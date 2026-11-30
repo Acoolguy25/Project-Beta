@@ -17,6 +17,12 @@ namespace Universes.UniverseData.tower_defense {
             new(0.3f, 1f, 0.8f),     // Laser
         };
 
+        /// <summary>
+        /// The enemy army's one backing colour (drone bursts and other enemy-side effects): the rust of their hull
+        /// paint, so the HUD repeats the world instead of a rainbow of per-kind colours.
+        /// </summary>
+        public static readonly Color Hostile = new(0.78f, 0.42f, 0.32f);
+
         static readonly Color[] Enemies = {
             new(0.72f, 0.85f, 0.45f), // Scout
             new(0.95f, 0.75f, 0.35f), // APC
@@ -68,6 +74,15 @@ namespace Universes.UniverseData.tower_defense {
         public static Color Enemy(TD_EnemyKind kind) => Enemies[(int)kind];
         public static Color Mode(TD_Difficulty mode) => Modes[(int)mode];
         public static Color Ability(TD_Ability ability) => Abilities[(int)ability];
+
+        static readonly Color[] Maps = {
+            new(0.5f, 0.85f, 0.45f), // Meadow
+            new(1f, 0.72f, 0.3f),    // Switchback
+            new(0.45f, 0.8f, 1f),    // Spiral
+        };
+
+        /// <summary>The accent of a map's card on the map vote.</summary>
+        public static Color Map(TD_MapId map) => Maps[Mathf.Clamp((int)map, 0, Maps.Length - 1)];
 
         /// <summary>Green when healthy, amber at half, red when nearly destroyed.</summary>
         public static Color Health(float fraction) => fraction > 0.5f
