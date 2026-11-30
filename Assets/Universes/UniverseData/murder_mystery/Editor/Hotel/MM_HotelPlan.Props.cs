@@ -151,7 +151,7 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// <summary>A rug's border width, and the border's and the field's thickness (the field lies a little higher, so the two never flicker).</summary>
         const float RugBorder = 0.18f, RugBorderThickness = 0.012f, RugFieldThickness = 0.018f;
         /// <summary>The fringe off each end of a rug: how far it reaches, how thin it lies, and how far it stops short of the rug's sides.</summary>
-        const float RugFringeLength = 0.08f, RugFringeThickness = 0.006f, RugFringeInset = 0.06f;
+        const float RugFringeLength = 0.1f, RugFringeThickness = 0.012f, RugFringeInset = 0.06f;
 
         // ---- the lobby's dressing (LobbyBlocks): blocks, not models, where KayKit has nothing that fits
         /// <summary>The reception desk (plan x, z of its middle, length and depth) and the return at its west end (x, width): the trim follows them.</summary>
@@ -167,6 +167,22 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         const float DeskPlinthProud = 0.03f, DeskFriezeProud = 0.02f, DeskRailProud = 0.028f, DeskPilasterProud = 0.025f, DeskPanelProud = 0.012f;
         const float DeskPilasterWidth = 0.1f, DeskPanelMargin = 0.08f;
         const int DeskPanels = 5;
+        /// <summary>
+        /// Small warm lights in front of the desk at counter height (count, height, how far out from its front, along the
+        /// front's middle), so its trim reads: the front faces away from every lamp and rendered #060100. The builder hangs
+        /// them (<see cref="CounterLights"/>); their range, colour and strength are <see cref="MM_HotelLighting"/>'s.
+        /// </summary>
+        const int CounterLightCount = 3;
+        const float CounterLightHeight = 0.9f, CounterLightOut = 0.6f;
+
+        /// <summary>Where the counter lights hang (plan metres): evenly along the desk's front east of the return.</summary>
+        public static IEnumerable<Vector3> CounterLights() {
+            float west = ReceptionReturnX + ReceptionReturnWidth * 0.5f, east = ReceptionX + ReceptionLength * 0.5f;
+            float z = ReceptionZ - ReceptionDepth * 0.5f - CounterLightOut;
+            for (int i = 0; i < CounterLightCount; i++)
+                yield return P(Mathf.Lerp(west, east, (i + 0.5f) / CounterLightCount), CounterLightHeight, z);
+        }
+
         /// <summary>The guests' register lying on the counter (plan x, z, turn), and the brass desk bell beside it (x, z).</summary>
         const float RegisterX = 24.3f, RegisterZ = 9.45f, RegisterTurn = -10f, DeskBellX = 25.4f, DeskBellZ = 9.4f;
         /// <summary>The bell: its base plate, dome and knob (diameter and height each).</summary>
@@ -177,9 +193,18 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// </summary>
         const float LobbyTableX = 23.5f, LobbyTableZ = 5f, LobbyRugDiameter = 3f;
         const string LobbyTableModel = "restaurant/table_round_A";
-        /// <summary>The brass urn on the table (body and neck: diameter and height) and the flowers in it (a ring of blooms round a taller middle one).</summary>
-        const float UrnDiameter = 0.16f, UrnHeight = 0.24f, UrnNeckDiameter = 0.09f, UrnNeckHeight = 0.06f;
-        const float BloomDiameter = 0.09f, BloomHeight = 0.07f, BloomRing = 0.055f, BloomMiddleLift = 0.04f;
+        /// <summary>
+        /// A wooden top laid over the table's own (its diameter, a little over the model's, and thickness): KayKit's top is
+        /// a flat red cloth (#390D02 on screen), and the lobby wants a polished wood table. The round rug's middle is wine
+        /// pile (the runner's), not the gold field, so it reads against the cream checker.
+        /// </summary>
+        const float LobbyTableTopDiameter = 1.35f, LobbyTableTopThickness = 0.03f;
+        /// <summary>
+        /// The brass urn on the table (body and neck: diameter and height) and the flowers in it (a ring of blooms round a
+        /// taller middle one). At two thirds this size the flowers read as one 30 px bottle.
+        /// </summary>
+        const float UrnDiameter = 0.26f, UrnHeight = 0.38f, UrnNeckDiameter = 0.14f, UrnNeckHeight = 0.1f;
+        const float BloomDiameter = 0.12f, BloomHeight = 0.09f, BloomRing = 0.09f, BloomMiddleLift = 0.06f;
         const int BloomCount = 5;
         /// <summary>
         /// The bellhop's luggage trolley just inside the front door, east of it (plan x, z, turn): a carpeted deck on four
@@ -529,9 +554,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
 
             // The round rug under the centre table (its table is a prop: Lobby), and the urn of flowers on the table.
             blocks.Add(BlockSpec.Drum("Round Rug Border", P(LobbyTableX, RugBorderThickness * 0.5f, LobbyTableZ), LobbyRugDiameter, RugBorderThickness, Finish.RugBorder));
-            blocks.Add(BlockSpec.Drum("Round Rug", P(LobbyTableX, RugFieldThickness * 0.5f, LobbyTableZ), LobbyRugDiameter - 2f * RugBorder, RugFieldThickness, Finish.RugField));
-            float neck = TableTop + UrnHeight, blooms = neck + UrnNeckHeight;
-            blocks.Add(BlockSpec.Drum("Urn", P(LobbyTableX, TableTop + UrnHeight * 0.5f, LobbyTableZ), UrnDiameter, UrnHeight, Finish.Brass));
+            blocks.Add(BlockSpec.Drum("Round Rug", P(LobbyTableX, RugFieldThickness * 0.5f, LobbyTableZ), LobbyRugDiameter - 2f * RugBorder, RugFieldThickness, Finish.Runner));
+            blocks.Add(BlockSpec.Drum("Lobby Table Top", P(LobbyTableX, TableTop + LobbyTableTopThickness * 0.5f, LobbyTableZ), LobbyTableTopDiameter, LobbyTableTopThickness,
+                Finish.Parquet));
+            float urn = TableTop + LobbyTableTopThickness, neck = urn + UrnHeight, blooms = neck + UrnNeckHeight;
+            blocks.Add(BlockSpec.Drum("Urn", P(LobbyTableX, urn + UrnHeight * 0.5f, LobbyTableZ), UrnDiameter, UrnHeight, Finish.Brass));
             blocks.Add(BlockSpec.Drum("Urn Neck", P(LobbyTableX, neck + UrnNeckHeight * 0.5f, LobbyTableZ), UrnNeckDiameter, UrnNeckHeight, Finish.Brass));
             for (int i = 0; i < BloomCount; i++) {
                 Vector3 ring = Quaternion.Euler(0f, i * 360f / BloomCount, 0f) * Vector3.forward * BloomRing;

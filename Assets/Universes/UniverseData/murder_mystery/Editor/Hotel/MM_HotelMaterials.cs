@@ -43,14 +43,16 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// <summary>
         /// How a copy of a texture's colour map is redrawn (<see cref="RecolouredMap"/>): its saturation kept (0 grey, 1 as
         /// it is), its average brightness set, and a basket weave pressed into it (how deep the grooves between threads
-        /// darken it; 0 for none). Saved next to the materials as "<see cref="name"/>_texture.png".
+        /// darken it; 0 for none), and each weave cell darkened by its own hashed share of <see cref="mottle"/> (0 for none:
+        /// the threads alone average out to a flat tone a few metres off, the cells' tones do not). Saved next to the
+        /// materials as "<see cref="name"/>_texture.png".
         /// </summary>
         readonly struct Recolour {
             public readonly string name;
-            public readonly float saturation, brightness, weave;
+            public readonly float saturation, brightness, weave, mottle;
 
-            public Recolour(string name, float saturation, float brightness, float weave) {
-                this.name = name; this.saturation = saturation; this.brightness = brightness; this.weave = weave;
+            public Recolour(string name, float saturation, float brightness, float weave, float mottle = 0f) {
+                this.name = name; this.saturation = saturation; this.brightness = brightness; this.weave = weave; this.mottle = mottle;
             }
         }
 
@@ -61,6 +63,14 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// </summary>
         static readonly Recolour Woven = new("Woven", 0f, WovenBrightness, WeaveDepth);
         const float WovenBrightness = 0.9f, WeaveDepth = 0.28f;
+        /// <summary>
+        /// The rugs' pile: the same grey with the weave pressed twice as deep, so a rug reads as a different, coarser
+        /// weave from the carpet it lies on (at <see cref="WeaveDepth"/> its field measured a luminance spread of only 4.1: fine
+        /// threads average out a few metres off, so each weave cell also gets its own tone).
+        /// </summary>
+        static readonly Recolour DeepWoven = new("WovenDeep", 0f, RugWovenBrightness, RugWeaveDepth, RugMottle);
+        /// <summary>The deep weave's brightness before its grooves and cell tones darken it (by about a quarter on average), its groove depth, and how much its cells' tones vary.</summary>
+        const float RugWovenBrightness = 1f, RugWeaveDepth = 0.5f, RugMottle = 0.25f;
         /// <summary>Basket-weave cells across the map (each cell's threads run the other way to its neighbours'); it must divide the map's width to tile.</summary>
         const int WeaveCellsAcross = 16;
         /// <summary>Threads in one weave cell.</summary>
@@ -137,14 +147,18 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// </summary>
         const float MansionPlasterSmoothness = 0.3f;
         /// <summary>
-        /// The rugs (<see cref="MM_HotelPlan"/>'s and the mansion's halls'): a walnut-brown border round a muted gold field,
-        /// both woven pile (<see cref="Woven"/>) with the carpet's faint glow (<see cref="CarpetGlow"/>), and a cream fringe at
-        /// each end. The teal border read pure black and the field a flat amber (#1F0E03); the border is tinted so that it
-        /// renders about #3A2418 (tints land roughly half as bright, and redder, under the warm grade), and the field is
-        /// lighter and less saturated.
+        /// The rugs (<see cref="MM_HotelPlan"/>'s and the mansion's halls'): a dark walnut border round a warm gold field
+        /// (#C9A470), both in the deep weave (<see cref="DeepWoven"/>) with a faint glow of their own (<see cref="RugGlow"/>),
+        /// and a pale cream fringe (#D8C8A8) at each end, so a rug stands apart from the darker carpet under it. At #7A5040
+        /// the border rendered #4E3528, only about ten levels off the field; this is scaled down to land about #3A2418.
         /// </summary>
-        static readonly Color RugBorderTint = new(0.478f, 0.314f, 0.251f), RugFieldTint = new(0.78f, 0.64f, 0.46f);
-        static readonly Color RugFringeTint = new(0.86f, 0.79f, 0.65f);
+        static readonly Color RugBorderTint = new(0.354f, 0.214f, 0.151f), RugFieldTint = new(0.788f, 0.643f, 0.439f);
+        static readonly Color RugFringeTint = new(0.847f, 0.784f, 0.659f);
+        /// <summary>
+        /// The rugs' and the mansion runner's glow: what the carpet had in round 10, kept here when the carpet's was cut,
+        /// so the rugs read lighter than the carpet they lie on.
+        /// </summary>
+        static readonly Color RugGlow = new(0.15f, 0.1f, 0.085f);
         const float RugSmoothness = 0.15f;
         /// <summary>Metres per repeat of the fringe's weave: fine, so the threads read as tassels.</summary>
         const float RugFringeMetres = 0.3f;
@@ -174,28 +188,27 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// <summary>The pool's tiles: a muted blue-grey under the water, not a bright cyan that glowed through it.</summary>
         static readonly Color PoolTileTint = new(0.42f, 0.6f, 0.7f);
         /// <summary>
-        /// Hotel carpet: a dusty rose (#C08A78, sRGB) over the grey woven pile (<see cref="Woven"/>), matte, so it reads as
-        /// pile, not paint. The colour map is already a neutral grey (the stucco's, about #D7D3CF), so the tint alone sets
-        /// the hue: at #B07A6A (green about 0.19 linear) the warm, dim rooms still pushed it into the ACES grade's toe
-        /// (#2D0F0B in a guest room, #210B0A in the corridor), so the tint is lighter again and the pile has a faint warm
-        /// glow (<see cref="CarpetGlow"/>, the lamplight bounced round the room), aiming at about #4A2620 mid-room with
-        /// green over 0x18. A darker tint (#8A4A3C) would only render darker: there is no red texture to desaturate.
+        /// Hotel carpet: a wine-rose (#A8604E, sRGB) over the grey woven pile (<see cref="Woven"/>), matte, so it reads as
+        /// pile, not paint. The colour map is a neutral grey (the stucco's, about #D7D3CF), so the tint alone sets the hue.
+        /// History, all on screen mid-room: #B07A6A with no glow crushed to #2D0F0B; #C08A78 with a glow of (0.15, 0.1,
+        /// 0.085) overshot to #744C3B, brighter than the walls, and the rooms read as one beige. This is between the two,
+        /// with only a trace of glow (<see cref="CarpetGlow"/>), aiming at about #4A2A22, darker than the walls.
         /// </summary>
-        static readonly Color CarpetTint = new(0.753f, 0.541f, 0.471f);
-        static readonly Color CarpetGlow = new(0.15f, 0.1f, 0.085f);
+        static readonly Color CarpetTint = new(0.659f, 0.376f, 0.306f);
+        static readonly Color CarpetGlow = new(0.04f, 0.025f, 0.02f);
         /// <summary>The carpet's pile: next to no sheen, so the lamps' highlights do not streak it.</summary>
         const float CarpetSmoothness = 0.1f;
         /// <summary>The lifted parquet's (<see cref="LightOak"/>) wax: a soft sheen. At the mask's near-mirror gloss it reflected the dark room and read black.</summary>
         const float ParquetSmoothness = 0.5f;
 
         /// <summary>
-        /// The office safe's painted steel: a bottle green (#3E5A48, sRGB), the stucco's grain at a small repeat reading as
+        /// The office safe's painted steel: a bottle green (#3A5A4A, sRGB; #3E5A48 read slightly olive), the stucco's grain at a small repeat reading as
         /// cast-iron texture, with its own metalness and satin gloss (<see cref="SafeSteelMetallic"/>,
         /// <see cref="SafeSteelSmoothness"/>) rather than the stucco mask's (metal 0, gloss scaled down to next to none).
         /// The body still rendered #030300 at #2F4A3A, out of the office lamps' reach in its corner, so the paint keeps a
         /// faint glow of its own (<see cref="SafeSteelGlow"/>) and reads about #2F4A3A there.
         /// </summary>
-        static readonly Color SafeSteelTint = new(0.243f, 0.353f, 0.282f), SafeSteelGlow = new(0.07f, 0.11f, 0.085f);
+        static readonly Color SafeSteelTint = new(0.227f, 0.353f, 0.29f), SafeSteelGlow = new(0.07f, 0.11f, 0.085f);
         const float SafeSteelSmoothness = 0.35f, SafeSteelMetallic = 0.2f;
         /// <summary>The safe's dial and handle: polished brass, about #C09A50, so the dial reads against the green steel.</summary>
         static readonly Color BrassTint = new(0.896f, 0.719f, 0.374f);
@@ -264,11 +277,11 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             [Finish.CourtPlaster] = new("white_stucco", 3f, CourtPlasterTint, MansionPlasterSmoothness, CourtPlasterGlow),
             [Finish.RoofUnit] = new("white_stucco", 2f, RoofUnitTint, RoofUnitSmoothness),
             // The rugs' pile: the woven grey at a small repeat.
-            [Finish.RugBorder] = new("white_stucco", 1f, RugBorderTint, RugSmoothness, CarpetGlow, Woven),
-            [Finish.RugField] = new("white_stucco", 1.2f, RugFieldTint, RugSmoothness, CarpetGlow, Woven),
-            [Finish.RugFringe] = new("white_stucco", RugFringeMetres, RugFringeTint, RugSmoothness, CarpetGlow, Woven),
+            [Finish.RugBorder] = new("white_stucco", 1f, RugBorderTint, RugSmoothness, RugGlow, DeepWoven),
+            [Finish.RugField] = new("white_stucco", 1.2f, RugFieldTint, RugSmoothness, RugGlow, DeepWoven),
+            [Finish.RugFringe] = new("white_stucco", RugFringeMetres, RugFringeTint, RugSmoothness, RugGlow, DeepWoven),
             [Finish.SafeSteel] = new("white_stucco", SmallPieceMetres, SafeSteelTint, SafeSteelSmoothness, SafeSteelGlow, metallic: SafeSteelMetallic),
-            [Finish.Runner] = new("white_stucco", RunnerMetres, RunnerTint, RugSmoothness, CarpetGlow, Woven),
+            [Finish.Runner] = new("white_stucco", RunnerMetres, RunnerTint, RugSmoothness, RugGlow, Woven),
             [Finish.Curtain] = new("white_stucco", CurtainMetres, CurtainTint, CurtainSmoothness, CurtainGlow, Woven),
             [Finish.Brass] = new("white_stucco", SmallPieceMetres, BrassTint),
             [Finish.Leather] = new("white_stucco", SmallPieceMetres, LeatherTint, LeatherSmoothness),
@@ -386,7 +399,8 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                     Color pixel = pixels[i];
                     float grey = pixel.grayscale;
                     Color colour = Color.Lerp(new Color(grey, grey, grey), pixel, recolour.saturation) * gain;
-                    colour *= 1f - recolour.weave * Groove(i % width, i / width, cell);
+                    int x = i % width, y = i / width;
+                    colour *= (1f - recolour.weave * Groove(x, y, cell)) * (1f - recolour.mottle * CellTone(x / cell, y / cell));
                     pixels[i] = new Color(Mathf.Clamp01(colour.r), Mathf.Clamp01(colour.g), Mathf.Clamp01(colour.b), 1f);
                 }
                 image.SetPixels(pixels);
@@ -397,6 +411,17 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
             }
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
             return recoloured[path] = Texture(path, TextureImporterType.Default, true);
+        }
+
+        /// <summary>A repeatable 0..1 tone for weave cell (<paramref name="column"/>, <paramref name="row"/>), so the cells' shades vary without a pattern.</summary>
+        static float CellTone(int column, int row) {
+            unchecked {
+                uint h = (uint)column * 73856093u ^ (uint)row * 19349663u;
+                h ^= h >> 13;
+                h *= 0x5bd1e995u;
+                h ^= h >> 15;
+                return (h & 0xffffu) / 65535f;
+            }
         }
 
         /// <summary>

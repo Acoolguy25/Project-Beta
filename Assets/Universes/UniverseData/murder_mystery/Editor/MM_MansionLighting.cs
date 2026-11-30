@@ -309,16 +309,24 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         const float HallSpacing = 14f;
         const int MaxCentrepieces = 8;
         /// <summary>
+        /// The second, smaller kind of centrepiece, for a hall that misses <see cref="HallClearance"/> (a column, a stair or a
+        /// side room's doorway near its middle): a spot this clear all round, at least this far from any other centrepiece,
+        /// at most this many in the house, with a smaller rug (<see cref="SmallHallRugSize"/>). The mansion hall in the
+        /// critic's frames 06/07 read as an empty #1F140F floor without one.
+        /// </summary>
+        const float SmallHallClearance = 3.2f, SmallHallSpacing = 9f;
+        const int MaxSmallCentrepieces = 4;
+        /// <summary>
         /// A hall counts as played in when the NavMesh joins it to at least this share of the lamp groups (sampled, at most
         /// <see cref="HallReachSamples"/>): a hall only the probes reach (a sealed shaft, a ledge) gets no centrepiece.
         /// </summary>
         const float HallReachShare = 0.5f;
         const int HallReachSamples = 6;
         /// <summary>The centrepiece's rug (along the hall's nearest wall, and across), its border's width, and the border's and field's thickness (the field a little higher, so the two never flicker).</summary>
-        static readonly Vector2 HallRugSize = new(4.6f, 3.4f);
+        static readonly Vector2 HallRugSize = new(4.6f, 3.4f), SmallHallRugSize = new(3f, 2f);
         const float HallRugBorder = 0.25f, HallRugBorderThickness = 0.012f, HallRugFieldThickness = 0.02f;
         /// <summary>The fringe off each end of the rug's length: how far it reaches, how thin it lies, and how far it stops short of the rug's sides.</summary>
-        const float HallRugFringeLength = 0.08f, HallRugFringeThickness = 0.006f, HallRugFringeInset = 0.06f;
+        const float HallRugFringeLength = 0.1f, HallRugFringeThickness = 0.012f, HallRugFringeInset = 0.06f;
         /// <summary>The table on the rug (KayKit's 1.5 m square one) and the chairs round it, this far from its middle along and across.</summary>
         const string HallTableModel = "furniture/table_medium", HallChairModel = "furniture/chair_A_wood";
         const float HallChairOutAlong = 1.15f, HallChairOutAcross = 1.15f;
@@ -1334,23 +1342,35 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         /// A centrepiece in the middle of each big hall, biggest first (at most <see cref="MaxCentrepieces"/>, no two within
         /// <see cref="HallSpacing"/>): a bordered rug, a table with chairs round it and things on it, and a chandelier over it
         /// with its own candlelight (left out at the light limit). A hall 30 m deep with a lamp group at each wall read as an
-        /// empty box; this gives its middle something to look at and a warm light under its ceiling.
+        /// empty box; this gives its middle something to look at and a warm light under its ceiling. A hall not quite that
+        /// open (<see cref="SmallHallClearance"/>) gets the same with a smaller rug.
         /// </summary>
         static List<Centrepiece> PlaceCentrepieces(PhysicsScene physics, List<FloorSpot> spots, Transform parent, LightReach reach, MM_HotelMaterials materials,
             List<(Transform group, bool painted)> groups) {
             List<Vector3> played = ReachSamples(groups);
             var candidates = new List<(FloorSpot spot, float clearance, Quaternion facing)>();
-            foreach (FloorSpot spot in spots)
-                if (HallMiddle(physics, spot.floor, out float clearance, out Quaternion facing) && IsPlayed(spot.floor, played))
+            foreach (FloorSpot spot in spots) {
+                HallMiddle(physics, spot.floor, out float clearance, out Quaternion facing);
+                if (clearance >= SmallHallClearance)
                     candidates.Add((spot, clearance, facing));
+            }
             var placed = new List<Centrepiece>();
-            // Biggest halls first; among equals, grid order, so a rerun places the same.
+            int big = 0, small = 0;
+            // Biggest halls first (so every full centrepiece is placed before a small one); among equals, grid order, so a
+            // rerun places the same. Whether a spot is played in is asked last: it is the costly test.
             foreach (var (spot, clearance, facing) in candidates.OrderByDescending(c => c.clearance)) {
-                if (placed.Count >= MaxCentrepieces)
-                    break;
-                if (placed.Any(c => Near(c.floor, spot.floor, HallSpacing * Scale)) || !FlatUnder(physics, spot.floor, facing, HallRugSize * 0.5f))
+                bool full = clearance >= HallClearance;
+                if (full ? big >= MaxCentrepieces : small >= MaxSmallCentrepieces)
                     continue;
-                Transform group = BuildCentrepiece(parent, spot, facing, reach, materials, placed.Count + 1);
+                Vector2 rug = full ? HallRugSize : SmallHallRugSize;
+                float spacing = full ? HallSpacing : SmallHallSpacing;
+                if (placed.Any(c => Near(c.floor, spot.floor, spacing * Scale)) || !FlatUnder(physics, spot.floor, facing, rug * 0.5f) || !IsPlayed(spot.floor, played))
+                    continue;
+                if (full)
+                    big++;
+                else
+                    small++;
+                Transform group = BuildCentrepiece(parent, spot, facing, rug, reach, materials, placed.Count + 1);
                 foreach (MeshRenderer renderer in group.GetComponentsInChildren<MeshRenderer>())
                     reach.Track(renderer);
                 placed.Add(new Centrepiece(spot.floor, facing, clearance));
@@ -1422,17 +1442,17 @@ namespace Universes.UniverseData.murder_mystery.Editor {
         }
 
         /// <summary>One centrepiece (see <see cref="PlaceCentrepieces"/>) at <paramref name="spot"/>, its rug running along <paramref name="facing"/>'s right.</summary>
-        static Transform BuildCentrepiece(Transform parent, FloorSpot spot, Quaternion facing, LightReach reach, MM_HotelMaterials materials, int number) {
+        static Transform BuildCentrepiece(Transform parent, FloorSpot spot, Quaternion facing, Vector2 rugSize, LightReach reach, MM_HotelMaterials materials, int number) {
             Transform group = new GameObject($"Centrepiece {number:00}").transform;
             group.SetParent(parent, false);
             group.SetPositionAndRotation(spot.floor, facing);
             // The rug: its border, with the field laid just above it, inset by the border's width.
-            FlatBox("Rug Border", group, HallRugSize, HallRugBorderThickness, Finish.RugBorder, materials);
-            FlatBox("Rug", group, HallRugSize - Vector2.one * (2f * HallRugBorder), HallRugFieldThickness, Finish.RugField, materials);
-            Vector3 fringe = new(HallRugFringeLength, HallRugFringeThickness, HallRugSize.y - 2f * HallRugFringeInset);
+            FlatBox("Rug Border", group, rugSize, HallRugBorderThickness, Finish.RugBorder, materials);
+            FlatBox("Rug", group, rugSize - Vector2.one * (2f * HallRugBorder), HallRugFieldThickness, Finish.RugField, materials);
+            Vector3 fringe = new(HallRugFringeLength, HallRugFringeThickness, rugSize.y - 2f * HallRugFringeInset);
             Material fringeMaterial = materials.For(Finish.RugFringe, fringe);
             foreach (float end in new[] { -1f, 1f })
-                Block("Rug Fringe", group, new Vector3(end * (HallRugSize.x + HallRugFringeLength) * 0.5f, HallRugFringeThickness * 0.5f, 0f) * Scale, Quaternion.identity,
+                Block("Rug Fringe", group, new Vector3(end * (rugSize.x + HallRugFringeLength) * 0.5f, HallRugFringeThickness * 0.5f, 0f) * Scale, Quaternion.identity,
                     fringe, fringeMaterial);
             // The table, a chair at each side facing it (KayKit's chairs face +z), and what stands on it.
             Transform table = AddModel(group, HallTableModel, Vector3.zero, 0f);

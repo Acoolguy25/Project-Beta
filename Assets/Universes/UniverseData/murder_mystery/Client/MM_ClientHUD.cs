@@ -628,7 +628,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
             lastResults = next;
             resultsAlias = hasState ? state.alias : null;
             // Gone by the time the next round's top bar starts counting (state broadcasts can trail it by half a second).
-            resultsUntil = Time.unscaledTime + next.secondsLeft - ResultsTimerLead;
+            resultsUntil = Time.unscaledTime + next.secondsLeft - ResultsTimerLead - ResultsFadeSeconds;
             smoke.Clear();
             if (resultsShownRound != next.round) {
                 resultsShownRound = next.round;
@@ -795,6 +795,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
 
         /// <summary>How far the card's timer runs ahead of the round countdown (see <see cref="OnResults"/>).</summary>
         const float ResultsTimerLead = 0.25f;
+        /// <summary>The card starts fading this long before the countdown ends, so it has gone when the next round's pill appears.</summary>
+        const float ResultsFadeSeconds = 0.35f;
         int resultsPillSeconds = -1;
 
         /// <summary>
@@ -803,7 +805,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         /// "N alive" under "Time's up".
         /// </summary>
         void RefreshResultsPill(float now) {
-            int seconds = now < resultsUntil ? Mathf.Max(1, Mathf.CeilToInt(resultsUntil + ResultsTimerLead - now)) : -1;
+            int seconds = now < resultsUntil ? Mathf.Max(1, Mathf.CeilToInt(resultsUntil + ResultsTimerLead + ResultsFadeSeconds - now)) : -1;
             if (seconds == resultsPillSeconds)
                 return;
             resultsPillSeconds = seconds;
@@ -819,7 +821,9 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 scopedTheme.name = "Murder Mystery UI Theme";
                 scopedTheme.hideFlags = HideFlags.DontSave;
             }
+            // Panels (surface) and the HUD's own pills (overlay: kill prompt, gun compass, gold chip) alike.
             scopedTheme.surface = panelSurface;
+            scopedTheme.overlay = panelSurface;
             UITheme.SetScoped(scopedTheme);
         }
 
@@ -918,32 +922,35 @@ namespace Universes.UniverseData.murder_mystery.Client {
         /// <summary>The role chip, coin bag and kill cooldown, and the lobby odds, from the latest server state.</summary>
         void ApplyState() {
             FollowRoleInShop();
-            bool showChip = Classic && state.role != MM_Role.None && state.phase == MM_Phase.Hunt;
+            // Someone in the hunt without a role (joined after the deal) is watching: the chip says so.
+            MM_Role role = state.role == MM_Role.None ? MM_Role.Spectator : state.role;
+            bool showChip = Classic && state.phase == MM_Phase.Hunt;
             roleChip.SetVisible(showChip);
             if (showChip) {
-                Color color = MM_Text.RoleColor(state.role, state.hero);
-                roleChipDisc.color = state.alive ? color : Color.Lerp(color, Muted, 0.7f);
-                roleChipIcon.sprite = state.alive ? RoleIcon(state.role, state.hero) : diedIcon;
+                Color color = MM_Text.RoleColor(role, state.hero);
+                bool watching = role == MM_Role.Spectator;
+                roleChipDisc.color = state.alive || watching ? color : Color.Lerp(color, Muted, 0.7f);
+                roleChipIcon.sprite = state.alive || watching ? RoleIcon(role, state.hero) : diedIcon;
                 // The name only changes with the role or a death; the state arrives twice a second.
-                if (state.role != chipRole || state.alive != chipAlive || state.hero != chipHero || state.alias != chipAlias) {
-                    chipRole = state.role;
+                if (role != chipRole || state.alive != chipAlive || state.hero != chipHero || state.alias != chipAlias) {
+                    chipRole = role;
                     chipAlive = state.alive;
                     chipHero = state.hero;
                     chipAlias = state.alias;
-                    string name = MM_Text.RoleName(state.role, state.hero);
+                    string name = MM_Text.RoleName(role, state.hero);
                     // The fake name others see over you stays in view after the role card has gone; "as" so it
                     // never reads as the name of the murderer.
                     if (!string.IsNullOrEmpty(state.alias))
                         name = $"{name} <size=80%><color=#{hintHex}>· as {state.alias}</color></size>";
                     // Dead: the emblem turns to a skull and the name goes quiet, still readable.
-                    if (!state.alive && state.role != MM_Role.Spectator)
+                    if (!state.alive && role != MM_Role.Spectator)
                         name += $" <size=80%><color=#{hintHex}>· out</color></size>";
                     roleChipName.text = name;
-                    roleChipName.color = state.alive || state.role == MM_Role.Spectator
-                        ? Color.Lerp(MM_Text.RoleColor(state.role, state.hero), Color.white, 0.35f)
+                    roleChipName.color = state.alive || role == MM_Role.Spectator
+                        ? Color.Lerp(MM_Text.RoleColor(role, state.hero), Color.white, 0.35f)
                         : hintTextColor;
                 }
-                coinChip.SetVisible(state.role != MM_Role.Spectator);
+                coinChip.SetVisible(role != MM_Role.Spectator);
                 SetCoinChip();
             }
 

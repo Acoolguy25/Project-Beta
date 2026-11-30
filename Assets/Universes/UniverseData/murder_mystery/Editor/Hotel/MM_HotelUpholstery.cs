@@ -29,9 +29,10 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         // ---- warmed (Upholstery.Warmed): the pack's cold colours turned warm, for the pieces that read cold in the warm rooms
         /// <summary>
         /// Models (by name, any pack) whose cold colours are warmed: the seating's royal-blue cushions read teal under the
-        /// warm grade (a cold spot in the mansion's halls), and the restaurant pack's fridges are mint.
+        /// warm grade (a cold spot in the mansion's halls), the restaurant pack's fridges are mint, and its round tables'
+        /// navy stands read as a flat navy blot on the lobby's rug.
         /// </summary>
-        static readonly string[] WarmedModels = { "armchair", "couch", "fridge" };
+        static readonly string[] WarmedModels = { "armchair", "couch", "fridge", "table_round" };
         /// <summary>The cold hues (0..1 round the colour wheel: mint green through teal to royal blue) that are warmed.</summary>
         const float ColdHueMin = 0.4f, ColdHueMax = 0.7f;
         /// <summary>Greys and near-whites keep their colour: only a pixel at least this saturated counts as cold.</summary>

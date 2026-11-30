@@ -170,6 +170,9 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
                 PlaceProp(prop);
             foreach (PaintingSpec painting in MM_HotelPlan.Paintings)
                 HangPainting(painting);
+            foreach (Vector3 at in MM_HotelPlan.CounterLights())
+                MM_HotelLighting.NewPointLight("Counter Light", lighting, at, MM_HotelLighting.CounterLightColor, MM_HotelLighting.CounterLightRange,
+                    MM_HotelLighting.CounterLightIntensity);
             root.localScale = Vector3.one * scale;
             // Ranges grow with the map; intensities with its square (point lights fall off with distance squared).
             foreach (Light light in lighting.GetComponentsInChildren<Light>()) {

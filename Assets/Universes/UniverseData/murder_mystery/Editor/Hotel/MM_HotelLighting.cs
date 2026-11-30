@@ -90,6 +90,13 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         /// </summary>
         public const float ChandelierColumnClearance = 1.5f;
 
+        /// <summary>
+        /// The small warm lights in front of the reception desk (<see cref="MM_HotelPlan.CounterLights"/>): short and dim,
+        /// just enough that the desk's front trim reads (it faces away from every lamp), not a pool on the floor.
+        /// </summary>
+        public static readonly Color CounterLightColor = new(1f, 0.76f, 0.48f);
+        public const float CounterLightRange = 1.5f, CounterLightIntensity = 0.6f;
+
         static readonly Color Lamp = new(1f, 0.76f, 0.48f);
         static readonly Color Flame = new(1f, 0.62f, 0.3f);
         /// <summary>

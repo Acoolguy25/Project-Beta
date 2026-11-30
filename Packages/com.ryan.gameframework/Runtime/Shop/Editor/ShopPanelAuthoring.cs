@@ -29,6 +29,8 @@ namespace RyanAssets.Shop.Editor {
         // Four cards and their gaps fill the window's inner width, so the tabs line up with the first card and the
         // close button with the last.
         const float CardWidth = 203f;
+        /// <summary>Extra room for the window title over its measured width (a scoped font can run wider).</summary>
+        const float TitleWidthSlack = 1.25f;
         // Swatch, title, two-line description and the action row (Buy and Equip side by side), with
         // no dead band: the rank is a badge on the swatch.
         const float CardHeight = 248f;
@@ -136,9 +138,11 @@ namespace RyanAssets.Shop.Editor {
             windowTitle.margin = new Vector4(0f, 0f, 8f, 0f);
             // A wide tab row must never squeeze the window's name ("Sho"): it keeps its full width.
             windowTitle.overflowMode = TextOverflowModes.Overflow;
+            windowTitle.textWrappingMode = TextWrappingModes.NoWrap;
             if (!windowTitle.TryGetComponent(out LayoutElement titleLayout))
                 titleLayout = windowTitle.gameObject.AddComponent<LayoutElement>();
-            titleLayout.minWidth = Mathf.Ceil(windowTitle.GetPreferredValues(WindowTitle).x + windowTitle.margin.x + windowTitle.margin.z);
+            // Measured with the baked font; a game's scoped theme may swap in a wider face, hence the slack.
+            titleLayout.minWidth = Mathf.Ceil(windowTitle.GetPreferredValues(WindowTitle).x * TitleWidthSlack + windowTitle.margin.x + windowTitle.margin.z);
             titleLayout.flexibleWidth = 0f;
             RectTransform tabRoot = Node(header, "Tabs");
             Size(tabRoot, -1f, 44f, 1f);
