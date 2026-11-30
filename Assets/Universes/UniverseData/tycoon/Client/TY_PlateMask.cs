@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 
 namespace Universes.UniverseData.tycoon.Client {
@@ -45,17 +46,18 @@ namespace Universes.UniverseData.tycoon.Client {
             }
         }
 
-        readonly List<Renderer> labels = new();
-        readonly List<bool> labelHidden = new();
+        readonly List<TMP_Text> labels = new();
+        readonly List<bool> labelDimmed = new();
 
         /// <summary>
         /// Starts watching a large world label (a gate board's owner name) that gives way only to a reserved rect (a
-        /// banner or a callout): it folds away while one shows over it, so its letters never read through the big text.
+        /// banner or a callout): it dims to <see cref="labelDimAlpha"/> while one shows over it, so its letters never
+        /// compete with the big text, yet the board never reads as a blank sign.
         /// </summary>
-        public void TrackLabel(Renderer label) {
+        public void TrackLabel(TMP_Text label) {
             if (label == null) return;
             labels.Add(label);
-            labelHidden.Add(false);
+            labelDimmed.Add(false);
         }
 
         void LateUpdate() {
@@ -93,18 +95,20 @@ namespace Universes.UniverseData.tycoon.Client {
             float now = Time.unscaledTime;
             reserved.RemoveAll(area => now >= area.until);
             for (int i = 0; i < labels.Count; i++) {
-                Renderer label = labels[i];
+                TMP_Text label = labels[i];
                 if (label == null) continue;
-                bool hide = reserved.Count > 0 && view != null && BoundsRect(view, label.bounds, out Rect rect)
+                bool dim = reserved.Count > 0 && view != null && BoundsRect(view, label.GetComponent<Renderer>().bounds, out Rect rect)
                     && InReserved(TY_HudMask.Grow(rect, labelClearance));
-                if (hide == labelHidden[i]) continue;
-                labelHidden[i] = hide;
-                label.enabled = !hide;
+                if (dim == labelDimmed[i]) continue;
+                labelDimmed[i] = dim;
+                label.alpha = dim ? labelDimAlpha : 1f;
             }
         }
 
         [Tooltip("Screen pixels round a tracked label (TrackLabel) that also count as touching a reserved rect.")]
         [SerializeField, Min(0f)] float labelClearance = 24f;
+        [Tooltip("Opacity of a tracked label while a banner or callout shows over it.")]
+        [SerializeField, Range(0f, 1f)] float labelDimAlpha = 0.2f;
 
         /// <summary>The screen rect (pixels) of world bounds; false when any corner is behind the camera.</summary>
         static bool BoundsRect(Camera view, Bounds bounds, out Rect rect) {

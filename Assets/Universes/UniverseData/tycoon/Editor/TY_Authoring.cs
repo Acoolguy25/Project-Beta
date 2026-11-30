@@ -316,6 +316,8 @@ namespace Universes.UniverseData.tycoon.Editor {
             Cube("Floor", root.transform, new Vector3(0f, -0.25f, 0f), new Vector3(TY_Catalog.PlotSize, 0.5f, TY_Catalog.PlotSize), p.floorMats[0]);
             Cube("Trim", root.transform, new Vector3(0f, -0.3f, 0f), new Vector3(TY_Catalog.PlotSize + 1.2f, 0.5f, TY_Catalog.PlotSize + 1.2f), p.plotMats[0]);
 
+            Footing(root.transform, m);
+
             float len = TY_Catalog.BeltEndX - TY_Catalog.BeltStartX + 2f;
             float mid = (TY_Catalog.BeltEndX + TY_Catalog.BeltStartX) * 0.5f + 1f;
             view.belt = Cube("Belt", root.transform, new Vector3(mid, TY_Catalog.BeltTop * 0.5f, TY_Catalog.BeltZ), new Vector3(len, TY_Catalog.BeltTop, 1.6f), m.belt).GetComponent<Renderer>();
@@ -727,6 +729,29 @@ namespace Universes.UniverseData.tycoon.Editor {
             PlatedLabel(root.transform, new Vector3(0f, RendererBounds(tunnel).max.y + 1.1f, 0f), $"x{item.value:0.##}",
                 UpgraderLabelColor(stripColor));
             return Kit.Save(root, "Items", name);
+        }
+
+        /// <summary>
+        /// A low brick footing with a steel cap along the wall line, and brick stubs at the gate: always there, so a fresh
+        /// (or reborn) plot reads as a walled lot waiting for its walls rather than a bare slab. The walls item stands on it.
+        /// </summary>
+        static void Footing(Transform plot, Mats m) {
+            const float h = 0.35f, gap = 5f;
+            float half = TY_Catalog.PlotSize * 0.5f - 0.3f, seg = (TY_Catalog.PlotSize - gap * 2f) * 0.5f;
+            var root = Empty("Footing", plot, Vector3.zero).transform;
+            void Run(string name, Vector3 centre, Vector3 size) {
+                Cube(name, root, centre + Vector3.up * h * 0.5f, size + Vector3.up * h, m.brickWall);
+                Cube(name + "Cap", root, centre + Vector3.up * (h + 0.04f), new Vector3(size.x + 0.08f, 0.08f, size.z + 0.08f), m.dark, false);
+            }
+            Run("Back", new Vector3(0f, 0f, -half), new Vector3(TY_Catalog.PlotSize, 0f, 0.6f));
+            Run("Left", new Vector3(-half, 0f, 0f), new Vector3(0.6f, 0f, TY_Catalog.PlotSize));
+            Run("Right", new Vector3(half, 0f, 0f), new Vector3(0.6f, 0f, TY_Catalog.PlotSize));
+            for (int side = -1; side <= 1; side += 2) {
+                Run($"Front{side}", new Vector3(side * (gap + seg * 0.5f), 0f, half), new Vector3(seg, 0f, 0.6f));
+                // A 1 m brick stub either side of the gate, so the entrance is framed even before the walls are bought.
+                Cube($"GateStub{side}", root, new Vector3(side * gap, 0.5f, half), new Vector3(1.2f, 1f, 1.2f), m.brickWall);
+                Cube($"GateStubCap{side}", root, new Vector3(side * gap, 1.04f, half), new Vector3(1.3f, 0.08f, 1.3f), m.dark, false);
+            }
         }
 
         static GameObject Walls(Mats m) {

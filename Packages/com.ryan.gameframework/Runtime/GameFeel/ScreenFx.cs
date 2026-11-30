@@ -114,6 +114,9 @@ namespace RyanAssets.GameFeel {
                 overlay.SetCenterRaise(share);
         }
 
+        /// <summary>Puts <paramref name="characters"/> in the banner font's atlas ahead of time (see <see cref="ScreenFxOverlay.PrewarmText"/>).</summary>
+        public static void PrewarmText(string characters) => Overlay()?.PrewarmText(characters);
+
         /// <summary>Stops a running countdown or centre text.</summary>
         public static void CancelCountdown() {
             ScreenFxOverlay overlay = ExistingOverlay();

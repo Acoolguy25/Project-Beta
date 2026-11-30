@@ -173,6 +173,15 @@ namespace RyanAssets.GameFeel {
 
         Vector2 centerBaseAnchorY;
 
+        /// <summary>
+        /// Adds <paramref name="characters"/> to the centre text's font atlas now, so a banner's first frame does not draw its
+        /// glyphs while a dynamic atlas is still being rebuilt (they showed as solid blocks for a moment).
+        /// </summary>
+        public void PrewarmText(string characters) {
+            if (centerText != null && centerText.font != null && !string.IsNullOrEmpty(characters))
+                centerText.font.TryAddCharacters(characters, out _);
+        }
+
         /// <param name="share">How far (share of the screen's height) the centre text sits above its authored spot; 0 puts it back.</param>
         public void SetCenterRaise(float share) {
             if (centerText == null)

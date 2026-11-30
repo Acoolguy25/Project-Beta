@@ -5,6 +5,7 @@ using FishNet.Transporting;
 using RyanAssets.GameFeel;
 using RyanAssets.Client.ClientUI.Chat;
 using RyanAssets.Client.ClientUI.NameTag;
+using TMPro;
 using UnityEngine;
 
 namespace Universes.UniverseData.tycoon.Client {
@@ -146,6 +147,7 @@ namespace Universes.UniverseData.tycoon.Client {
             // Tycoon places nothing: the shared Build menu would also open on B, the shop's key.
             RyanAssets.Input.StructureControls.onToggleStructureMenuEvent = null;
             gameObject.AddComponent<TY_CameraPost>();
+            PrewarmWorldFonts();
             preview = gameObject.AddComponent<TY_BuildPreview>();
             preview.Setup(map.ghostMaterial, PadLanes.Length, hudMask, ScreenBusy);
             plates = gameObject.AddComponent<TY_PlateMask>();
@@ -166,8 +168,8 @@ namespace Universes.UniverseData.tycoon.Client {
             for (int i = 0; i < visuals.Length; i++) {
                 var v = visuals[i] = new PlotVisual();
                 var view = map.plots[i];
-                if (view.ownerLabel != null) plates.TrackLabel(view.ownerLabel.GetComponent<Renderer>());
-                if (view.ownerLabelInside != null) plates.TrackLabel(view.ownerLabelInside.GetComponent<Renderer>());
+                plates.TrackLabel(view.ownerLabel);
+                plates.TrackLabel(view.ownerLabelInside);
                 for (int lane = 0; lane < PadLanes.Length; lane++) {
                     var go = Instantiate(map.padPrefabs[(int)PadLanes[lane]], view.itemRoot);
                     go.transform.localPosition = TY_Catalog.LanePosition(PadLanes[lane]);
@@ -210,6 +212,20 @@ namespace Universes.UniverseData.tycoon.Client {
         bool ScreenBusy() =>
             (hud != null && (hud.WindowOpen || (hud.retentionHud != null && hud.retentionHud.SummaryVisible)))
             || (feedback != null && feedback.BannerShowing);
+
+        /// <summary>Every character a world label can show (names, prices, rates, multipliers).</summary>
+        const string WorldCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789$.,/x%+-!?:·' ";
+
+        /// <summary>
+        /// Puts the world labels' characters in their fonts' atlases up front: a dynamic atlas that grew while a new label
+        /// first drew showed that label's glyphs as solid blocks for a moment.
+        /// </summary>
+        void PrewarmWorldFonts() {
+            var fonts = new HashSet<TMP_FontAsset>();
+            foreach (TMP_Text text in map.GetComponentsInChildren<TMP_Text>(true))
+                if (text.font != null) fonts.Add(text.font);
+            foreach (TMP_FontAsset font in fonts) font.TryAddCharacters(WorldCharacters, out _);
+        }
 
         void OnDestroy() {
             RestoreChat();

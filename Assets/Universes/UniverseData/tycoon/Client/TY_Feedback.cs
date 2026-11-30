@@ -165,6 +165,8 @@ namespace Universes.UniverseData.tycoon.Client {
         [Range(0f, 0.4f)] public float bannerRaise = 0.25f;
         [Tooltip("Room (share of the screen, across and up) round a banner kept clear of world labels while it shows.")]
         public Vector2 bannerClearance = new(0.8f, 0.3f);
+        [Tooltip("Share of a banner's time it keeps the labels under it dimmed (the rest is its fade-out).")]
+        [Range(0.2f, 1f)] public float bannerSolidShare = 0.65f;
         [Tooltip("Punch on a pad that has just become affordable.")]
         [Range(0f, 1f)] public float affordablePunch = 0.2f;
 
@@ -231,6 +233,11 @@ namespace Universes.UniverseData.tycoon.Client {
         }
 
         void Awake() => register = new SfxLadder(SfxCue.Coin, registerSemitoneStep, maxRegisterCoins * 2, registerResetSeconds);
+
+        /// <summary>Every character a banner can use, put in the banner font's atlas before the first one shows.</summary>
+        const string BannerCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!.,'x ";
+
+        void Start() => ScreenFx.PrewarmText(BannerCharacters);
 
         /// <summary>
         /// Coroutines stop with this object: put dropping items where they belong and remove the ones
@@ -459,10 +466,10 @@ namespace Universes.UniverseData.tycoon.Client {
             bannerUntil = Mathf.Max(bannerUntil, Time.unscaledTime + seconds);
             ScreenFx.SetTextRaise(bannerRaise);
             ScreenFx.ShowText(text, color, seconds, size);
-            // World labels (gate boards, plates) under the banner fold away while it shows, so none reads through its letters.
+            // World labels (gate boards, plates) under the banner give way while it is solid, and come back as it fades out.
             float centre = (0.5f + bannerRaise) * Screen.height, half = bannerClearance.y * 0.5f * Screen.height;
             ScreenReserved?.Invoke(Rect.MinMaxRect((0.5f - bannerClearance.x * 0.5f) * Screen.width, centre - half,
-                (0.5f + bannerClearance.x * 0.5f) * Screen.width, centre + half), seconds);
+                (0.5f + bannerClearance.x * 0.5f) * Screen.width, centre + half), seconds * bannerSolidShare);
         }
 
         // ---------------------------------------------------------------- building
