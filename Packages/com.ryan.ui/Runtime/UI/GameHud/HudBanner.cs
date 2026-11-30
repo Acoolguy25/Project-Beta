@@ -16,6 +16,9 @@ namespace RyanAssets.UI.GameHud {
         public TMP_Text kicker;
         public TMP_Text title;
         public TMP_Text subtitle;
+        [Tooltip("How much of the accent colour the title takes (the rest is white). 0 is a white title, for a banner whose accent " +
+                 "is a team colour that must not read as good or bad news on its own; the stripe and emblem still carry the colour.")]
+        [Range(0f, 1f)] public float titleAccent = 0.65f;
 
         HudPopup popup;
 
@@ -38,7 +41,7 @@ namespace RyanAssets.UI.GameHud {
                 accentStripe.color = accent;
             if (title != null) {
                 title.text = titleText ?? string.Empty;
-                title.color = Color.Lerp(accent, Color.white, 0.35f);
+                title.color = Color.Lerp(Color.white, accent, titleAccent);
             }
             if (subtitle != null) {
                 subtitle.text = subtitleText ?? string.Empty;

@@ -84,5 +84,22 @@ namespace Universes.UniverseData.capture_the_flag.Tests {
             Assert.That(CTF_BotRules.ChipText(4, CTF_BotSkill.Regular, CTF_BotSkill.Regular, 0, 0), Is.EqualTo("4v4 · Regular"));
             Assert.That(CTF_BotRules.ChipText(4, CTF_BotSkill.Regular, CTF_BotSkill.Recruit, 0, 1), Is.EqualTo("4v3 · Recruit"));
         }
+
+        [Test]
+        public void ShortGunsCloseInToTheStandoffThenSidestep() {
+            // A 20 m gun (short), 5 m standoff, 2 m hysteresis.
+            CTF_FightMove Move(float distance, bool wasClosing) => CTF_BotRules.FightMove(20f, 35f, false, distance, 5f, 2f, wasClosing);
+            Assert.That(Move(12f, false), Is.EqualTo(CTF_FightMove.CloseIn));
+            Assert.That(Move(5.5f, true), Is.EqualTo(CTF_FightMove.CloseIn), "keeps walking in until the standoff");
+            Assert.That(Move(4.5f, true), Is.EqualTo(CTF_FightMove.Strafe), "stops short of the target: no hugging");
+            Assert.That(Move(6.5f, false), Is.EqualTo(CTF_FightMove.Strafe), "inside the hysteresis band it keeps sidestepping");
+            Assert.That(Move(7.5f, false), Is.EqualTo(CTF_FightMove.CloseIn), "past the band it closes in again");
+        }
+
+        [Test]
+        public void LongGunsSidestepOrHoldByTier() {
+            Assert.That(CTF_BotRules.FightMove(60f, 35f, true, 30f, 5f, 2f, false), Is.EqualTo(CTF_FightMove.Strafe));
+            Assert.That(CTF_BotRules.FightMove(60f, 35f, false, 30f, 5f, 2f, false), Is.EqualTo(CTF_FightMove.Hold));
+        }
     }
 }

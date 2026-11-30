@@ -61,12 +61,17 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const float StandRadius = 3.4f;
         /// <summary>The dais: a dark metal disc this tall, over a team-coloured rim this much wider and this tall.</summary>
         const float StandHeight = 0.3f, StandRimWidth = 0.18f, StandRimHeight = 0.2f;
-        /// <summary>Glow of the team trim (edge strips, stand rims): an accent, not the brightest thing on screen.</summary>
-        const float TrimEmission = 0.3f;
+        /// <summary>
+        /// Glow of the team trim (edge strips, stand rims). None: with any glow the sunlit strips still blew out to the
+        /// neon team colour; matte, they read as painted kerbs.
+        /// </summary>
+        const float TrimEmission = 0f;
         /// <summary>How far the trim's team colour is darkened (0 is the pure, neon team colour).</summary>
-        const float TrimDarken = 0.35f;
+        const float TrimDarken = 0.45f;
+        /// <summary>Width (metres) of the trim strips along the base platform's edges: a thin kerb, not a stripe.</summary>
+        const float TrimWidth = 0.5f;
         /// <summary>How far the base walls are tinted from grey stucco toward the team colour: a hint of the side, not a coral slab.</summary>
-        const float ParapetTint = 0.25f;
+        const float ParapetTint = 0.12f;
         static readonly float[] SpawnF = { 6f, 10f };
         static readonly float[] SpawnR = { -13f, -4.5f, 4.5f, 13f };
 
@@ -454,10 +459,11 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
 
             // Team-coloured edge trim.
             float trimY = BaseHeight + 0.03f;
-            Cube("TrimFront", root, At(halfDepth - 0.4f, trimY, 0f), new Vector3(0.8f, 0.06f, BaseWidth), m.trim[t], false);
-            Cube("TrimBack", root, At(-halfDepth + 0.4f, trimY, 0f), new Vector3(0.8f, 0.06f, BaseWidth), m.trim[t], false);
-            Cube("TrimNorth", root, At(0f, trimY, halfWidth - 0.4f), new Vector3(BaseDepth, 0.06f, 0.8f), m.trim[t], false);
-            Cube("TrimSouth", root, At(0f, trimY, -halfWidth + 0.4f), new Vector3(BaseDepth, 0.06f, 0.8f), m.trim[t], false);
+            float trimIn = TrimWidth * 0.5f;
+            Cube("TrimFront", root, At(halfDepth - trimIn, trimY, 0f), new Vector3(TrimWidth, 0.06f, BaseWidth), m.trim[t], false);
+            Cube("TrimBack", root, At(-halfDepth + trimIn, trimY, 0f), new Vector3(TrimWidth, 0.06f, BaseWidth), m.trim[t], false);
+            Cube("TrimNorth", root, At(0f, trimY, halfWidth - trimIn), new Vector3(BaseDepth, 0.06f, TrimWidth), m.trim[t], false);
+            Cube("TrimSouth", root, At(0f, trimY, -halfWidth + trimIn), new Vector3(BaseDepth, 0.06f, TrimWidth), m.trim[t], false);
 
             // Parapets with gaps for the ramps: cover to fight from.
             float py = BaseHeight + ParapetHeight * 0.5f;

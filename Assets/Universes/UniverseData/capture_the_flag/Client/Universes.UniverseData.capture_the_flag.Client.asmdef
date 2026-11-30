@@ -25,6 +25,7 @@
         "Unity.InputSystem",
         "RyanAssets.Client.ClientUI.NameTag",
         "RyanAssets.Client.ClientEffects",
+        "RyanAssets.Client.ClientUI.Stamina",
         "RyanAssets.Retention.Client",
         "RyanAssets.Client.ClientUI.Topbar",
         "RyanAssets.Client.ClientUI.Toolbar",

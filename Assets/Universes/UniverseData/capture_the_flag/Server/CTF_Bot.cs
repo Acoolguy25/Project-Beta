@@ -29,6 +29,8 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         CTF_BotGoal goal;
         Vector3 goalPoint;
         bool hasGoalPoint;
+        /// <summary>Walking at the fight's target last think (see <see cref="CTF_BotRules.FightMove"/>).</summary>
+        bool closingIn;
         float nextThink, nextScan, nextShot, nextPatrol, strafeUntil;
         Vector3 patrolPoint, strafePoint;
         bool hasPatrol;
@@ -233,9 +235,15 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             // A bot with a flag to take, carry, return or chase shoots on the move; only one holding ground stops to fight.
             bool engaged = target != null && !CTF_BotRules.ShootsOnTheMove(goal);
             if (engaged && world.Fighting) {
-                // Short guns close in; the rest sidestep (or, for a recruit, stand and shoot).
-                if (gun.Range < brain.closeInBelowRange && !WithinStandoff()) destination = target.transform.position;
-                else if (tier.strafes || gun.Range < brain.closeInBelowRange) destination = Strafe(now);
+                Vector3 toTarget = target.transform.position - transform.position;
+                toTarget.y = 0f;
+                CTF_FightMove move = CTF_BotRules.FightMove(gun.Range, brain.closeInBelowRange, tier.strafes, toTarget.magnitude,
+                    brain.closeInStandoff, brain.standoffHysteresis, closingIn);
+                // Reaching the standoff drops the old sidestep: one picked further out could lead straight past the target.
+                if (closingIn && move != CTF_FightMove.CloseIn) strafeUntil = 0f;
+                closingIn = move == CTF_FightMove.CloseIn;
+                if (move == CTF_FightMove.CloseIn) destination = target.transform.position;
+                else if (move == CTF_FightMove.Strafe) destination = Strafe(now);
                 else {
                     Stop();
                     TrackProgress(now, false);
@@ -250,13 +258,6 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             }
             npc.MoveTo(destination, speed);
             TrackProgress(now, (destination - transform.position).sqrMagnitude > brain.stuckDistance * brain.stuckDistance * 4f);
-        }
-
-        /// <summary>Close enough to a target that closing in further would walk into it.</summary>
-        bool WithinStandoff() {
-            Vector3 toTarget = target.transform.position - transform.position;
-            toTarget.y = 0f;
-            return toTarget.sqrMagnitude <= brain.closeInStandoff * brain.closeInStandoff;
         }
 
         Vector3 Strafe(float now) {

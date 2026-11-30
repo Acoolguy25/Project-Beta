@@ -115,6 +115,31 @@ namespace RyanAssets.Cameras {
             return Quaternion.LookRotation(flat.normalized, Vector3.up) * Quaternion.Euler(Mathf.Clamp(pitch, 0f, maxPitch), 0f, 0f);
         }
 
+        /// <summary>What the death camera does with a body that moved since the last frame.</summary>
+        public enum Follow {
+            /// <summary>Stay put and turn after the body.</summary>
+            Turn,
+            /// <summary>The body came to rest out of range (a slide or a fall): place the camera again over it.</summary>
+            Replace,
+            /// <summary>The body jumped faster than anything falls (a respawn teleport): stop following, the camera is about to switch.</summary>
+            Stop,
+        }
+
+        /// <summary>
+        /// The death camera's next step for a body at <paramref name="now"/> that was at <paramref name="previous"/> one frame
+        /// (<paramref name="deltaTime"/> seconds) ago, with the camera placed for a body at <paramref name="placedFor"/>.
+        /// A step faster than <paramref name="teleportSpeed"/> is a respawn, not a fall. A body further than
+        /// <paramref name="followRange"/> from where the camera was placed gets it placed again only once it moves slower
+        /// than <paramref name="settleSpeed"/>, so a long fall is one cut when it lands, not one every few frames.
+        /// </summary>
+        public static Follow NextFollow(Vector3 placedFor, Vector3 previous, Vector3 now, float deltaTime, float followRange, float teleportSpeed, float settleSpeed) {
+            float step = Vector3.Distance(previous, now);
+            float speed = deltaTime > 0f ? step / deltaTime : 0f;
+            if (speed > teleportSpeed) return Follow.Stop;
+            bool outOfRange = (now - placedFor).sqrMagnitude > followRange * followRange;
+            return outOfRange && speed < settleSpeed ? Follow.Replace : Follow.Turn;
+        }
+
         static bool IsIgnored(in RaycastHit hit, Transform ignoreRoot) => ignoreRoot != null && hit.transform.root == ignoreRoot;
     }
 }

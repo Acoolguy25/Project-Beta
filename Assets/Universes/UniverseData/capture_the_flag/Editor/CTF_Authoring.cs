@@ -278,8 +278,11 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
         const float StrutWidth = 0.12f, BandHeight = 0.1f, CageStandOff = 0.03f;
         const int StrutCount = 4;
         static readonly Color CapColor = new(0.17f, 0.18f, 0.22f);
-        /// <summary>Ring glow: bright enough to read in daylight, low enough that bloom keeps its colour.</summary>
-        const float PowerUpRingBrightness = 1.3f;
+        /// <summary>
+        /// Ring glow: bright enough to read in daylight, low enough that bloom keeps its colour (at 1.3 the health ring
+        /// bloomed to a neon green disc).
+        /// </summary>
+        const float PowerUpRingBrightness = 1f;
 
         internal static string PowerUpIcon(CTF_PowerUpKind kind) => kind switch {
             CTF_PowerUpKind.Health => "favorite",
