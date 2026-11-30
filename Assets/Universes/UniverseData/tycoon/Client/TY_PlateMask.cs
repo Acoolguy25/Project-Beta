@@ -25,6 +25,8 @@ namespace Universes.UniverseData.tycoon.Client {
             public bool onScreen;
             public Rect rect;
             public float distance;
+            /// <summary>Centre of the item's body (everything but its plate), for the test that hides a plate whose machine is out of sight.</summary>
+            public Vector3 body;
         }
 
         readonly List<Plate> plates = new();
@@ -42,8 +44,48 @@ namespace Universes.UniverseData.tycoon.Client {
                 if (child.name != "Sign") continue;
                 Transform back = child.Find("Back");
                 if (back == null || !back.TryGetComponent(out SpriteRenderer sprite)) continue;
-                plates.Add(new Plate { owner = item, back = sprite, renderers = child.GetComponentsInChildren<Renderer>(true) });
+                plates.Add(new Plate { owner = item, back = sprite, renderers = child.GetComponentsInChildren<Renderer>(true), body = BodyCentre(item, child) });
             }
+        }
+
+        readonly RaycastHit[] hits = new RaycastHit[16];
+
+        /// <summary>
+        /// Whether a wall or other scenery stands between the camera and the plate's machine: a plate floating over a
+        /// wall with its machine hidden behind it read as a stray label. Other machines in front do not count (a
+        /// dropper behind its neighbour keeps its rate), nor do characters.
+        /// </summary>
+        bool BodyHidden(Camera view, Plate plate) {
+            if (view == null) return false;
+            Vector3 eye = view.transform.position;
+            Vector3 toBody = plate.body - eye;
+            float reach = toBody.magnitude;
+            if (reach < 0.01f) return false;
+            int count = Physics.RaycastNonAlloc(eye, toBody / reach, hits, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++) {
+                Collider hit = hits[i].collider;
+                if (hit == null || hit.attachedRigidbody != null || IsMachine(hit.transform)) continue;
+                return true;
+            }
+            return false;
+        }
+
+        bool IsMachine(Transform part) {
+            foreach (Plate plate in plates)
+                if (plate.owner != null && part.IsChildOf(plate.owner.transform)) return true;
+            return false;
+        }
+
+        /// <summary>The centre of the bounds of <paramref name="item"/>'s renderers outside <paramref name="sign"/>.</summary>
+        static Vector3 BodyCentre(GameObject item, Transform sign) {
+            bool any = false;
+            Bounds body = default;
+            foreach (Renderer part in item.GetComponentsInChildren<Renderer>(true)) {
+                if (part.transform.IsChildOf(sign)) continue;
+                if (any) body.Encapsulate(part.bounds);
+                else { body = part.bounds; any = true; }
+            }
+            return any ? body.center : item.transform.position;
         }
 
         readonly List<TMP_Text> labels = new();
@@ -78,7 +120,8 @@ namespace Universes.UniverseData.tycoon.Client {
             shownDistance.Clear();
             foreach (Plate plate in byDistance) {
                 bool hide = plate.onScreen && (plate.rect.height < minPixelHeight || hud.Covers(plate.rect) || InReserved(plate.rect)
-                    || Overlaps(plate.rect) || (blocked != null && blocked(view, plate.back.bounds, plate.owner.transform)));
+                    || Overlaps(plate.rect) || (blocked != null && blocked(view, plate.back.bounds, plate.owner.transform))
+                    || BodyHidden(view, plate));
                 if (plate.onScreen && !hide) {
                     shown.Add(Grow(plate.rect, gapPixels * 0.5f));
                     shownDistance.Add(plate.distance);

@@ -190,7 +190,8 @@ namespace Universes.UniverseData.tycoon.Editor {
                     // Low emission on every stage: brighter ones bloomed to cream and lost the brick's edges and studs.
                     Kit.Mat("Ore1", new Color(1f, 0.52f, 0.12f), emission: 0.12f, smoothness: 0.75f),
                     Kit.Mat("Ore2", new Color(0.2f, 0.55f, 1f), emission: 0.18f, smoothness: 0.85f, metallic: 0.3f),
-                    Kit.Mat("Ore3", new Color(1f, 0.76f, 0.2f), emission: 0.1f, smoothness: 0.7f, metallic: 0.85f),
+                    // Deeper gold, glossier and a touch brighter: with little sky to reflect, the metal read as matte yellow plastic.
+                    Kit.Mat("Ore3", new Color(1f, 0.72f, 0.16f), emission: 0.16f, smoothness: 0.9f, metallic: 0.9f),
                 },
                 grass = Tiled(Kit.Mat("Grass", Color.white, Kit.Tex("Grass"), smoothness: 0.1f), 14f, 14f),
                 plaza = Tiled(Kit.Mat("Plaza", PlazaColor, Kit.Tex("Pavers"), smoothness: 0.12f), 6f, 6f),
