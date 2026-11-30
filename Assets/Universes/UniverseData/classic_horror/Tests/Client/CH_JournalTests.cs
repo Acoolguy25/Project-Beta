@@ -30,9 +30,29 @@ namespace Universes.UniverseData.classic_horror.Tests {
             Assert.AreEqual(0, pages.Open());
         }
 
+        [Test] public void TonightsPageStaysNewWhenTheSaveBringsItToo() {
+            var pages = new CH_JournalPages();
+            pages.Set(new[] { "TONIGHT / one", Book }, announce: true);
+            pages.Open();
+            Assert.IsTrue(pages.Set(new[] { Page, "TONIGHT / one", Book }, announce: true), "The page message announces it.");
+            Assert.IsFalse(pages.Set(new[] { Page, "TONIGHT / one", Book, Page + " (book)" }, announce: false), "The save's silent update...");
+            Assert.IsTrue(pages.HasUnread, "...does not count tonight's page as read.");
+            Assert.AreEqual(0, pages.Open(), "The journal opens on it.");
+        }
+
+        [Test] public void TheReaderKeepsTheirPageWhenOneIsInsertedAhead() {
+            var pages = new CH_JournalPages();
+            pages.Set(new[] { "TONIGHT / one", Book }, announce: true);
+            pages.Open();
+            pages.Turn(1);
+            pages.Set(new[] { Page, "TONIGHT / one", Book }, announce: true);
+            Assert.AreEqual(2, pages.Current, "Still on the Choir Book, now one page further in.");
+        }
+
         [Test] public void ASilentUpdateIsReadAlready() {
             var pages = new CH_JournalPages();
             pages.Set(new[] { "TONIGHT / one" }, announce: true);
+            pages.Open();
             Assert.IsFalse(pages.Set(new[] { "TONIGHT / one", Book }, announce: false), "The Choir Book arriving from the save is no news.");
             Assert.IsFalse(pages.HasUnread);
         }

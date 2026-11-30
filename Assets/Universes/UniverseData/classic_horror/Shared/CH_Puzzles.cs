@@ -46,7 +46,7 @@ namespace Universes.UniverseData.classic_horror {
         public int progress, total;
         /// <summary>Lock: how warm the dial is, 0 cold to 1 hot.</summary>
         public float warmth;
-        /// <summary>Engine: where the green zone is on the gauge (0 to 1), how wide, and how fast the needle sweeps.</summary>
+        /// <summary>Engine: where the brass mark is on the gauge (0 to 1), how wide, and how fast the needle sweeps.</summary>
         public float zoneCenter, zoneWidth, sweepSpeed;
         /// <summary>Hymn: the notes, to be played back in order.</summary>
         public int[] sequence;
@@ -131,7 +131,7 @@ namespace Universes.UniverseData.classic_horror {
         /// <summary>The needle's position on the gauge (0 to 1) <paramref name="elapsed"/> seconds into a sweep at <paramref name="speed"/>.</summary>
         public static float NeedleAt(float elapsed, float speed) => Mathf.PingPong(Mathf.Max(0f, elapsed) * speed, 1f);
 
-        /// <summary>Where strike <paramref name="index"/>'s green zone sits, away from the gauge's ends.</summary>
+        /// <summary>Where strike <paramref name="index"/>'s brass mark sits, away from the gauge's ends.</summary>
         public static float ZoneCenter(int seed, int index, float width, float edgeMargin = 0.08f) {
             var random = new System.Random(unchecked(seed * 31 + index * 977 + 5));
             float margin = edgeMargin + width * 0.5f;

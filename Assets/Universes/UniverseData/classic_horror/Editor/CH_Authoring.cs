@@ -572,6 +572,34 @@ namespace Universes.UniverseData.classic_horror.Editor {
             return material;
         }
 
+        /// <summary>
+        /// Gives every material on <paramref name="root"/> a darkened copy (<paramref name="prefix"/>1, 2, ...): years on a
+        /// flooded lake take the shine and the brightness out of a pack prop's paint.
+        /// </summary>
+        internal static void Weather(GameObject root, string prefix, Color tint, float smoothness) {
+            var copies = new System.Collections.Generic.Dictionary<Material, Material>();
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true)) {
+                Material[] materials = renderer.sharedMaterials;
+                for (int i = 0; i < materials.Length; i++) {
+                    Material source = materials[i];
+                    if (source == null) continue;
+                    if (!copies.TryGetValue(source, out Material copy)) {
+                        string path = Root + "/Materials/" + prefix + (copies.Count + 1) + ".mat";
+                        copy = AssetDatabase.LoadAssetAtPath<Material>(path);
+                        if (copy == null) { copy = new Material(source) { name = prefix + (copies.Count + 1) }; AssetDatabase.CreateAsset(copy, path); }
+                        else copy.CopyPropertiesFromMaterial(source);
+                        Color baseColour = source.HasProperty("_BaseColor") ? source.GetColor("_BaseColor") : Color.white;
+                        copy.SetColor("_BaseColor", baseColour * tint);
+                        if (copy.HasProperty("_Smoothness")) copy.SetFloat("_Smoothness", smoothness);
+                        EditorUtility.SetDirty(copy);
+                        copies[source] = copy;
+                    }
+                    materials[i] = copy;
+                }
+                renderer.sharedMaterials = materials;
+            }
+        }
+
         static void UseMaterial(GameObject root, Material material) {
             foreach (var renderer in root.GetComponentsInChildren<Renderer>(true)) {
                 var materials = renderer.sharedMaterials;
@@ -812,10 +840,10 @@ namespace Universes.UniverseData.classic_horror.Editor {
         static readonly Color Danger = new(0.86f, 0.24f, 0.2f);
         const float BoardingCardWidth = 280f, BoardingIconSize = 40f;
 
-        /// <summary>The boarding countdown, "Boat leaves in 7": big, centred above the prompt, impossible to miss.</summary>
         /// <summary>The countdown's number: read in a glance while running for the jetty.</summary>
         const float BoardingNumberSize = 40f;
 
+        /// <summary>The boarding countdown, "Boat leaves in 7": big, centred above the prompt, impossible to miss.</summary>
         static void BuildBoarding(RectTransform canvas, CH_ClientController client) {
             RectTransform card = HudKit.Card(canvas, "Boarding", new Vector2(0.5f, 0.5f), new Vector2(0f, 170f), new Vector2(BoardingCardWidth, 88f));
             HudKit.AccentStripe(card, Danger, 4f);
@@ -1171,18 +1199,19 @@ namespace Universes.UniverseData.classic_horror.Editor {
         }
 
         /// <summary>The journal entry's height: a caption is one or two lines, so the card stays small.</summary>
-        const float JournalBodyHeight = 220f, JournalBodyText = 21f, JournalButtonSize = 42f, JournalWidth = 760f, JournalOpacity = 0.97f;
-        /// <summary>A page button that cannot be pressed (first or last page) fades to this.</summary>
-        static readonly Color JournalButtonDisabled = new(1f, 1f, 1f, 0.3f);
+        const float JournalBodyHeight = 220f, JournalBodyText = 21f, JournalButtonSize = 42f, JournalWidth = 760f, JournalOpacity = 1f;
+        static readonly Color JournalArrow = new(0.12f, 0.08f, 0.04f);
 
         /// <summary>The field journal: a readable card with page buttons; the world keeps running behind it.</summary>
         static void BuildJournal(RectTransform canvas, CH_Journal journal) {
             RectTransform card = HudKit.Card(canvas, "FieldJournal", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(JournalWidth, 0f));
             journal.panel = card.gameObject;
-            var page = card.GetComponentInChildren<UnityEngine.UI.Image>();
+            // The card's body (its first child is the shadow): it takes the clicks, and it is solid, because a page
+            // is read, and the chapel's HDR candles and outlines must not show through its words (the theme's raised surface is glass).
+            var page = card.Find("Body").GetComponent<UnityEngine.UI.Image>();
             page.raycastTarget = true;
-            // Nearly solid: a page is read, and the chapel's candles must not show through its words.
-            if (page.TryGetComponent(out UIThemeColor glass)) { glass.Opacity = JournalOpacity; glass.Apply(); }
+            Color paper = page.color;
+            Paint(page, new Color(paper.r, paper.g, paper.b, JournalOpacity));
             HudKit.AccentStripe(card, Amber, 5f);
             UIKit.Column(card.gameObject, 14f, new RectOffset(40, 40, 30, 30), TextAnchor.UpperLeft);
             // The card is as tall as its page and its buttons, so nothing hangs off its edge.
@@ -1197,7 +1226,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
             UIKit.Text(titles, "Title", "Journal", UIText.Title);
             journal.pageLabel = UIKit.Text(titles, "Page", "1 / 1", UIText.Small, UIColorRole.TextMuted);
             journal.pageLabel.fontSize = HudSmallText;
-            journal.close = UIKit.IconButton(header, "Close", "close", 40f, UIColorRole.SurfaceInset, 20f, out _, out _);
+            journal.close = UIKit.IconButton(header, "Close", "close", 40f, UIColorRole.SurfaceInset, 20f, out UnityEngine.UI.Image closeFace, out _);
+            Circle(closeFace);
             UIKit.Divider(card);
 
             journal.body = UIKit.Text(card, "Entry", string.Empty, UIText.Body, UIColorRole.TextPrimary, TextAlignmentOptions.TopLeft);
@@ -1211,14 +1241,19 @@ namespace Universes.UniverseData.classic_horror.Editor {
             RectTransform footer = UIKit.Node(card, "Footer");
             UIKit.Row(footer.gameObject, 10f, null, TextAnchor.MiddleLeft);
             UIKit.Size(UIKit.Node(footer, "Spacer"), -1f, -1f, 1f);
-            journal.previous = UIKit.IconButton(footer, "Previous", "arrow_back", JournalButtonSize, UIColorRole.SurfaceInset, JournalButtonSize * 0.5f, out _, out _);
-            // Forward is the one to press: the HUD's amber with a dark arrow, not the shared blue.
+            // Both page buttons alike: amber discs with a dark arrow. The one that leads nowhere fades (CH_Journal.SetTurnable).
+            journal.previous = UIKit.IconButton(footer, "Previous", "arrow_back", JournalButtonSize, UIColorRole.Accent, JournalButtonSize * 0.5f, out UnityEngine.UI.Image previousFace, out UnityEngine.UI.Image previousArrow);
             journal.next = UIKit.IconButton(footer, "Next", "arrow_forward", JournalButtonSize, UIColorRole.Accent, JournalButtonSize * 0.5f, out UnityEngine.UI.Image nextFace, out UnityEngine.UI.Image nextArrow);
-            Paint(nextFace, Amber);
-            Paint(nextArrow, new Color(0.12f, 0.08f, 0.04f));
+            foreach (var (face, arrow) in new[] { (previousFace, previousArrow), (nextFace, nextArrow) }) {
+                Paint(face, Amber);
+                Circle(face);
+                Paint(arrow, JournalArrow);
+            }
+            // The button tints its state layer (a white veil over the face) on hover and press. Fading a button that leads
+            // nowhere is the journal's job, so the layer stays clear when disabled instead of greying the disc a second time.
             foreach (UnityEngine.UI.Button button in new[] { journal.previous, journal.next }) {
                 UnityEngine.UI.ColorBlock colours = button.colors;
-                colours.disabledColor = JournalButtonDisabled;
+                colours.disabledColor = Color.clear;
                 button.colors = colours;
             }
             card.gameObject.SetActive(false);

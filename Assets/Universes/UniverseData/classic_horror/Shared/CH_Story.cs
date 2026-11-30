@@ -53,7 +53,7 @@ namespace Universes.UniverseData.classic_horror {
         public static string StationPrompt(CH_PuzzleKind kind, int singer) => kind switch {
             CH_PuzzleKind.Engine => "Start outboard",
             CH_PuzzleKind.Hymn => "Sing",
-            _ => "Pick locks"
+            _ => "Unchain"
         };
 
         /// <summary>The key that steps back from a minigame (the same R that sets a carried item down) and its word.</summary>

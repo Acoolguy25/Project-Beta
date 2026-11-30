@@ -25,7 +25,7 @@ namespace Universes.UniverseData.classic_horror {
                 Perk(CH_PerkIds.KeenEye, "Field Glasses", "Things worth taking catch your eye sooner.", "binoculars", 100),
                 Perk(CH_PerkIds.SecondWind, "Second Wind", "You can run longer before your chest gives out.", "lungs", 120),
                 Perk(CH_PerkIds.FleetFoot, "Plimsolls", "You run a little faster.", "running_shoe", 180),
-                Perk(CH_PerkIds.MuffledHands, "Felt Gloves", "He has to be closer to hear you work, or fumble.", "gloves", 200),
+                Perk(CH_PerkIds.MuffledHands, "Felt Gloves", "Your work and your fumbles carry less far.", "gloves", 200),
                 Perk(CH_PerkIds.QuietSoles, "Crepe Soles", "He has to be closer to hear your steps.", "footsteps", 220),
                 Perk(CH_PerkIds.LastBreath, "Holy Water", "From Crane's own font. One more life each night.", "holy_water", 300),
 

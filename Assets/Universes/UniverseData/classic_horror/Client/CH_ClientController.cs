@@ -501,8 +501,8 @@ namespace Universes.UniverseData.classic_horror.Client {
         // Boarding is about the boat again, whatever act it closes.
         Sprite ActIcon(CH_Phase phase) => phase is CH_Phase.Boarding or CH_Phase.Departure ? boatIcon : Act(phase) switch { 1 => boatIcon, 2 => choirIcon, _ => bellIcon };
 
-        /// <summary>The word after the act's count: parts "ready", singers "freed", the bell's steps "done".</summary>
-        static string ProgressWord(CH_Phase phase) => Act(phase) switch { 1 => "ready", 2 => "freed", _ => "done" };
+        /// <summary>The word after the act's count: parts "ready", singers "freed", padlocks "open".</summary>
+        static string ProgressWord(CH_Phase phase) => Act(phase) switch { 1 => "ready", 2 => "freed", _ => "open" };
 
         static int Act(CH_Phase phase) => phase switch {
             CH_Phase.Choir or CH_Phase.ChapelOpens => 2,
@@ -512,7 +512,7 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         // One or two words: the chip sits in the objective card's row next to the timer (R drops it, as the hotbar shows).
         static string CarryText(CH_ItemKind kind) => kind switch {
-            CH_ItemKind.Fuel => "Fuel",
+            CH_ItemKind.Fuel => "Fuel can",
             CH_ItemKind.Toolbox => "Toolbox",
             CH_ItemKind.Lantern => "Lantern",
             CH_ItemKind.Photograph => "Photo",

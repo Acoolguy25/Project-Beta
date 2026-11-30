@@ -21,6 +21,9 @@ namespace Universes.UniverseData.classic_horror.Editor {
         const string ScenePath = CH_Authoring.Root + "/Scenes/classic_horror_start.unity";
         const string Pack = CH_Authoring.Root + "/Flooded_Grounds/Prefabs/";
         const string BoatPrefab = Pack + "Props/Prop_Boat_A.prefab";
+        // The pack boat's red and blue are fresh paint; the ferry has sat on the lake since 1962.
+        static readonly Color FerryWeathering = new(0.68f, 0.66f, 0.62f);
+        const float FerrySmoothness = 0.12f;
         const string JettyPrefab = Pack + "Buildings/Structures1/Struct_Docking_A.prefab";
         const string WardrobePrefab = Pack + "Props/Prop_Cabinet_A.prefab";
         const string CupboardPrefab = Pack + "Props/Prop_Cabinet_B.prefab";
@@ -58,8 +61,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
             (new(507.39f, 21f, 363.16f), "bedroom, south row"),
             (new(475.58f, 26.51f, 517.58f), "nursery, garden house")
         };
-        static readonly string[] SingerDates = { "1903 - 1962", "1898 - 1962", "1931 - 1962", "1940 - 1962", "1912 - 1962" };
-        static readonly Color EngravingColour = new(0.15f, 0.14f, 0.12f);
+        static readonly string[] SingerDates = { "1903 \u2013 1962", "1898 \u2013 1962", "1931 \u2013 1962", "1940 \u2013 1962", "1912 \u2013 1962" };
+        static readonly Color EngravingColour = new(0.15f, 0.14f, 0.12f), DarkStoneEngraving = new(0.07f, 0.065f, 0.06f);
         /// <summary>The engraving fills this much of its stone's width and height, raised this far above the stone's middle.</summary>
         const float EngravingWidth = 0.78f, EngravingHeight = 0.34f, EngravingRaise = 0.12f;
 
@@ -201,6 +204,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Physics.SyncTransforms();
 
             GameObject boat = Instance(BoatPrefab, group, "Ferry");
+            CH_Authoring.Weather(boat, "FerryWeathered", FerryWeathering, FerrySmoothness);
             // Mirrored across its keel so the pack's own outboard (modelled on one side of the transom) is on the jetty's
             // side, where the engine minigame is worked from.
             boat.transform.localScale = new Vector3(1f, 1f, -1f);
@@ -356,7 +360,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             GameObject stone = Instance(MarkerStonePrefab, group, "Lily's stone");
             stone.transform.SetPositionAndRotation(spot, Quaternion.LookRotation(-facing.normalized));
             Physics.SyncTransforms();
-            Engrave(group, "LILY CRANE\n1954 - 1962\n<size=60%>she waited for the ferry</size>", stone.transform, facing.normalized);
+            Engrave(group, "LILY CRANE\n1954 \u2013 1962\n<size=75%>she waited for the ferry</size>", stone.transform, facing.normalized, DarkStoneEngraving);
             return Mark(group, "Lily's marker (slot)", spot + facing.normalized * 0.7f, facing);
         }
 
@@ -448,7 +452,13 @@ namespace Universes.UniverseData.classic_horror.Editor {
         /// Carved lettering on the face of a stone, sized to that stone (the graveyard's stones differ in width): dark, so it
         /// reads as cut into a stone lit by a flashlight and fades into it in the dark.
         /// </summary>
-        static void Engrave(Transform parent, string text, Transform stone, Vector3 front) {
+        static void Engrave(Transform parent, string text, Transform stone, Vector3 front) => Engrave(parent, text, stone, front, EngravingColour);
+
+        /// <summary>
+        /// The engraving is unlit text, so on a dark stone it is drawn darker still (the night grade lifts it):
+        /// unlit letters at the usual colour read pale and floating on a black stone.
+        /// </summary>
+        static void Engrave(Transform parent, string text, Transform stone, Vector3 front, Color colour) {
             // Measured in the stone's own axes, which the face direction is one of: a turned stone's world box is wider.
             Bounds local = LocalBounds(stone);
             Vector3 size = Vector3.Scale(local.size, stone.lossyScale), centre = stone.TransformPoint(local.center);
@@ -461,7 +471,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
             var tmp = label.AddComponent<TextMeshPro>();
             tmp.text = text;
             tmp.alignment = TextAlignmentOptions.Center;
-            tmp.color = EngravingColour;
+            tmp.color = colour;
             tmp.textWrappingMode = TextWrappingModes.NoWrap;
             tmp.characterSpacing = 6f;
             tmp.rectTransform.sizeDelta = new Vector2(width * EngravingWidth, size.y * EngravingHeight);

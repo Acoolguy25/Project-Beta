@@ -20,15 +20,23 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         /// <summary>
         /// Replaces the pages. Returns true when something unread arrived and should be announced: never for a silent
-        /// update, nor for the first pages a journal gets (the night opening is not news).
+        /// update, nor for the first pages a journal gets (the night opening is not news). A silent update counts only
+        /// the pages it brings as read: a page already waiting unread (tonight's sermon page, filed a moment before the
+        /// save brings the same page into the Choir Book) stays news. The reader stays on the page they had open, found
+        /// by its text, when pages are inserted ahead of it.
         /// </summary>
         public bool Set(IReadOnlyList<string> next, bool announce) {
             bool opening = nightOpening;
             nightOpening = false;
+            string reading = pages.Length > 0 ? pages[Current] : null;
+            var before = new HashSet<string>(pages, StringComparer.Ordinal);
             pages = next == null ? Array.Empty<string>() : new List<string>(next).ToArray();
-            Current = Clamp(Current);
+            int kept = reading == null ? -1 : Array.IndexOf(pages, reading);
+            Current = Clamp(kept >= 0 ? kept : Current);
             bool fresh = FirstUnread() >= 0;
-            if (!announce) MarkAllRead();
+            if (!announce)
+                foreach (string page in pages)
+                    if (!before.Contains(page)) read.Add(page);
             return announce && fresh && !opening;
         }
 
@@ -54,6 +62,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         public void NewNight() {
             Current = 0;
             nightOpening = true;
+            pages = Array.Empty<string>(); // last night's pages are not a place to keep the reader on
         }
 
         public bool HasUnread => FirstUnread() >= 0;

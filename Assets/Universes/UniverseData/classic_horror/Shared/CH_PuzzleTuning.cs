@@ -20,11 +20,11 @@ namespace Universes.UniverseData.classic_horror {
         [Range(1, 3)] public int engineStrikes = 3;
         [Tooltip("How fast the needle sweeps the gauge on each strike (full sweeps per second).")]
         public Vector3 engineSweepSpeeds = new(0.85f, 1.15f, 1.5f);
-        [Tooltip("How wide the green zone is on each strike (fraction of the gauge).")]
+        [Tooltip("How wide the brass mark is on each strike (fraction of the gauge).")]
         public Vector3 engineZoneWidths = new(0.24f, 0.17f, 0.12f);
         [Tooltip("The needle position is read this far back (seconds), so a laggy connection is not punished.")]
         [Min(0f)] public float engineForgiveness = 0.15f;
-        [Tooltip("The green zone never starts closer to either end of the gauge than this (fraction).")]
+        [Tooltip("The brass mark never starts closer to either end of the gauge than this (fraction).")]
         [Range(0f, 0.3f)] public float engineZoneMargin = 0.08f;
 
         [Header("Hymns: sing it back")]
@@ -76,7 +76,7 @@ namespace Universes.UniverseData.classic_horror {
         /// <summary>The needle's sweep speed on strike <paramref name="index"/> (0-based; the last entry repeats).</summary>
         public float SweepSpeed(int index) => Pick(engineSweepSpeeds, index);
 
-        /// <summary>The green zone's width on strike <paramref name="index"/>.</summary>
+        /// <summary>The brass mark's width on strike <paramref name="index"/>.</summary>
         public float ZoneWidth(int index) => Pick(engineZoneWidths, index);
 
         static float Pick(Vector3 values, int index) => index <= 0 ? values.x : index == 1 ? values.y : values.z;

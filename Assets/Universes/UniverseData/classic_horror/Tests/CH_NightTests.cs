@@ -61,7 +61,7 @@ namespace Universes.UniverseData.classic_horror.Tests {
         static CH_Night.Station Station(CH_Night night, CH_PuzzleKind kind, int singer = -1) =>
             night.Stations.First(station => station.Kind == kind && (singer < 0 || station.Singer == singer));
 
-        /// <summary>Strikes the cord exactly when the needle crosses the middle of the green zone, three times.</summary>
+        /// <summary>Strikes the cord exactly when the needle crosses the middle of the brass mark, three times.</summary>
         static void StartEngine(CH_Night night) {
             CH_Night.Station station = Station(night, CH_PuzzleKind.Engine);
             var run = new CH_PuzzleRun(station, night.Seed, Tuning, 0f);

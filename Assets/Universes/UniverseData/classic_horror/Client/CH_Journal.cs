@@ -29,6 +29,8 @@ namespace Universes.UniverseData.classic_horror.Client {
         public AudioClip[] pageSounds = new AudioClip[0];
         [SerializeField, Range(0f, 1f)] float soundVolume = 0.7f;
         [SerializeField, Min(0f)] float hintPunch = 0.35f;
+        [Tooltip("How visible a page button is on the first or last page.")]
+        [SerializeField, Range(0f, 1f)] float disabledButtonAlpha = 0.3f;
 
         readonly CH_JournalPages pages = new();
         InputAction closeInput;
@@ -107,8 +109,18 @@ namespace Universes.UniverseData.classic_horror.Client {
             int page = pages.Current;
             body.text = Format(pages.Pages[page]);
             pageLabel.text = $"{page + 1} / {pages.Count}";
-            previous.interactable = page > 0;
-            next.interactable = page + 1 < pages.Count;
+            SetTurnable(previous, page > 0);
+            SetTurnable(next, page + 1 < pages.Count);
+        }
+
+        /// <summary>
+        /// A page button that leads nowhere fades out of the way. Faded through a group, not the button's colour tint,
+        /// so the whole button (face and arrow) fades the same and it shows whatever state the tint is in.
+        /// </summary>
+        void SetTurnable(Button button, bool turnable) {
+            button.interactable = turnable;
+            if (!button.TryGetComponent(out CanvasGroup group)) group = button.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = turnable ? 1f : disabledButtonAlpha;
         }
 
         /// <summary>"Heading / text" becomes a small amber heading above the text.</summary>

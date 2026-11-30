@@ -53,8 +53,10 @@ namespace Universes.UniverseData.classic_horror.Editor {
 
         /// <summary>The altar's dressing: its frontal, the waterline the flood left on it, a linen runner and two candlesticks.</summary>
         static class AltarDress {
-            public static readonly Color Frontal = new(0.22f, 0.06f, 0.07f), Orphrey = new(0.5f, 0.38f, 0.16f), Linen = new(0.33f, 0.3f, 0.25f);
-            public const float OrphreyWidth = 0.18f, SuperfrontalDepth = 0.12f;
+            public static readonly Color Frontal = new(0.22f, 0.06f, 0.07f), Orphrey = new(0.36f, 0.27f, 0.12f), Linen = new(0.33f, 0.3f, 0.25f);
+            public const float OrphreyWidth = 0.07f, OrphreyAt = 0.36f, SuperfrontalDepth = 0.12f, FringeStep = 0.025f, FringeWidth = 0.008f, FringeLength = 0.045f;
+            /// <summary>The flood line is one line across the whole cloth: every piece samples it with this seed and the same world scale.</summary>
+            public const float FloodSeed = 41.3f, FloodBroad = 5f, FloodFine = 23f;
             /// <summary>The cloth texture: texels per side, the weave's period in texels, how far the weave and the mottling move the colour.</summary>
             public const int TextureSize = 512, WeavePeriod = 4;
             public const float Weave = 0.12f, Mottle = 0.18f, MottleScale = 9f;
@@ -84,8 +86,16 @@ namespace Universes.UniverseData.classic_horror.Editor {
             Material orphrey = Cloth("AltarOrphrey", AltarDress.Orphrey, AltarDress.TideHeight / top);
             Material linen = Cloth("AltarLinen", AltarDress.Linen, 0f);
             Shape("Frontal", PrimitiveType.Cube, dress, new Vector3(0f, top * 0.5f, front), new Vector3(width, top, AltarDress.Cloth), frontal);
-            Shape("Orphrey", PrimitiveType.Cube, dress, new Vector3(0f, top * 0.5f, front + AltarDress.Cloth * 0.6f),
-                new Vector3(AltarDress.OrphreyWidth, top, AltarDress.Cloth * 0.4f), orphrey);
+            // Two narrow bands of old gold near the ends (a single wide band down the middle reads as a ribboned box), and a
+            // fringe under the superfrontal.
+            foreach (float side in new[] { -1f, 1f })
+                Shape("Orphrey", PrimitiveType.Cube, dress, new Vector3(side * width * AltarDress.OrphreyAt, top * 0.5f, front + AltarDress.Cloth * 0.6f),
+                    new Vector3(AltarDress.OrphreyWidth, top, AltarDress.Cloth * 0.4f), orphrey);
+            int tassels = Mathf.FloorToInt(width / AltarDress.FringeStep);
+            for (int i = 0; i <= tassels; i++)
+                Shape("Fringe", PrimitiveType.Cube, dress,
+                    new Vector3(-width * 0.5f + i * width / tassels, top - AltarDress.SuperfrontalDepth - AltarDress.FringeLength * 0.5f, front + AltarDress.Cloth * 1.2f),
+                    new Vector3(AltarDress.FringeWidth, AltarDress.FringeLength, AltarDress.Cloth * 0.3f), orphrey);
             Shape("Superfrontal", PrimitiveType.Cube, dress, new Vector3(0f, top - AltarDress.SuperfrontalDepth * 0.5f, front + AltarDress.Cloth * 1.2f),
                 new Vector3(width + AltarDress.Cloth * 2f, AltarDress.SuperfrontalDepth, AltarDress.Cloth * 0.5f), orphrey);
             float runnerLength = width + AltarDress.RunnerOverhang * 2f;
@@ -95,9 +105,9 @@ namespace Universes.UniverseData.classic_horror.Editor {
                     new Vector3(AltarDress.Cloth, AltarDress.RunnerOverhang, AltarDress.RunnerWidth), linen);
             Material brass = Metal("LockBrass", LockBrass, 0.9f, 0.6f);
             float x = width * 0.5f - AltarDress.CandlestickInset;
-            Candlestick(dress, new Vector3(-x, top, 0f), Quaternion.identity, brass);
+            Candlestick(dress, new Vector3(-x, top, 0f), Quaternion.identity, brass, withCandle: true);
             // The other lies where it fell when the water came in.
-            Candlestick(dress, new Vector3(x, top + 0.035f, -0.05f), Quaternion.Euler(0f, 30f, 90f), brass);
+            Candlestick(dress, new Vector3(x, top + 0.035f, -0.05f), Quaternion.Euler(0f, 30f, 90f), brass, withCandle: false);
         }
 
         /// <summary>
@@ -117,7 +127,10 @@ namespace Universes.UniverseData.classic_horror.Editor {
                     float shade = 1f + (warp ? AltarDress.Weave : -AltarDress.Weave) * 0.5f
                         + (Mathf.PerlinNoise(seed + u * AltarDress.MottleScale, seed + v * AltarDress.MottleScale) - 0.5f) * AltarDress.Mottle;
                     if (stainedTo > 0f) {
-                        float line = stainedTo + (Mathf.PerlinNoise(seed + u * 14f, seed) - 0.5f) * 2f * AltarDress.TideWander;
+                        // Two octaves, from the shared flood seed: the line wanders irregularly and runs on across every piece.
+                        float wander = (Mathf.PerlinNoise(AltarDress.FloodSeed + u * AltarDress.FloodBroad, AltarDress.FloodSeed) - 0.5f) * 2f
+                            + (Mathf.PerlinNoise(AltarDress.FloodSeed + u * AltarDress.FloodFine, AltarDress.FloodSeed * 2f) - 0.5f);
+                        float line = stainedTo + wander * AltarDress.TideWander;
                         if (v < line) shade *= 1f - AltarDress.Stained * Mathf.Lerp(0.7f, 1f, Mathf.InverseLerp(line, 0f, v));
                         if (Mathf.Abs(v - line) < AltarDress.TideMarkWidth) shade *= AltarDress.TideMark;
                     }
@@ -133,13 +146,15 @@ namespace Universes.UniverseData.classic_horror.Editor {
             return material;
         }
 
-        static void Candlestick(Transform parent, Vector3 foot, Quaternion lie, Material brass) {
+        /// <summary>A brass candlestick; a fallen one has lost its candle (a stick with a candle in it, lying down, reads as a torch).</summary>
+        static void Candlestick(Transform parent, Vector3 foot, Quaternion lie, Material brass, bool withCandle) {
             var stick = new GameObject("Candlestick").transform;
             stick.SetParent(parent, false);
             stick.localPosition = foot;
             Shape("Base", PrimitiveType.Cylinder, stick, new Vector3(0f, 0.012f, 0f), new Vector3(0.11f, 0.012f, 0.11f), brass);
             Shape("Stem", PrimitiveType.Cylinder, stick, new Vector3(0f, AltarDress.CandlestickHeight * 0.5f, 0f), new Vector3(0.03f, AltarDress.CandlestickHeight * 0.5f, 0.03f), brass);
             Shape("Drip pan", PrimitiveType.Cylinder, stick, new Vector3(0f, AltarDress.CandlestickHeight, 0f), new Vector3(0.075f, 0.008f, 0.075f), brass);
+            if (!withCandle) { stick.localRotation = lie; return; }
             var candle = new GameObject("Candle").transform;
             candle.SetParent(stick, false);
             candle.localPosition = new Vector3(0f, AltarDress.CandlestickHeight + 0.008f, 0f);

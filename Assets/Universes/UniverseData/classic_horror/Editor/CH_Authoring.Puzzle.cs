@@ -11,14 +11,15 @@ namespace Universes.UniverseData.classic_horror.Editor {
         // The minigame card is a column that hugs what the game in hand shows: rows that game does not use are switched
         // off by CH_PuzzlePanel and take no room, and the status line folds away while it is empty.
         const float PuzzleTitleHeight = 40f, PuzzleControlsHeight = 36f, PuzzleStageHeight = 150f, PuzzleHeatHeight = 14f,
-            PuzzleReadoutHeight = 34f, PuzzlePipsHeight = 18f, PuzzleStatusHeight = 34f, PuzzleRowSpacing = 10f, PuzzlePipSpacing = 40f;
+            PuzzleReadoutHeight = 34f, PuzzlePipsHeight = 18f, PuzzleStatusHeight = 34f, PuzzleRowSpacing = 16f, PuzzlePipSpacing = 40f;
         const float PuzzlePipWidth = 30f, PuzzlePipHeight = 10f, PuzzleNeedleWidth = 8f, PuzzleNeedleHeight = 96f, PuzzleTickWidth = 2f, PuzzleTickHeight = 0.22f;
         static readonly RectOffset PuzzlePadding = new(42, 42, 18, 22);
         // The card hangs from a fixed line under the reticle and grows downwards, so its top edge does not jump between
         // games and the world above it stays clear (you can look up and see him coming); the dial is round.
         static readonly Vector2 PuzzleCardAnchor = new(0.5f, 0.42f);
         const float PuzzleCardWidth = 700f, PuzzleLockCardWidth = 480f;
-        const float PuzzleDialHub = 12f, PuzzleInsetRadius = 10f, PuzzleBarRadius = 4f, DiscTextureSize = 256f;
+        const float PuzzleZoneInset = 0.22f, PuzzleDialHub = 12f, PuzzleInsetRadius = 10f, PuzzleBarRadius = 4f;
+        const int DiscTextureSize = 256;
         static readonly Color PuzzleKeyIdle = new(0.24f, 0.21f, 0.18f, 0.97f);
         const string DiscSpritePath = Root + "/Data/UiDisc.png";
 
@@ -28,6 +29,12 @@ namespace Universes.UniverseData.classic_horror.Editor {
             image.type = Image.Type.Sliced;
             image.pixelsPerUnitMultiplier = UIThemeAssets.RoundedSpriteRadius / Mathf.Max(0.5f, radius);
             return image;
+        }
+
+        /// <summary>Makes a square image (a round button's face) a true disc at its own size.</summary>
+        static void Circle(Image image) {
+            image.sprite = DiscSprite();
+            image.type = Image.Type.Simple;
         }
 
         /// <summary>A true disc of <paramref name="diameter"/>: an anti-aliased circle sprite, generated once.</summary>
@@ -40,7 +47,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         static Sprite DiscSprite() {
             var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(DiscSpritePath);
             if (sprite != null) return sprite;
-            int size = (int)DiscTextureSize;
+            int size = DiscTextureSize;
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             float radius = size * 0.5f - 1f;
             for (int y = 0; y < size; y++)
@@ -65,7 +72,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
         const int PuzzleTiles = 4, PuzzlePips = 5;
         // The gauge's well is the card's own inset colour (not a warm brown against a cool card); its mark is brass, as on
         // an old outboard's dial, not a UI green.
-        static readonly Color PuzzleTrack = new(0.09f, 0.09f, 0.11f, 0.96f), PuzzleZone = new(0.78f, 0.55f, 0.28f, 0.35f), PuzzleNeedle = new(0.98f, 0.8f, 0.45f);
+        // The wells are clearly darker than the card (a card is about 0.09), so the gauge and heat bar read as slots.
+        static readonly Color PuzzleTrack = new(0.035f, 0.035f, 0.045f, 1f), PuzzleZone = new(0.78f, 0.55f, 0.28f, 0.35f), PuzzleNeedle = new(0.98f, 0.8f, 0.45f);
         static readonly Color PuzzleTick = new(1f, 1f, 1f, 0.14f), PuzzleDialTick = new(1f, 1f, 1f, 0.3f);
         // The hymn's keys rise in pitch from G to K: a short bar per key, taller for each higher note.
         const float PuzzlePitchBarWidth = 34f, PuzzlePitchBarStep = 8f, PuzzlePitchBarBase = 8f, PuzzlePitchBarInset = 18f, PuzzleKeyLetter = 40f;
@@ -102,7 +110,8 @@ namespace Universes.UniverseData.classic_horror.Editor {
             panel.gaugeRoot = gauge.gameObject;
             panel.gauge = gauge;
             Round(Panel("Track", gauge, Vector2.zero, Vector2.one, PuzzleTrack), PuzzleInsetRadius);
-            panel.zoneImage = Round(Panel("Zone", gauge, new Vector2(0.4f, 0f), new Vector2(0.6f, 1f), PuzzleZone), PuzzleBarRadius);
+            // The mark is a band through the needle's middle, not a block filling the well.
+            panel.zoneImage = Round(Panel("Zone", gauge, new Vector2(0.4f, PuzzleZoneInset), new Vector2(0.6f, 1f - PuzzleZoneInset), PuzzleZone), PuzzleBarRadius);
             panel.zone = panel.zoneImage.rectTransform;
             for (int tick = 1; tick < 10; tick++)
                 Panel($"Tick {tick}", gauge, new Vector2(tick / 10f, 0f), new Vector2(tick / 10f, PuzzleTickHeight), PuzzleTick).rectTransform.sizeDelta = new Vector2(PuzzleTickWidth, 0f);
@@ -167,7 +176,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
 
             // One pip per step.
             panel.readout = PuzzleText(card, "Readout", PuzzleReadoutHeight, UIText.Strong, UIColorRole.TextPrimary);
-            panel.readout.color = Amber;
+            Paint(panel.readout, Amber);
             RectTransform pips = Row("Pips", card, PuzzlePipsHeight);
             panel.pips = new Image[PuzzlePips];
             for (int i = 0; i < PuzzlePips; i++) {

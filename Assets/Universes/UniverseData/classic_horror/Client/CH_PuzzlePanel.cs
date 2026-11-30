@@ -45,6 +45,8 @@ namespace Universes.UniverseData.classic_horror.Client {
         [Tooltip("The engine's mark on the gauge: brass, brightening while the needle is inside it.")]
         [SerializeField] Color zoneColour = new(0.78f, 0.55f, 0.28f, 0.35f);
         [SerializeField, Range(0f, 1f)] float zoneLitBlend = 0.45f;
+        [Tooltip("The mark is a band through the gauge: this share of the gauge's height is left clear above and below it.")]
+        [SerializeField, Range(0f, 0.45f)] float zoneInset = 0.22f;
         [SerializeField] Color bad = new(0.9f, 0.25f, 0.2f);
         [Tooltip("An unlit hymn key: a step lighter than the card, so the four keys read as keys.")]
         [SerializeField] Color idle = new(0.24f, 0.21f, 0.18f, 0.97f);
@@ -210,7 +212,7 @@ namespace Universes.UniverseData.classic_horror.Client {
                     Flash(bad, mistakeFlashSeconds);
                     SetPips(message.progress, message.total);
                     bool heard = message.message != CH_Story.MistakeUnheard;
-                    string tail = heard ? "  ·  HEARD" : "";
+                    string tail = heard ? ". He heard that." : "";
                     status.text = message.kind switch {
                         CH_PuzzleKind.Engine => "Flooded" + tail,
                         CH_PuzzleKind.Hymn => "Wrong" + tail,
@@ -289,8 +291,8 @@ namespace Universes.UniverseData.classic_horror.Client {
         }
 
         void SetZone(float center, float width) {
-            zone.anchorMin = new Vector2(center - width * 0.5f, 0f);
-            zone.anchorMax = new Vector2(center + width * 0.5f, 1f);
+            zone.anchorMin = new Vector2(center - width * 0.5f, zoneInset);
+            zone.anchorMax = new Vector2(center + width * 0.5f, 1f - zoneInset);
             zone.offsetMin = zone.offsetMax = Vector2.zero;
         }
 
