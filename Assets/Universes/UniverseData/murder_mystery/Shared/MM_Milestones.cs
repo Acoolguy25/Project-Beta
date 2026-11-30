@@ -52,7 +52,7 @@ namespace Universes.UniverseData.murder_mystery {
             new("Sharpshooter", MM_Stat.ThrowKills, 10, 80, "my_location"),
             new("Lawman", MM_Stat.MurderersShot, 5, 60, "shield"),
             new("Hero", MM_Stat.GunsPickedUp, 5, 50, "shield"),
-            new("Smoke show", MM_Stat.SmokeBombs, 15, 40, "visibility_off"),
+            new("Smoke show", MM_Stat.SmokeBombs, 15, 40, "cloud"),
             new("Pocketful", MM_Stat.CoinsCollected, 500, 60, "paid"),
             new("Hot streak", MM_Stat.BestWinStreak, 5, 100, "bolt"),
         };

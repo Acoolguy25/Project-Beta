@@ -270,6 +270,10 @@ namespace Universes.UniverseData.murder_mystery.Editor.Hotel {
         const float ColumnWidth = 0.8f;
         /// <summary>Each column's wooden plinth and capital: this tall, and this far proud of the shaft all round.</summary>
         const float ColumnTrimHeight = 0.15f, ColumnTrimProud = 0.1f;
+        /// <summary>The columns (plan x, z), for what must keep clear of them (the ceiling fixtures and chandeliers).</summary>
+        public static IReadOnlyList<Vector2> Columns => BallroomColumns;
+        /// <summary>How far a column reaches from its middle each way (plan metres), its capital included.</summary>
+        public const float ColumnHalfReach = ColumnWidth * 0.5f + ColumnTrimProud;
 
         static BlockSpec[] BuildBlocks() {
             var blocks = new List<BlockSpec>(FixedBlocks);

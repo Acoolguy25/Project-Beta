@@ -252,9 +252,11 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Tooltip("A second announcement this soon after \"sheriff shot an innocent\" (the sheriff falling) adds to it instead of replacing it.")]
         [Min(0f)] public float mistakeMergeSeconds = 2f;
         [Tooltip("Confetti burst over your character when your side wins.")]
-        [Min(0f)] public float winConfettiScale = 0.8f;
-        [Tooltip("How high over your character's feet the confetti bursts (world units): above the head, so it falls past the body instead of clinging to it.")]
+        [Min(0f)] public float winConfettiScale = 1f;
+        [Tooltip("How high over your character's feet the confetti bursts (world units): well above the head, so it has room to tumble and fall past the body.")]
         [Min(0f)] public float winConfettiHeight = 5f;
+        [Tooltip("Multiplies the shared confetti's rainbow colours: a warm gold pulls them towards gold, ivory and green, the house's palette.")]
+        public Color winConfettiTint = new(1f, 0.86f, 0.55f);
 
         ClientManager manager;
         MM_StateBroadcast state;
@@ -1040,7 +1042,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 GameSfx.Play(r.youWon ? SfxCue.Win : SfxCue.Lose);
                 LocalCharacter character = LocalPlayer.Character;
                 if (r.youWon && winConfettiScale > 0f && character != null)
-                    GameFx.Play(FxKind.Confetti, character.transform.position + Vector3.up * winConfettiHeight, winConfettiScale);
+                    GameFx.Play(FxKind.Confetti, character.transform.position + Vector3.up * winConfettiHeight, winConfettiTint, winConfettiScale);
             }
         }
 

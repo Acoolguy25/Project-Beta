@@ -26,11 +26,11 @@ namespace Universes.UniverseData.murder_mystery {
 
         static ShopCatalog Build() {
             var slots = new List<ShopSlot> {
-                new(MurdererPerkSlot, "Murderer perk", "dagger", 1) { Accent = MM_Text.RoleColor(MM_Role.Murderer) },
+                new(MurdererPerkSlot, "Murderer perk", "assassin", 1) { Accent = MM_Text.RoleColor(MM_Role.Murderer) },
                 new(InnocentPerkSlot, "Innocent perk", "innocent", 1) { Accent = MM_Text.RoleColor(MM_Role.Innocent) },
                 new(KnifeSlot, "Knife", "dagger", 1),
                 new(GunSlot, "Gun", "pistol", 1),
-                new(SmokeSlot, "Smoke", "visibility_off", 1),
+                new(SmokeSlot, "Smoke", "cloud", 1),
             };
             var items = new List<ShopItem>();
             foreach (MM_Perks.Definition perk in MM_Perks.All) {
