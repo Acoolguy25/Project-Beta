@@ -187,6 +187,21 @@ namespace Universes.UniverseData.tower_defense.Client {
             AddReward(position, reward);
         }
 
+        /// <summary>
+        /// A boss destroyed: on top of <see cref="Destroyed"/>, a wider blast, a shockwave, a light smoke column rising from the ground under
+        /// the wreck and a heavy shake. The <paramref name="finale"/> (the Sky Fortress) also flashes the screen.
+        /// </summary>
+        public void BossDown(Vector3 position, bool finale) {
+            if (tuning.bossDownBlastScale > 0f) {
+                GameFx.Play(FxKind.ExplosionLarge, position, tuning.bossDownBlastScale);
+                GameFx.Play(FxKind.ShockwaveRing, new Vector3(position.x, tuning.ringLift, position.z), tuning.debrisTint, tuning.bossDownBlastScale * 1.6f);
+                if (tuning.bossDownSmokeScale > 0f)
+                    GameFx.Play(FxKind.Smoke, new Vector3(position.x, tuning.bossDownSmokeLift, position.z), tuning.bossDownSmokeTint, tuning.bossDownBlastScale * tuning.bossDownSmokeScale);
+            }
+            if (finale && tuning.bossDownFlash.a > 0f) ScreenFx.Flash(tuning.bossDownFlash, tuning.bossDownFlashSeconds);
+            CameraShake.Explosion(position, tuning.shakeRadius * 3f, finale ? tuning.bossDownShake : tuning.bossDownShake * 0.6f);
+        }
+
         /// <summary>A Carrier breaking open: a ring and sparks in the drone colour and a callout, so the swarm it lets loose reads.</summary>
         void SplitBurst(Vector3 position) {
             if (tuning.carrierBurstScale <= 0f) return;

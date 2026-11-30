@@ -6,21 +6,19 @@ using UnityEngine;
 namespace Universes.UniverseData.tower_defense.Editor {
     /// <summary>
     /// Ryan > Tower Defense > Render Map Previews: renders each battlefield of the start scene from above into
-    /// UI/MapPreviews and sets them as <see cref="TD_Map.mapPreviews"/>, the pictures on the map vote's cards.
+    /// UI/MapPreviews and sets them as <see cref="TD_Map.mapPreviews"/>, the pictures on the map vote's cards
+    /// (TD_MapVote, on the HUD's vote panel).
     /// Needs a GPU (a graphical Editor); <see cref="TD_Authoring.BuildClientAssets"/> reuses the saved pictures.
     /// </summary>
     public static class TD_MapPreviews {
         const string Folder = TD_Authoring.Root + "/UI/MapPreviews";
-        /// <summary>The shared vote card is portrait (about 220 x 300 on a 1600-wide screen): match it so the picture is not stretched.</summary>
-        const int Width = 360, Height = 480;
-        const float FieldOfView = 34f, Pitch = 70f;
+        /// <summary>The vote card shows the picture at 224 x 126 (16:9): twice that keeps it sharp on big screens.</summary>
+        const int Width = 448, Height = 252;
+        const float FieldOfView = 34f, Pitch = 60f;
         /// <summary>Room left around the road, as a share of its size.</summary>
-        const float Margin = 1.04f;
-        /// <summary>
-        /// The vote card prints the map's name over the top of the picture and the votes and pitch over the bottom:
-        /// those bands are darkened to this brightness at the edge, fading out over the given share of the height.
-        /// </summary>
-        const float EdgeShade = 0.4f, TopBand = 0.16f, BottomBand = 0.34f;
+        const float Margin = 1.06f;
+        /// <summary>Footprint kept in the picture around the base (metres).</summary>
+        const float BaseSize = 30f;
 
         static string PathOf(TD_MapId id) => $"{Folder}/map_{id.ToString().ToLowerInvariant()}.png";
 
@@ -81,6 +79,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             var lane = TD_Rules.Lane;
             var bounds = new Bounds(lane[1], Vector3.zero); // lane[0] is deep in the tunnel, off the field
             for (int i = 2; i < lane.Length; i++) bounds.Encapsulate(lane[i]);
+            bounds.Encapsulate(new Bounds(lane[^1], Vector3.one * BaseSize)); // the base at the road's end, whole
             var rotation = Quaternion.Euler(Pitch, 0f, 0f);
             float halfV = Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad);
             float halfH = halfV * Width / Height;
@@ -95,7 +94,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             var pixels = new Texture2D(source.width, source.height, TextureFormat.RGB24, false);
             pixels.ReadPixels(new Rect(0, 0, source.width, source.height), 0, 0);
             RenderTexture.active = previous;
-            ShadeTextBands(pixels);
+            pixels.Apply();
             Directory.CreateDirectory(Folder);
             File.WriteAllBytes(path, pixels.EncodeToPNG());
             Object.DestroyImmediate(pixels);
@@ -106,22 +105,6 @@ namespace Universes.UniverseData.tower_defense.Editor {
             importer.spriteImportMode = SpriteImportMode.Single;
             importer.mipmapEnabled = false;
             importer.SaveAndReimport();
-        }
-
-        /// <summary>Darkens the top and bottom of the picture (rows count up from the bottom) so the card's text stays readable.</summary>
-        static void ShadeTextBands(Texture2D pixels) {
-            Color[] colors = pixels.GetPixels();
-            int width = pixels.width, height = pixels.height;
-            for (int y = 0; y < height; y++) {
-                float v = (y + 0.5f) / height;
-                float shade = Mathf.Min(Mathf.SmoothStep(EdgeShade, 1f, v / BottomBand), Mathf.SmoothStep(EdgeShade, 1f, (1f - v) / TopBand));
-                for (int x = 0; x < width; x++) {
-                    Color c = colors[y * width + x];
-                    colors[y * width + x] = new Color(c.r * shade, c.g * shade, c.b * shade, 1f);
-                }
-            }
-            pixels.SetPixels(colors);
-            pixels.Apply();
         }
     }
 }

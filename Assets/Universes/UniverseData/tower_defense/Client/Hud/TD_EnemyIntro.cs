@@ -31,7 +31,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         public bool Show(int wave, Func<TD_EnemyKind, Sprite> portraitOf) {
             if (wave == shownWave) return fader.Visible;
             shownWave = wave;
-            int row = 0;
+            int row = 0, bosses = 0;
             for (int i = 0; i < TD_Rules.Enemies.Length && row < rows.Length; i++) {
                 var kind = (TD_EnemyKind)i;
                 if (!TD_Rules.IsNew(kind, wave)) continue;
@@ -45,11 +45,12 @@ namespace Universes.UniverseData.tower_defense.Client {
                 Color accent = TD_Palette.Enemy(kind);
                 if (r.frame != null) r.frame.color = new Color(accent.r, accent.g, accent.b, frameTint);
                 string color = ColorUtility.ToHtmlStringRGB(accent);
-                r.title.text = $"{stats.name}  <color=#{color}>{stats.trait}</color>";
-                r.counter.text = stats.counter;
+                r.title.text = stats.name;
+                r.counter.text = $"<color=#{color}>{stats.trait}</color>\n<color=#7D8796>Beat it with</color>  {stats.counter}";
+                if (TD_Rules.IsBoss(kind)) bosses++;
             }
             for (int i = row; i < rows.Length; i++) rows[i].root.SetActive(false);
-            if (heading != null) heading.text = row > 1 ? "NEW ENEMIES" : "NEW ENEMY";
+            if (heading != null) heading.text = bosses == row ? (row > 1 ? "NEW BOSSES" : "NEW BOSS") : row > 1 ? "NEW ENEMIES" : "NEW ENEMY";
             fader.Set(row > 0);
             return row > 0;
         }

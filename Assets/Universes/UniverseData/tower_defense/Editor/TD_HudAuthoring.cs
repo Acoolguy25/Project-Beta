@@ -33,15 +33,17 @@ namespace Universes.UniverseData.tower_defense.Editor {
         /// <summary>Shop card size: six cards fit between the level chip (bottom left) and the tower card (bottom right) at 1920 wide.</summary>
         static readonly Vector2 CardSize = new(168f, 172f);
         static readonly Vector2 ModeCardSize = new(264f, 292f);
+        /// <summary>Height of a map's picture on its vote card (16:9 across the card's content width).</summary>
+        const float MapPictureHeight = 126f;
         /// <summary>Top of the retention toasts (canvas units from the top): below the leaderboard with four rows.</summary>
         const float ToastsTop = 260f;
-        static readonly Vector2 AbilityPillSize = new(236f, 54f);
+        static readonly Vector2 AbilityPillSize = new(252f, 54f);
         const float InfoHeight = 334f;
         /// <summary>The tower card's bottom edge: above the hotbar (its 18 px margin, card height and padding) plus a gap, so it never covers the last card.</summary>
         static float InfoBottom => 18f + CardSize.y + 14f + Gap;
         const float StatusTop = -60f;
         /// <summary>Status bar backdrop opacity (times SurfaceRaised's own 0.97).</summary>
-        const float StatusBarOpacity = 0.9f;
+        const float StatusBarOpacity = 1f;
         /// <summary>Top of the pill row under the status bar (next wave, fast forward, boss).</summary>
         const float PillRowTop = StatusTop - 112f;
         const string KitAudio = "Packages/com.ryan.gameframework/Runtime/GameFeel/Audio/";
@@ -231,6 +233,12 @@ namespace Universes.UniverseData.tower_defense.Editor {
         /// A solid light keycap with a dark letter: reads on dark pills, tinted card art and the green action
         /// button alike (UIKit's see-through KeyHint is grey on grey there). The letter is the child TMP text.
         /// </summary>
+        /// <summary>A <see cref="KeyChip"/> whose letter the HUD sets from the controller's bindings.</summary>
+        static TD_KeyCap KeyCap(Transform parent, string key, float height = 22f) {
+            RectTransform cap = KeyChip(parent, key, height);
+            return new TD_KeyCap { root = cap.gameObject, letter = cap.GetComponentInChildren<TextMeshProUGUI>() };
+        }
+
         static RectTransform KeyChip(Transform parent, string key, float height = 22f) {
             RectTransform cap = Node(parent, "KeyChip");
             Image face = Rounded(cap, UIColorRole.TextPrimary, 5f, raycast: false);
@@ -314,7 +322,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             RectTransform wave = Group(bar, "Wave", true, 2f, TextAnchor.MiddleCenter, 260f);
             hud.modeLabel = Label(wave, "Mode", "", UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.Center);
             Object.DestroyImmediate(hud.modeLabel.GetComponent<UIThemeColor>()); // the mode's colour, set at runtime
-            hud.modeLabel.fontSize = 13f;
+            hud.modeLabel.fontSize = 14f;
             hud.modeLabel.fontStyle = FontStyles.Bold;
             hud.modeLabel.characterSpacing = 2f;
             hud.waveTitle = Label(wave, "Title", "TOWER DEFENSE", UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
@@ -349,7 +357,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
         // ---------------------------------------------------------------- next wave
         static void NextWave(RectTransform root, TD_Hud hud) {
             RectTransform panel = Pinned(root, "NextWave", new Vector2(0.5f, 1f), new Vector2(0f, PillRowTop), new Vector2(0f, 48f));
-            Rounded(panel, UIColorRole.Overlay, 24f, raycast: false);
+            Rounded(panel, UIColorRole.SurfaceRaised, 24f, StatusBarOpacity, raycast: false);
             Row(panel.gameObject, 10f, Pad(16, 6), TextAnchor.MiddleCenter);
             FitContent(panel.gameObject, true, false);
             panel.gameObject.AddComponent<CanvasGroup>();
@@ -369,7 +377,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 var count = Label(chip, "Count", "×0", UIText.Strong, UIColorRole.TextPrimary);
                 // "NEW  Shielded": only on the wave that introduces the kind (TD_Hud.ShowNextWave).
                 var trait = Label(chip, "Trait", "NEW", UIText.Caption, UIColorRole.TextPrimary);
-                trait.fontSize = 12f;
+                trait.fontSize = 14f;
                 trait.gameObject.SetActive(false);
                 hud.enemyChips[i] = new TD_EnemyChip { root = chip.gameObject, icon = image, count = count, trait = trait };
             }
@@ -379,13 +387,14 @@ namespace Universes.UniverseData.tower_defense.Editor {
             Row(ready.gameObject, 6f, Pad(12, 2), TextAnchor.MiddleCenter);
             Size(ready, -1f, 36f, 0f);
             TdIcon(ready, "ready", 16f, Color.white);
-            hud.readyLabel = Label(ready, "Label", "R  Start", UIText.Strong, UIColorRole.TextPrimary);
+            hud.readyKeyCap = KeyCap(ready, "R");
+            hud.readyLabel = Label(ready, "Label", "Start", UIText.Strong, UIColorRole.TextPrimary);
         }
 
         // ---------------------------------------------------------------- fast forward (shown during waves, where the next-wave preview sits in build phases)
         static void SpeedPill(RectTransform root, TD_Hud hud) {
             RectTransform panel = Pinned(root, "FastForward", new Vector2(0.5f, 1f), new Vector2(0f, PillRowTop), new Vector2(0f, 48f));
-            Rounded(panel, UIColorRole.Overlay, 24f, raycast: false);
+            Rounded(panel, UIColorRole.SurfaceRaised, 24f, StatusBarOpacity, raycast: false);
             Row(panel.gameObject, 10f, Pad(6, 6), TextAnchor.MiddleCenter);
             FitContent(panel.gameObject, true, false);
             panel.gameObject.AddComponent<CanvasGroup>();
@@ -397,7 +406,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
             Row(back.gameObject, 6f, Pad(12, 2), TextAnchor.MiddleCenter);
             Size(back, -1f, 36f, 0f);
             TdIcon(back, "rate", 16f, Color.white);
-            hud.speedLabel = Label(back, "Label", "G  1x", UIText.Strong, UIColorRole.TextPrimary);
+            hud.speedKeyCap = KeyCap(back, "G");
+            hud.speedLabel = Label(back, "Label", "Fast 2x", UIText.Strong, UIColorRole.TextPrimary);
         }
 
         // ---------------------------------------------------------------- boss bar
@@ -406,18 +416,30 @@ namespace Universes.UniverseData.tower_defense.Editor {
         /// its right while it shows (TD_Hud.ShowBoss).
         /// </summary>
         static void BossBar(RectTransform root, TD_Hud hud) {
-            const float width = 360f;
+            const float width = 520f, nameColumn = 260f;
             RectTransform holder = Pinned(root, "Boss", new Vector2(0.5f, 1f), new Vector2(0f, PillRowTop), new Vector2(width, 48f));
             holder.pivot = new Vector2(1f, 1f);
             holder.anchoredPosition = new Vector2(-hud.bossPillGap, PillRowTop);
             holder.gameObject.AddComponent<CanvasGroup>();
             hud.bossPanel = holder.gameObject.AddComponent<TD_Fader>();
             RectTransform panel = Fill(holder, "Card");
-            Rounded(panel, UIColorRole.Overlay, 24f, raycast: false);
+            Rounded(panel, UIColorRole.SurfaceRaised, 24f, StatusBarOpacity, raycast: false);
             Row(panel.gameObject, 8f, Pad(14, 6), TextAnchor.MiddleLeft);
-            TdIcon(panel, "enemy_boss", 22f, Theme.danger);
+            // The lead boss's portrait on a light inset, so a dark red bomber still reads on the dark pill.
+            RectTransform frame = Node(panel, "Portrait");
+            Size(frame, 34f, 34f);
+            Rounded(frame, UIColorRole.SurfaceHover, 8f, raycast: false);
+            hud.bossIcon = TdIcon(frame, "enemy_boss", 30f, Color.white); // swapped for the lead boss's portrait
+            hud.bossIcon.sprite = hud.Portrait(TD_EnemyKind.Boss);
+            hud.bossIcon.preserveAspect = true;
+            var iconRect = hud.bossIcon.rectTransform;
+            iconRect.anchorMin = iconRect.anchorMax = iconRect.pivot = new Vector2(0.5f, 0.5f);
+            iconRect.anchoredPosition = Vector2.zero;
+            iconRect.sizeDelta = new Vector2(30f, 30f);
             hud.bossLabel = Label(panel, "Name", "BOSS", UIText.Strong, UIColorRole.TextPrimary);
-            hud.bossLabel.fontSize = 15f;
+            hud.bossLabel.fontSize = 17f;
+            hud.bossLabel.overflowMode = TextOverflowModes.Ellipsis;
+            Size(hud.bossLabel, nameColumn, -1f); // a fixed column: the health track starts at the same place for every boss
             hud.bossFill = Track(panel, "Health", 10f, Theme.danger); // takes the rest of the row
         }
 
@@ -458,7 +480,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             Rounded(Fill(body, "Background"), UIColorRole.Overlay, CardRadius, raycast: true); // the card's click target
 
             // Picture area tinted with the tower's colour.
-            RectTransform art = Fill(body, "Art", 8f, 8f, 8f, 58f);
+            RectTransform art = Fill(body, "Art", 8f, 8f, 8f, 40f);
             Image artBack = Rounded(art, UIColorRole.SurfaceInset, CardRadius - 4f, raycast: false);
             Object.DestroyImmediate(artBack.GetComponent<UIThemeColor>());
             artBack.color = new Color(accent.r, accent.g, accent.b, 0.22f);
@@ -470,10 +492,6 @@ namespace Universes.UniverseData.tower_defense.Editor {
             RectTransform key = KeyChip(art, (index + 1).ToString());
             key.anchorMin = key.anchorMax = key.pivot = new Vector2(0f, 1f);
             key.anchoredPosition = new Vector2(6f, -6f);
-            Image badge = TdIcon(art, TD_Palette.TowerIcon(kind), 22f, accent);
-            badge.rectTransform.anchorMin = badge.rectTransform.anchorMax = badge.rectTransform.pivot = new Vector2(1f, 1f);
-            badge.rectTransform.anchoredPosition = new Vector2(-8f, -8f);
-            badge.rectTransform.sizeDelta = new Vector2(22f, 22f);
             if (stats.hitsAir) { // a plane in the art's bottom-right corner marks towers that hit air
                 Image air = TdIcon(art, "air", 18f, TD_Palette.Tower(TD_TowerKind.Frost));
                 air.rectTransform.anchorMin = air.rectTransform.anchorMax = air.rectTransform.pivot = new Vector2(1f, 0f);
@@ -492,36 +510,20 @@ namespace Universes.UniverseData.tower_defense.Editor {
             card.lockGroup = locked.gameObject;
             locked.gameObject.SetActive(false);
 
-            // Name, price and capabilities.
-            RectTransform info = Fill(body, "Info", 14f, CardSize.y - 52f, 14f, 8f);
-            Column(info.gameObject, 2f, null, TextAnchor.UpperLeft);
+            // Name and price only: the tower card (hover or select) carries the stats, with their labels and upgrades.
+            RectTransform info = Fill(body, "Info", 12f, CardSize.y - 36f, 12f, 6f);
+            Column(info.gameObject, 0f, null, TextAnchor.MiddleLeft);
             RectTransform head = Group(info, "Head", false, 6f, TextAnchor.MiddleLeft);
-            Size(head, -1f, 22f); // fixed, so a locked card (no price) keeps its stat row level with the others
+            Size(head, -1f, 24f);
             var title = Label(head, "Name", stats.name, UIText.Title, UIColorRole.TextPrimary);
-            title.fontSize = 16f;
+            title.fontSize = 17f;
             Size(title, -1f, -1f, 1f);
             RectTransform cost = Group(head, "Cost", false, 3f, TextAnchor.MiddleRight);
             card.costGroup = cost.gameObject;
             card.costIcon = TdIcon(cost, "coins", 16f, Theme.currency);
             card.costLabel = Label(cost, "Cost", $"${stats.cost}", UIText.Strong, UIColorRole.Currency, TextAlignmentOptions.MidlineRight);
             Object.DestroyImmediate(card.costLabel.GetComponent<UIThemeColor>());
-            RectTransform tags = Group(info, "Stats", false, 6f, TextAnchor.MiddleLeft);
-            // Same tinted icons as the tower card; the third stat is what sets the tower apart (slow, chain,
-            // splash, else shots per second; the plane badge on the art marks towers that hit air).
-            Stat(tags, "damage", TD_Rules.Damage(kind, 1).ToString("0"), Theme.danger);
-            Stat(tags, "range", TD_Rules.Range(kind, 1).ToString("0") + "m", Theme.accent);
-            if (stats.slow > 0f) Stat(tags, "slow", $"{TD_Rules.SlowPercent(kind, 1)}%", TD_Palette.Tower(TD_TowerKind.Frost));
-            else if (stats.chain > 0) Stat(tags, "chain", $"×{TD_Rules.ChainTargets(kind, 1)}", TD_Palette.Tower(kind));
-            else if (stats.splash > 0f) Stat(tags, "splash", $"{stats.splash:0}m", Theme.warning);
-            else Stat(tags, "rate", stats.fireRate.ToString("0.0"), Theme.warning);
             return card;
-        }
-
-        static void Stat(Transform parent, string icon, string value, Color tint) {
-            RectTransform stat = Group(parent, icon, false, 2f, TextAnchor.MiddleLeft);
-            TdIcon(stat, icon, 14f, tint);
-            var text = Label(stat, "Value", value, UIText.Small, UIColorRole.TextSecondary);
-            text.fontSize = 13f;
         }
 
         // ---------------------------------------------------------------- focus card
@@ -570,9 +572,16 @@ namespace Universes.UniverseData.tower_defense.Editor {
             info.damageValue = StatRow(content, "damage", "Damage", Theme.danger);
             info.rangeValue = StatRow(content, "range", "Range", Theme.accent);
             info.rateValue = StatRow(content, "rate", "Fire rate", Theme.warning);
-            info.targetLabel = Label(content, "Target", "", UIText.Small, UIColorRole.TextPrimary);
+            // Keyed lines: the same key cap as everywhere else, then the words (TD_InfoPanel sets both).
+            RectTransform targetRow = Group(content, "TargetRow", false, 8f, TextAnchor.MiddleLeft);
+            info.targetKeyCap = KeyCap(targetRow, "T", 20f);
+            info.targetLabel = Label(targetRow, "Target", "", UIText.Small, UIColorRole.TextPrimary);
+            info.targetRow = targetRow.gameObject;
             info.recordLabel = Label(content, "Record", "", UIText.Small, UIColorRole.TextSecondary);
-            info.sellLabel = Label(content, "Sell", "", UIText.Small, UIColorRole.TextSecondary);
+            RectTransform sellRow = Group(content, "SellRow", false, 8f, TextAnchor.MiddleLeft);
+            info.sellKeyCap = KeyCap(sellRow, "X", 20f);
+            info.sellLabel = Label(sellRow, "Sell", "", UIText.Small, UIColorRole.TextSecondary);
+            info.sellRow = sellRow.gameObject;
 
             RectTransform action = Node(content, "Action");
             Size(action, -1f, 38f, 1f);
@@ -608,9 +617,9 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 RectTransform words = Group(cell, "Words", true, 0f, TextAnchor.MiddleLeft);
                 Size(words, -1f, -1f, 1f);
                 info.choiceName[i] = Label(words, "Name", "", UIText.Strong, UIColorRole.TextPrimary);
-                info.choiceName[i].fontSize = 13f;
+                info.choiceName[i].fontSize = 14f;
                 info.choiceBlurb[i] = Label(words, "Blurb", "", UIText.Small, UIColorRole.TextSecondary);
-                info.choiceBlurb[i].fontSize = 11.5f;
+                info.choiceBlurb[i].fontSize = 13.5f;
                 info.choiceBlurb[i].textWrappingMode = TextWrappingModes.Normal;
                 info.choiceBlurb[i].overflowMode = TextOverflowModes.Truncate; // Inter has no ellipsis glyph
                 info.choiceBlurb[i].maxVisibleLines = 2;
@@ -629,17 +638,21 @@ namespace Universes.UniverseData.tower_defense.Editor {
         // ---------------------------------------------------------------- messages
         static void PromptPill(RectTransform root, TD_Hud hud) {
             RectTransform pill = Pinned(root, "Prompt", new Vector2(0.5f, 0f), new Vector2(0f, CardSize.y + 48f), new Vector2(0f, 40f));
-            Rounded(pill, UIColorRole.Overlay, 20f, raycast: false);
+            Rounded(pill, UIColorRole.SurfaceRaised, 20f, StatusBarOpacity, raycast: false);
             Row(pill.gameObject, 8f, Pad(18, 0), TextAnchor.MiddleCenter);
             FitContent(pill.gameObject, true, false);
             pill.gameObject.AddComponent<CanvasGroup>();
             hud.prompt = pill.gameObject.AddComponent<TD_Fader>();
             hud.promptLabel = Label(pill, "Label", "", UIText.Strong, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            RectTransform cancel = Group(pill, "Cancel", false, 6f, TextAnchor.MiddleCenter);
+            hud.promptKeyCap = KeyCap(cancel, "Q");
+            Label(cancel, "Label", "Cancel", UIText.Strong, UIColorRole.TextSecondary);
+            hud.promptCancel = cancel.gameObject;
         }
 
         static void ToastPill(RectTransform root, TD_Hud hud) {
             RectTransform pill = Pinned(root, "Toast", new Vector2(0.5f, 1f), new Vector2(0f, StatusTop - 172f), new Vector2(0f, 44f));
-            Rounded(pill, UIColorRole.Overlay, 22f, raycast: false);
+            Rounded(pill, UIColorRole.SurfaceRaised, 22f, StatusBarOpacity, raycast: false);
             Row(pill.gameObject, 10f, Pad(18, 0), TextAnchor.MiddleCenter);
             FitContent(pill.gameObject, true, false);
             pill.gameObject.AddComponent<CanvasGroup>();
@@ -657,8 +670,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
             hud.banner.popScale = 0.8f;
             hud.banner.duration = 0.25f;
             // A dark pill hugging the words, so the banner reads over bright ground and towers.
-            Rounded(banner, UIColorRole.Overlay, 28f, raycast: false);
-            Column(banner.gameObject, 0f, Pad(32, 8), TextAnchor.MiddleCenter);
+            Rounded(banner, UIColorRole.SurfaceRaised, 28f, StatusBarOpacity, raycast: false);
+            Column(banner.gameObject, 6f, Pad(32, 10), TextAnchor.MiddleCenter);
             FitContent(banner.gameObject, true, true);
             RectTransform head = Group(banner, "Head", false, 16f, TextAnchor.MiddleCenter);
             hud.bannerIcon = TdIcon(head, "wave", 40f, Theme.warning);
@@ -675,10 +688,10 @@ namespace Universes.UniverseData.tower_defense.Editor {
         /// two rows (wave 6 brings Shield Tanks and Tanks together), each portrait, name and trait, and its counter.
         /// </summary>
         static void EnemyIntro(RectTransform root, TD_Hud hud) {
-            const float width = 440f, portrait = 56f;
+            const float width = 360f, portrait = 64f;
             // The fader sits on an outer holder with the shadow and the card inside it, so the shadow fades
             // with the card (UIKit.Shadow makes the shadow a sibling of the panel it is given).
-            RectTransform outer = Pinned(root, "EnemyIntro", new Vector2(0f, 0.5f), new Vector2(Theme.screenMargin, 70f), new Vector2(width, 0f));
+            RectTransform outer = Pinned(root, "EnemyIntro", new Vector2(0f, 0.5f), new Vector2(Theme.screenMargin, 140f), new Vector2(width, 0f));
             outer.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
             var intro = outer.gameObject.AddComponent<TD_EnemyIntro>();
             intro.fader = outer.gameObject.AddComponent<TD_Fader>();
@@ -693,6 +706,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             TdIcon(head, "skull", 20f, Theme.warning);
             intro.heading = Label(head, "Heading", "NEW ENEMY", UIText.Caption, UIColorRole.Warning);
             intro.heading.characterSpacing = 2f;
+            intro.heading.fontSize = 14f;
 
             intro.rows = new TD_EnemyIntro.Row[2];
             for (int i = 0; i < intro.rows.Length; i++) {
@@ -707,7 +721,9 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 image.raycastTarget = false;
                 RectTransform text = Group(row, "Text", true, 2f, TextAnchor.UpperLeft);
                 var title = Label(text, "Title", "Shield Tank", UIText.Strong, UIColorRole.TextPrimary);
-                var counter = Label(text, "Counter", "", UIText.Small, UIColorRole.TextSecondary);
+                title.fontSize = 18f;
+                var counter = Label(text, "Counter", "", UIText.Body, UIColorRole.TextSecondary);
+                counter.fontSize = 15f;
                 counter.textWrappingMode = TextWrappingModes.Normal;
                 Size(title, width - 32f - portrait - 12f, -1f);
                 Size(counter, width - 32f - portrait - 12f, -1f);
@@ -744,7 +760,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 RectTransform state = Group(text, "State", false, 3f, TextAnchor.MiddleLeft);
                 pill.lockIcon = TdIcon(state, "lock", 13f, Theme.textSecondary);
                 pill.stateLabel = Label(state, "Label", "", UIText.Small, UIColorRole.TextSecondary);
-                pill.stateLabel.fontSize = 13f;
+                pill.stateLabel.fontSize = 14.5f;
                 hud.abilityPills[i] = pill;
             }
         }
@@ -812,19 +828,36 @@ namespace Universes.UniverseData.tower_defense.Editor {
             card.accentBar.color = accent;
 
             RectTransform content = Fill(body, "Content", 20f, 22f, 20f, 18f);
-            Column(content.gameObject, 8f, null, TextAnchor.UpperCenter);
+            // Centred, so a mode card (shorter content than a map card) keeps even space above and below.
+            Column(content.gameObject, 8f, null, TextAnchor.MiddleCenter);
             RectTransform head = Group(content, "Head", false, 10f, TextAnchor.MiddleCenter);
+            card.head = head.gameObject;
             RectTransform key = KeyChip(head, (index + 1).ToString(), 26f);
             card.keyLabel = key.GetComponentInChildren<TextMeshProUGUI>();
             card.icon = TdIcon(head, TD_Palette.ModeIcon(mode), 40f, accent);
             card.title = Label(content, "Title", stats.name.ToUpperInvariant(), UIText.Title, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             card.title.fontSize = 26f;
             card.title.characterSpacing = 2f;
-            card.blurb = Label(content, "Blurb", stats.blurb, UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
+            // The map vote's picture of the battlefield (hidden for modes), with its key chip in the corner.
+            RectTransform picture = Node(content, "Picture");
+            Size(picture, ModeCardSize.x - 40f, MapPictureHeight);
+            Image pictureBack = Rounded(picture, UIColorRole.SurfaceInset, CardRadius - 4f, raycast: false);
+            pictureBack.raycastTarget = false;
+            RectTransform pictureArt = Fill(picture, "Art", 2f, 2f, 2f, 2f);
+            card.picture = pictureArt.gameObject.AddComponent<Image>();
+            card.picture.preserveAspect = false;
+            card.picture.raycastTarget = false;
+            RectTransform pictureKey = KeyChip(picture, (index + 1).ToString(), 24f);
+            pictureKey.anchorMin = pictureKey.anchorMax = pictureKey.pivot = new Vector2(0f, 1f);
+            pictureKey.anchoredPosition = new Vector2(8f, -8f);
+            card.pictureGroup = picture.gameObject;
+            picture.gameObject.SetActive(false);
+            card.blurb = Label(content, "Blurb", stats.blurb, UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Top); // top-aligned: one- and two-line blurbs start level
             card.blurb.textWrappingMode = TextWrappingModes.Normal;
-            card.blurb.fontSize = 14f;
+            card.blurb.fontSize = 16f;
             Size(card.blurb, ModeCardSize.x - 40f, 58f);
             RectTransform starRow = Group(content, "Stars", false, 6f, TextAnchor.MiddleCenter);
+            card.starRow = starRow.gameObject;
             card.stars = new Image[TD_Rules.MaxStars];
             for (int i = 0; i < card.stars.Length; i++) card.stars[i] = TdIcon(starRow, "star", 26f, card.starOff);
             card.best = Label(content, "Best", "", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
@@ -852,11 +885,12 @@ namespace Universes.UniverseData.tower_defense.Editor {
             scrimRect.gameObject.AddComponent<CanvasGroup>();
             hud.result = scrimRect.gameObject.AddComponent<TD_Fader>();
 
-            RectTransform card = Panel(scrimRect, "Card", new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(560f, 410f), UIColorRole.SurfaceRaised, 18f);
+            RectTransform card = Panel(scrimRect, "Card", new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(560f, 370f), UIColorRole.SurfaceRaised, 18f);
             Column(card.gameObject, 10f, Pad(32, 26), TextAnchor.MiddleCenter);
             hud.resultMode = Label(card, "Mode", "NORMAL", UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.Center);
             Object.DestroyImmediate(hud.resultMode.GetComponent<UIThemeColor>()); // the mode's colour, set at runtime
-            hud.resultMode.characterSpacing = 4f;
+            hud.resultMode.characterSpacing = 3f;
+            hud.resultMode.fontSize = 14f;
             hud.resultIcon = TdIcon(card, "trophy", 76f, Theme.currency);
             hud.resultTitle = Label(card, "Title", "VICTORY", UIText.Display, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
             hud.resultTitle.fontSize = 44f;
@@ -865,8 +899,11 @@ namespace Universes.UniverseData.tower_defense.Editor {
             for (int i = 0; i < hud.resultStars.Length; i++) hud.resultStars[i] = TdIcon(stars, "star", 46f, hud.starOff);
             hud.resultSubtitle = Label(card, "Subtitle", "", UIText.Body, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
             hud.resultSubtitle.fontSize = 18f;
+            // How the game went in one line: the base left and what the next star needs, or what broke through.
+            hud.resultStats = Label(card, "Stats", "", UIText.Body, UIColorRole.TextPrimary, TextAlignmentOptions.Center);
+            hud.resultStats.fontSize = 15f;
             hud.resultRecord = Label(card, "Record", "", UIText.Small, UIColorRole.TextSecondary, TextAlignmentOptions.Center);
-            hud.resultCountdown = Label(card, "Countdown", "", UIText.Caption, UIColorRole.TextMuted, TextAlignmentOptions.Center);
+            hud.resultCountdown = Label(card, "Countdown", "", UIText.Small, UIColorRole.TextMuted, TextAlignmentOptions.Center); // Small: Caption would shout "12S"
         }
 #endif
     }

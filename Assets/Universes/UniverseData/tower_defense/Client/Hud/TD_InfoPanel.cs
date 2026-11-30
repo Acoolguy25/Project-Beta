@@ -17,8 +17,13 @@ namespace Universes.UniverseData.tower_defense.Client {
         public TMP_Text title, subtitle, damageValue, rangeValue, rateValue, actionLabel, tagsLabel;
         [Tooltip("What selling the focused tower pays back (hidden on an empty pad).")]
         public TMP_Text sellLabel;
+        public TD_KeyCap sellKeyCap;
+        [Tooltip("The sell and target lines' rows (key cap and text), shown and hidden as one.")]
+        public GameObject sellRow, targetRow;
         [Tooltip("A built tower's targeting mode (and the key that cycles it) and what it has done this game.")]
         public TMP_Text targetLabel, recordLabel;
+        [Tooltip("The key that cycles targeting, before the target line (only for the builder).")]
+        public TD_KeyCap targetKeyCap;
         public Image[] stars;
         [Tooltip("Level 3 towers: the two elite forms (index 0 = TD_TowerPath.First), shown instead of the action and sell rows.")]
         public GameObject choices;
@@ -52,7 +57,8 @@ namespace Universes.UniverseData.tower_defense.Client {
             Stats(kind, 1, false);
             if (unlockLevel > 0) Action($"Lv {unlockLevel}", actionDone, locked: true);
             else Action($"Build  ${t.cost}", cash >= t.cost ? actionReady : actionBlocked);
-            sellLabel.gameObject.SetActive(false);
+            Show(sellRow, false);
+            targetKeyCap.Set("", false);
             ShowChoices(false);
             if (targetLabel != null) targetLabel.text = $"<color=#B4BCC8>Target</color>  {TD_Targeting.Name(TD_Targeting.Default(kind))}";
             if (recordLabel != null) recordLabel.text = "";
@@ -84,11 +90,12 @@ namespace Universes.UniverseData.tower_defense.Client {
             else if (max) Action(elite ? TD_Elites.Get(tower.kind, tower.path).blurb : "Max", actionDone);
             else Action($"Lv {tower.level + 1}  ${upgradeCost}", cash >= upgradeCost ? actionReady : actionBlocked);
             // Only the builder can sell: everyone else simply sees no sell row.
-            sellLabel.gameObject.SetActive(!choosing && canSell);
-            sellLabel.text = $"<b>{sellKey}</b>  <color=#B4BCC8>Sell</color>  ${RefundOf(tower)}"; // the confirm toast asks for the second press
+            Show(sellRow, !choosing && canSell);
+            sellKeyCap.Set(sellKey);
+            sellLabel.text = $"<color=#B4BCC8>Sell</color>  ${RefundOf(tower)}"; // the confirm toast asks for the second press
             if (targetLabel != null) {
-                string mode = TD_Targeting.Name(tower.target);
-                targetLabel.text = canSell ? $"<b>{targetKey}</b>  <color=#B4BCC8>Target</color>  {mode}" : $"<color=#B4BCC8>Target</color>  {mode}";
+                targetKeyCap.Set(targetKey, canSell);
+                targetLabel.text = $"<color=#B4BCC8>Target</color>  {TD_Targeting.Name(tower.target)}";
             }
             if (recordLabel != null)
                 recordLabel.text = tower.kills > 0 || tower.damage > 0
@@ -133,7 +140,7 @@ namespace Universes.UniverseData.tower_defense.Client {
 
         /// <summary>The target and record rows; a row with nothing to say is hidden, not left blank.</summary>
         void ShowRecord(bool show) {
-            if (targetLabel != null) targetLabel.gameObject.SetActive(show && targetLabel.text.Length > 0);
+            if (targetLabel != null) Show(targetRow, show && targetLabel.text.Length > 0);
             if (recordLabel != null) recordLabel.gameObject.SetActive(show && recordLabel.text.Length > 0);
         }
 
@@ -200,6 +207,10 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (t.chain > 0) parts.Add($"Chain {TD_Elites.ChainTargets(kind, level, path)}");
             if (t.minRange > 0f) parts.Add($"Min {t.minRange:0}m");
             return string.Join("  ·  ", parts);
+        }
+
+        static void Show(GameObject row, bool show) {
+            if (row != null && row.activeSelf != show) row.SetActive(show);
         }
     }
 }
