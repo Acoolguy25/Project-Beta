@@ -107,6 +107,7 @@ MonoBehaviour:
   wavelength: 1.1
   speed: 1.6
   flutter: 0.35
+  lift: 0.3
 --- !u!1 &4670772576166015193
 GameObject:
   m_ObjectHideFlags: 0
