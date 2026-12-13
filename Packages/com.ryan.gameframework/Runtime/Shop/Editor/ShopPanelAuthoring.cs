@@ -253,16 +253,6 @@ namespace RyanAssets.Shop.Editor {
             return instance.GetComponent<ShopPanel>();
         }
 
-        /// <summary>
-        /// Reloads the icons of a shop panel already on a game's HUD after its <paramref name="catalog"/> grew (new items or
-        /// pictures), so a game can add items without rebuilding its HUD. The cards themselves come from the catalog at runtime.
-        /// </summary>
-        public static void RefreshIcons(ShopPanel panel, ShopCatalog catalog, System.Func<string, Sprite> pictures = null) {
-            var icons = panel.GetComponent<ShopIcons>();
-            FillIcons(icons, CommonIcons.Concat(catalog.Slots.Select(s => s.icon)).Concat(catalog.Items.Select(i => i.icon)), pictures);
-            PrefabUtility.RecordPrefabInstancePropertyModifications(icons);
-        }
-
         static void Restyle(ShopPanel panel, ShopStyle style) {
             if (style.tabOn.HasValue) SetColor(panel, "tabOn", style.tabOn.Value);
             if (style.tabOff.HasValue) SetColor(panel, "tabOff", style.tabOff.Value);

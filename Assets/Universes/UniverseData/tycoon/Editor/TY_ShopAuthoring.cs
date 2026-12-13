@@ -56,7 +56,7 @@ namespace Universes.UniverseData.tycoon.Editor {
             try {
                 var hud = root.GetComponent<TY_Hud>();
                 if (hud.shopPanel == null) throw new System.InvalidOperationException("The tycoon HUD has no shop: run Ryan/Tycoon/Add Shop To HUD.");
-                ShopPanelAuthoring.RefreshIcons(hud.shopPanel, TY_Shop.Catalog, TY_BrickPictures.Load);
+                ShopPanelAuthoring.RefreshIcons(hud.shopPanel.GetComponent<ShopIcons>(), TY_Shop.Catalog, TY_BrickPictures.Load);
                 PrefabUtility.SaveAsPrefabAsset(root, TY_HudAuthoring.PrefabPath);
                 Debug.Log("[Tycoon] Shop items refreshed.");
             } finally {
