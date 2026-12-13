@@ -57,6 +57,23 @@ namespace Universes.UniverseData.war_valley.Editor.Client {
         public static float DoctrinePanelWidth => MaxCards * CardWidth + (MaxCards - 1) * CardGap + PanelPad * 2f;
         public static float DoctrinePanelHeight => PanelPad + PanelTitleHeight + 10f + CardHeight + 10f + RerollHeight + PanelPad;
 
+        const string HudPrefabPath = "Assets/Universes/UniverseData/war_valley/Client/WV_HUD.prefab";
+
+        /// <summary>
+        /// Refills the HUD's shop (and ability bar) icon table from the catalog without rebuilding the
+        /// HUD, which regenerates every file id: run it after adding shop items with new icons.
+        /// </summary>
+        [MenuItem("Ryan/War Valley/Refresh Shop Icons")]
+        public static void RefreshShopIcons() {
+            using var scope = new PrefabUtility.EditPrefabContentsScope(HudPrefabPath);
+            ShopIcons icons = scope.prefabContentsRoot.GetComponentInChildren<ShopIcons>(true);
+            if (icons == null) {
+                Debug.LogError($"{HudPrefabPath} has no shop panel; run Ryan/War Valley/Rebuild HUD.");
+                return;
+            }
+            ShopPanelAuthoring.RefreshIcons(icons, WV_ShopCatalog.Catalog);
+        }
+
         /// <summary>
         /// Builds every campaign piece under <paramref name="root"/>. The doctrine hand sits on top of
         /// <paramref name="doctrineBottom"/> (canvas units from the bottom edge, above the hint pill),

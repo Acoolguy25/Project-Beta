@@ -19,6 +19,8 @@ namespace Universes.UniverseData.war_valley.Shared {
         NotEquipped = 2,
         BadTarget = 3,
         NoRound = 4,
+        /// <summary>Reinforcements with every soldier slot already filled.</summary>
+        NoRoom = 5,
     }
 
     /// <summary>The answer to a <see cref="WV_AbilityRequest"/>; on Ok the cooldown starts.</summary>

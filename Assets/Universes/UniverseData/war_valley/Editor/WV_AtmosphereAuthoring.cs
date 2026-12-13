@@ -37,17 +37,20 @@ namespace Universes.UniverseData.war_valley.Editor {
         [Tooltip("Neutral keeps the grass green and the units' team colours true; ACES pushed the whole " +
                  "valley to rust orange when judged in the live Game view.")]
         public TonemappingMode Tonemapping = TonemappingMode.Neutral;
-        public float PostExposure = 0.3f;
-        [Range(-100f, 100f)] public float Contrast = 20f;
-        [Tooltip("Strong enough that the meadow reads green and the team colours pop from the commander's height.")]
-        [Range(-100f, 100f)] public float Saturation = 35f;
+        [Tooltip("With the shadow lift this was 0.3, which washed both maps out under a milky veil.")]
+        public float PostExposure = 0.15f;
+        [Range(-100f, 100f)] public float Contrast = 22f;
+        [Tooltip("Enough that the meadow reads green and the team colours pop from the commander's height; " +
+                 "at 35 Redrock Pass's red earth turned neon orange once the veil was gone.")]
+        [Range(-100f, 100f)] public float Saturation = 20f;
         public Color ColorFilter = Color.white;
         [Range(-100f, 100f)] public float Temperature = -2f;
         [Tooltip("Slightly toward green, away from the olive-brown cast of the raw ground.")]
         [Range(-100f, 100f)] public float Tint = -6f;
-        [Tooltip("Lifts the shadows so units in a building's shade stay readable.")]
-        [Range(-1f, 1f)] public float ShadowLift = 0.08f;
-        [Range(-1f, 1f)] public float MidtoneGamma = 0.04f;
+        [Tooltip("Lifts the shadows so units in a building's shade stay readable. Keep it small: at 0.08 " +
+                 "(with gamma 0.04) every black turned grey and the whole battlefield looked hazy.")]
+        [Range(-1f, 1f)] public float ShadowLift = 0.02f;
+        [Range(-1f, 1f)] public float MidtoneGamma = 0f;
         [Min(0f)] public float BloomThreshold = 1.1f;
         [Min(0f)] public float BloomIntensity = 0.35f;
         [Range(0f, 1f)] public float BloomScatter = 0.65f;

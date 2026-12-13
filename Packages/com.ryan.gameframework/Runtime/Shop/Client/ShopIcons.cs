@@ -20,6 +20,12 @@ namespace RyanAssets.Shop.Client {
             return !string.IsNullOrEmpty(iconName) && byName.TryGetValue(iconName, out Sprite sprite) && sprite != null ? sprite : fallback;
         }
 
+        /// <summary>True when this table holds a sprite for <paramref name="iconName"/> (not just the fallback).</summary>
+        public bool Has(string iconName) {
+            if (byName == null) Build();
+            return !string.IsNullOrEmpty(iconName) && byName.TryGetValue(iconName, out Sprite sprite) && sprite != null;
+        }
+
         public void Set(string[] iconNames, Sprite[] iconSprites, Sprite fallbackSprite) {
             names = iconNames ?? new string[0];
             sprites = iconSprites ?? new Sprite[0];

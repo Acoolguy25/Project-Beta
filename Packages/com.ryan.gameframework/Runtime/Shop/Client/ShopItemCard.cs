@@ -63,6 +63,9 @@ namespace RyanAssets.Shop.Client {
         }
         public RectTransform Rect => (RectTransform)transform;
 
+        /// <summary>Icon on an owned item's rank-up button, when the panel's <see cref="ShopIcons"/> has it.</summary>
+        public const string UpgradeIcon = "keyboard_arrow_up";
+
         /// <summary>Fills the card; the callbacks run when a button is pressed.</summary>
         public void Bind(ShopItem item, ShopIcons icons, int rank, bool equipped, ulong gold, int level, Sprite goldIcon, Sprite lockIcon, Sprite checkIcon,
             Action<ShopItem> buy, Action<ShopItem> equip) {
@@ -74,11 +77,13 @@ namespace RyanAssets.Shop.Client {
             glyph.sprite = icons.Get(item.icon);
             glyph.enabled = glyph.sprite != null && !string.IsNullOrEmpty(item.icon);
             int price = item.NextPrice(rank);
-            // An owned item that can still rank up shows both its buy and equip buttons; the card has room for only one
-            // more row, so its description moves into the hover tooltip instead of pushing the buttons out of the card.
+            // An owned item that can still rank up shows both its buy and equip buttons. They share the one action row
+            // at the card's foot, so a glyph card keeps its description above them: hiding it there left a blank gap where
+            // the owner most wants to read what the next rank buys. A picture card gives that room to its picture instead.
             bool equippable = rank > 0 && !item.AlwaysActive;
             bool twoButtons = price >= 0 && equippable;
-            bool printDescription = descriptionLabel != null && !twoButtons && !string.IsNullOrEmpty(item.description);
+            bool printDescription = descriptionLabel != null && !string.IsNullOrEmpty(item.description)
+                && !(twoButtons && item.IconIsPicture);
             if (descriptionLabel != null) {
                 descriptionLabel.text = item.description ?? string.Empty;
                 descriptionLabel.gameObject.SetActive(printDescription);
@@ -100,11 +105,14 @@ namespace RyanAssets.Shop.Client {
             bool scoped = UITheme.Active != UITheme.Shared;
             Color muted = scoped ? UITheme.Active.textMuted : mutedText;
             buyBackground.color = buyButton.interactable ? affordableColor : scoped ? UITheme.Active.surfaceRaised : brokeColor;
-            buyIcon.sprite = locked ? lockIcon : goldIcon;
-            buyIcon.color = buyButton.interactable ? onGoldText : muted;
             // An owned item's next purchase is a rank-up, not a second copy: the button says so (with its price,
-            // affordable or not, so an owned skill never looks like one still to buy).
+            // affordable or not, so an owned skill never looks like one still to buy). Beside the Equip button there is
+            // no room for the word, so an upgrade arrow says it there when the panel's icon table has one.
+            bool upgradeArrow = twoButtons && !locked && icons.Has(UpgradeIcon);
+            buyIcon.sprite = locked ? lockIcon : upgradeArrow ? icons.Get(UpgradeIcon) : goldIcon;
+            buyIcon.color = buyButton.interactable ? onGoldText : muted;
             buyLabel.text = locked ? (item.IsEarned && rank <= 0 ? item.EarnedBy : $"Lv {item.MinLevel}")
+                : upgradeArrow ? price.ToString("N0")
                 : rank > 0 ? $"Upgrade · {price:N0}"
                 : price.ToString("N0");
             buyLabel.color = buyButton.interactable ? onGoldText : muted;

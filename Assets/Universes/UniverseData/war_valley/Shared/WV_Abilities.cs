@@ -8,6 +8,9 @@ namespace Universes.UniverseData.war_valley.Shared {
         FieldRepair = 1,
         RallyCry = 2,
         SupplyDrop = 3,
+        Barrage = 4,
+        Reinforcements = 5,
+        ShockWave = 6,
     }
 
     /// <summary>
@@ -30,7 +33,10 @@ namespace Universes.UniverseData.war_valley.Shared {
         public int[] Prices { get; set; }
         /// <summary>Seconds before it can be used again, per rank.</summary>
         public float[] Cooldowns { get; set; }
-        /// <summary>Strength per rank: damage per bomb, share of health restored, or funds paid.</summary>
+        /// <summary>
+        /// Strength per rank: damage per bomb or shell, share of health restored, funds paid, soldiers
+        /// deployed, or seconds stunned.
+        /// </summary>
         public float[] Power { get; set; }
         /// <summary>Radius in metres per rank; 0 for abilities with no area.</summary>
         public float[] Radius { get; set; }
@@ -47,6 +53,19 @@ namespace Universes.UniverseData.war_valley.Shared {
         public const float AirStrikeDelay = 1.6f;
         /// <summary>Bombs in one air strike, spread over its radius.</summary>
         public const int AirStrikeBombs = 7;
+        /// <summary>Seconds between calling an artillery barrage and its first salvo landing.</summary>
+        public const float BarrageDelay = 2.4f;
+        /// <summary>Salvos in one barrage, each a few shells on the circle.</summary>
+        public const int BarrageSalvos = 3;
+        public const int BarrageShellsPerSalvo = 4;
+        /// <summary>Seconds between one salvo and the next.</summary>
+        public const float BarrageSalvoInterval = 1.1f;
+        /// <summary>Radius of one artillery shell's blast, in metres.</summary>
+        public const float BarrageShellRadius = 8f;
+        /// <summary>The soldier kind Reinforcements deploys.</summary>
+        public const WV_TroopKind ReinforcementKind = WV_TroopKind.Gunner;
+        /// <summary>Seconds between calling a shock wave and the pulse going off.</summary>
+        public const float ShockWaveDelay = 0.6f;
 
         public static readonly WV_AbilityDefinition[] All = {
             new() {
@@ -73,7 +92,42 @@ namespace Universes.UniverseData.war_valley.Shared {
                 Prices = new[] { 300, 600, 1000 }, Cooldowns = new[] { 110f, 95f, 80f },
                 Power = new[] { 300f, 500f, 800f }, Radius = new[] { 0f, 0f, 0f },
             },
+            new() {
+                Id = WV_AbilityId.Barrage, ShopId = "ability_barrage", Title = "Artillery Barrage", Icon = "crosshair",
+                Description = "12 shells over a 24 m circle", Tint = new Color(0.85f, 0.5f, 0.2f), Targeted = true,
+                Prices = new[] { 450, 850, 1400 }, Cooldowns = new[] { 95f, 82f, 70f },
+                Power = new[] { 170f, 250f, 360f }, Radius = new[] { 24f, 28f, 32f },
+            },
+            new() {
+                Id = WV_AbilityId.Reinforcements, ShopId = "ability_reinforce", Title = "Reinforcements", Icon = "flying_flag",
+                Description = "3 free Gunners at the flag", Tint = new Color(0.55f, 0.7f, 0.35f), Targeted = false,
+                Prices = new[] { 350, 700, 1150 }, Cooldowns = new[] { 100f, 88f, 76f },
+                Power = new[] { 3f, 4f, 6f }, Radius = new[] { 0f, 0f, 0f },
+            },
+            new() {
+                Id = WV_AbilityId.ShockWave, ShopId = "ability_shock", Title = "Shock Wave", Icon = "power",
+                Description = "4 s stun within 18 m", Tint = new Color(0.45f, 0.8f, 1f), Targeted = true,
+                Prices = new[] { 400, 750, 1200 }, Cooldowns = new[] { 75f, 65f, 55f },
+                Power = new[] { 4f, 5.5f, 7f }, Radius = new[] { 18f, 21f, 24f },
+            },
         };
+
+        /// <summary>
+        /// Where salvo <paramref name="salvo"/> of a barrage on a <paramref name="radius"/> m circle lands:
+        /// one shell near the centre and the rest on a ring, the ring turned every salvo so three
+        /// salvos cover the circle evenly. Server and clients compute the same points.
+        /// </summary>
+        public static Vector3[] BarrageShells(Vector3 centre, float radius, int salvo) {
+            var shells = new Vector3[BarrageShellsPerSalvo];
+            float turn = salvo * (360f / BarrageShellsPerSalvo / BarrageSalvos);
+            float inner = radius * (0.15f + 0.1f * salvo);
+            shells[0] = centre + Quaternion.Euler(0f, turn * 2f, 0f) * new Vector3(0f, 0f, inner);
+            for (int i = 1; i < shells.Length; i++) {
+                float angle = turn + i * 360f / (shells.Length - 1);
+                shells[i] = centre + Quaternion.Euler(0f, angle, 0f) * new Vector3(0f, 0f, radius * 0.68f);
+            }
+            return shells;
+        }
 
         public static WV_AbilityDefinition Get(WV_AbilityId id) {
             foreach (WV_AbilityDefinition ability in All)
