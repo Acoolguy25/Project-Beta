@@ -17,23 +17,34 @@ namespace Universes.UniverseData.obby {
         public const float CoinReachPerRank = 0.5f;
         /// <summary>Chance a bumped block also hands out a Bubble Shield, per rank of Lucky Blocks.</summary>
         public const float BonusShieldPerRank = 0.2f;
+        /// <summary>Extra seconds Rainbow Rush lasts, per rank of Long Rush.</summary>
+        public const float RushSecondsPerRank = 1.5f;
 
         public readonly bool startShield;
         public readonly float bootsBonusSeconds;
         public readonly float coinReachScale;
         public readonly float bonusShieldChance;
+        public readonly float rushBonusSeconds;
 
-        public OB_AbilityEffects(int headStart, int longBoots, int coinMagnet, int luckyBlocks) {
+        public OB_AbilityEffects(int headStart, int longBoots, int coinMagnet, int luckyBlocks, int longRush = 0) {
             startShield = headStart > 0;
             bootsBonusSeconds = Clamp(longBoots) * BootsSecondsPerRank;
             coinReachScale = 1f + Clamp(coinMagnet) * CoinReachPerRank;
             bonusShieldChance = Clamp(luckyBlocks) * BonusShieldPerRank;
+            rushBonusSeconds = Clamp(longRush) * RushSecondsPerRank;
         }
 
         /// <summary>No abilities owned.</summary>
         public static OB_AbilityEffects None => new(0, 0, 0, 0);
 
         static int Clamp(int rank) => Math.Clamp(rank, 0, MaxRank);
+
+        /// <summary>Extra seconds a timed power lasts with these abilities (Long Boots for Cloud Boots, Long Rush for Rainbow Rush).</summary>
+        public float BonusSeconds(OB_PowerUp power) => power switch {
+            OB_PowerUp.Boots => bootsBonusSeconds,
+            OB_PowerUp.Rush => rushBonusSeconds,
+            _ => 0f
+        };
 
         /// <summary>The coin pickup radius for a base radius.</summary>
         public float CoinRadius(float baseRadius) => baseRadius * coinReachScale;
@@ -48,5 +59,6 @@ namespace Universes.UniverseData.obby {
         public const string LongBoots = "long_boots";
         public const string CoinMagnet = "coin_magnet";
         public const string LuckyBlocks = "lucky_blocks";
+        public const string LongRush = "long_rush";
     }
 }

@@ -39,7 +39,7 @@ namespace Universes.UniverseData.obby.Tests {
         [Test] public void EveryDefaultCourseHasEnoughStagesForTheNewMechanicChallenges() {
             // A daily challenge must be doable in one full race of the default course.
             var stats = new Dictionary<string, OB_StageKind[]> {
-                [OB_Retention.RingsStat] = new[] { OB_StageKind.BoostRings },
+                [OB_Retention.RingsStat] = new[] { OB_StageKind.BoostRings, OB_StageKind.Cannons, OB_StageKind.CannonRelay },
                 [OB_Retention.RidesStat] = new[] { OB_StageKind.Swings, OB_StageKind.LiftShaft },
                 [OB_Retention.VanishStat] = new[] { OB_StageKind.GhostPath, OB_StageKind.RopeBridge },
             };

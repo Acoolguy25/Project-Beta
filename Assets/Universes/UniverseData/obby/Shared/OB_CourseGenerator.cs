@@ -424,6 +424,10 @@ namespace Universes.UniverseData.obby {
                 case OB_StageKind.SpringTower: SpringTower(d); break;
                 case OB_StageKind.DonutStairs: DonutStairs(d); break;
                 case OB_StageKind.BeatStairs: BeatStairs(d); break;
+                case OB_StageKind.ShroomTower: ShroomTower(d); break;
+                case OB_StageKind.CannonRelay: CannonRelay(d); break;
+                case OB_StageKind.GhostStairs: GhostStairs(d); break;
+                case OB_StageKind.IceSlide: IceSlide(d); break;
                 default: Hops(d); break;
             }
         }

@@ -227,9 +227,15 @@ namespace Universes.UniverseData.obby {
         /// side; steer in the air to land on it (let go and you fly straight). Later a second cannon on the
         /// island fires you on.
         /// </summary>
-        void Cannons(float d) {
+        void Cannons(float d) => CannonChain(d, d > Tune.cannons.twoFromDifficulty ? 2 : 1, 1f, 1f);
+
+        /// <summary>
+        /// Fires <paramref name="cannons"/> cannons in a row from a pad, each onto an island with the next cannon on it.
+        /// <paramref name="targetShare"/> scales the islands' landing width and <paramref name="offsetShare"/> how far
+        /// off the hands-off line they sit (how much steering each shot asks for).
+        /// </summary>
+        void CannonChain(float d, int cannons, float targetShare, float offsetShare) {
             var t = Tune.cannons;
-            int cannons = d > t.twoFromDifficulty ? 2 : 1;
             float cannonBack = t.cannonBack;
             Hop(t.pad, 0f, 0f, Tension(Tune.restTension));
             Vector3 cannon = lastTop + Vector3.forward * cannonBack;
@@ -238,8 +244,8 @@ namespace Universes.UniverseData.obby {
                 float rise = Range(t.rise.x, t.rise.y);
                 float flight = m.LandTime(rise, 1f, up);
                 float carry = m.Carry(forward, flight);
-                float offset = Range(-1f, 1f) * t.offset.At(d) * m.walkSpeed * t.airControl * flight * tier.gapFraction.y;
-                float target = t.target.At(d);
+                float offset = Range(-1f, 1f) * Mathf.Min(1f, t.offset.At(d) * offsetShare) * m.walkSpeed * t.airControl * flight * tier.gapFraction.y;
+                float target = t.target.At(d) * targetShare;
                 bool last = c == cannons - 1;
                 // Holding forward adds walk speed (kept to airControl) over the flight: the island spans the hands-off landing and that one.
                 float heldShift = m.walkSpeed * t.airControl * flight * 0.9f;

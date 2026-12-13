@@ -113,7 +113,7 @@ namespace RyanAssets.Shop.Client {
             buyIcon.color = buyButton.interactable ? onGoldText : muted;
             buyLabel.text = locked ? (item.IsEarned && rank <= 0 ? item.EarnedBy : $"Lv {item.MinLevel}")
                 : upgradeArrow ? price.ToString("N0")
-                : rank > 0 ? $"Upgrade · {price:N0}"
+                : rank > 0 && !twoButtons ? $"Upgrade · {price:N0}"
                 : price.ToString("N0");
             buyLabel.color = buyButton.interactable ? onGoldText : muted;
             buyButton.onClick.RemoveAllListeners();
@@ -125,7 +125,8 @@ namespace RyanAssets.Shop.Client {
             equipIcon.sprite = equipped ? checkIcon : null;
             equipIcon.enabled = equipped;
             equipIcon.color = Color.white;
-            equipLabel.text = equipped ? wornLabel : "Equip";
+            // Half a card wide, the worn button is the tick alone.
+            equipLabel.text = equipped ? (twoButtons ? string.Empty : wornLabel) : "Equip";
             equipLabel.color = equipped ? Color.white : equipTextColor;
             equipButton.onClick.RemoveAllListeners();
             equipButton.onClick.AddListener(() => equip(item));

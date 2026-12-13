@@ -37,7 +37,9 @@ namespace Universes.UniverseData.obby {
         // Rides.
         LiftShaft, GhostPath, HoneySwamp, BoostRings, Swings, RopeBridge,
         // Sky towers.
-        SpringTower, DonutStairs, BeatStairs
+        SpringTower, DonutStairs, BeatStairs,
+        // Sky climbs (2026-12).
+        ShroomTower, CannonRelay, GhostStairs, IceSlide
     }
 
     /// <summary>

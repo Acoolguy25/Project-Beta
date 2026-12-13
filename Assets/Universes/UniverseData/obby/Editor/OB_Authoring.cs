@@ -659,7 +659,16 @@ namespace Universes.UniverseData.obby.Editor {
                 var raise = root.AddComponent<OB_CheckpointFlag>();
                 raise.loweredHeight = poleBase + flagHeight * 0.5f + 0.1f;
                 raise.raisedHeight = poleBase + poleHeight - flagHeight * 0.5f - 0.07f;
-                var flag = Cube("Flag", root.transform, new Vector3(3.15f, raise.loweredHeight, 2.5f), new Vector3(1.2f, flagHeight, 0.06f), flagIdle, false);
+                // A rippling cloth hung from the pole (its hoist edge at the pole's side), not a stiff board.
+                const float flagWidth = 1.25f;
+                var flag = new GameObject("Flag", typeof(MeshFilter), typeof(MeshRenderer));
+                flag.transform.SetParent(root.transform, false);
+                flag.transform.localPosition = new Vector3(2.5f + 0.07f, raise.loweredHeight, 2.5f);
+                flag.GetComponent<MeshFilter>().sharedMesh = FlagClothMesh(flagWidth, flagHeight, 0.04f);
+                var cloth = flag.GetComponent<MeshRenderer>();
+                cloth.sharedMaterial = flagIdle;
+                cloth.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                flag.AddComponent<RyanAssets.Platformer.ClothRipple>();
                 raise.flag = flag.transform;
                 var marker = root.AddComponent<CheckpointMarker>();
                 marker.flagRenderers = new[] { flag.GetComponent<Renderer>() };

@@ -12,7 +12,9 @@ namespace Universes.UniverseData.obby.Tests {
         [Test] public void CatalogIsWellFormedAndHasContent() {
             Assert.GreaterOrEqual(Catalog.InSlot(OB_Shop.SkinSlot).Count(), 10);
             Assert.GreaterOrEqual(Catalog.InSlot(OB_Shop.TrailSlot).Count(), 5);
-            Assert.AreEqual(4, Catalog.InSlot(OB_Shop.AbilitySlot).Count());
+            Assert.AreEqual(5, Catalog.InSlot(OB_Shop.AbilitySlot).Count());
+            Assert.GreaterOrEqual(Catalog.InSlot(OB_Shop.FinishSlot).Count(), 5);
+            Assert.AreEqual(1, Catalog.InSlot(OB_Shop.FinishSlot).Count(i => i.IsFree));
             Assert.AreEqual(1, Catalog.InSlot(OB_Shop.SkinSlot).Count(i => i.IsFree));
             Assert.AreEqual(1, Catalog.InSlot(OB_Shop.TrailSlot).Count(i => i.IsFree));
         }
@@ -76,13 +78,19 @@ namespace Universes.UniverseData.obby.Tests {
             Assert.AreEqual(top.bootsBonusSeconds, new OB_AbilityEffects(1, 9, 9, 9).bootsBonusSeconds);
         }
 
-        [Test] public void LongBootsLengthenOnlyTheBoots() {
+        [Test] public void LongBootsAndLongRushEachLengthenTheirOwnPower() {
             var rules = new OB_PowerUpRules();
+            var abilities = new OB_AbilityEffects(0, 2, 0, 0, 3);
+            Assert.AreEqual(2 * OB_AbilityEffects.BootsSecondsPerRank, abilities.BonusSeconds(OB_PowerUp.Boots), 1e-4f);
+            Assert.AreEqual(3 * OB_AbilityEffects.RushSecondsPerRank, abilities.BonusSeconds(OB_PowerUp.Rush), 1e-4f);
+            Assert.AreEqual(0f, abilities.BonusSeconds(OB_PowerUp.Shield));
+            Assert.AreEqual(0f, new OB_AbilityEffects(0, 3, 0, 0).BonusSeconds(OB_PowerUp.Rush), "Long Boots alone leaves the rush alone");
+
             var state = new OB_PowerState();
-            state.Grant(OB_PowerUp.Boots, 10f, rules, 8f);
+            state.Grant(OB_PowerUp.Boots, 10f, rules, abilities.BonusSeconds(OB_PowerUp.Boots));
             Assert.AreEqual(rules.bootsSeconds + 8f, state.BootsLeft(10f), 1e-4f);
-            state.Grant(OB_PowerUp.Rush, 10f, rules, 8f);
-            Assert.AreEqual(rules.rushSeconds, state.RushLeft(10f), 1e-4f);
+            state.Grant(OB_PowerUp.Rush, 10f, rules, abilities.BonusSeconds(OB_PowerUp.Rush));
+            Assert.AreEqual(rules.rushSeconds + 4.5f, state.RushLeft(10f), 1e-4f);
         }
     }
 }

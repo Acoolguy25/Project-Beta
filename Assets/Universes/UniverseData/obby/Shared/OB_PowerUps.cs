@@ -126,19 +126,23 @@ namespace Universes.UniverseData.obby {
         public bool HasUsed(int stage) => stage is >= 0 and < 64 && (usedBlocks & (1UL << stage)) != 0;
 
         /// <summary>Uses the block of <paramref name="stage"/> and grants its power. False when it was used already.</summary>
-        public bool TryUse(int stage, OB_PowerUp power, float now, OB_PowerUpRules rules, float bootsBonus = 0f) {
+        public bool TryUse(int stage, OB_PowerUp power, float now, OB_PowerUpRules rules, float bonusSeconds = 0f) {
             if (stage is < 0 or >= 64 || HasUsed(stage)) return false;
             usedBlocks |= 1UL << stage;
-            Grant(power, now, rules, bootsBonus);
+            Grant(power, now, rules, bonusSeconds);
             return true;
         }
 
-        /// <summary>Grants a power; <paramref name="bootsBonus"/> lengthens Cloud Boots (the Long Boots ability).</summary>
-        public void Grant(OB_PowerUp power, float now, OB_PowerUpRules rules, float bootsBonus = 0f) {
+        /// <summary>
+        /// Grants a power; <paramref name="bonusSeconds"/> lengthens a timed one (Long Boots, Long Rush: see
+        /// <see cref="OB_AbilityEffects.BonusSeconds"/>).
+        /// </summary>
+        public void Grant(OB_PowerUp power, float now, OB_PowerUpRules rules, float bonusSeconds = 0f) {
+            float bonus = Mathf.Max(0f, bonusSeconds);
             switch (power) {
                 case OB_PowerUp.Shield: shield = true; break;
-                case OB_PowerUp.Boots: bootsUntil = now + rules.bootsSeconds + Mathf.Max(0f, bootsBonus); break;
-                case OB_PowerUp.Rush: rushUntil = now + rules.rushSeconds; break;
+                case OB_PowerUp.Boots: bootsUntil = now + rules.bootsSeconds + bonus; break;
+                case OB_PowerUp.Rush: rushUntil = now + rules.rushSeconds + bonus; break;
             }
         }
 

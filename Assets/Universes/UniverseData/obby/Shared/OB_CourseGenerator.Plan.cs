@@ -10,6 +10,13 @@ namespace Universes.UniverseData.obby {
         public static bool IsGravity(OB_StageKind kind) => kind is OB_StageKind.MoonLeap or OB_StageKind.WallWalk
             or OB_StageKind.CeilingRun or OB_StageKind.Corkscrew or OB_StageKind.GravityFlip;
 
+        /// <summary>Flying mechanics (ring chains and cannon shots) that count for the flights challenge.</summary>
+        public static bool IsFlight(OB_StageKind kind) => kind is OB_StageKind.BoostRings or OB_StageKind.Cannons or OB_StageKind.CannonRelay;
+
+        /// <summary>Climbing mechanics that count for the towers challenge.</summary>
+        public static bool IsTower(OB_StageKind kind) => kind is OB_StageKind.SpringTower or OB_StageKind.DonutStairs
+            or OB_StageKind.BeatStairs or OB_StageKind.ShroomTower or OB_StageKind.GhostStairs;
+
         /// <summary>The tier that introduces <paramref name="kind"/> (the last tier when no rule lists it).</summary>
         int IntroducedIn(OB_StageKind kind) {
             for (int t = 0; t < rules.tiers.Length; t++)

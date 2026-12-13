@@ -104,12 +104,12 @@ namespace Universes.UniverseData.obby.Server {
         void CountStageCleared(NetworkConnection connection, OB_Stage stage) {
             if (Array.Exists(stage.segments, OB_CourseGenerator.IsGravity)) retention.Count(connection, OB_Retention.GravityStat);
             if (Array.IndexOf(stage.segments, OB_StageKind.LavaRise) >= 0) retention.Count(connection, OB_Retention.LavaStat);
-            if (Array.IndexOf(stage.segments, OB_StageKind.BoostRings) >= 0) retention.Count(connection, OB_Retention.RingsStat);
+            if (Array.Exists(stage.segments, OB_CourseGenerator.IsFlight)) retention.Count(connection, OB_Retention.RingsStat);
             if (Array.IndexOf(stage.segments, OB_StageKind.Swings) >= 0 || Array.IndexOf(stage.segments, OB_StageKind.LiftShaft) >= 0)
                 retention.Count(connection, OB_Retention.RidesStat);
             if (Array.IndexOf(stage.segments, OB_StageKind.GhostPath) >= 0 || Array.IndexOf(stage.segments, OB_StageKind.RopeBridge) >= 0)
                 retention.Count(connection, OB_Retention.VanishStat);
-            if (Array.Exists(stage.segments, k => k is OB_StageKind.SpringTower or OB_StageKind.DonutStairs or OB_StageKind.BeatStairs))
+            if (Array.Exists(stage.segments, OB_CourseGenerator.IsTower))
                 retention.Count(connection, OB_Retention.TowersStat);
             // Cleared once: its how-to hint is not shown to this player again.
             PlayerProgress.Modify<OB_SaveData>(connection, save => save.RecordSeen(stage));

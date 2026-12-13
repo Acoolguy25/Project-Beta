@@ -45,7 +45,7 @@ namespace Universes.UniverseData.obby {
         public const string GravityStat = "gravity_stages";
         public const string LavaStat = "lava_escapes";
         public const string PodiumStat = "podium";
-        /// <summary>Boost Rings stages cleared.</summary>
+        /// <summary>Flight stages cleared (Boost Rings, Cannon Shot, Cannon Relay; see OB_CourseGenerator.IsFlight). The key predates cannons: kept for saved progress.</summary>
         public const string RingsStat = "ring_chains";
         /// <summary>Trapeze or Lift Shaft stages cleared.</summary>
         public const string RidesStat = "sky_rides";
@@ -72,7 +72,7 @@ namespace Universes.UniverseData.obby {
             new("gravity_6", GravityStat, 6, 120, 30, "{target} gravity stages"),
             new("lava_3", LavaStat, 3, 130, 35, "Outrun lava {target}x"),
             new("podium_1", PodiumStat, 1, 150, 40, "Top 3 finish"),
-            new("rings_2", RingsStat, 2, 120, 30, "{target} ring chains"),
+            new("rings_2", RingsStat, 2, 120, 30, "{target} sky flights"),
             new("rides_3", RidesStat, 3, 120, 30, "{target} rides"),
             new("vanish_3", VanishStat, 3, 130, 35, "{target} vanishing paths"),
             new("towers_2", TowersStat, 2, 130, 35, "{target} towers"),

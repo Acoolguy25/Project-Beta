@@ -38,6 +38,10 @@ namespace Universes.UniverseData.obby.Client {
             OB_StageKind.SpringTower => "Spring Tower",
             OB_StageKind.DonutStairs => "Donut Stairs",
             OB_StageKind.BeatStairs => "Beat Stairs",
+            OB_StageKind.ShroomTower => "Shroom Tower",
+            OB_StageKind.CannonRelay => "Cannon Relay",
+            OB_StageKind.GhostStairs => "Ghost Stairs",
+            OB_StageKind.IceSlide => "Ice Slide",
             _ => kind.ToString()
         };
 
@@ -78,6 +82,10 @@ namespace Universes.UniverseData.obby.Client {
             OB_StageKind.SpringTower => "Spring up the tower",
             OB_StageKind.DonutStairs => "Stairs fall: climb fast",
             OB_StageKind.BeatStairs => "Climb on the beat",
+            OB_StageKind.ShroomTower => "Bounce up the caps",
+            OB_StageKind.CannonRelay => "Steer every shot",
+            OB_StageKind.GhostStairs => "Climb as steps appear",
+            OB_StageKind.IceSlide => "Slide down, turn early",
             _ => ""
         };
     }

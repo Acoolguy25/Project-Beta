@@ -562,8 +562,27 @@ namespace Universes.UniverseData.obby.Client {
         // ---------------------------------------------------------------- standings
         void OnStandings(OB_StandingsBroadcast message, Channel channel) {
             CatchUp(message.seed, channel);
-            if (message.seed != builtSeed || message.racers == null || raceStrip == null) return;
-            raceStrip.Apply(message, LocalClientId, StageCount, Racing);
+            if (message.seed != builtSeed || message.racers == null) return;
+            CelebrateFinishers(message);
+            if (raceStrip != null) raceStrip.Apply(message, LocalClientId, StageCount, Racing);
+        }
+
+        /// <summary>Racers whose finish show already played on this course (shows play once, when they cross the line).</summary>
+        readonly HashSet<int> celebrated = new();
+        int celebratedSeed;
+
+        /// <summary>Plays the finish show of every other racer who just crossed the line (your own plays from your progress).</summary>
+        void CelebrateFinishers(in OB_StandingsBroadcast message) {
+            if (celebratedSeed != message.seed) {
+                celebratedSeed = message.seed;
+                celebrated.Clear();
+            }
+            int me = LocalClientId;
+            foreach (var racer in message.racers) {
+                if (!racer.finished || racer.clientId == me || !celebrated.Add(racer.clientId)) continue;
+                if (Racing && cosmetics != null && course != null && course.Layout != null)
+                    cosmetics.RemoteFinish(racer.clientId, course.Layout.finishTop);
+            }
         }
 
         static int LocalClientId {

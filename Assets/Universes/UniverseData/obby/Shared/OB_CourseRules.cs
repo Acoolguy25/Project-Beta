@@ -113,7 +113,7 @@ namespace Universes.UniverseData.obby {
                 segments = new Vector2Int(2, 2), gapFraction = new Vector2(0.42f, 0.6f), riseFraction = 0.55f,
                 platformSize = new Vector2(3f, 3.8f), beamWidth = 1.8f, mixChance = 0f, restBetweenSegments = true, proGapFraction = 0.72f, proHops = 1,
                 introduces = new[] { OB_StageKind.Hops, OB_StageKind.Springs, OB_StageKind.Conveyors, OB_StageKind.Mushrooms,
-                    OB_StageKind.BeamWalk, OB_StageKind.LavaRun, OB_StageKind.Movers, OB_StageKind.LiftShaft, OB_StageKind.RopeBridge }
+                    OB_StageKind.BeamWalk, OB_StageKind.LavaRun, OB_StageKind.Movers, OB_StageKind.LiftShaft, OB_StageKind.RopeBridge, OB_StageKind.ShroomTower }
             },
             new OB_TierRule {
                 segments = new Vector2Int(2, 3), gapFraction = new Vector2(0.5f, 0.68f), riseFraction = 0.62f,
@@ -131,17 +131,17 @@ namespace Universes.UniverseData.obby {
             new OB_TierRule {
                 segments = new Vector2Int(3, 4), gapFraction = new Vector2(0.66f, 0.84f), riseFraction = 0.72f,
                 platformSize = new Vector2(1.8f, 2.4f), beamWidth = 1f, mixChance = 0.45f, restBetweenSegments = false, proGapFraction = 0.86f, proHops = 2,
-                introduces = new[] { OB_StageKind.Crushers, OB_StageKind.Corkscrew, OB_StageKind.IceRink, OB_StageKind.BeatStairs }
+                introduces = new[] { OB_StageKind.Crushers, OB_StageKind.Corkscrew, OB_StageKind.IceRink, OB_StageKind.BeatStairs, OB_StageKind.CannonRelay }
             },
             new OB_TierRule {
                 segments = new Vector2Int(4, 4), gapFraction = new Vector2(0.72f, 0.89f), riseFraction = 0.76f,
                 platformSize = new Vector2(1.5f, 2f), beamWidth = 0.8f, mixChance = 0.6f, restBetweenSegments = false, proGapFraction = 0.9f, proHops = 2,
-                introduces = new[] { OB_StageKind.LavaRise }
+                introduces = new[] { OB_StageKind.LavaRise, OB_StageKind.GhostStairs }
             },
             new OB_TierRule {
                 segments = new Vector2Int(4, 4), gapFraction = new Vector2(0.78f, 0.93f), riseFraction = 0.8f,
                 platformSize = new Vector2(1.3f, 1.7f), beamWidth = 0.65f, mixChance = 0.75f, restBetweenSegments = false, proGapFraction = 0.96f, proHops = 2,
-                introduces = Array.Empty<OB_StageKind>()
+                introduces = new[] { OB_StageKind.IceSlide }
             },
         };
     }

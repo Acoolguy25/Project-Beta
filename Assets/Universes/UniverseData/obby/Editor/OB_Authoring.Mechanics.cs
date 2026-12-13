@@ -428,6 +428,49 @@ namespace Universes.UniverseData.obby.Editor {
         /// <summary>Most wind streaks alive in one field.</summary>
         const int WindStreakMax = 160;
 
+        const string FlagClothMeshPath = Pieces + "/FlagClothMesh.asset";
+
+        /// <summary>
+        /// The checkpoint flag's cloth: a thin two-sided grid <paramref name="width"/> x <paramref name="height"/>, hoist
+        /// edge at x = 0 (the pole), fly edge at +x, rippled at run time by <see cref="RyanAssets.Platformer.ClothRipple"/>.
+        /// Saved once and refilled in place so its GUID stays.
+        /// </summary>
+        static Mesh FlagClothMesh(float width, float height, float thickness) {
+            const int Columns = 12, Rows = 4;
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(FlagClothMeshPath);
+            if (mesh == null) {
+                mesh = new Mesh { name = "FlagCloth" };
+                AssetDatabase.CreateAsset(mesh, FlagClothMeshPath);
+            }
+            mesh.Clear();
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            var uvs = new System.Collections.Generic.List<Vector2>();
+            var triangles = new System.Collections.Generic.List<int>();
+            // Front (-z) and back (+z) faces, each its own grid so both sides light correctly.
+            for (int face = -1; face <= 1; face += 2) {
+                int first = vertices.Count;
+                for (int r = 0; r <= Rows; r++)
+                    for (int c = 0; c <= Columns; c++) {
+                        float u = c / (float)Columns, v = r / (float)Rows;
+                        vertices.Add(new Vector3(u * width, (v - 0.5f) * height, face * thickness * 0.5f));
+                        uvs.Add(new Vector2(u, v));
+                    }
+                for (int r = 0; r < Rows; r++)
+                    for (int c = 0; c < Columns; c++) {
+                        int a = first + r * (Columns + 1) + c, b = a + 1, d = a + Columns + 1, e = d + 1;
+                        if (face < 0) triangles.AddRange(new[] { a, d, b, b, d, e });
+                        else triangles.AddRange(new[] { a, b, d, b, e, d });
+                    }
+            }
+            mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
         /// <summary>The star prism (upright, facing ±Z), saved once and refilled in place so its GUID stays.</summary>
         static Mesh StarMesh() {
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(StarMeshPath);

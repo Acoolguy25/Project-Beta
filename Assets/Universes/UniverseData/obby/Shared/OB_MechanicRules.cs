@@ -338,6 +338,11 @@ namespace Universes.UniverseData.obby {
         public OB_SpringTowerTuning springTower = new();
         public OB_DonutTuning donuts = new();
         public OB_BeatStairsTuning beatStairs = new();
+        // Climbs: shroom tower, cannon relay, ghost stairs, ice slide (OB_ClimbRules.cs).
+        public OB_ShroomTowerTuning shroomTower = new();
+        public OB_CannonRelayTuning cannonRelay = new();
+        public OB_GhostStairsTuning ghostStairs = new();
+        public OB_IceSlideTuning iceSlide = new();
         // The original segments and the gravity segments (OB_ClassicRules.cs).
         public OB_CrumbleMixTuning crumbleMix = new();
         public OB_HopTuning hops = new();
@@ -428,6 +433,22 @@ namespace Universes.UniverseData.obby {
             Ordered(nameof(rings) + ".islandRise", rings.islandRise);
             Ordered(nameof(donuts) + ".riseShare", donuts.riseShare);
             Ordered(nameof(beatStairs) + ".riseShare", beatStairs.riseShare);
+            Positive(nameof(shroomTower) + ".bounce", shroomTower.bounce);
+            Positive(nameof(ghostStairs) + ".window", ghostStairs.window);
+            Positive(nameof(ghostStairs) + ".period", ghostStairs.period);
+            if (iceSlide.traction.easy <= 0f || iceSlide.traction.hard <= 0f || iceSlide.traction.easy > 1f || iceSlide.traction.hard > 1f)
+                throw new ArgumentException("Mechanics: iceSlide.traction must lie in (0, 1].");
+            if (ghostStairs.window.easy > ghostStairs.period.easy || ghostStairs.window.hard > ghostStairs.period.hard)
+                throw new ArgumentException("Mechanics: ghostStairs.window cannot be longer than ghostStairs.period.");
+            Ordered(nameof(shroomTower) + ".riseShare", shroomTower.riseShare);
+            Ordered(nameof(ghostStairs) + ".riseShare", ghostStairs.riseShare);
+            Ordered(nameof(iceSlide) + ".drop", iceSlide.drop);
+            Ordered(nameof(iceSlide) + ".jink", iceSlide.jink);
+            Ordered(nameof(iceSlide) + ".length", iceSlide.length);
+            AtLeastOne(nameof(shroomTower) + ".caps", shroomTower.caps);
+            AtLeastOne(nameof(cannonRelay) + ".shots", cannonRelay.shots);
+            AtLeastOne(nameof(ghostStairs) + ".steps", ghostStairs.steps);
+            AtLeastOne(nameof(iceSlide) + ".sheets", iceSlide.sheets);
             if (rings.flight.x <= 0f) throw new ArgumentException("Mechanics: rings.flight must be positive.");
             AtLeastOne(nameof(lifts) + ".lifts", lifts.lifts);
             AtLeastOne(nameof(ghosts) + ".blocks", ghosts.blocks);

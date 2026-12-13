@@ -45,7 +45,8 @@ namespace Universes.UniverseData.obby.Server {
             if (shop == null) return OB_AbilityEffects.None;
             return new OB_AbilityEffects(
                 Ability(connection, OB_AbilityIds.HeadStart), Ability(connection, OB_AbilityIds.LongBoots),
-                Ability(connection, OB_AbilityIds.CoinMagnet), Ability(connection, OB_AbilityIds.LuckyBlocks));
+                Ability(connection, OB_AbilityIds.CoinMagnet), Ability(connection, OB_AbilityIds.LuckyBlocks),
+                Ability(connection, OB_AbilityIds.LongRush));
         }
 
         int Ability(NetworkConnection connection, string id) => shop.IsEquipped(connection, id) ? shop.Rank(connection, id) : 0;

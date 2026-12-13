@@ -12,6 +12,7 @@ namespace Universes.UniverseData.obby {
         public const string SkinSlot = "skin";
         public const string TrailSlot = "trail";
         public const string AbilitySlot = "ability";
+        public const string FinishSlot = "finish";
 
         /// <summary>The free skin: a new random colour every join, as before the shop existed.</summary>
         public const string RandomSkin = "skin_random";
@@ -23,6 +24,17 @@ namespace Universes.UniverseData.obby {
         public const string EmberTrail = "trail_ember";
         public const string NeonTrail = "trail_neon";
         public const string StarTrail = "trail_star";
+        public const string FrostTrail = "trail_frost";
+        public const string HeartTrail = "trail_heart";
+        public const string GoldTrail = "trail_gold";
+
+        /// <summary>The free finish show: the level's fireworks (<see cref="OB_Retention.ConfettiFinishUnlock"/>), nothing before.</summary>
+        public const string LevelFinish = "finish_level";
+        public const string FireworksFinish = "finish_fireworks";
+        public const string HeartFinish = "finish_hearts";
+        public const string CloudFinish = "finish_cloud";
+        public const string GoldFinish = "finish_gold";
+        public const string ThunderFinish = "finish_thunder";
 
         const string SkinPrefix = "skin_";
 
@@ -64,6 +76,7 @@ namespace Universes.UniverseData.obby {
                 new ShopSlot(SkinSlot, "Skins", "smart_toy"),
                 new ShopSlot(TrailSlot, "Trails", "gesture"),
                 new ShopSlot(AbilitySlot, "Abilities", "bolt", 4),
+                new ShopSlot(FinishSlot, "Finish", "celebration"),
             };
             var items = new System.Collections.Generic.List<ShopItem> {
                 new(RandomSkin, SkinSlot, "Surprise", "A new colour every race.", "help", 0) { Tint = OB_Palette.Ink, EquippedByDefault = true },
@@ -81,11 +94,23 @@ namespace Universes.UniverseData.obby {
             items.Add(new ShopItem(EmberTrail, TrailSlot, "Embers", "Sparks off your heels.", "local_fire_department", 400) { Tint = new Color(1f, 0.45f, 0.15f), MinLevel = 5 });
             items.Add(new ShopItem(NeonTrail, TrailSlot, "Neon", "A bright neon streak.", "bolt", 400) { Tint = new Color(1f, 0.3f, 0.85f), MinLevel = 5 });
             items.Add(new ShopItem(StarTrail, TrailSlot, "Stardust", "Glittering star dust.", "auto_awesome", 600) { Tint = new Color(1f, 0.95f, 0.6f), MinLevel = 10 });
+            items.Add(new ShopItem(FrostTrail, TrailSlot, "Frost", "A frosty mist in your wake.", "ac_unit", 300) { Tint = new Color(0.8f, 0.93f, 1f) });
+            items.Add(new ShopItem(HeartTrail, TrailSlot, "Hearts", "Leaves a little love behind.", "favorite", 300) { Tint = new Color(1f, 0.4f, 0.6f) });
+            items.Add(new ShopItem(GoldTrail, TrailSlot, "Gold Dust", "Real gold, probably.", "monetization_on", 800) { Tint = OB_Palette.Gold, MinLevel = 15 });
 
             items.Add(new ShopItem(OB_AbilityIds.HeadStart, AbilitySlot, "Head Start", "Every race starts with a shield bubble.", "shield", 150) { Tint = OB_Palette.Gravity });
             items.Add(new ShopItem(OB_AbilityIds.LongBoots, AbilitySlot, "Long Boots", "Cloud Boots last longer.", "directions_run", 200, 400, 700) { Tint = OB_Palette.Lift });
             items.Add(new ShopItem(OB_AbilityIds.CoinMagnet, AbilitySlot, "Coin Magnet", "Pulls in coins from further away.", "paid", 200, 400, 700) { Tint = OB_Palette.Gold });
             items.Add(new ShopItem(OB_AbilityIds.LuckyBlocks, AbilitySlot, "Lucky Blocks", "Power-up blocks may also give a shield.", "help", 250, 500, 800) { Tint = OB_Palette.MushroomCap });
+            items.Add(new ShopItem(OB_AbilityIds.LongRush, AbilitySlot, "Long Rush", "Rainbow Rush lasts longer.", "speed", 250, 500, 800) { Tint = new Color(1f, 0.45f, 0.85f) });
+
+            // Finish shows: played over the finish line when you cross it, and seen by everyone racing.
+            items.Add(new ShopItem(LevelFinish, FinishSlot, "Level Show", "The fireworks your level unlocked.", "emoji_events", 0) { Tint = OB_Palette.Gold, EquippedByDefault = true });
+            items.Add(new ShopItem(FireworksFinish, FinishSlot, "Fireworks", "Rockets burst over the line.", "celebration", 300) { Tint = new Color(1f, 0.55f, 0.25f) });
+            items.Add(new ShopItem(HeartFinish, FinishSlot, "Heart Burst", "A shower of pink hearts.", "favorite", 300) { Tint = new Color(1f, 0.4f, 0.6f) });
+            items.Add(new ShopItem(CloudFinish, FinishSlot, "Cloud Burst", "Clouds puff up round the line.", "cloud", 450) { Tint = new Color(0.75f, 0.9f, 1f), MinLevel = 5 });
+            items.Add(new ShopItem(GoldFinish, FinishSlot, "Gold Shower", "It rains coins.", "monetization_on", 600) { Tint = OB_Palette.Gold, MinLevel = 8 });
+            items.Add(new ShopItem(ThunderFinish, FinishSlot, "Thunderclap", "Lightning strikes the line.", "bolt", 800) { Tint = new Color(0.45f, 0.75f, 1f), MinLevel = 12 });
             return new ShopCatalog(slots, items);
         }
 

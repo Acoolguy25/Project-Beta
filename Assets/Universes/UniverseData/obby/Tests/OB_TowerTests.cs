@@ -66,7 +66,7 @@ namespace Universes.UniverseData.obby.Tests {
             int target = OB_Retention.Challenges.Single(ch => ch.statKey == OB_Retention.TowersStat).target;
             for (int seed = 1; seed <= 40; seed++) {
                 var c = OB_CourseGenerator.Generate(seed * 7919, OB_CourseGenerator.DefaultStageCount, Move, Start, 0f, Lobby, Rules);
-                int stages = c.stages.Count(s => s.segments.Any(k => Kinds.Contains(k)));
+                int stages = c.stages.Count(s => s.segments.Any(OB_CourseGenerator.IsTower));
                 Assert.GreaterOrEqual(stages, target, $"seed {c.seed}: only {stages} tower stages");
             }
         }

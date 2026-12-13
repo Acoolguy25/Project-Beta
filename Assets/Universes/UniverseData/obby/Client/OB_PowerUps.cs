@@ -59,6 +59,8 @@ namespace Universes.UniverseData.obby.Client {
         struct Powers {
             public bool shield;
             public float bootsUntil, rushUntil;
+            /// <summary>Full length of the current boots and rush (they can be longer than the rules' with Long Boots or Long Rush).</summary>
+            public float bootsLength, rushLength;
             public bool Any(float now) => shield || now < bootsUntil || now < rushUntil;
         }
 
@@ -159,7 +161,9 @@ namespace Universes.UniverseData.obby.Client {
             var after = new Powers {
                 shield = message.shield,
                 bootsUntil = message.bootsLeft > 0f ? now + message.bootsLeft : 0f,
-                rushUntil = message.rushLeft > 0f ? now + message.rushLeft : 0f
+                rushUntil = message.rushLeft > 0f ? now + message.rushLeft : 0f,
+                bootsLength = Length(before.bootsUntil, before.bootsLength, message.bootsLeft, now, Rules.bootsSeconds),
+                rushLength = Length(before.rushUntil, before.rushLength, message.rushLeft, now, Rules.rushSeconds)
             };
             powers[message.clientId] = after;
             bool mine = message.clientId == LocalClientId;
@@ -251,6 +255,19 @@ namespace Universes.UniverseData.obby.Client {
             return hint.Length > 0 ? $"{name}  <size=75%><alpha=#CC>{hint.ToUpperInvariant()}</size>" : name;
         }
 
+        /// <summary>
+        /// The full length of a timed power, for its bar. A power that just started (or was topped up) is as long as the
+        /// time it has left, so the bar starts full whatever Long Boots or Long Rush added; a sync of one already running
+        /// keeps its length; one first seen mid-way (joining late) is at least the rules' length.
+        /// </summary>
+        static float Length(float untilBefore, float lengthBefore, float leftNow, float now, float ruleSeconds) {
+            if (leftNow <= 0f) return 0f;
+            bool running = untilBefore > now && lengthBefore > 0f;
+            if (!running) return Mathf.Max(leftNow, ruleSeconds);
+            bool toppedUp = now + leftNow > untilBefore + 0.25f;
+            return toppedUp ? leftNow : lengthBefore;
+        }
+
         // ---------------------------------------------------------------- HUD
         void RefreshPill() {
             if (pill == null) return;
@@ -269,7 +286,7 @@ namespace Universes.UniverseData.obby.Client {
             // The pill leads with the timed power (it runs out); a held shield is named after it.
             OB_PowerUp lead = rush ? OB_PowerUp.Rush : boots ? OB_PowerUp.Boots : OB_PowerUp.Shield;
             float left = rush ? mine.rushUntil - now : boots ? mine.bootsUntil - now : 0f;
-            float total = rush ? Rules.rushSeconds : boots ? Rules.bootsSeconds : 1f;
+            float total = rush ? mine.rushLength : boots ? mine.bootsLength : 1f;
             Color colour = rush ? Rainbow(now) : OB_PowerUpInfo.Colour(lead);
             if (icon != null) {
                 icon.sprite = lead switch { OB_PowerUp.Rush => rushIcon, OB_PowerUp.Boots => bootsIcon, _ => shieldIcon };
