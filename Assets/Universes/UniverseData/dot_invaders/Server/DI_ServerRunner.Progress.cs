@@ -103,6 +103,8 @@ namespace Universes.UniverseData.dot_invaders {
                 CountStat(ownerClientId, DI_Retention.Stats.FactoryCaptures);
             if (captured.isFortress)
                 CountStat(ownerClientId, DI_Retention.Stats.FortressCaptures);
+            if (captured.isTurret)
+                CountStat(ownerClientId, DI_Retention.Stats.TurretCaptures);
             if (newMost && retention != null && TryConnection(ownerClientId, out NetworkConnection connection))
                 retention.Reach(connection, DI_Retention.Stats.MostHeld, held);
         }

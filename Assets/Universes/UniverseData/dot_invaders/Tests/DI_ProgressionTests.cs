@@ -401,6 +401,8 @@ namespace Universes.UniverseData.dot_invaders.Tests {
                 Assert.That(item.slot, Is.EqualTo(DI_Shop.SlotOf(skin.Slot)));
             }
             Assert.That(DI_Shop.Catalog.Items.Count, Is.EqualTo(perks + DI_Skins.All.Count));
+            foreach (RyanAssets.Shop.ShopItem item in DI_Shop.Catalog.Items)
+                Assert.That(item.Tint.a, Is.EqualTo(1f), $"{item.id} has a see-through tile: its colour was read before it was set.");
         }
 
         [Test]
@@ -416,6 +418,11 @@ namespace Universes.UniverseData.dot_invaders.Tests {
             Assert.That(DI_Skins.Find(DI_Skins.Comet, DI_SkinSlot.Shape), Is.Null, "A trail is not a shape.");
             Assert.That(DI_Skins.Find("gone"), Is.Null);
             Assert.That(DI_Skins.Find(null), Is.Null);
+            foreach (DI_SkinDefinition skin in DI_Skins.All) {
+                Assert.That(skin.Description, Is.Not.Empty, skin.Id);
+                Assert.That(skin.Flair != DI_FlairStyle.None, Is.EqualTo(skin.Slot == DI_SkinSlot.Flair), $"{skin.Id}: only flairs carry a flair style.");
+            }
+            Assert.That(DI_Shop.SlotOf(DI_SkinSlot.Flair), Is.EqualTo(DI_Shop.FlairSlot));
             DI_SkinDefinition prism = DI_Skins.Find(DI_Skins.Prism);
             Assert.That(DI_Skins.TrailAccent(prism, 0f), Is.Not.EqualTo(DI_Skins.TrailAccent(prism, 1f)), "A prismatic trail cycles.");
         }
@@ -434,6 +441,7 @@ namespace Universes.UniverseData.dot_invaders.Tests {
         public void AbilityPerksGiveTheirAbility() {
             Assert.That(DI_Perks.EffectsOf(new[] { DI_Perks.RallyCry }).ability, Is.EqualTo(DI_AbilityKind.RallyCry));
             Assert.That(DI_Perks.EffectsOf(new[] { DI_Perks.Bulwark }).ability, Is.EqualTo(DI_AbilityKind.Bulwark));
+            Assert.That(DI_Perks.EffectsOf(new[] { DI_Perks.Blitz }).ability, Is.EqualTo(DI_AbilityKind.Blitz));
             Assert.That(DI_Perks.EffectsOf(new[] { DI_Perks.Citadel }).defence, Is.GreaterThan(1f));
         }
 
@@ -488,7 +496,7 @@ namespace Universes.UniverseData.dot_invaders.Tests {
                 DI_Retention.Stats.FortressCaptures, DI_Retention.Stats.MostHeld, DI_Retention.Stats.Wins,
                 DI_Retention.Stats.Matches, DI_Retention.Stats.Podiums, DI_Retention.Stats.Eliminations,
                 DI_Retention.Stats.TroopsSent, DI_Retention.Stats.TroopsDefeated, DI_Retention.Stats.Bounties,
-                DI_Retention.Stats.TroopsWarped,
+                DI_Retention.Stats.TroopsWarped, DI_Retention.Stats.AbilitiesUsed, DI_Retention.Stats.TurretCaptures,
             };
             var ids = new HashSet<string>();
             foreach (ChallengeDefinition challenge in DI_Retention.ChallengePool()) {

@@ -2,12 +2,21 @@ using System.Collections.Generic;
 using UnityEngine;
 
 namespace RyanAssets.GameFeel {
-    /// <summary>Per-kind pools of the generated particle prefabs, tinted through property blocks.</summary>
+    /// <summary>
+    /// Per-kind pools of the generated particle prefabs, tinted through property blocks. Under an
+    /// orthographic camera the effects draw with copies of their materials that skip URP's near-camera fade:
+    /// that fade reads perspective depth, so an orthographic view (Dot Invaders' board) faded every ring,
+    /// spark and blast out completely.
+    /// </summary>
     internal sealed class FxPool {
         sealed class Instance {
             public ParticleSystem system;
             public Transform transform;
             public ParticleSystemRenderer[] renderers;
+            /// <summary>The prefab's own materials, parallel to <see cref="renderers"/> (body, trail).</summary>
+            public (Material body, Material trail)[] materials;
+            /// <summary>True while the renderers draw the unfaded copies (see <see cref="Unfaded"/>).</summary>
+            public bool unfaded;
             public Color tint;
             public int generation;
             public bool busy;
@@ -19,6 +28,10 @@ namespace RyanAssets.GameFeel {
         }
 
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        static readonly int CameraFadingEnabledId = Shader.PropertyToID("_CameraFadingEnabled");
+        const string CameraFadingKeyword = "_FADING_ON";
+        // One unfaded copy per faded material, shared by every pool (runtime objects, never saved).
+        static readonly Dictionary<Material, Material> unfadedCopies = new();
 
         readonly Transform parent;
         readonly GameFxLibrary library;
@@ -63,6 +76,8 @@ namespace RyanAssets.GameFeel {
             Vector3 at = follow != null ? follow.TransformPoint(followOffset) : position;
             instance.transform.SetPositionAndRotation(at, rotation);
             instance.transform.localScale = Vector3.one * Mathf.Max(0.01f, scale);
+            Camera camera = Camera.main;
+            UseUnfaded(instance, camera != null && camera.orthographic);
             ApplyTint(instance, tint);
             if (!instance.system.gameObject.activeSelf)
                 instance.system.gameObject.SetActive(true);
@@ -87,15 +102,49 @@ namespace RyanAssets.GameFeel {
             if (pool.Count < entry.poolSize || hold || oldest < 0) {
                 ParticleSystem system = Object.Instantiate(entry.prefab, parent);
                 system.name = entry.prefab.name;
+                ParticleSystemRenderer[] renderers = system.GetComponentsInChildren<ParticleSystemRenderer>(true);
+                var materials = new (Material body, Material trail)[renderers.Length];
+                for (int r = 0; r < renderers.Length; r++)
+                    materials[r] = (renderers[r].sharedMaterial, renderers[r].trailMaterial);
                 pool.Add(new Instance {
                     system = system,
                     transform = system.transform,
-                    renderers = system.GetComponentsInChildren<ParticleSystemRenderer>(true),
+                    renderers = renderers,
+                    materials = materials,
                     tint = new Color(-1f, -1f, -1f, -1f),
                 });
                 return pool.Count - 1;
             }
             return oldest;
+        }
+
+        /// <summary>Swaps the instance to the unfaded material copies under an orthographic camera, and back otherwise.</summary>
+        static void UseUnfaded(Instance instance, bool unfaded) {
+            if (instance.unfaded == unfaded)
+                return;
+            instance.unfaded = unfaded;
+            for (int r = 0; r < instance.renderers.Length; r++) {
+                ParticleSystemRenderer renderer = instance.renderers[r];
+                if (renderer == null)
+                    continue;
+                (Material body, Material trail) = instance.materials[r];
+                renderer.sharedMaterial = unfaded ? Unfaded(body) : body;
+                if (trail != null)
+                    renderer.trailMaterial = unfaded ? Unfaded(trail) : trail;
+            }
+        }
+
+        /// <summary>A copy of <paramref name="material"/> without URP's camera fade (the material itself when it has none).</summary>
+        static Material Unfaded(Material material) {
+            if (material == null || !material.IsKeywordEnabled(CameraFadingKeyword))
+                return material;
+            if (!unfadedCopies.TryGetValue(material, out Material copy) || copy == null) {
+                copy = new Material(material) { name = material.name + " (no camera fade)", hideFlags = HideFlags.DontSave };
+                copy.DisableKeyword(CameraFadingKeyword);
+                copy.SetFloat(CameraFadingEnabledId, 0f);
+                unfadedCopies[material] = copy;
+            }
+            return copy;
         }
 
         void ApplyTint(Instance instance, Color tint) {

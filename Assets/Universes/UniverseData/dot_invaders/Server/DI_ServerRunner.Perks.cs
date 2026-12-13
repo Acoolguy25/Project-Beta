@@ -11,7 +11,7 @@ using UnityEngine;
 using Channel = FishNet.Transporting.Channel;
 
 namespace Universes.UniverseData.dot_invaders {
-    // Commander perks (unlocked by level, equipped between matches) and the Overdrive ability.
+    // Commander perks (unlocked by level, equipped between matches) and the once-per-match abilities.
     public sealed partial class DI_ServerRunner {
         /// <summary>Shortest time between two perk requests from one client that are answered (seconds).</summary>
         const float PerkRequestInterval = 0.2f;
@@ -45,18 +45,23 @@ namespace Universes.UniverseData.dot_invaders {
         /// <summary>Attackers needed per defender, extra, while the team's Bulwark stands.</summary>
         float BulwarkMultiplier(int teamId) => AbilityRunning(teamId, DI_AbilityKind.Bulwark) ? bulwark.defenceMultiplier : 1f;
 
+        /// <summary>Troop speed multiplier, extra, while the team's Blitz runs.</summary>
+        float BlitzMultiplier(int teamId) => AbilityRunning(teamId, DI_AbilityKind.Blitz) ? blitz.speedMultiplier : 1f;
+
         bool AbilityRunning(int teamId, DI_AbilityKind kind) =>
             abilities.TryGetValue(teamId, out AbilityState state) && state.kind == kind && state.used && matchElapsed < state.endsAt;
 
         float LockedSecondsOf(DI_AbilityKind kind) => kind switch {
             DI_AbilityKind.RallyCry => rally.lockedSeconds,
             DI_AbilityKind.Bulwark => bulwark.lockedSeconds,
+            DI_AbilityKind.Blitz => blitz.lockedSeconds,
             _ => overdrive.lockedSeconds,
         };
 
         float DurationOf(DI_AbilityKind kind) => kind switch {
             DI_AbilityKind.RallyCry => rally.showSeconds,
             DI_AbilityKind.Bulwark => bulwark.seconds,
+            DI_AbilityKind.Blitz => blitz.seconds,
             _ => overdrive.seconds,
         };
 
@@ -157,6 +162,7 @@ namespace Universes.UniverseData.dot_invaders {
             state.endsAt = matchElapsed + DurationOf(state.kind);
             if (state.kind == DI_AbilityKind.RallyCry)
                 ReinforceTeam(team);
+            CountStat(connection.ClientId, DI_Retention.Stats.AbilitiesUsed);
             // No chat line: the rings on the team's bases and the caption show it.
             BroadcastState();
         }

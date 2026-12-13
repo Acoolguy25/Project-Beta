@@ -177,18 +177,17 @@ namespace Universes.UniverseData.dot_invaders.Editor {
                 if (trail == null) {
                     trail = dot.AddComponent<TrailRenderer>();
                     trail.emitting = false;
-                    trail.alignment = LineAlignment.TransformZ;
                     trail.minVertexDistance = 0.4f;
                     trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     trail.receiveShadows = false;
                     trail.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0f));
                 }
+                // The board lies flat under a top-down camera: a ribbon aligned to the troop's Z axis stands on edge
+                // and reads as a hairline, so the ribbon faces the camera.
+                trail.alignment = LineAlignment.View;
                 trail.sharedMaterial = trailMaterial;
                 Set(view, "body", body);
                 Set(view, "trail", trail);
-                var widthProperty = new SerializedObject(view);
-                widthProperty.FindProperty("trailWidth").floatValue = 3f;
-                widthProperty.ApplyModifiedPropertiesWithoutUndo();
                 var serialized = new SerializedObject(view);
                 SerializedProperty shapes = serialized.FindProperty("shapes");
                 shapes.ClearArray();
@@ -752,6 +751,14 @@ namespace Universes.UniverseData.dot_invaders.Editor {
         /// The Overdrive key cap's charge display: a bolt that stands in for the key letter while Overdrive
         /// charges or runs, and a radial shade over both for the share of the wait (or boost) left.
         /// </summary>
+        /// <summary>The icon of the perk that grants <paramref name="kind"/>, so the cap shows what the shop card showed.</summary>
+        static string AbilityPerkIcon(DI_AbilityKind kind) {
+            foreach (DI_PerkDefinition perk in DI_Perks.All)
+                if (perk.Effects.ability == kind)
+                    return perk.Icon;
+            throw new System.ArgumentOutOfRangeException(nameof(kind), kind, "No perk grants this ability.");
+        }
+
         static void AddAbilitySweep(Image face, out TMP_Text letter, out Image icon, out Image sweep) {
             RectTransform cap = face.rectTransform;
             letter = cap.Find("Letter").GetComponent<TMP_Text>();
@@ -814,6 +821,10 @@ namespace Universes.UniverseData.dot_invaders.Editor {
             Set(hud, "abilityLabel", abilityLabel);
             Set(hud, "abilityKeyLetter", abilityLetter);
             Set(hud, "abilityIcon", abilityIcon);
+            Set(hud, "overdriveIcon", HudKit.Icon(AbilityPerkIcon(DI_AbilityKind.Overdrive)));
+            Set(hud, "rallyIcon", HudKit.Icon(AbilityPerkIcon(DI_AbilityKind.RallyCry)));
+            Set(hud, "bulwarkIcon", HudKit.Icon(AbilityPerkIcon(DI_AbilityKind.Bulwark)));
+            Set(hud, "blitzIcon", HudKit.Icon(AbilityPerkIcon(DI_AbilityKind.Blitz)));
             Set(hud, "abilitySweep", abilitySweep);
             Set(hud, "perks", perks);
             Set(hud, "perksButton", perksButton);

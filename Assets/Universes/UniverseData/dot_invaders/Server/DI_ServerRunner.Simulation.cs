@@ -197,9 +197,9 @@ namespace Universes.UniverseData.dot_invaders {
         int TeamSpeedBaseCount(int teamId) =>
             teamId >= 0 && teamSpeedBases.TryGetValue(teamId, out int count) ? count : 0;
 
-        /// <summary>Board units per second a team's troops actually travel at: speed bases and the team's perks.</summary>
+        /// <summary>Board units per second a team's troops actually travel at: speed bases, the team's perks and a running Blitz.</summary>
         float TeamMoveSpeed(int teamId) =>
-            DI_Rules.TeamMoveSpeed(moveSpeed, TeamSpeedBaseCount(teamId), speedBaseBonus) * EffectsOf(teamId).moveSpeed;
+            DI_Rules.TeamMoveSpeed(moveSpeed, TeamSpeedBaseCount(teamId), speedBaseBonus) * EffectsOf(teamId).moveSpeed * BlitzMultiplier(teamId);
 
         /// <summary>Damage a troop deals in a road clash: the admin's multiplier and its team's clash perk.</summary>
         float ClashDamage(DotState dot) => GetPlayerDamageMultiplier(dot.ownerClientId) * EffectsOf(dot.teamId).clash;

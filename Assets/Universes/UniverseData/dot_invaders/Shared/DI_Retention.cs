@@ -31,6 +31,10 @@ namespace Universes.UniverseData.dot_invaders {
             public const string TroopsDefeated = "troops_defeated";
             /// <summary>Bounties the player's troops claimed.</summary>
             public const string Bounties = "bounties";
+            /// <summary>Once-per-match abilities the player fired (Overdrive, Rally Cry, Bulwark, Blitz).</summary>
+            public const string AbilitiesUsed = "abilities_used";
+            /// <summary>Turret bases the player's troops took.</summary>
+            public const string TurretCaptures = "turret_captures";
         }
 
         /// <summary>The unlock table: one entry per level perk at its level, plus the second slot (shop perks are bought, not unlocked).</summary>
@@ -60,6 +64,8 @@ namespace Universes.UniverseData.dot_invaders {
             new ChallengeDefinition("defeated_400", Stats.TroopsDefeated, 400, 100, 20, "Defeat {target} enemy troops"),
             new ChallengeDefinition("bounties_2", Stats.Bounties, 2, 110, 25, "Claim {target} bounties"),
             new ChallengeDefinition("warped_60", Stats.TroopsWarped, 60, 110, 25, "Warp {target} troops"),
+            new ChallengeDefinition("abilities_3", Stats.AbilitiesUsed, 3, 100, 20, "Fire your ability {target} times"),
+            new ChallengeDefinition("turrets_3", Stats.TurretCaptures, 3, 110, 25, "Capture {target} turrets"),
             // Harder days that pay shop gold: the same stats at a bigger target.
             new ChallengeDefinition("captures_150", Stats.Captures, 150, 260, 70, "Capture {target} bases"),
             new ChallengeDefinition("win_3", Stats.Wins, 3, 320, 90, "Win {target} matches"),

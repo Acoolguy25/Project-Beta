@@ -602,6 +602,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 }
                 view.SetState(ToWorld(state.dotPositions[i], 0.8f), GetTeamColor(state.dotTeams[i]),
                     DI_Rules.WarpGateOf(state.dotWarpGates, i) >= 0);
+                view.SetBlitz(state.blitzTeams != null && System.Array.IndexOf(state.blitzTeams, state.dotTeams[i]) >= 0);
             }
 
             removedDotIds.Clear();
@@ -617,14 +618,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
         }
 
         /// <summary>Gives a new troop the trail and shape skins its team's player equipped.</summary>
-        void DressDot(DI_DotView view, int teamId) {
-            int index = state.skinTeams == null ? -1 : System.Array.IndexOf(state.skinTeams, teamId);
-            if (index < 0 || state.skinTrails == null || state.skinShapes == null || index >= state.skinTrails.Length || index >= state.skinShapes.Length) {
-                view.SetSkin(null, null);
-                return;
-            }
-            view.SetSkin(DI_Skins.Find(state.skinTrails[index], DI_SkinSlot.Trail), DI_Skins.Find(state.skinShapes[index], DI_SkinSlot.Shape));
-        }
+        void DressDot(DI_DotView view, int teamId) =>
+            view.SetSkin(DI_Skins.OfTeam(state.skinTeams, state.skinTrails, teamId, DI_SkinSlot.Trail),
+                DI_Skins.OfTeam(state.skinTeams, state.skinShapes, teamId, DI_SkinSlot.Shape));
 
         /// <summary>"Cyan team" for players; "Purple bot · Veteran" for bots, with the tier they play at this match.</summary>
         string GetTeamName(int teamId) {
