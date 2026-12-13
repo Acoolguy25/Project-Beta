@@ -10,7 +10,7 @@ namespace Universes.UniverseData.classic_horror {
     /// </summary>
     public sealed class CH_SaveData : ProgressData {
         public const string Universe = "classic_horror";
-        public override int LatestVersion => 4;
+        public override int LatestVersion => 5;
 
         /// <summary>Nights the player saw through to an ending (escaped or drowned).</summary>
         public int nightsPlayed;
@@ -36,8 +36,10 @@ namespace Universes.UniverseData.classic_horror {
         public int hymnsSung;
         /// <summary>Wrong notes, missed strikes and wrong locks: each one he heard (version 3).</summary>
         public int mistakesMade;
-        /// <summary>Bit per page of Crane's sermon book the player has read (<see cref="CH_SermonBook"/>; version 4).</summary>
+        /// <summary>Bit per page of Crane's sermon book the player has read (<see cref="CH_StoryBooks.Sermon"/>; version 4).</summary>
         public int sermonPages;
+        /// <summary>Bit per drawing of Lily's the player has seen (<see cref="CH_StoryBooks.Lily"/>; version 5).</summary>
+        public int lilyDrawings;
         /// <summary>What the investigator bought from the shop and wears (perks, beam colour).</summary>
         public ShopInventorySave shop = new();
 
@@ -56,10 +58,14 @@ namespace Universes.UniverseData.classic_horror {
             if (kind == CH_PuzzleKind.Hymn) hymnsSung++;
         }
 
-        /// <summary>Keeps a sermon page. Returns whether it is new to this player (only a new page pays).</summary>
-        public bool ReadSermonPage(int page) {
-            if (!CH_SermonBook.IsValid(page) || CH_SermonBook.Has(sermonPages, page)) return false;
-            sermonPages |= 1 << page;
+        /// <summary>What the player has read of <paramref name="book"/>, a bit per piece.</summary>
+        public int Found(CH_StoryBook book) => book == CH_StoryBooks.Lily ? lilyDrawings : sermonPages;
+
+        /// <summary>Keeps a piece of a story book. Returns whether it is new to this player (only a new piece pays).</summary>
+        public bool ReadPage(CH_StoryBook book, int page) {
+            if (book == null || !book.IsValid(page) || book.Has(Found(book), page)) return false;
+            if (book == CH_StoryBooks.Lily) lilyDrawings |= 1 << page;
+            else sermonPages |= 1 << page;
             return true;
         }
 
@@ -67,7 +73,8 @@ namespace Universes.UniverseData.classic_horror {
         public CH_ProgressBroadcast ToBroadcast() => new() {
             nightsPlayed = nightsPlayed, escapes = escapes, trueEndings = trueEndings,
             endingsSeen = endingsSeen, singersMet = singersMet, bestSeconds = fastestEscapeSeconds,
-            puzzlesSolved = puzzlesSolved, hymnsSung = hymnsSung, sermonPages = sermonPages
+            puzzlesSolved = puzzlesSolved, hymnsSung = hymnsSung, sermonPages = sermonPages,
+            lilyDrawings = lilyDrawings
         };
 
         /// <summary>Version 1 was the investigation game: its closed cases count as escapes, its fastest case as the record.</summary>
@@ -92,7 +99,8 @@ namespace Universes.UniverseData.classic_horror {
             puzzlesSolved = Math.Max(0, puzzlesSolved);
             hymnsSung = Math.Clamp(hymnsSung, 0, puzzlesSolved);
             mistakesMade = Math.Max(0, mistakesMade);
-            sermonPages &= CH_SermonBook.AllPages;
+            sermonPages &= CH_StoryBooks.Sermon.AllPages;
+            lilyDrawings &= CH_StoryBooks.Lily.AllPages;
             shop ??= new ShopInventorySave();
             ShopRules.Repair(CH_Shop.Catalog, shop);
         }

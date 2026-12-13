@@ -18,6 +18,10 @@ namespace Universes.UniverseData.murder_mystery {
         Heartbeat,
         /// <summary>Murderer: thrown knives fly much further.</summary>
         Longshot,
+        /// <summary>Murderer: every kill gives a short burst of speed.</summary>
+        Bloodlust,
+        /// <summary>Innocent and sheriff: a bigger stamina bar that refills faster.</summary>
+        Marathon,
     }
 
     /// <summary>Which of a player's two perks applies: the one they bring as murderer, or as everyone else.</summary>
@@ -67,6 +71,8 @@ namespace Universes.UniverseData.murder_mystery {
             new(MM_Perk.LightFeet, MM_PerkSlot.Innocent, "Light Feet", "Faster smoke, longer dash", "directions_run", 260, InnocentGreen),
             new(MM_Perk.Heartbeat, MM_PerkSlot.Innocent, "Heartbeat", "Feel the murderer near", "favorite", 600, InnocentGreen),
             new(MM_Perk.Longshot, MM_PerkSlot.Murderer, "Longshot", "Knife flies further", "my_location", 750, MurdererRed),
+            new(MM_Perk.Bloodlust, MM_PerkSlot.Murderer, "Bloodlust", "Speed burst after a kill", "bolt", 1100, MurdererRed),
+            new(MM_Perk.Marathon, MM_PerkSlot.Innocent, "Marathon", "More stamina, faster refill", "lungs", 380, InnocentGreen),
         };
 
         public static Definition Get(MM_Perk perk) => All[Mathf.Clamp((int)perk, 0, All.Length - 1)];

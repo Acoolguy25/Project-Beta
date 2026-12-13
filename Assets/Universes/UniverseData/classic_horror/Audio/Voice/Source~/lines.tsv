@@ -76,3 +76,17 @@ lock_open	MARA	mara_radio	That is all three. The bell is loose. Take it, and he 
 crane_hears	FATHER CRANE	crane	I hear you.
 hush_1	WHISPER	whisper	Hush.
 hush_2	WHISPER	whisper	Hush now. He is listening.	Hush. He's listening.
+sermon_1	FATHER CRANE	crane	The dam men say the wall is weeping, and the valley must go. I told them the Lord does not move house.	The Lord does not move house.
+sermon_2	FATHER CRANE	crane	Hale's boat runs all day, full of my flock and their chairs. A church with no voices is only a box of stones.	A church with no voices is stones.
+sermon_3	FATHER CRANE	crane	One last service, on the night of the storm. Agnes will play. Margaret keeps the keys.	One last service. Margaret keeps the keys.
+sermon_4	FATHER CRANE	crane	I told them the chapel stands highest. That is true. It is not high enough.	The chapel stands highest. Not enough.
+sermon_5	FATHER CRANE	crane	Ruth asked why I barred the vestry. I said, the wind. Thomas wanted his boat. I said, stay. He stayed.	I said, stay. He stayed.
+sermon_6	FATHER CRANE	crane	The water is in the aisle, and they sing louder. Lily is gone through the vestry window. Let her run.	Lily is gone. Let her run.
+sermon_7	FATHER CRANE	crane	While the bell rings, no voice may leave. I will ring it until the water shuts over the tower. And after.	While the bell rings, none may leave.
+sermon_8	FATHER CRANE	crane	The ferry will bring more. It always brings someone. The hymnals are open at your page. Sing.	The hymnals are open at your page.
+drawing_1	LILY	lily	That's me, and Papa, and Aunt Margaret. And the big bell. I'm not allowed to touch the bell.	Me, Papa, Aunt Margaret. And the bell.
+drawing_2	LILY	lily	Mister Hale let me ring the little bell on his boat. Papa was ever so cross.	Mr Hale let me ring his bell.
+drawing_3	LILY	lily	The men in hats came about the water. Aunt Margaret hid the big key in her apron.	Aunt Margaret hid the big key.
+drawing_4	LILY	lily	We sing every night now. Papa says we'll sing for ever. I don't want for ever.	I don't want for ever.
+drawing_5	LILY	lily	Miss Ruth showed me the little window. Run to the ferry, she said, and don't look back.	Run to the ferry. Don't look back.
+drawing_6	LILY	lily	Mister Hale's boat didn't come. The water was so cold. I left my music box, so Papa can stop ringing.	I left my music box for Papa.

@@ -8,6 +8,7 @@ using RyanAssets.Characters.Client;
 using RyanAssets.Client.ClientUI.Chat;
 using RyanAssets.Client.ClientUI.NameTag;
 using RyanAssets.Client.ClientUI.Spectate;
+using RyanAssets.Client.ClientUI.Stamina;
 using RyanAssets.Client.ClientUI.Topbar;
 using RyanAssets.Characters.Shared;
 using RyanAssets.GameFeel;
@@ -38,6 +39,7 @@ namespace Universes.UniverseData.murder_mystery.Client {
         static readonly Color Alarm = new(0.95f, 0.3f, 0.25f);
         static readonly Color Amber = new(1f, 0.71f, 0.28f);
         static readonly Color Gold = new(1f, 0.82f, 0.3f);
+        static readonly Color BlackoutBlue = new(0.55f, 0.65f, 0.95f);
         static readonly Color KeyDisabled = new(0.4f, 0.42f, 0.46f);
         // The line above the role card's title; the authored prefab text is the round-start one.
 
@@ -98,6 +100,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
         public Sprite innocentIcon;
         public Sprite sheriffIcon, heroIcon, murdererIcon, spectatorIcon, diedIcon;
         public Sprite gunIcon, survivorIcon, mistakeIcon, endgameIcon;
+        [Tooltip("The blackout's banners: the lights going out, and coming back.")]
+        public Sprite blackoutIcon, powerIcon;
         [Tooltip("Shown in the E prompt instead of the dagger while it offers an innocent's smoke bomb.")]
         public Sprite smokeIcon;
         public Sprite innocentsWinIcon, murdererWinsIcon, victoryIcon, defeatIcon;
@@ -188,6 +192,10 @@ namespace Universes.UniverseData.murder_mystery.Client {
         [Tooltip("After asking for a smoke bomb, wait this long for the server before asking again.")]
         [Min(0f)] public float smokeRequestGuardSeconds = 0.4f;
 
+        [Header("Blackout")]
+        [Tooltip("The power cut some hunts have: lamps stutter out, the house goes dark, then the lights come back.")]
+        public MM_BlackoutFx blackout = new();
+
         [Header("Kill feedback")]
         [Tooltip("Sparks are played this high above the victim's feet (the robot is about 5.6 m tall).")]
         [Min(0f)] public float killFxHeight = 2.4f;
@@ -195,6 +203,12 @@ namespace Universes.UniverseData.murder_mystery.Client {
         public Color killSparkColor = new(1f, 0.25f, 0.2f);
         [Tooltip("A red ring on the floor under the victim, so a kill reads from across a hall.")]
         [Min(0f)] public float killRingScale = 3f;
+        [Tooltip("A kill effect's echo ring follows its first ring this many seconds later.")]
+        [Min(0f)] public float killEchoDelay = 0.18f;
+        [Tooltip("A kill effect's extra pieces are spread this far round the victim's feet (metres).")]
+        [Min(0f)] public float killExtraSpread = 1.6f;
+        [Tooltip("Speed lines on the killer's screen while the Bloodlust perk's burst lasts.")]
+        [Range(0f, 1f)] public float bloodlustSpeedLines = 0.5f;
         [Tooltip("Players further than this from a kill feel no camera shake from it.")]
         [Min(1f)] public float killShakeRadius = 25f;
         [Range(0f, 1f)] public float killShakeStrength = 0.35f;
@@ -274,6 +288,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
         ClientManager manager;
         MM_StateBroadcast state;
         bool hasState;
+        // When the last state arrived (unscaled), so its countdowns can run down between broadcasts.
+        float stateReceivedAt;
         MM_ResultsBroadcast lastResults;
         float resultsUntil;
         int resultsShownRound = -1;
@@ -349,6 +365,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
             results.HideImmediate();
             oddsRow.SetActive(false);
             gunCompass.SetVisible(false);
+            // Six tabs (two perks, knife, gun, smoke, kill effect) do not fit beside the title and the gold.
+            shop.PutTabsOnOwnRow();
             shop.Bind(MM_ShopCatalog.Catalog);
             coinLadder = new SfxLadder(SfxCue.Coin, coinLadderStep);
             // The prompt's own icon (the dagger, generated with it), swapped for the smoke bomb's.
@@ -380,6 +398,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
             ToolControls.interactPressed -= OnActionKey;
             UITheme.ClearScoped(scopedTheme);
             smoke.Clear();
+            blackout.Restore();
+            EndBloodlustLines();
             CharacterControls.UnlockKeyboardZoom();
             MoodVolume.Clear(moodFadeSeconds);
             tagView?.Dispose();
@@ -392,10 +412,12 @@ namespace Universes.UniverseData.murder_mystery.Client {
             gunOnFloor = false;
             BannerQueue.Clear();
             ClientSpectate.SetBarHidden(false);
+            StaminaUI.Suppressed = false;
             SetToolbarShown(true);
         }
 
         void OnDestroy() {
+            blackout.Dispose();
             if (scopedTheme != null)
                 Destroy(scopedTheme);
             maps?.Dispose();
@@ -427,8 +449,15 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 manager.RegisterBroadcast<MM_SmokeBroadcast>(OnSmoke);
             }
             smoke.Tick();
+            PlayDueEchoRings();
+            TickBlackout();
+            if (bloodlustLinesUntil > 0f && Time.unscaledTime >= bloodlustLinesUntil)
+                EndBloodlustLines();
             Refresh();
             SetToolbarShown(!Classic || Hunting);
+            // Spawning shows the stamina bar full for a second, a stray line under the role card; it has nothing to
+            // say until the hunt, and the results own the bottom of the screen.
+            StaminaUI.Suppressed = Classic && state.phase is MM_Phase.RoleReveal or MM_Phase.Results;
         }
 
         // ---------- shared hotbar ----------
@@ -452,10 +481,25 @@ namespace Universes.UniverseData.murder_mystery.Client {
 
         // ---------- network ----------
 
-        void OnMap(MM_MapBroadcast message, Channel channel) => maps.Follow(message.map);
+        void OnMap(MM_MapBroadcast message, Channel channel) => FollowMap(message.map);
+
+        /// <summary>Switches to the server's map; the blackout's saved lights belong to the old one, so they go back first.</summary>
+        void FollowMap(MM_MapId map) {
+            if (map != MM_MapSite.Current)
+                blackout.Restore();
+            maps.Follow(map);
+        }
+
+        /// <summary>The lights follow the seconds of darkness in the last state (only during a Classic hunt).</summary>
+        void TickBlackout() {
+            float dark = Hunting ? Mathf.Max(0f, state.blackoutSeconds - (Time.unscaledTime - stateReceivedAt)) : 0f;
+            LocalCharacter character = LocalPlayer.Character;
+            blackout.Tick(dark, character != null && !character.IsDead ? character.transform : null);
+        }
 
         void OnState(MM_StateBroadcast next, Channel channel) {
-            maps.Follow(next.map);
+            FollowMap(next.map);
+            stateReceivedAt = Time.unscaledTime;
             state = next;
             hasState = true;
             smokeReadyAt = Time.unscaledTime + next.smokeCooldown;
@@ -502,10 +546,11 @@ namespace Universes.UniverseData.murder_mystery.Client {
         }
 
         void OnKill(MM_KillBroadcast kill, Channel channel) {
-            Vector3 at = kill.position + Vector3.up * killFxHeight;
-            GameFx.Play(FxKind.Sparks, at, killSparkColor, killFxScale);
-            if (killRingScale > 0f)
-                GameFx.Play(FxKind.ShockwaveRing, kill.position, killSparkColor, killRingScale);
+            PlayKillEffect(kill.position, kill.effect);
+            if (kill.youKilled && kill.boostSeconds > 0f && bloodlustSpeedLines > 0f) {
+                ScreenFx.SetSpeedLines(bloodlustSpeedLines);
+                bloodlustLinesUntil = Time.unscaledTime + kill.boostSeconds;
+            }
             GameSfx.PlayAt(SfxCue.Kill, kill.position);
             if (!kill.byGun)
                 GameSfx.PlayAt(killSting, kill.position);
@@ -518,6 +563,62 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 float strength = kill.youKilled ? killShakeStrength * killerShakeMultiplier : killShakeStrength;
                 CameraShake.Explosion(kill.position, killShakeRadius, strength, killShakeSeconds);
             }
+        }
+
+        float bloodlustLinesUntil;
+
+        void EndBloodlustLines() {
+            if (bloodlustLinesUntil > 0f)
+                ScreenFx.SetSpeedLines(0f);
+            bloodlustLinesUntil = 0f;
+        }
+
+        /// <summary>
+        /// The burst where someone died: the plain red sparks and ring, or the killer's <see cref="MM_KillEffects"/>
+        /// effect (a burst at the chest, a ring, maybe an echo ring and a few extra pieces round the feet).
+        /// </summary>
+        void PlayKillEffect(Vector3 feet, byte effectIndex) {
+            MM_KillEffects.Effect effect = MM_KillEffects.Get(effectIndex);
+            Color color = effectIndex == 0 ? killSparkColor : effect.color;
+            Vector3 chest = feet + Vector3.up * killFxHeight;
+            PlayPiece(effect.burst, chest, color, killFxScale * effect.burstScale);
+            if (killRingScale > 0f) {
+                GameFx.Play(FxKind.ShockwaveRing, feet, color, killRingScale * effect.ringScale);
+                if (effect.echoRingScale > 0f)
+                    echoRings.Add((Time.unscaledTime + killEchoDelay, feet, color, killRingScale * effect.echoRingScale));
+            }
+            if (effect.HasExtra)
+                for (int i = 0; i < 3; i++) {
+                    float angle = i / 3f * Mathf.PI * 2f;
+                    Vector3 offset = new(Mathf.Cos(angle) * killExtraSpread, 0.8f, Mathf.Sin(angle) * killExtraSpread);
+                    PlayPiece(effect.extra, feet + offset, color, killFxScale * effect.extraScale * 0.6f);
+                }
+        }
+
+        // Kill effects' second rings, waiting for their moment: (when, where, colour, scale).
+        readonly List<(float at, Vector3 position, Color color, float scale)> echoRings = new();
+
+        void PlayDueEchoRings() {
+            for (int i = echoRings.Count - 1; i >= 0; i--) {
+                if (Time.unscaledTime < echoRings[i].at)
+                    continue;
+                GameFx.Play(FxKind.ShockwaveRing, echoRings[i].position, echoRings[i].color, echoRings[i].scale);
+                echoRings.RemoveAt(i);
+            }
+        }
+
+        static void PlayPiece(MM_KillFxPiece piece, Vector3 at, Color color, float scale) {
+            FxKind? kind = piece switch {
+                MM_KillFxPiece.Sparks => FxKind.Sparks,
+                MM_KillFxPiece.Smoke => FxKind.Smoke,
+                MM_KillFxPiece.CoinBurst => FxKind.CoinBurst,
+                MM_KillFxPiece.Confetti => FxKind.Confetti,
+                MM_KillFxPiece.Heal => FxKind.Heal,
+                MM_KillFxPiece.Explosion => FxKind.ExplosionSmall,
+                _ => null,
+            };
+            if (kind.HasValue)
+                GameFx.Play(kind.Value, at, color, scale);
         }
 
         void OnCoin(MM_CoinBroadcast coin, Channel channel) {
@@ -579,6 +680,14 @@ namespace Universes.UniverseData.murder_mystery.Client {
                 case MM_Announcement.SheriffMistake:
                     GameSfx.Play(SfxCue.Lose, sheriffMistakeVolume);
                     Announce(message.kind, mistakeIcon, Alarm, "SHERIFF MISFIRED", null);
+                    break;
+                case MM_Announcement.Blackout:
+                    // The lights themselves (and the power-down sound) follow the state; this is the headline.
+                    Announce(message.kind, blackoutIcon, BlackoutBlue, "LIGHTS OUT",
+                        murderer ? "Strike unseen" : alive ? "Stay close to others" : null);
+                    break;
+                case MM_Announcement.PowerRestored:
+                    Announce(message.kind, powerIcon, Amber, "POWER RESTORED", null);
                     break;
                 case MM_Announcement.PlayersOut:
                     // No banner: the KILLED text and the faster clock already tell it, and "no players left"
@@ -995,7 +1104,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
             // Only what you earned: a "+0" chip is noise.
             resultsCoins.SetVisible(played && r.yourCoins > 0);
             resultsXp.SetVisible(played && r.yourXp > 0);
-            resultsStreak.SetVisible(played && r.winStreak > 0);
+            // One win is not a streak yet ("1 wins in a row" read as a typo); the flame appears from the second.
+            resultsStreak.SetVisible(played && r.winStreak >= MinStreakShown);
             if (played) {
                 resultsCoins.label.SetText("+{0}", r.yourCoins);
                 resultsXp.label.SetText("+{0} XP", r.yourXp);
@@ -1095,6 +1205,8 @@ namespace Universes.UniverseData.murder_mystery.Client {
         }
 
         /// <summary>The flame chip's number: your wins in a row, marked "best" when it is your best yet.</summary>
+        const int MinStreakShown = 2;
+
         static string StreakLine(int streak, int best) => streak >= best && streak > 1 ? $"{streak} wins in a row · best" : $"{streak} wins in a row";
 
         /// <summary>The sting for how the round went for you, and confetti on a win.</summary>

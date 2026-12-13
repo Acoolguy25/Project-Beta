@@ -297,9 +297,14 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         void OnLaunched(LaunchPad pad, CharacterMovement movement) {
             GameSfx.Play(SfxCue.Whoosh);
             GameFx.Play(FxKind.ShockwaveRingFarFade, pad.transform.position, launchColor, launchRingScale);
-            if (launchLinesSeconds <= 0f) return;
-            ScreenFx.SetSpeedLines(speedLines);
-            speedLinesUntil = Mathf.Max(speedLinesUntil, Time.time + launchLinesSeconds);
+            SpeedLinesFor(launchLinesSeconds, speedLines);
+        }
+
+        /// <summary>Speed lines for at least <paramref name="seconds"/> (a jump pad, a dash); a longer running boost keeps its own end.</summary>
+        public void SpeedLinesFor(float seconds, float intensity) {
+            if (seconds <= 0f) return;
+            ScreenFx.SetSpeedLines(intensity);
+            speedLinesUntil = Mathf.Max(speedLinesUntil, Time.time + seconds);
         }
 
         /// <summary>No name tag over the top HUD (the score and its chips), over the open board, or at the result.</summary>
@@ -498,6 +503,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             if (TryRosterView(actorId, out var view)) return view.name;
             return carrierNames.TryGetValue(actorId, out string name) ? name : "";
         }
+
+        /// <summary>The finisher a player wears (bots and unknown actors: the plain poof).</summary>
+        public CTF_FinisherSkin FinisherOf(int actorId) => TryRosterView(actorId, out var view) ? view.finisherSkin : CTF_FinisherSkin.Default;
 
         /// <summary>Which team a player or bot is on, from the last roster.</summary>
         public bool TryActorTeam(int actorId, out CTF_Team team) {

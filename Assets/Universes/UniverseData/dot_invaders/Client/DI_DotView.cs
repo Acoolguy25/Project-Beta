@@ -5,8 +5,9 @@ using UnityEngine;
 namespace Universes.UniverseData.dot_invaders.Client {
     /// <summary>
     /// One moving troop: follows the server's snapshots and glows in its team colour. A shop skin can
-    /// add a trail behind it and change its silhouette; both are chosen by <see cref="SetSkin"/>. Inside a
-    /// warp gate the troop is hidden and reappears at the far gate without sliding or trailing across the board.
+    /// add a trail behind it and change its silhouette; both are chosen by <see cref="SetSkin"/>. While its
+    /// team's Blitz runs a troop without a trail skin streaks (<see cref="SetBlitz"/>). Inside a warp gate the
+    /// troop is hidden and reappears at the far gate without sliding or trailing across the board.
     /// </summary>
     public sealed class DI_DotView : MonoBehaviour {
 #if !UNITY_SERVER
@@ -32,7 +33,11 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] TrailRenderer trail;
         [SerializeField] List<ShapeVariant> shapes = new();
         [Tooltip("Trail width as a share of the troop's size.")]
-        [SerializeField, Min(0.01f)] float trailWidth = 3f;
+        [SerializeField, Min(0.01f)] float trailWidth = 2.2f;
+        [Tooltip("Seconds of path the Blitz streak shows on a troop that wears no trail skin.")]
+        [SerializeField, Min(0.01f)] float blitzStreakSeconds = 0.35f;
+        [Tooltip("Width of the Blitz streak as a share of the troop's size (thinner than a skin trail: it reads as speed, not a skin).")]
+        [SerializeField, Min(0.01f)] float blitzStreakWidth = 1.3f;
         // How far along the trail (0 head, 1 tail) the accent colour is reached; it fades out after.
         const float TrailAccentAt = 0.6f;
         // Stretches every skin's trail so it reads at board zoom.
@@ -46,6 +51,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
         Renderer dotRenderer;
         Color teamColor = Color.white;
         DI_SkinDefinition trailSkin;
+        bool blitzing;
         Mesh defaultMesh;
         Vector3 defaultScale, defaultEuler;
 
@@ -68,15 +74,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
         /// <summary>Dresses the troop in the trail and shape skins its owner equipped (null = the default look).</summary>
         public void SetSkin(DI_SkinDefinition trailSkin, DI_SkinDefinition shapeSkin) {
             this.trailSkin = trailSkin;
-            if (trail != null) {
+            if (trail != null)
                 trail.Clear();
-                trail.emitting = trailSkin != null;
-                if (trailSkin != null) {
-                    trail.time = trailSkin.Seconds * TrailLength;
-                    trail.widthMultiplier = trailWidth;
-                    PaintTrail();
-                }
-            }
+            RefreshTrail();
             if (body == null)
                 return;
             foreach (ShapeVariant variant in shapes) {
@@ -92,9 +92,37 @@ namespace Universes.UniverseData.dot_invaders.Client {
             body.transform.localEulerAngles = defaultEuler;
         }
 
-        /// <summary>The trail fades from the team colour into the skin's accent, then out.</summary>
+        /// <summary>Streaks a troop that wears no trail skin while its team's Blitz runs (a trail skin already streaks).</summary>
+        public void SetBlitz(bool on) {
+            if (on == blitzing)
+                return;
+            blitzing = on;
+            RefreshTrail();
+        }
+
+        /// <summary>
+        /// Shows the trail the troop should have now: its skin's, else the Blitz streak, else none. Hidden
+        /// inside a warp.
+        /// </summary>
+        void RefreshTrail() {
+            if (trail == null)
+                return;
+            bool streak = trailSkin == null && blitzing;
+            trail.emitting = !Warping && (trailSkin != null || streak);
+            if (trailSkin != null) {
+                trail.time = trailSkin.Seconds * TrailLength;
+                trail.widthMultiplier = trailWidth;
+            } else if (streak) {
+                trail.time = blitzStreakSeconds * TrailLength;
+                trail.widthMultiplier = blitzStreakWidth;
+            }
+            if (trail.emitting)
+                PaintTrail();
+        }
+
+        /// <summary>The trail fades from the team colour into the skin's accent (white for a Blitz streak), then out.</summary>
         void PaintTrail() {
-            Color accent = DI_Skins.TrailAccent(trailSkin, Time.unscaledTime);
+            Color accent = trailSkin != null ? DI_Skins.TrailAccent(trailSkin, Time.unscaledTime) : Color.white;
             var gradient = new Gradient();
             gradient.SetKeys(
                 new[] { new GradientColorKey(teamColor, 0f), new GradientColorKey(accent, TrailAccentAt) },
@@ -103,7 +131,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
         }
 
         public void SetState(Vector3 position, Color color, bool warping = false) {
+            bool recolour = color != teamColor;
             teamColor = color;
+            if (recolour && trail != null && trail.emitting)
+                PaintTrail();
             if (warping != Warping)
                 SetWarping(warping, position);
             if (samples.Count == 0) {
@@ -132,10 +163,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
             transform.position = position;
             if (dotRenderer != null)
                 dotRenderer.enabled = !warping;
-            if (trail != null) {
+            if (trail != null)
                 trail.Clear();
-                trail.emitting = !warping && trailSkin != null;
-            }
+            RefreshTrail();
         }
 
         void Update() {

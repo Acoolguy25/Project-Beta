@@ -112,7 +112,9 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// <summary>Heavy Punks marching behind a screen of Gunners: armour in front, fire behind.</summary>
         Vanguard = 6,
         /// <summary>Speedy flankers and Gunners raiding from several sides at a quick, steady pace.</summary>
-        Raiders = 7
+        Raiders = 7,
+        /// <summary>Knifemen escorting sappers (<see cref="WV_Sappers"/>) that run for buildings and blow up beside them.</summary>
+        Demolition = 8
     }
 
     /// <summary>The four ways into the valley, by compass direction. Wave groups each arrive along one.</summary>
@@ -181,6 +183,11 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// enemies take long enough to cross the valley that an undefended commander can still react.
         /// </summary>
         public float MarchSpeedMultiplier { get; }
+        /// <summary>
+        /// How many of this wave's <see cref="WV_Sappers.BodyKind"/> troops carry a demolition charge
+        /// (<see cref="WV_Sappers"/>). Only Demolition waves have any.
+        /// </summary>
+        public int SapperCount { get; }
 
         public WV_Wave(int number, IReadOnlyList<WV_WaveGroup> groups, float healthMultiplier, int intermissionSeconds, bool isSurge)
             : this(number, groups, healthMultiplier, intermissionSeconds, isSurge, WV_WaveTheme.Standard, null, 1f, null) { }
@@ -188,7 +195,7 @@ namespace Universes.UniverseData.war_valley.Shared {
         public WV_Wave(
             int number, IReadOnlyList<WV_WaveGroup> groups, float healthMultiplier, int intermissionSeconds, bool isSurge,
             WV_WaveTheme theme, WV_WaveBoss boss, float spawnSpacingMultiplier, IReadOnlyList<WV_Approach> approaches,
-            float marchSpeedMultiplier = 1f) {
+            float marchSpeedMultiplier = 1f, int sapperCount = 0) {
             Number = number;
             Groups = groups;
             HealthMultiplier = healthMultiplier;
@@ -199,9 +206,14 @@ namespace Universes.UniverseData.war_valley.Shared {
             SpawnSpacingMultiplier = Mathf.Max(0.1f, spawnSpacingMultiplier);
             MarchSpeedMultiplier = Mathf.Clamp(marchSpeedMultiplier, 0.1f, 1f);
             int total = 0;
-            foreach (WV_WaveGroup group in groups)
+            int runners = 0;
+            foreach (WV_WaveGroup group in groups) {
                 total += group.Count;
+                if (group.Kind == WV_Sappers.BodyKind)
+                    runners += group.Count;
+            }
             TotalCount = total;
+            SapperCount = Mathf.Clamp(sapperCount, 0, runners);
             if (approaches == null || approaches.Count != groups.Count) {
                 var fallback = new WV_Approach[groups.Count];
                 for (int i = 0; i < fallback.Length; i++)
@@ -325,7 +337,7 @@ namespace Universes.UniverseData.war_valley.Shared {
         /// <summary>Themes that rotate through ordinary waves, in the order they first become possible.</summary>
         static readonly WV_WaveTheme[] RotatingThemes = {
             WV_WaveTheme.Standard, WV_WaveTheme.Swarm, WV_WaveTheme.Marksmen, WV_WaveTheme.Blitz,
-            WV_WaveTheme.Vanguard, WV_WaveTheme.Raiders
+            WV_WaveTheme.Vanguard, WV_WaveTheme.Raiders, WV_WaveTheme.Demolition
         };
 
         public static WV_Wave Build(int waveNumber, WV_WaveTuning tuning) => Build(waveNumber, tuning, WV_WaveScaling.None);
@@ -347,6 +359,7 @@ namespace Universes.UniverseData.war_valley.Shared {
             float strength = GetBudget(waveNumber, tuning) * Mathf.Max(0.1f, scaling.StrengthMultiplier);
             List<WV_WaveGroup> groups = Compose(waveNumber, strength, GetFeaturedKinds(theme));
             groups = CapCount(groups, Mathf.Max(1, tuning.MaxEnemiesPerWave - (boss ? 1 : 0)));
+            int sappers = theme == WV_WaveTheme.Demolition ? WV_Sappers.CountFor(CountOf(groups, WV_Sappers.BodyKind)) : 0;
 
             float health = (1f + Mathf.Max(0f, tuning.HealthGrowthPerWave) * step) * Mathf.Max(0.1f, scaling.HealthMultiplier);
             int intermission = Mathf.Max(
@@ -356,7 +369,16 @@ namespace Universes.UniverseData.war_valley.Shared {
                 waveNumber, groups, health, intermission, surge, theme,
                 boss ? BuildBoss(waveNumber, tuning) : null, GetSpawnSpacingMultiplier(theme),
                 AssignApproaches(waveNumber, theme, groups.Count),
-                GetEarlyWaveScale(waveNumber, tuning.EarlyWaves, tuning.FirstWaveSpeedScale));
+                GetEarlyWaveScale(waveNumber, tuning.EarlyWaves, tuning.FirstWaveSpeedScale), sappers);
+        }
+
+        static int CountOf(List<WV_WaveGroup> groups, WV_TroopKind kind) {
+            int count = 0;
+            foreach (WV_WaveGroup group in groups) {
+                if (group.Kind == kind)
+                    count += group.Count;
+            }
+            return count;
         }
 
         /// <summary>
@@ -440,6 +462,8 @@ namespace Universes.UniverseData.war_valley.Shared {
         static bool IsThemeUnlocked(WV_WaveTheme theme, int waveNumber) {
             if ((theme == WV_WaveTheme.Vanguard || theme == WV_WaveTheme.Raiders) && waveNumber < LateThemesFirstWave)
                 return false;
+            if (theme == WV_WaveTheme.Demolition && waveNumber < WV_Sappers.FirstWave)
+                return false;
             foreach (WV_TroopKind kind in GetFeaturedKinds(theme)) {
                 if (WV_TroopCatalog.Get(kind).FirstWave > waveNumber)
                     return false;
@@ -455,6 +479,7 @@ namespace Universes.UniverseData.war_valley.Shared {
             WV_WaveTheme.Siege => new[] { WV_TroopKind.Punk, WV_TroopKind.Knife },
             WV_WaveTheme.Vanguard => new[] { WV_TroopKind.Punk, WV_TroopKind.Gunner },
             WV_WaveTheme.Raiders => new[] { WV_TroopKind.Speedy, WV_TroopKind.Gunner },
+            WV_WaveTheme.Demolition => new[] { WV_Sappers.BodyKind, WV_TroopKind.Knife },
             _ => Array.Empty<WV_TroopKind>()
         };
 
@@ -464,6 +489,7 @@ namespace Universes.UniverseData.war_valley.Shared {
             WV_WaveTheme.Siege => 1.4f,
             WV_WaveTheme.Raiders => 0.7f,
             WV_WaveTheme.Vanguard => 1.15f,
+            WV_WaveTheme.Demolition => 0.8f,
             _ => 1f
         };
 
@@ -544,6 +570,7 @@ namespace Universes.UniverseData.war_valley.Shared {
             WV_WaveTheme.Pincer => "Pincer",
             WV_WaveTheme.Vanguard => "Vanguard",
             WV_WaveTheme.Raiders => "Raiders",
+            WV_WaveTheme.Demolition => "Demolition",
             _ => "Assault"
         };
 
@@ -556,6 +583,7 @@ namespace Universes.UniverseData.war_valley.Shared {
             WV_WaveTheme.Pincer => "every side at once - spread your defence",
             WV_WaveTheme.Vanguard => "armoured Punks behind gunfire - break the screen first",
             WV_WaveTheme.Raiders => "fast flankers from several sides - keep reserves near the flag",
+            WV_WaveTheme.Demolition => "sappers rush your buildings - shoot them before they arrive",
             _ => "a mixed assault"
         };
 

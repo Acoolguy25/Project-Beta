@@ -29,6 +29,9 @@ namespace Universes.UniverseData.murder_mystery {
             new("Emerald", 800, new Color(0.2f, 0.85f, 0.5f), 0.7f),
             new("Void", 1500, new Color(0.55f, 0.2f, 1f), 1.1f),
             new("Sunfire", 2500, new Color(1f, 0.4f, 0.1f), 1.5f),
+            new("Glacier", 3500, new Color(0.6f, 0.9f, 1f), 1.4f),
+            new("Midnight", 5000, new Color(0.12f, 0.16f, 0.45f), 1.2f),
+            new("Celestial", 8000, new Color(1f, 0.93f, 0.7f), 2f),
         };
 
         public static Skin Get(int index) => All[Mathf.Clamp(index, 0, All.Length - 1)];

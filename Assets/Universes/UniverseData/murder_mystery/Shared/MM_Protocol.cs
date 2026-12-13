@@ -60,6 +60,8 @@ namespace Universes.UniverseData.murder_mystery {
         /// null when they are not dealt into a Classic round. The role card and the results show it so a player can find their own character.
         /// </summary>
         public string alias;
+        /// <summary>Seconds the blackout still lasts (<see cref="MM_Blackout"/>); 0 while the lights are on.</summary>
+        public float blackoutSeconds;
     }
 
     /// <summary>Sixth Sense: where every living non-murderer stood at the moment of the ping. Sent to that murderer only.</summary>
@@ -131,6 +133,10 @@ namespace Universes.UniverseData.murder_mystery {
         public bool youDied;
         /// <summary>The receiving player made the kill.</summary>
         public bool youKilled;
+        /// <summary>The killer's <see cref="MM_KillEffects"/> effect (0, the plain one, for gun kills and NPC murderers).</summary>
+        public byte effect;
+        /// <summary>Bloodlust perk: seconds of the killer's burst of speed, sent to the killer only (speed lines).</summary>
+        public float boostSeconds;
     }
 
     /// <summary>The receiving player picked up a coin.</summary>
@@ -157,6 +163,10 @@ namespace Universes.UniverseData.murder_mystery {
         SheriffMistake,
         /// <summary>No players are left alive: the NPCs finish the round quickly.</summary>
         PlayersOut,
+        /// <summary>The power failed: the lights are out for a few seconds (<see cref="MM_Blackout"/>).</summary>
+        Blackout,
+        /// <summary>The lights are back on.</summary>
+        PowerRestored,
     }
 
     /// <summary>

@@ -62,7 +62,7 @@ namespace RyanAssets.Shop.Editor {
         const string CheckIcon = "check_circle";
 
         /// <summary>The icons every panel needs besides the ones a catalog names.</summary>
-        static readonly string[] CommonIcons = { GoldIcon, LockIcon, CheckIcon, CloseIcon, OpenIcon, "star" };
+        static readonly string[] CommonIcons = { GoldIcon, LockIcon, CheckIcon, CloseIcon, OpenIcon, "star", ShopItemCard.UpgradeIcon };
 
         [MenuItem("Ryan/Shop/Rebuild Panel")]
         public static void BuildMenu() => EditorGUIUtility.PingObject(Build());
@@ -402,6 +402,15 @@ namespace RyanAssets.Shop.Editor {
         /// <summary>Takes a graphic off the theme so its colour can be set by code.</summary>
         static void Free(Graphic graphic) {
             if (graphic.TryGetComponent(out UIThemeColor themeColor)) DestroyImmediate(themeColor);
+        }
+
+        /// <summary>
+        /// Refills a nested panel's icon table from <paramref name="catalog"/> (and the kit's own icons) without
+        /// rebuilding the HUD around it: run it after adding items with new icons to a game's catalog.
+        /// </summary>
+        public static void RefreshIcons(ShopIcons icons, ShopCatalog catalog, System.Func<string, Sprite> pictures = null) {
+            FillIcons(icons, CommonIcons.Concat(catalog.Slots.Select(s => s.icon)).Concat(catalog.Items.Select(i => i.icon)), pictures);
+            if (PrefabUtility.IsPartOfPrefabInstance(icons)) PrefabUtility.RecordPrefabInstancePropertyModifications(icons);
         }
 
         static void FillIcons(ShopIcons icons, IEnumerable<string> names, System.Func<string, Sprite> pictures = null) {

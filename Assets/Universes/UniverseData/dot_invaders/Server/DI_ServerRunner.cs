@@ -89,6 +89,7 @@ namespace Universes.UniverseData.dot_invaders {
         [SerializeField] DI_OverdriveTuning overdrive = new();
         [SerializeField] DI_RallyTuning rally = new();
         [SerializeField] DI_BulwarkTuning bulwark = new();
+        [SerializeField] DI_BlitzTuning blitz = new();
         [Tooltip("Seconds after a match starts within which a loadout that finished loading late still applies.")]
         [SerializeField, Range(0f, 60f)] float lateLoadoutSeconds = 15f;
 

@@ -192,6 +192,19 @@ namespace Universes.UniverseData.dot_invaders {
                 linksPerBase = 3, maxLinkLength = 32f, regions = 4, regionSize = 23f, maxBridgeLength = 150f,
                 superSpread = 0f, superBases = 1, speedBases = 2, warpPairs = 2,
             },
+            new() {
+                id = "nexus", title = "Nexus", icon = "radar_sweep", shape = DI_BoardShape.Rings,
+                tagline = "Warp past the rings.",
+                baseCount = 30, npcTeams = 3, matchSeconds = 420, shapeDetail = 3, superSpread = 0f,
+                superBases = 1, speedBases = 2, factories = 2, fortresses = 0, warpPairs = 1,
+            },
+            new() {
+                id = "badlands", title = "Badlands", icon = "crosshair", shape = DI_BoardShape.Honeycomb,
+                tagline = "Turrets hold the middle.",
+                baseCount = 30, npcTeams = 2, matchSeconds = 360, regionSize = 26f,
+                linksPerBase = 6, maxLinkLength = 48f, turrets = 2, superBases = 0, speedBases = 4,
+                factories = 0, fortresses = 2,
+            },
         };
 
         public static IReadOnlyList<DI_BoardLayout> All => all;

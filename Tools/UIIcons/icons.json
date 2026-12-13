@@ -78,6 +78,10 @@
       "gloves": "delapouite/gloves.svg",
       "footsteps": "skoll/footsteps.svg",
       "holy_water": "delapouite/holy-water.svg",
+      "saint_medal": "lorc/medal.svg",
+      "water_flask": "delapouite/water-flask.svg",
+      "prayer_beads": "delapouite/prayer-beads.svg",
+      "bow_ribbon": "delapouite/bow-tie-ribbon.svg",
       "lungs": "delapouite/lungs.svg",
       "candle_light": "lorc/candle-light.svg",
       "pocket_watch": "skoll/pocket-watch.svg",
@@ -89,7 +93,9 @@
       "pumpkin": "delapouite/pumpkin.svg",
       "megaphone": "delapouite/megaphone.svg",
       "moon": "lorc/moon.svg",
-      "target_dummy": "lorc/target-dummy.svg"
+      "target_dummy": "lorc/target-dummy.svg",
+      "sonic_shoes": "delapouite/sonic-shoes.svg", "medkit": "delapouite/first-aid-kit.svg", "heart_drop": "lorc/heart-drop.svg",
+      "auto_repair": "lorc/auto-repair.svg", "toolbox": "delapouite/toolbox.svg", "explosion_rays": "lorc/explosion-rays.svg"
     }
   }
 }

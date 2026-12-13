@@ -131,7 +131,7 @@ namespace Universes.UniverseData.classic_horror.Client {
 
         void ApplyItem(CH_ItemView item, bool fresh) {
             if (!views.TryGetValue(item.id, out View view)) {
-                if (item.state == CH_ItemState.Hidden) return;
+                if (!item.state.IsInWorld()) return;
                 view = Create(item);
                 views.Add(item.id, view);
             } else if (view.root == null) {
@@ -149,7 +149,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             view.carrier = view.hand = null;
             view.nextCarrierLookup = 0f;
             GameObject root = view.root;
-            root.SetActive(item.state != CH_ItemState.Hidden);
+            root.SetActive(item.state.IsInWorld());
             switch (item.state) {
                 case CH_ItemState.Resting:
                     root.transform.SetParent(map.transform, true);
@@ -195,6 +195,7 @@ namespace Universes.UniverseData.classic_horror.Client {
             }
             GameObject root = Instantiate(prefab, map.transform);
             root.name = $"{item.title} (item {item.id})";
+            if (root.TryGetComponent(out CH_DrawingSheet drawing)) drawing.Show(item.page);
             return new View { root = root, glow = root.GetComponent<CH_ItemGlow>(), restScale = root.transform.localScale };
         }
 

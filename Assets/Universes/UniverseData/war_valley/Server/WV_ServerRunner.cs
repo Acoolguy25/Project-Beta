@@ -308,6 +308,13 @@ namespace Universes.UniverseData.war_valley.Server
             SpawnNpc(kind, profile.DisplayName, WithMarchSpeed(profile.Build, wave), center, wave.HealthMultiplier);
         }
 
+        /// <summary>Spawns a sapper: a <see cref="WV_Sappers.BodyKind"/> body carrying a charge for the nearest building.</summary>
+        protected void SpawnSapper(Vector3 center, WV_Wave wave) {
+            WV_TroopProfile profile = WV_TroopCatalog.Get(WV_Sappers.BodyKind);
+            SpawnNpc(WV_Sappers.BodyKind, WV_Sappers.DisplayName, WithMarchSpeed(profile.Build, wave), center,
+                wave.HealthMultiplier, isSapper: true);
+        }
+
         /// <summary>Spawns a wave's boss: its kind's weapon on the boss's own, larger body and name.</summary>
         protected void SpawnBoss(WV_Wave wave, Vector3 center) {
             WV_WaveBoss boss = wave.Boss;
@@ -325,7 +332,7 @@ namespace Universes.UniverseData.war_valley.Server
         }
 
         private void SpawnNpc(WV_TroopKind kind, string displayName, CharacterBuild build, Vector3 center,
-            float healthMultiplier, bool isBoss = false) {
+            float healthMultiplier, bool isBoss = false, bool isSapper = false) {
             GameObject prefab = GetTroopPrefab();
             if (prefab == null)
                 return;
@@ -352,6 +359,8 @@ namespace Universes.UniverseData.war_valley.Server
             // The weapon half is attached before the brain so the loadout is settled before either
             // component's first frame.
             WV_NpcCombat.Attach(npc.gameObject, kind);
+            if (isSapper)
+                WV_Sapper.Attach(npc.gameObject);
             npc.gameObject.AddComponent<WV_NPC>();
             // A body that never leaves keeps counting toward the wave that is supposed to be over.
             WV_Corpses.DespawnWhenDead(this, character);
@@ -375,6 +384,7 @@ namespace Universes.UniverseData.war_valley.Server
         /// </summary>
         protected async UniTask SpawnWaveAsync(WV_Wave wave, CancellationToken token) {
             TimeSpan spacing = TimeSpan.FromSeconds(WaveSpawnSpacingSeconds * wave.SpawnSpacingMultiplier);
+            int sappersLeft = wave.SapperCount;
             for (int groupIndex = 0; groupIndex < wave.Groups.Count; groupIndex++) {
                 WV_WaveGroup group = wave.Groups[groupIndex];
                 Vector3 center = GetSpawnLocation(wave.Approaches[groupIndex]);
@@ -396,7 +406,13 @@ namespace Universes.UniverseData.war_valley.Server
                     }
                     if (flagDown || token.IsCancellationRequested)
                         return;
-                    SpawnNpc(group.Kind, center, wave);
+                    // A Demolition wave's charges go to its first runners, so the sappers lead the escort in.
+                    if (group.Kind == WV_Sappers.BodyKind && sappersLeft > 0) {
+                        sappersLeft--;
+                        SpawnSapper(center, wave);
+                    } else {
+                        SpawnNpc(group.Kind, center, wave);
+                    }
                     bool cancelled = await UniTask.Delay(spacing, cancellationToken: token)
                         .SuppressCancellationThrow();
                     if (cancelled)

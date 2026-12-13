@@ -35,6 +35,9 @@ Equipping is allowed any time; a game decides when an equipped item takes effect
 ## Notes
 
 - The open key defaults to **P** (B is the shared Build panel). `ShopPanel.SetOpenKey("<Keyboard>/x")` moves it.
+- A catalog with more tabs than fit beside the title and the gold (about five) calls `ShopPanel.PutTabsOnOwnRow()` once before `Bind`: the tabs get a full-width row under the title and the window grows by it (Murder Mystery does).
 - `ShopPanel.ContainsPointer(screenPoint)` tells a board or world click it landed on the shop.
 - `ShopService.EquipOnPurchase = true` makes a buy also equip the item in one step.
 - `ShopItem.EquippedByDefault` puts a free starter item on the player once (first save).
+- `ShopItem.EarnedBy = "All 8 pages"` makes an item a reward, not stock: it is never sold (its card shows a lock and that
+  text) and the game gives it with `ShopService.Grant(conn, id, equip)` (`ShopRules.Grant` in tests). Give it a price of 0.

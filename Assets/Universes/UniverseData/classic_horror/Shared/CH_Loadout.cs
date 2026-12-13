@@ -2,10 +2,14 @@ using System.Collections.Generic;
 using UnityEngine;
 
 namespace Universes.UniverseData.classic_horror {
-    /// <summary>The six perks an investigator can carry into a night (ids are what the shop sells and the save stores).</summary>
+    /// <summary>
+    /// The kit and keepsakes an investigator can carry into a night (ids are what the shop sells and the save stores). Kit and
+    /// keepsakes work the same way; they only sit in different shop slots.
+    /// </summary>
     public static class CH_PerkIds {
         public const string SecondWind = "perk_second_wind", FleetFoot = "perk_fleet_foot", QuietSoles = "perk_quiet_soles";
         public const string MuffledHands = "perk_muffled_hands", LastBreath = "perk_last_breath", KeenEye = "perk_keen_eye";
+        public const string SaintMedal = "keepsake_medal", Flask = "keepsake_flask", Rosary = "keepsake_rosary", LilysRibbon = "keepsake_ribbon";
         public const string None = "";
     }
 
@@ -26,14 +30,27 @@ namespace Universes.UniverseData.classic_horror {
         public readonly int ExtraLives;
         /// <summary>Multiplies how far an item glows in the dark.</summary>
         public readonly float GlowScale;
+        /// <summary>Multiplies how fast stamina comes back.</summary>
+        public readonly float StaminaRegenScale;
+        /// <summary>Seconds added to the shield after a (re)spawn, when he cannot catch you.</summary>
+        public readonly float ShieldBonus;
+        /// <summary>Face-to-face close calls (he flinches and holds) added to the night's ration.</summary>
+        public readonly int ExtraWarnings;
+        /// <summary>Seconds added to the head start when he tears open your hiding place.</summary>
+        public readonly float DragOutHoldBonus;
 
-        public CH_PerkEffects(float staminaScale = 1f, float sprintBonus = 0f, float hearingScale = 1f, float workNoiseScale = 1f, int extraLives = 0, float glowScale = 1f) {
+        public CH_PerkEffects(float staminaScale = 1f, float sprintBonus = 0f, float hearingScale = 1f, float workNoiseScale = 1f, int extraLives = 0, float glowScale = 1f,
+            float staminaRegenScale = 1f, float shieldBonus = 0f, int extraWarnings = 0, float dragOutHoldBonus = 0f) {
             StaminaScale = staminaScale;
             SprintBonus = sprintBonus;
             HearingScale = hearingScale;
             WorkNoiseScale = workNoiseScale;
             ExtraLives = extraLives;
             GlowScale = glowScale;
+            StaminaRegenScale = staminaRegenScale;
+            ShieldBonus = shieldBonus;
+            ExtraWarnings = extraWarnings;
+            DragOutHoldBonus = dragOutHoldBonus;
         }
 
         public static CH_PerkEffects Neutral => new(1f);
@@ -45,7 +62,9 @@ namespace Universes.UniverseData.classic_horror {
             foreach (string id in perkIds) {
                 CH_PerkEffects e = Of(id);
                 total = new CH_PerkEffects(total.StaminaScale * e.StaminaScale, total.SprintBonus + e.SprintBonus, total.HearingScale * e.HearingScale,
-                    total.WorkNoiseScale * e.WorkNoiseScale, total.ExtraLives + e.ExtraLives, total.GlowScale * e.GlowScale);
+                    total.WorkNoiseScale * e.WorkNoiseScale, total.ExtraLives + e.ExtraLives, total.GlowScale * e.GlowScale,
+                    total.StaminaRegenScale * e.StaminaRegenScale, total.ShieldBonus + e.ShieldBonus, total.ExtraWarnings + e.ExtraWarnings,
+                    total.DragOutHoldBonus + e.DragOutHoldBonus);
             }
             return total;
         }
@@ -58,6 +77,10 @@ namespace Universes.UniverseData.classic_horror {
             CH_PerkIds.MuffledHands => new CH_PerkEffects(workNoiseScale: 0.7f),
             CH_PerkIds.LastBreath => new CH_PerkEffects(extraLives: 1),
             CH_PerkIds.KeenEye => new CH_PerkEffects(glowScale: 1.6f),
+            CH_PerkIds.SaintMedal => new CH_PerkEffects(shieldBonus: 4f),
+            CH_PerkIds.Flask => new CH_PerkEffects(staminaRegenScale: 1.35f),
+            CH_PerkIds.Rosary => new CH_PerkEffects(extraWarnings: 2),
+            CH_PerkIds.LilysRibbon => new CH_PerkEffects(dragOutHoldBonus: 0.8f),
             _ => Neutral
         };
     }
@@ -68,6 +91,7 @@ namespace Universes.UniverseData.classic_horror {
     public static class CH_LanternSkins {
         public const string Candle = "lantern_candle", Moon = "lantern_moon", Marsh = "lantern_marsh", Blood = "lantern_blood";
         public const string Ember = "lantern_ember", Violet = "lantern_violet", Gold = "lantern_gold";
+        public const string Crane = "lantern_crane";
 
         /// <summary>The flashlight prefab's own beam (<see cref="Candle"/>, the clear glass everyone starts with), for the shop's swatch.</summary>
         public static readonly Color ClearGlass = new(0.86f, 0.92f, 0.8f, 1f);
@@ -80,6 +104,8 @@ namespace Universes.UniverseData.classic_horror {
             Ember => new Color(1f, 0.58f, 0.18f, 1f),
             Violet => new Color(0.64f, 0.52f, 0.8f, 1f),
             Gold => new Color(1f, 0.86f, 0.42f, 1f),
+            // The drowned light of the vestry lamp: a cold teal no other glass has.
+            Crane => new Color(0.38f, 0.92f, 0.84f, 1f),
             _ => default
         };
     }

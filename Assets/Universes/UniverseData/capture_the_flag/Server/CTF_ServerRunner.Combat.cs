@@ -84,7 +84,10 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         void ReportHit(IEntity attacker, CTF_Actor victim, GameCharacter body, long damage, bool killed) {
             var shooter = ActorOfEntity(attacker);
             if (shooter == null || victim == null || body == null) return;
-            if (shooter != victim && shooter.Team != victim.Team) victim.NoteAttacker(shooter.Id, Time.time);
+            if (shooter != victim && shooter.Team != victim.Team) {
+                victim.NoteAttacker(shooter.Id, Time.time);
+                ApplySiphon(shooter, victim, damage);
+            }
             InstanceFinder.ServerManager.Broadcast(new CTF_HitBroadcast {
                 attackerId = shooter.Id,
                 victimId = victim.Id,

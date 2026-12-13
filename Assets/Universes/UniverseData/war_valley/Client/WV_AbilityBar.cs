@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using FishNet;
 using FishNet.Managing.Client;
 using FishNet.Transporting;
+using RyanAssets.Characters.Shared;
 using RyanAssets.GameFeel;
 using RyanAssets.Shop;
 using RyanAssets.Shop.Client;
@@ -48,6 +49,10 @@ namespace Universes.UniverseData.war_valley.Client {
 
         readonly WV_AbilityDefinition[] equipped = new WV_AbilityDefinition[WV_ShopCatalog.AbilitySlots];
         readonly Dictionary<WV_AbilityId, float> readyAt = new();
+        /// <summary>Salvos of each commander's current barrage seen so far, to draw each salvo where the server fired it.</summary>
+        readonly Dictionary<int, int> barrageSalvos = new();
+        readonly List<GameCharacter> stunnedScratch = new();
+        const float StunSparkInterval = 0.5f;
         ClientManager manager;
         bool registered;
         WV_AbilityDefinition armed;
@@ -55,6 +60,12 @@ namespace Universes.UniverseData.war_valley.Client {
 
         /// <summary>A targeted ability is waiting for a click: the world click belongs to it.</summary>
         public bool Armed => armed != null;
+
+        /// <summary>A new round: every ability is ready again (the server resets its own cooldowns too).</summary>
+        public void ResetCooldowns() {
+            readyAt.Clear();
+            barrageSalvos.Clear();
+        }
 
         public void BindRing(WV_RangeIndicator prefab) {
             if (prefab != null) ringPrefab = prefab;
@@ -247,6 +258,69 @@ namespace Universes.UniverseData.war_valley.Client {
                     GameFx.Play(FxKind.CoinBurst, cast.position, 3f);
                     GameSfx.PlayAt(SfxCue.Coin, cast.position);
                     break;
+                case WV_AbilityId.Barrage when !cast.impact:
+                    barrageSalvos[cast.clientId] = 0;
+                    GameSfx.PlayAt(SfxCue.Alarm, cast.position);
+                    StartCoroutine(Warning(cast.position, radius, WV_Abilities.BarrageDelay
+                        + WV_Abilities.BarrageSalvoInterval * (WV_Abilities.BarrageSalvos - 1)));
+                    break;
+                case WV_AbilityId.Barrage:
+                    barrageSalvos.TryGetValue(cast.clientId, out int salvo);
+                    barrageSalvos[cast.clientId] = salvo + 1;
+                    StartCoroutine(Salvo(WV_Abilities.BarrageShells(cast.position, radius, salvo)));
+                    break;
+                case WV_AbilityId.Reinforcements when cast.impact:
+                    GameFx.Play(FxKind.ShockwaveRing, cast.position, ability.Tint, 3f);
+                    GameFx.Play(FxKind.DustPuff, cast.position, 4f);
+                    GameSfx.PlayAt(SfxCue.Horn, cast.position);
+                    break;
+                case WV_AbilityId.ShockWave when !cast.impact:
+                    StartCoroutine(Warning(cast.position, radius, WV_Abilities.ShockWaveDelay));
+                    GameSfx.PlayAt(SfxCue.Whoosh, cast.position);
+                    break;
+                case WV_AbilityId.ShockWave:
+                    GameFx.Play(FxKind.ShockwaveRing, cast.position, ability.Tint, radius * 0.25f);
+                    GameFx.Play(FxKind.Sparks, cast.position + Vector3.up, ability.Tint, radius * 0.15f);
+                    GameSfx.PlayAt(SfxCue.ExplosionLarge, cast.position, 0.5f);
+                    StartCoroutine(Stunned(cast.position, radius, ability.PowerAt(cast.rank), ability.Tint));
+                    break;
+            }
+        }
+
+        /// <summary>One barrage salvo: its shells land a beat apart on the points the server hit.</summary>
+        IEnumerator Salvo(Vector3[] shells) {
+            foreach (Vector3 shell in shells) {
+                GameFx.Explosion(shell, large: true, radius: WV_Abilities.BarrageShellRadius * 4f);
+                GameSfx.PlayAt(SfxCue.ExplosionLarge, shell, 0.6f);
+                yield return new WaitForSecondsRealtime(UnityEngine.Random.Range(0.06f, 0.16f));
+            }
+        }
+
+        /// <summary>
+        /// Sparks crackle over every enemy the shock wave caught until the stun wears off, so the
+        /// commander sees which ones are frozen. The server decides who is stunned; this mirrors it from
+        /// the same circle.
+        /// </summary>
+        IEnumerator Stunned(Vector3 centre, float radius, float seconds, Color tint) {
+            stunnedScratch.Clear();
+            if (GameCharacter.TeamToCharacter.TryGetValue(WV_Alliances.GetWaveSide(), out List<GameCharacter> wave) && wave != null) {
+                foreach (GameCharacter enemy in wave) {
+                    if (enemy == null || enemy.IsDead) continue;
+                    Vector3 offset = enemy.transform.position - centre;
+                    offset.y = 0f;
+                    if (offset.sqrMagnitude <= radius * radius) stunnedScratch.Add(enemy);
+                }
+            }
+            var caught = new List<GameCharacter>(stunnedScratch);
+            float until = Time.time + seconds;
+            while (Time.time < until && caught.Count > 0) {
+                foreach (GameCharacter enemy in caught) {
+                    if (enemy == null || enemy.IsDead) continue;
+                    Collider body = enemy.GetComponent<Collider>();
+                    float height = body != null ? body.bounds.size.y : 5f;
+                    GameFx.Play(FxKind.Sparks, enemy.transform.position + Vector3.up * height * 1.05f, tint, 0.9f);
+                }
+                yield return new WaitForSeconds(StunSparkInterval);
             }
         }
 

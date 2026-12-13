@@ -369,12 +369,47 @@ namespace Universes.UniverseData.capture_the_flag.Editor {
             LoadoutSlot(card, "Gun", "G", "pistol", "Sidearm", out view.gunIcon, out view.gunName, out view.gunNote);
             Divider(card);
             LoadoutSlot(card, "Perk", "H", "star", "No perk", out view.perkIcon, out view.perkName, out view.perkNote);
+            Divider(card);
+            GadgetSlot(root, card, hud);
             view.nextLife = HudKit.Chip(card, "NextLife", "replay", "Next life", BannerGold, 26f, UIText.Small);
             view.nextLife.SetVisible(false);
             view.weaponIcons = Icons(CTF_Loadouts.Weapons.Length, i => CTF_Loadouts.Weapons[i].icon);
             view.perkIcons = Icons(CTF_Loadouts.Perks.Length, i => CTF_Loadouts.Perks[i].icon);
             view.card = HudKit.Popup(card, false);
             hud.teamCard = view.card;
+        }
+
+        /// <summary>Gadget slot size: the ring around the icon, and the icon inside it.</summary>
+        const float GadgetRingSize = 40f, GadgetIconSize = 24f;
+
+        /// <summary>
+        /// Q and the gadget on it, inside a ring that refills while it recharges (the seconds left sit over the
+        /// dimmed icon). Same key-then-icon order as the gun and perk slots.
+        /// </summary>
+        static void GadgetSlot(RectTransform root, RectTransform card, CTF_ClientController hud) {
+            RectTransform slot = UIKit.Node(card, "Gadget");
+            UIKit.Row(slot.gameObject, 6f, null, TextAnchor.MiddleLeft);
+            HudKit.KeyCap(slot, "Q");
+            RectTransform holder = UIKit.Node(slot, "Ring");
+            HudKit.Fixed(holder, GadgetRingSize, GadgetRingSize);
+            var view = root.gameObject.AddComponent<CTF_GadgetHud>();
+            view.hud = hud;
+            view.punchTarget = holder;
+            // A faint full track under the fill, so an empty ring still reads as a slot.
+            Image track = DrainRing(holder, "Track", RingSprite(), GadgetRingSize, new Color(1f, 1f, 1f, 0.14f));
+            track.fillAmount = 1f;
+            view.ring = DrainRing(holder, "Fill", track.sprite, GadgetRingSize, CTF_Gadgets.Get(CTF_Gadget.Dash).color);
+            view.ring.fillClockwise = true;
+            view.icon = HudKit.Icon(holder, CTF_Gadgets.Get(CTF_Gadget.Dash).icon, GadgetIconSize, Color.white);
+            UIKit.Center(view.icon.rectTransform);
+            view.icon.GetComponent<LayoutElement>().ignoreLayout = true;
+            view.seconds = UIKit.Text(holder, "Seconds", "9", UIText.Strong);
+            view.seconds.fontSize = 17f;
+            view.seconds.alignment = TextAlignmentOptions.Center;
+            UIKit.Center(view.seconds.rectTransform);
+            view.seconds.rectTransform.sizeDelta = new Vector2(GadgetRingSize, GadgetRingSize);
+            view.seconds.enabled = false;
+            view.icons = Icons(CTF_Gadgets.Definitions.Length, i => CTF_Gadgets.Definitions[i].icon);
         }
 
         static void Divider(RectTransform card) {

@@ -187,7 +187,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             player.cameraTypes.Clear();
             player.LockCamera(GameCameraType.FirstPersonCamera);
             player.staminaMax.Value = CH_MonsterTuning.InvestigatorStamina * PerkOf(player.Owner).StaminaScale;
-            player.staminaRegen.Value = CH_MonsterTuning.StaminaRegenPerSecond;
+            player.staminaRegen.Value = CH_MonsterTuning.StaminaRegenPerSecond * PerkOf(player.Owner).StaminaRegenScale;
             player.staminaCooldown.Value = CH_MonsterTuning.StaminaRegenDelay;
             ApplyMovement(player);
         }
@@ -223,7 +223,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             base.OnCharacterAdded(character);
             reviving.Remove(character.Owner);
             character.Init();
-            character.SetEffect(CharacterEffect.Invul, CH_Night.RespawnShieldSeconds);
+            character.SetEffect(CharacterEffect.Invul, CH_Night.RespawnShieldSeconds + PerkOf(character.Owner).ShieldBonus);
             character.SetScale(Vector3.one * 1.05f);
             character.CanSpectate.Value = true;
             if (PlayerData.TryGetPlayerData(character.Owner, out var player)) PreparePlayer(player);
@@ -617,8 +617,8 @@ namespace Universes.UniverseData.classic_horror.Server {
             if (!CanReach(character, point)) { Reject(connection, request.target, "Move closer."); return; }
 
             int key = CarrierKey(connection);
-            if (request.target == CH_Target.Item && night.GetItem(request.id)?.Kind == CH_ItemKind.SermonPage) {
-                ReadSermonPage(connection, character, request.id);
+            if (request.target == CH_Target.Item && night.GetItem(request.id) is { } piece && CH_StoryBooks.IsReadable(piece.Kind)) {
+                ReadStoryPiece(connection, character, request.id);
                 return;
             }
             if (request.target == CH_Target.Item) {
@@ -1044,7 +1044,6 @@ namespace Universes.UniverseData.classic_horror.Server {
             Pose PoseOf(Transform t) => new(t.position, t.rotation);
             Transform musicBox = map.musicBoxSpots != null && map.musicBoxSpots.Length > 0
                 ? map.musicBoxSpots[random.Next(map.musicBoxSpots.Length)] : pool[pool.Count - 1];
-            Transform pageSpot = SermonPageSpot(random, pool, new List<Transform>(chosen) { musicBox });
             return new CH_Night.Layout {
                 boatPartSpots = new[] { PoseOf(chosen[0]), PoseOf(chosen[2]), PoseOf(chosen[4]) },
                 relicSpots = new[] { PoseOf(chosen[1]), PoseOf(chosen[3]), PoseOf(chosen[5 % chosen.Count]) },
@@ -1055,8 +1054,7 @@ namespace Universes.UniverseData.classic_horror.Server {
                 lilyMarker = PoseOf(map.lilyMarker),
                 engine = PoseOf(map.engineStation),
                 bellLock = PoseOf(map.bellLockStation),
-                sermonPage = pageSpot != null ? (int?)SermonPageTonight(seed) : null,
-                sermonPageSpot = pageSpot != null ? PoseOf(pageSpot) : default
+                storyPieces = StoryPiecesTonight(seed, random, pool, new List<Transform>(chosen) { musicBox })
             };
         }
 
@@ -1089,7 +1087,7 @@ namespace Universes.UniverseData.classic_horror.Server {
         public void OnCloseEncounter(LocalCharacter target, float distance) {
             if (distance > warningDistance || distance < monsterTuning.strikeDistance + 0.5f || target == null) return;
             warnings.TryGetValue(target.Owner, out CH_ScareRation ration);
-            if (!ration.TryTake(Time.time, warningsPerInvestigator, warningCooldown)) return;
+            if (!ration.TryTake(Time.time, warningsPerInvestigator + PerkOf(target.Owner).ExtraWarnings, warningCooldown)) return;
             warnings[target.Owner] = ration;
             SendScare(target.Owner, CH_ScareKind.Warning);
             monster.Hold(warningHoldSeconds);
@@ -1257,7 +1255,7 @@ namespace Universes.UniverseData.classic_horror.Server {
             for (int i = 0; i < itemTitles.Length; i++) {
                 CH_Night.Item item = night.Items[i];
                 itemTitles[i] = item.Singer >= 0 ? $"{CH_Story.SingerName(item.Singer)}'s {CH_Story.ItemName(item.Kind).ToLowerInvariant()}"
-                    : item.Page >= 0 ? $"{CH_Story.ItemName(item.Kind)} {CH_SermonBook.Numeral(item.Page)}"
+                    : CH_StoryBooks.Of(item.Kind) is { } book && book.IsValid(item.Page) ? $"{CH_Story.ItemName(item.Kind)} {book.Numeral(item.Page)}"
                     : CH_Story.ItemName(item.Kind);
             }
             slotTitles = new string[night.Slots.Count];

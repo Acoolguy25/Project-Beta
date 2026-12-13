@@ -459,6 +459,10 @@ namespace Universes.UniverseData.dot_invaders {
         // Appended: seconds since this board started, so a client that joins can tell a fresh board from one
         // under way whatever the match length was set to.
         public float matchElapsed;
+        // Appended: the teams whose Blitz runs right now, and the capture flair (DI_Skins) each team in
+        // skinTeams wears (parallel to skinTeams; an empty id is the default capture ring).
+        public int[] blitzTeams;
+        public string[] skinFlairs;
     }
 
     /// <summary>One player's captures and most bases held, this match and over all saved matches.</summary>

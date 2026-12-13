@@ -25,6 +25,7 @@
         "RyanAssets.Client.ClientUI.NameTag",
         "RyanAssets.Client.ClientUI.Chat",
         "RyanAssets.Client.ClientUI.Topbar",
+        "RyanAssets.Client.ClientUI.Stamina",
         "Unity.Cinemachine",
         "Unity.InputSystem"
     ],

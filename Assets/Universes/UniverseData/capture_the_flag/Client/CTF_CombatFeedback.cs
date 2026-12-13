@@ -74,6 +74,9 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         [Tooltip("Smoke colour of that puff: a dark grey, so it reads as smoke and not white cotton.")]
         public Color poofTint = new(0.42f, 0.4f, 0.38f);
 
+        [Tooltip("The bought elimination effects (CTF_FinisherSkin), played where the robot fell.")]
+        public CTF_Finishers finishers = new();
+
         [Header("Shake and screen")]
         [Range(0f, 1f)] public float killShake = 0.15f;
         [Range(0f, 1f)] public float deathFlashAlpha = 0.35f;
@@ -226,7 +229,11 @@ namespace Universes.UniverseData.capture_the_flag.Client {
             int me = MyId;
             recap.Hit(me, message.attackerId, message.victimId, message.damage);
             GameFx.Play(FxKind.Sparks, message.position + Vector3.up * impactHeight, impactTint, impactScale);
-            if (message.killed) GameFx.Poof(message.position, poofHeight, poofTint, poofScale);
+            if (message.killed) {
+                var finisher = hud != null ? hud.FinisherOf(message.attackerId) : CTF_FinisherSkin.Default;
+                // A finisher replaces the grey poof; the plain one stays for bots and the default.
+                if (!finishers.Play(finisher, message.position)) GameFx.Poof(message.position, poofHeight, poofTint, poofScale);
+            }
             if (message.attackerId != me || message.victimId == me) return;
             hitMarkerIcon.color = message.killed ? killColor : hitColor;
             hitMarker.Show();

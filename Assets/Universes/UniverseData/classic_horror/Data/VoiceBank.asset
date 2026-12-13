@@ -475,3 +475,87 @@ MonoBehaviour:
     clip: {fileID: 8300000, guid: 84b270c361171b4219365a003fd884c8, type: 3}
     radio: 0
     seconds: 2.6071882
+  - id: sermon_1
+    speaker: FATHER CRANE
+    text: The Lord does not move house.
+    clip: {fileID: 8300000, guid: b6a216b8082cbe9caa107c5688e4b9e4, type: 3}
+    radio: 0
+    seconds: 8.879637
+  - id: sermon_2
+    speaker: FATHER CRANE
+    text: A church with no voices is stones.
+    clip: {fileID: 8300000, guid: 2470b2cc583234b5697b0d60ac65ba29, type: 3}
+    radio: 0
+    seconds: 9.843583
+  - id: sermon_3
+    speaker: FATHER CRANE
+    text: One last service. Margaret keeps the keys.
+    clip: {fileID: 8300000, guid: ac24e260186133446957cd7c1a6790f0, type: 3}
+    radio: 0
+    seconds: 7.8505445
+  - id: sermon_4
+    speaker: FATHER CRANE
+    text: The chapel stands highest. Not enough.
+    clip: {fileID: 8300000, guid: 89d554b7f6bce17af9a6a438968b2b7c, type: 3}
+    radio: 0
+    seconds: 6.87356
+  - id: sermon_5
+    speaker: FATHER CRANE
+    text: I said, stay. He stayed.
+    clip: {fileID: 8300000, guid: a949a469f807e57c9a6e297124561b54, type: 3}
+    radio: 0
+    seconds: 9.8696375
+  - id: sermon_6
+    speaker: FATHER CRANE
+    text: Lily is gone. Let her run.
+    clip: {fileID: 8300000, guid: a27cd978e550373b7be10533ae6f50df, type: 3}
+    radio: 0
+    seconds: 7.954762
+  - id: sermon_7
+    speaker: FATHER CRANE
+    text: While the bell rings, none may leave.
+    clip: {fileID: 8300000, guid: 7fad8c495c46abfb3a07cac0af56cced, type: 3}
+    radio: 0
+    seconds: 7.993832
+  - id: sermon_8
+    speaker: FATHER CRANE
+    text: The hymnals are open at your page.
+    clip: {fileID: 8300000, guid: 6b3010c0fb2d1f06aab93bf035ccde2b, type: 3}
+    radio: 0
+    seconds: 7.6551476
+  - id: drawing_1
+    speaker: LILY
+    text: Me, Papa, Aunt Margaret. And the bell.
+    clip: {fileID: 8300000, guid: d1096f95e895aacb4aea4f0438c920df, type: 3}
+    radio: 0
+    seconds: 6.407279
+  - id: drawing_2
+    speaker: LILY
+    text: Mr Hale let me ring his bell.
+    clip: {fileID: 8300000, guid: 64d899012f0c11efa96d37b13b7bc72f, type: 3}
+    radio: 0
+    seconds: 6.236553
+  - id: drawing_3
+    speaker: LILY
+    text: Aunt Margaret hid the big key.
+    clip: {fileID: 8300000, guid: 707e35e2f64a53e55bc657bd78993acc, type: 3}
+    radio: 0
+    seconds: 6.2175736
+  - id: drawing_4
+    speaker: LILY
+    text: I don't want for ever.
+    clip: {fileID: 8300000, guid: bc4397d77d1fc9e85b23afefc43e54e2, type: 3}
+    radio: 0
+    seconds: 6.0373697
+  - id: drawing_5
+    speaker: LILY
+    text: Run to the ferry. Don't look back.
+    clip: {fileID: 8300000, guid: 3255e2a98fd1553fdb6f51cd0f13b4dd, type: 3}
+    radio: 0
+    seconds: 6.6918592
+  - id: drawing_6
+    speaker: LILY
+    text: I left my music box for Papa.
+    clip: {fileID: 8300000, guid: 730e42536b185ce6d82361d1e2446599, type: 3}
+    radio: 0
+    seconds: 7.6973014

@@ -48,10 +48,28 @@ namespace RyanAssets.Client.ClientUI.Stamina {
             LocalPlayer.OnCharacterAdded.Subscribe(OnCharacterAdded);
             LocalPlayer.OnCharacterRemoved += OnCharacterRemoved;
             StaminaController.StaminaChanged += OnStaminaChanged;
-            SuppressedChanged += ApplyVisible;
+            SuppressedChanged += OnSuppressedChanged;
         }
+
+        // Hiding the bar can switch its GameObject off (the canvas group controller does at alpha 0), which stops the
+        // full-stamina fade without clearing its handle; the bar then stayed up at full stamina for the rest of the round.
+        void OnDisable() => fullStaminaFadeCoroutine = null;
+
+        void OnSuppressedChanged() {
+            // Back from a screen that owned the view: a full bar has nothing to say, so it stays hidden rather than
+            // coming back (for good, if its fade had been cut off) or flashing up for its fade delay.
+            if (!suppressed && StaminaFull) {
+                CancelFullStaminaFade();
+                wantVisible = false;
+            }
+            ApplyVisible();
+            if (!suppressed)
+                UpdateVisibilityForStamina();
+        }
+
+        static bool StaminaFull => StaminaController.StaminaLoaded && StaminaController.Stamina >= StaminaController.MaxStamina;
         private void OnDestroy() {
-            SuppressedChanged -= ApplyVisible;
+            SuppressedChanged -= OnSuppressedChanged;
             StaminaController.StaminaChanged -= OnStaminaChanged;
             LocalPlayer.OnCharacterAdded.Unsubscribe(OnCharacterAdded);
             LocalPlayer.OnCharacterRemoved -= OnCharacterRemoved;
@@ -115,6 +133,11 @@ namespace RyanAssets.Client.ClientUI.Stamina {
                 return;
 
             if (StaminaController.Stamina >= StaminaController.MaxStamina) {
+                // An inactive bar cannot run the fade: a full one simply stays hidden.
+                if (!isActiveAndEnabled) {
+                    SetVisible();
+                    return;
+                }
                 if (fullStaminaFadeCoroutine == null)
                     fullStaminaFadeCoroutine = StartCoroutine(FadeAfterFullStaminaDelay());
                 return;

@@ -38,7 +38,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
         const float PageIdleRim = 1f;
 
         /// <summary>The file name of each item's prefab, in <see cref="CH_ItemKind"/> order.</summary>
-        static readonly string[] ItemPrefabNames = { "FuelCan", "Toolbox", "FerryLantern", "Hymnal", "Photograph", "VigilCandle", "MusicBox", "CranesBell", "SermonPage" };
+        static readonly string[] ItemPrefabNames = { "FuelCan", "Toolbox", "FerryLantern", "Hymnal", "Photograph", "VigilCandle", "MusicBox", "CranesBell", "SermonPage", "LilysDrawing" };
 
         public static string ItemPrefabPath(CH_ItemKind kind) => ItemFolder + ItemPrefabNames[(int)kind] + ".prefab";
 
@@ -66,9 +66,10 @@ namespace Universes.UniverseData.classic_horror.Editor {
                     case CH_ItemKind.MusicBox: FitLargest(Model(KayKitDungeon + "box_small_decorated.fbx", visual.transform, "ItemMusicBox", MusicBoxPaint), 0.28f); break;
                     case CH_ItemKind.Bell: BuildBell(visual.transform); FitHeight(visual, 0.5f); break;
                     case CH_ItemKind.SermonPage: BuildSermonPage(visual.transform); break;
+                    case CH_ItemKind.Drawing: BuildLilysDrawing(root, visual.transform); break;
                 }
                 foreach (var collider in root.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(collider);
-                if (kind == CH_ItemKind.SermonPage) AddGlow(root, ItemLightRange, PageIdleRim, PageGlowHeight);
+                if (CH_StoryBooks.IsReadable(kind)) AddGlow(root, ItemLightRange, PageIdleRim, PageGlowHeight);
                 else AddGlow(root, ItemLightRange);
                 PrefabUtility.SaveAsPrefabAsset(root, ItemPrefabPath(kind));
             } finally { Object.DestroyImmediate(root); }
@@ -132,6 +133,66 @@ namespace Universes.UniverseData.classic_horror.Editor {
                     new Vector3(width, 0.001f, 0.005f), ink);
             }
             Shape("Nail", PrimitiveType.Cylinder, sheet, new Vector3(0f, Thickness * 0.5f + 0.004f, Length * 0.5f - 0.05f), new Vector3(0.014f, 0.004f, 0.014f), iron);
+        }
+
+        const string DrawingFolder = Root + "/Materials/Drawings/";
+        const string DrawingPostPath = Root + "/Flooded_Grounds/Prefabs/Buildings/Structures1/Struct_Fence1_Column_A_DM.prefab";
+        static readonly Color LilyRibbon = new(0.62f, 0.08f, 0.1f);
+
+        /// <summary>
+        /// One of Lily's drawings, tied with her red hair ribbon to a broken fence post from the village's own fences (the
+        /// Flooded Grounds column, cut to a child's reach). Every drawing shares this prefab: <see cref="CH_DrawingSheet"/>
+        /// shows tonight's picture (Materials/Drawings/drawing_N.png, drawn by Source~/draw_lily.py). The sheet is a 4:3 sheet
+        /// of cheap paper on a backing, facing the item's forward (+z) so the search spot's yaw turns it to the path.
+        /// </summary>
+        static void BuildLilysDrawing(GameObject root, Transform parent) {
+            const float PostHeight = 1.0f, SheetWidth = 0.44f, SheetHeight = 0.33f, Tilt = 6f, Lean = -4f;
+            float sheetCentre = CH_StoryBooks.Lily.ReachLift;
+            var postPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(DrawingPostPath);
+            if (postPrefab == null) throw new System.InvalidOperationException("The Flooded Grounds fence column is missing: " + DrawingPostPath);
+            var post = (GameObject)PrefabUtility.InstantiatePrefab(postPrefab, parent);
+            post.name = "Post";
+            FitHeight(post, PostHeight);
+            // The column's mesh sits far from its prefab's pivot (it was placed in the pack's demo scene): stand it on the item's origin.
+            Bounds placed = BoundsOf(post);
+            post.transform.position += new Vector3(parent.position.x - placed.center.x, 0f, parent.position.z - placed.center.z);
+            Bounds postBounds = BoundsOf(post);
+            float front = postBounds.max.z - parent.position.z;
+
+            var pictures = new Texture2D[CH_StoryBooks.Lily.Count];
+            for (int i = 0; i < pictures.Length; i++) {
+                pictures[i] = AssetDatabase.LoadAssetAtPath<Texture2D>(DrawingFolder + $"drawing_{i + 1}.png");
+                if (pictures[i] == null) throw new System.InvalidOperationException($"Lily's drawing {i + 1} is missing: run Materials/Drawings/Source~/draw_lily.py.");
+            }
+            // A little under white: cheap paper, and a white sheet clipped in the torch beam.
+            Material paper = Material("ItemDrawingPaper", new Color(0.84f, 0.82f, 0.77f));
+            paper.SetTexture("_BaseMap", pictures[0]);
+            paper.SetFloat("_Smoothness", 0f);
+            Material backing = Material("ItemDrawingBack", new Color(0.62f, 0.57f, 0.48f));
+            backing.SetFloat("_Smoothness", 0f);
+            Material ribbon = Material("ItemDrawingRibbon", LilyRibbon);
+            ribbon.SetFloat("_Smoothness", 0.35f);
+
+            var sheet = new GameObject("Sheet").transform;
+            sheet.SetParent(parent, false);
+            sheet.localPosition = new Vector3(0f, sheetCentre, front + 0.006f);
+            sheet.localRotation = Quaternion.Euler(Tilt, 0f, Lean);
+            // A Quad faces -z: turned to face the item's forward, it reads unmirrored from the path.
+            GameObject picture = Shape("Picture", PrimitiveType.Quad, sheet, new Vector3(0f, 0f, 0.003f), new Vector3(SheetWidth, SheetHeight, 1f), paper, new Vector3(0f, 180f, 0f));
+            Shape("Backing", PrimitiveType.Cube, sheet, Vector3.zero, new Vector3(SheetWidth, SheetHeight, 0.004f), backing);
+            // A corner torn off and curled forward where the damp got in.
+            Shape("Curl", PrimitiveType.Cube, sheet, new Vector3(SheetWidth * 0.43f, -SheetHeight * 0.44f, 0.012f), new Vector3(0.06f, 0.05f, 0.003f), backing, new Vector3(-30f, 0f, 40f));
+            // Her ribbon round the post and the sheet's top, tied in a bow at the front.
+            // At the sheet's top edge, so it holds the paper up without covering the picture.
+            float tie = SheetHeight * 0.5f - 0.012f;
+            Shape("Ribbon band", PrimitiveType.Cube, sheet, new Vector3(0f, tie, 0.004f), new Vector3(postBounds.size.x + 0.03f, 0.022f, 0.012f), ribbon);
+            Shape("Bow left", PrimitiveType.Cube, sheet, new Vector3(-0.035f, tie, 0.014f), new Vector3(0.06f, 0.035f, 0.006f), ribbon, new Vector3(0f, 0f, 18f));
+            Shape("Bow right", PrimitiveType.Cube, sheet, new Vector3(0.035f, tie, 0.014f), new Vector3(0.06f, 0.035f, 0.006f), ribbon, new Vector3(0f, 0f, -18f));
+            Shape("Bow tail", PrimitiveType.Cube, sheet, new Vector3(0.012f, tie - 0.05f, 0.014f), new Vector3(0.016f, 0.08f, 0.004f), ribbon, new Vector3(0f, 0f, -12f));
+            Shape("Knot", PrimitiveType.Cube, sheet, new Vector3(0f, tie, 0.016f), new Vector3(0.02f, 0.026f, 0.01f), ribbon);
+
+            var drawing = root.AddComponent<CH_DrawingSheet>();
+            drawing.Configure(picture.GetComponent<Renderer>(), pictures);
         }
 
         /// <summary>A red jerrycan: pressed steel body with the cross emboss, three-bar handle and a capped spout.</summary>

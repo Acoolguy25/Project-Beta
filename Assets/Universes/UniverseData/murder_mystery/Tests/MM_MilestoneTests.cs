@@ -44,6 +44,9 @@ namespace Universes.UniverseData.murder_mystery.Tests {
                 Assert.That(MM_GunSkins.All[i].price, Is.GreaterThan(MM_GunSkins.All[i - 1].price));
             for (int i = 1; i < MM_SmokeStyles.All.Length; i++)
                 Assert.That(MM_SmokeStyles.All[i].price, Is.GreaterThan(MM_SmokeStyles.All[i - 1].price));
+            Assert.That(MM_KillEffects.All[0].price, Is.EqualTo(0));
+            for (int i = 1; i < MM_KillEffects.All.Length; i++)
+                Assert.That(MM_KillEffects.All[i].price, Is.GreaterThan(MM_KillEffects.All[i - 1].price));
             Assert.That(MM_Milestones.All.Length, Is.LessThan(64));
         }
 

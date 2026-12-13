@@ -92,8 +92,10 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] Image abilityKey;
         [Tooltip("The key letter (X) on the cap; shown only while Overdrive is ready to press.")]
         [SerializeField] TMP_Text abilityKeyLetter;
-        [Tooltip("Bolt on the cap while Overdrive charges or runs, in place of the key letter.")]
+        [Tooltip("The ability's own icon on the cap while it charges or runs, in place of the key letter.")]
         [SerializeField] Image abilityIcon;
+        [Tooltip("Cap icons per ability (DI_Authoring fills them from the perk table's icons).")]
+        [SerializeField] Sprite overdriveIcon, rallyIcon, bulwarkIcon, blitzIcon;
         [Tooltip("Radial shade over the cap (Image type Filled): the part of the wait or the boost that is left.")]
         [SerializeField] Image abilitySweep;
         [SerializeField] TMP_Text abilityLabel;
@@ -107,6 +109,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField] string abilityName = "Overdrive";
         [SerializeField] string rallyName = "Rally";
         [SerializeField] string bulwarkName = "Bulwark";
+        [SerializeField] string blitzName = "Blitz";
+        [Tooltip("Label while Blitz runs. {0} the speed multiplier.")]
+        [SerializeField] string blitzActiveFormat = "x{0:0.#} speed";
         [Tooltip("Label while Bulwark stands. {0} the defence multiplier.")]
         [SerializeField] string bulwarkActiveFormat = "{0:0.#}x def";
         [Tooltip("Label while Overdrive runs. {0} the training multiplier.")]
@@ -483,8 +488,11 @@ namespace Universes.UniverseData.dot_invaders.Client {
             };
             if (abilityKeyLetter != null)
                 abilityKeyLetter.gameObject.SetActive(ready);
-            if (abilityIcon != null)
+            if (abilityIcon != null) {
                 abilityIcon.gameObject.SetActive(!ready);
+                if (AbilityIcon(kind) is { } icon)
+                    abilityIcon.sprite = icon;
+            }
             if (abilityButton != null)
                 abilityButton.interactable = ready;
             TickAbilitySweep();
@@ -497,9 +505,19 @@ namespace Universes.UniverseData.dot_invaders.Client {
             DI_AbilityKind.Bulwark => state == DI_AbilityState.Active
                 ? string.Format(bulwarkActiveFormat, DI_BulwarkTuning.DefaultDefence)
                 : bulwarkName,
+            DI_AbilityKind.Blitz => state == DI_AbilityState.Active
+                ? string.Format(blitzActiveFormat, DI_BlitzTuning.DefaultSpeed)
+                : blitzName,
             _ => state == DI_AbilityState.Active
                 ? string.Format(abilityBoostFormat, DI_OverdriveTuning.DefaultProductionMultiplier)
                 : abilityName,
+        };
+
+        Sprite AbilityIcon(DI_AbilityKind kind) => kind switch {
+            DI_AbilityKind.RallyCry => rallyIcon,
+            DI_AbilityKind.Bulwark => bulwarkIcon,
+            DI_AbilityKind.Blitz => blitzIcon,
+            _ => overdriveIcon,
         };
 
         /// <summary>Charging, the shade shrinks as Overdrive fills up; running, it grows as the boost drains.</summary>

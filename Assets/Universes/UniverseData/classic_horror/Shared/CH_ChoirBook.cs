@@ -5,8 +5,8 @@ namespace Universes.UniverseData.classic_horror {
     /// The Choir Book: what an investigator has learned about Hollowmere over every night they have played, kept in their
     /// save (<see cref="CH_ProgressBroadcast.singersMet"/>, <see cref="CH_ProgressBroadcast.endingsSeen"/>,
     /// <see cref="CH_ProgressBroadcast.sermonPages"/>) and read in the field journal after the night's own pages. A singer's
-    /// page opens when their hymn has been sung; an unread page says whose it is, never what it holds. Crane's own sermon
-    /// pages follow (<see cref="CH_SermonBook"/>).
+    /// page opens when their hymn has been sung; an unread page says whose it is, never what it holds. The story books follow:
+    /// Crane's sermon pages and Lily's drawings (<see cref="CH_StoryBooks"/>).
     /// </summary>
     public static class CH_ChoirBook {
         /// <summary>One page per singer, in <see cref="CH_Story.Singers"/> order. A page is "HEADING / text" as the journal draws it.</summary>
@@ -28,35 +28,42 @@ namespace Universes.UniverseData.classic_horror {
 
         /// <summary>
         /// Pages the journal shows after the night's own: one for each singer (read or sealed), each ending seen, then the
-        /// sermon pages read and a line on how many are left.
+        /// story books' pieces read, each book with a line on how many are left.
         /// </summary>
-        public static List<string> Pages(int singersMet, int endingsSeen, int sermonPages = 0) {
-            var pages = new List<string>(CH_Story.SingerCount + CH_Story.EndingCount + CH_SermonBook.Count + 1);
+        public static List<string> Pages(int singersMet, int endingsSeen, int sermonPages = 0, int lilyDrawings = 0) {
+            var pages = new List<string>(CH_Story.SingerCount + CH_Story.EndingCount + CH_StoryBooks.Sermon.Count + CH_StoryBooks.Lily.Count + 2);
             for (int singer = 0; singer < CH_Story.SingerCount; singer++)
                 pages.Add(IsMet(singersMet, singer) ? SingerPages[singer] : $"{CH_Story.Singers[singer].ToUpperInvariant()} / Sing for them to read this page.");
             for (int ending = CH_Story.EndingTrue; ending < CH_Story.EndingCount; ending++)
                 if ((endingsSeen & (1 << ending)) != 0) pages.Add(EndingPages[ending]);
-            CH_SermonBook.AddChoirBookPages(pages, sermonPages);
+            CH_StoryBooks.Sermon.AddChoirBookPages(pages, sermonPages);
+            CH_StoryBooks.Lily.AddChoirBookPages(pages, lilyDrawings);
             return pages;
         }
 
         /// <summary>
         /// The book's first page: how much of it is open, so the reader knows what is left to find before paging through it.
         /// </summary>
-        public static string Contents(int singersMet, int endingsSeen, int sermonPages) {
+        public static string Contents(int singersMet, int endingsSeen, int sermonPages, int lilyDrawings = 0) {
             int singers = 0, endings = 0;
             for (int singer = 0; singer < CH_Story.SingerCount; singer++) if (IsMet(singersMet, singer)) singers++;
             for (int ending = CH_Story.EndingTrue; ending < CH_Story.EndingCount; ending++) if ((endingsSeen & (1 << ending)) != 0) endings++;
             // Written as the book's own front page, in the island's voice, not as a stat sheet. It counts across every night
             // (the objective card counts tonight's singers), so it says so.
-            int found = CH_SermonBook.CountFound(sermonPages);
-            return $"{Title} / Crane's choir was {Number(CH_Story.SingerCount)} voices. Over your nights you have met "
+            int found = CH_StoryBooks.Sermon.CountFound(sermonPages);
+            int drawings = CH_StoryBooks.Lily.CountFound(lilyDrawings);
+            string contents = $"{Title} / Crane's choir was {Number(CH_Story.SingerCount)} voices. Over your nights you have met "
                 + $"{(singers == 0 ? "none" : Number(singers))} of them.\n"
                 + $"There are {Number(CH_Story.EndingCount - 1)} ways a night here can end, and you have seen {(endings == 0 ? "none" : Number(endings))}.\n"
-                + $"Crane wrote {Number(CH_SermonBook.Count)} pages of sermons, and {(found == 0 ? "none have" : found == 1 ? "one has" : Number(found) + " have")} come back to you.";
+                + $"Crane wrote {Number(CH_StoryBooks.Sermon.Count)} pages of sermons, and {Have(found)} come back to you.";
+            // Lily's drawings are a second secret: the front page says nothing of them until the first is found.
+            return drawings == 0 ? contents
+                : contents + $"\nLily hid {Number(CH_StoryBooks.Lily.Count)} drawings, and {Have(drawings)} turned up.";
         }
 
         public const string Title = "THE CHOIR BOOK";
+
+        static string Have(int count) => count == 0 ? "none have" : count == 1 ? "one has" : Number(count) + " have";
 
         static readonly string[] Numbers = { "no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve" };
 

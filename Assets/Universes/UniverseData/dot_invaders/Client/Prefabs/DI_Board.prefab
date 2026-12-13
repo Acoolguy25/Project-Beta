@@ -473,6 +473,13 @@ MonoBehaviour:
   bulwarkText: BULWARK!
   bulwarkColor: {r: 0.6, g: 0.75, b: 1, a: 1}
   bulwarkFlash: {r: 0.55, g: 0.7, b: 1, a: 0.16}
+  blitzText: BLITZ!
+  blitzColor: {r: 0.45, g: 0.95, b: 1, a: 1}
+  blitzFlash: {r: 0.45, g: 0.9, b: 1, a: 0.14}
+  flairScale: 4
+  novaRingShare: 0.62
+  novaRingDelay: 0.09
+  thunderRingFactor: 1.3
   bountyColor: {r: 1, g: 0.79, b: 0.29, a: 1}
   bountyPostedRingScale: 9
   bountyPostedVolume: 0.7

@@ -261,13 +261,28 @@ namespace Universes.murder_mystery.Server {
             return lamps;
         }
 
-        /// <summary>A murderer (the red team) gets the bigger stamina bar from the tuning; everyone else the normal one.</summary>
         protected void OnSetPlayerTeam(PlayerData player, TeamConfig teamConfig) {
-            bool murderer = teamConfig.realTeam == TeamColor.Red;
-            player.staminaMax.Value = murderer ? classicTuning.murdererStaminaMax : classicTuning.staminaMax;
-            player.staminaRegen.Value = murderer ? classicTuning.murdererStaminaRegen : classicTuning.staminaRegen;
-            player.staminaCooldown.Value = murderer ? classicTuning.murdererStaminaCooldown : classicTuning.staminaCooldown;
+            ApplyStamina(player, teamConfig);
             ApplyPlayerSpeed(player, 1f);
+        }
+
+        /// <summary>
+        /// A murderer (the red team) gets the bigger stamina bar from the tuning, everyone else the normal one,
+        /// and the Marathon perk stretches either. Called when the team changes and once the round's perk is known.
+        /// </summary>
+        public void ApplyStamina(PlayerData player) => ApplyStamina(player, player.team.Value);
+
+        void ApplyStamina(PlayerData player, TeamConfig teamConfig) {
+            if (player == null)
+                return;
+            bool murderer = teamConfig.realTeam == TeamColor.Red;
+            MM_Perk perk = LocalCharacter.Characters.TryGetValue(player.Owner, out LocalCharacter character) && character != null
+                ? classic.PerkOf(character) : MM_Perk.None;
+            float size = classicTuning.StaminaMultiplierFor(perk);
+            float regen = classicTuning.StaminaRegenMultiplierFor(perk);
+            player.staminaMax.Value = (murderer ? classicTuning.murdererStaminaMax : classicTuning.staminaMax) * size;
+            player.staminaRegen.Value = (murderer ? classicTuning.murdererStaminaRegen : classicTuning.staminaRegen) * regen;
+            player.staminaCooldown.Value = murderer ? classicTuning.murdererStaminaCooldown : classicTuning.staminaCooldown;
         }
 
         protected override void OnPlayerAdded(PlayerData player) {
@@ -415,6 +430,8 @@ namespace Universes.murder_mystery.Server {
             if (InstanceFinder.ServerManager == null)
                 return;
             Vector3 position = victim.transform.position;
+            bool byGun = source == DamageType.Gun;
+            byte effect = classic.KillEffectFor(killer, byGun);
             float audibleSqr = classicTuning.killAudibleDistance * classicTuning.killAudibleDistance;
             foreach (PlayerData player in PlayerData.Players.Values) {
                 if (player == null || !player.Owner.IsActive)
@@ -428,9 +445,11 @@ namespace Universes.murder_mystery.Server {
                     continue;
                 InstanceFinder.ServerManager.Broadcast(player.Owner, new MM_KillBroadcast {
                     position = position,
-                    byGun = source == DamageType.Gun,
+                    byGun = byGun,
                     youDied = youDied,
                     youKilled = youKilled,
+                    effect = effect,
+                    boostSeconds = youKilled ? classic.BloodlustSecondsFor(killer) : 0f,
                 });
             }
         }
@@ -770,6 +789,14 @@ namespace Universes.murder_mystery.Server {
             InstanceFinder.ServerManager.Broadcast(player.Owner, classic.BuildState(player, true));
         }
 
+        /// <summary>Sends every player their state now (the lights went out or came back).</summary>
+        public void SendClassicStateToAll() {
+            if (PlayerData.Players == null)
+                return;
+            foreach (PlayerData player in PlayerData.Players.Values)
+                SendClassicState(player);
+        }
+
         /// <summary>Tells each player the round phase, their own role and their part in it.</summary>
         async UniTask BroadcastStateLoop(CancellationToken token) {
             while (!token.IsCancellationRequested) {
@@ -791,7 +818,6 @@ namespace Universes.murder_mystery.Server {
                         state.secondsLeft = gameDurationLeft;
                         state.classic = mode == MM_Mode.Classic;
                     }
-                    state.map = MM_MapSite.Current;
                     InstanceFinder.ServerManager.Broadcast(player.Owner, state);
                 }
                 stateRecipients.Clear();

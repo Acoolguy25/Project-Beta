@@ -29,6 +29,10 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         [Min(0)] public long ironSkinHealth = 60;
         [Tooltip("Long Shot: range multiplier.")]
         [Range(1f, 2f)] public float longShotRange = 1.4f;
+        [Tooltip("Siphon: share of the damage a hit deals that heals the shooter (a sidearm hit heals 15 at 0.15).")]
+        [Range(0f, 1f)] public float siphonShare = 0.15f;
+        [Tooltip("Tinkerer: gadget recharge time multiplier.")]
+        [Range(0.3f, 1f)] public float tinkererCooldown = 0.65f;
         [Tooltip("Shortest time between two loadout changes from one player (seconds).")]
         [Min(0f)] public float requestCooldown = 0.15f;
 
@@ -51,6 +55,13 @@ namespace Universes.UniverseData.capture_the_flag.Server {
 
         /// <summary>Health of a body wearing <paramref name="perk"/> given the character's base health.</summary>
         public long HealthFor(CTF_Perk perk, long baseHealth) => perk == CTF_Perk.IronSkin ? baseHealth + ironSkinHealth : baseHealth;
+
+        /// <summary>Health a hit of <paramref name="damage"/> gives back to a shooter wearing <paramref name="perk"/> (Siphon), at least 1 for any hit.</summary>
+        public long SiphonHeal(CTF_Perk perk, long damage) =>
+            perk != CTF_Perk.Siphon || damage <= 0 ? 0 : Math.Max(1L, (long)Math.Round(damage * (double)siphonShare));
+
+        /// <summary>Gadget recharge multiplier for <paramref name="perk"/> (Tinkerer shortens it).</summary>
+        public float GadgetCooldownScale(CTF_Perk perk) => perk == CTF_Perk.Tinkerer ? tinkererCooldown : 1f;
 
         public float SpeedPerk(CTF_Perk perk) => perk == CTF_Perk.FleetFoot ? fleetFootSpeed : 1f;
 

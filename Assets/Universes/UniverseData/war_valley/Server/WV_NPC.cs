@@ -36,6 +36,11 @@ namespace Universes.UniverseData.war_valley.Server {
         private bool traversingClearedWall;
         private float nextThreatScanTime;
         private HealthComponent health;
+        private WV_Sapper sapper;
+        private float stunnedUntil;
+
+        /// <summary>True while a Shock Wave holds this enemy in place.</summary>
+        public bool IsStunned => stunnedUntil > 0f;
 
         private void Awake() {
             localNPC = GetComponent<LocalNPC>();
@@ -64,7 +69,8 @@ namespace Universes.UniverseData.war_valley.Server {
         /// raiders off the base instead of trading blows with one that ignores them.
         /// </summary>
         private void TurnOnAttacker(DamageType source, IEntity attacker) {
-            if (!enabled || attacker is not GameCharacter soldier || soldier.IsDead)
+            // A sapper ignores the soldiers shooting at it: its charge is meant for the base.
+            if (!enabled || IsStunned || sapper != null || attacker is not GameCharacter soldier || soldier.IsDead)
                 return;
             IEntity current = localNPC.CurrentAttackEntityTarget;
             if (current is GameCharacter)
@@ -74,8 +80,45 @@ namespace Universes.UniverseData.war_valley.Server {
         }
 
         private void Start() {
+            sapper = GetComponent<WV_Sapper>();
             localNPC.SetTargetingType(NPCTargetingType.Attack);
-            TargetFlag();
+            TargetObjective();
+        }
+
+        /// <summary>
+        /// Holds this enemy where it stands for <paramref name="seconds"/>: it neither moves nor
+        /// fights, then picks up its objective again. A longer stun on a stunned enemy extends it.
+        /// </summary>
+        public void Stun(float seconds) {
+            if (!enabled || seconds <= 0f || gameCharacter.IsDead)
+                return;
+            bool wasStunned = IsStunned;
+            stunnedUntil = Mathf.Max(stunnedUntil, Time.time + seconds);
+            if (wasStunned)
+                return;
+            if (combat != null)
+                combat.SetCombatEnabled(false);
+            // LocalNPC re-arms its agent every frame, so the stun switches it off as a whole;
+            // switching it off also clears its target and parks the agent.
+            localNPC.enabled = false;
+        }
+
+        /// <summary>Ends a finished stun. True while the enemy is still stunned, so this frame does nothing else.</summary>
+        private bool UpdateStun() {
+            if (!IsStunned)
+                return false;
+            if (Time.time < stunnedUntil)
+                return true;
+            stunnedUntil = 0f;
+            localNPC.enabled = true;
+            if (combat != null)
+                combat.SetCombatEnabled(true);
+            localNPC.SetTargetingType(NPCTargetingType.Attack);
+            wallTarget = null;
+            traversingClearedWall = false;
+            lastProgressTime = Time.time;
+            TargetObjective();
+            return false;
         }
 
         /// <summary>
@@ -93,6 +136,8 @@ namespace Universes.UniverseData.war_valley.Server {
         }
 
         private void StandDown() {
+            stunnedUntil = 0f;
+            localNPC.enabled = true;
             if (combat != null)
                 combat.SetCombatEnabled(false);
             localNPC.SetTargetingType(NPCTargetingType.None);
@@ -102,10 +147,14 @@ namespace Universes.UniverseData.war_valley.Server {
         }
 
         private void Update() {
+            if (UpdateStun())
+                return;
             UpdateWallTraversal();
         }
 
         private void LateUpdate() {
+            if (IsStunned)
+                return;
             EnsureLongRangeMovement();
         }
 
@@ -115,7 +164,7 @@ namespace Universes.UniverseData.war_valley.Server {
                     traversingClearedWall = false;
                     agent.autoTraverseOffMeshLink = false;
                     wallTarget = null;
-                    TargetFlag();
+                    TargetObjective();
                 }
                 return;
             }
@@ -144,18 +193,31 @@ namespace Universes.UniverseData.war_valley.Server {
                 }
 
                 wallTarget = null;
-                TargetFlag();
+                TargetObjective();
             }
 
             WV_DestructibleObstacle blockingWall = FindBlockingWall();
             if (blockingWall != null && TargetWall(blockingWall))
                 return;
 
+            if (sapper != null) {
+                sapper.Steer(localNPC);
+                return;
+            }
+
             if (IsHoldingThreat() || TryTargetNearbyThreat())
                 return;
 
             WV_Flag flag = WV_Flag.Instance;
             if (flag != null && !flag.IsDead && localNPC.CurrentAttackEntityTarget != flag.GetComponent<IEntity>())
+                TargetFlag();
+        }
+
+        /// <summary>What this enemy is here to destroy: the flag, or a sapper's building.</summary>
+        private void TargetObjective() {
+            if (sapper != null)
+                sapper.Steer(localNPC);
+            else
                 TargetFlag();
         }
 
@@ -197,7 +259,7 @@ namespace Universes.UniverseData.war_valley.Server {
             if (agent == null || !agent.enabled || !agent.isOnNavMesh)
                 return null;
 
-            Vector3 destination = agent.hasPath ? agent.steeringTarget : GetFlagPosition();
+            Vector3 destination = agent.hasPath ? agent.steeringTarget : GetObjectivePosition();
             Vector3 direction = destination - transform.position;
             direction.y = 0f;
             if (direction.sqrMagnitude <= 0.01f)
@@ -242,7 +304,9 @@ namespace Universes.UniverseData.war_valley.Server {
                 localNPC.TargetEntity(shield);
         }
 
-        private Vector3 GetFlagPosition() {
+        private Vector3 GetObjectivePosition() {
+            if (localNPC.CurrentAttackEntityTarget is Component target && target != null)
+                return target.transform.position;
             WV_Flag flag = WV_Flag.Instance;
             return flag != null ? flag.transform.position : transform.position;
         }

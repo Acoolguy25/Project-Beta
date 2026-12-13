@@ -15,6 +15,7 @@ using RyanAssets.UI.GameHud;
 using RyanAssets.UI.Navigation;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Universes.UniverseData.classic_horror.Client {
     /// <summary>
@@ -104,18 +105,20 @@ namespace Universes.UniverseData.classic_horror.Client {
         [SerializeField] Color solvedAccent = new(0.94f, 0.68f, 0.32f);
         [SerializeField] Color failedAccent = new(0.86f, 0.24f, 0.2f);
 
-        [Header("Sermon pages")]
-        [Tooltip("The callout over a page as it is read, and the dust it crumbles into.")]
+        [Header("Story pieces (sermon pages, Lily's drawings)")]
+        [Tooltip("The callout over a sermon page as it is read, and the dust it crumbles into.")]
         [SerializeField] Color sermonPageColor = new(0.86f, 0.8f, 0.62f);
-        [Tooltip("The page crumbling where it lay, heard by everyone near it (the journal's page turn plays as well).")]
-        [SerializeField] SfxCue sermonPageCue = SfxCue.Whoosh;
-        [SerializeField, Range(0f, 1f)] float sermonPageVolume = 0.5f;
-        [SerializeField, Range(0.3f, 2f)] float sermonPagePitch = 0.55f;
-        [Tooltip("The puff of dust the page crumbles into: its size and how long it hangs.")]
-        [SerializeField, Min(0.05f)] float sermonPageDustSize = 0.4f;
-        [SerializeField, Min(0.05f)] float sermonPageDustSeconds = 0.5f;
+        [Tooltip("The callout over one of Lily's drawings as it is read, and the dust it crumbles into: her crayon red.")]
+        [SerializeField] Color drawingColor = new(0.92f, 0.5f, 0.48f);
+        [Tooltip("A piece crumbling where it hung, heard by everyone near it (the journal's page turn plays as well).")]
+        [SerializeField, FormerlySerializedAs("sermonPageCue")] SfxCue storyPieceCue = SfxCue.Whoosh;
+        [SerializeField, Range(0f, 1f), FormerlySerializedAs("sermonPageVolume")] float storyPieceVolume = 0.5f;
+        [SerializeField, Range(0.3f, 2f), FormerlySerializedAs("sermonPagePitch")] float storyPiecePitch = 0.55f;
+        [Tooltip("The puff of dust a piece crumbles into: its size and how long it hangs.")]
+        [SerializeField, Min(0.05f), FormerlySerializedAs("sermonPageDustSize")] float storyPieceDustSize = 0.4f;
+        [SerializeField, Min(0.05f), FormerlySerializedAs("sermonPageDustSeconds")] float storyPieceDustSeconds = 0.5f;
         [Tooltip("How far above the sheet the \"Page III\" callout rises from.")]
-        [SerializeField, Min(0f)] float sermonPageCalloutLift = 0.6f;
+        [SerializeField, Min(0f), FormerlySerializedAs("sermonPageCalloutLift")] float storyPieceCalloutLift = 0.6f;
 
         [Header("Icons")]
         public Sprite boatIcon;
@@ -167,9 +170,8 @@ namespace Universes.UniverseData.classic_horror.Client {
         CH_ProgressBroadcast progress;
         CH_Phase cutscenePhase = CH_Phase.Waiting;
         readonly List<Transform> placedItems = new();
-        /// <summary>Sermon pages read tonight, newest first: they head the journal until the night ends (the save keeps them after).</summary>
+        /// <summary>Story pieces read tonight, newest first: they head the journal until the night ends (the save keeps them after).</summary>
         readonly List<string> nightPages = new();
-        readonly HashSet<int> nightPagesShown = new();
 
         bool NightOver => hasState && state.phase is CH_Phase.Complete or CH_Phase.Failed;
         bool InCutscene => hasState && CH_Story.IsCutscene(state.phase);
@@ -341,7 +343,6 @@ namespace Universes.UniverseData.classic_horror.Client {
             apparitions.ResetNight();
             voice.ResetNight();
             nightPages.Clear();
-            nightPagesShown.Clear();
             items.ResetNight();
             cutscenes.Stop();
             puzzle.ForceClose();
@@ -396,14 +397,16 @@ namespace Universes.UniverseData.classic_horror.Client {
             if (endingShown) ShowTonight(state);
         }
 
-        /// <summary>Someone read the night's sermon page: it crumbles where it lay, and its words head everyone's journal.</summary>
+        /// <summary>Someone read one of the night's story pieces: it crumbles where it hung, and its words head everyone's journal.</summary>
         void OnPage(CH_PageBroadcast page, Channel channel) {
-            if (!hasState || page.seed != state.seed || !CH_SermonBook.IsValid(page.page)) return;
-            AddNightPage(page.page);
-            Vector3 sheet = CH_Night.ItemReachPoint(CH_ItemKind.SermonPage, page.position);
-            GameFx.Poof(sheet, sermonPageDustSize, sermonPageColor, sermonPageDustSeconds);
-            GameSfx.PlayAt(sermonPageCue, sheet, sermonPageVolume, sermonPagePitch);
-            FloatingText.Callout(sheet + Vector3.up * sermonPageCalloutLift, $"Page {CH_SermonBook.Numeral(page.page)}", sermonPageColor);
+            CH_StoryBook book = CH_StoryBooks.Of(page.kind);
+            if (!hasState || page.seed != state.seed || book == null || !book.IsValid(page.page)) return;
+            AddNightPage(book, page.page);
+            Vector3 sheet = CH_Night.ItemReachPoint(page.kind, page.position);
+            Color colour = book == CH_StoryBooks.Lily ? drawingColor : sermonPageColor;
+            GameFx.Poof(sheet, storyPieceDustSize, colour, storyPieceDustSeconds);
+            GameSfx.PlayAt(storyPieceCue, sheet, storyPieceVolume, storyPiecePitch);
+            FloatingText.Callout(sheet + Vector3.up * storyPieceCalloutLift, book.Label(page.page), colour);
         }
 
         /// <summary>
@@ -412,12 +415,13 @@ namespace Universes.UniverseData.classic_horror.Client {
         /// </summary>
         void KeepReadPages(CH_StateBroadcast next) {
             foreach (CH_ItemView item in next.items)
-                if (item.kind == CH_ItemKind.SermonPage && item.state == CH_ItemState.Hidden && CH_SermonBook.IsValid(item.page)) AddNightPage(item.page);
+                if (item.state == CH_ItemState.Read && CH_StoryBooks.Of(item.kind) is { } book && book.IsValid(item.page)) AddNightPage(book, item.page);
         }
 
-        void AddNightPage(int page) {
-            if (!nightPagesShown.Add(page)) return;
-            nightPages.Insert(0, CH_SermonBook.Entry(page));
+        void AddNightPage(CH_StoryBook book, int page) {
+            string entry = book.Entry(page);
+            if (nightPages.Contains(entry)) return;
+            nightPages.Insert(0, entry);
             journal.SetEntries(TranscriptEntries());
         }
 
@@ -731,7 +735,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         string PromptFor(FocusKind kind, int index, CH_ItemKind? carried) {
             switch (kind) {
                 case FocusKind.Item:
-                    if (state.items[index].kind == CH_ItemKind.SermonPage) return "Read";
+                    if (CH_StoryBooks.Of(state.items[index].kind) is { } book) return book == CH_StoryBooks.Lily ? "Look" : "Read";
                     return (carried.HasValue ? "Swap for " : "Take ") + CH_Story.ItemInPrompt(state.items[index].kind);
                 case FocusKind.Slot:
                     return SlotPrompt(state.slots[index], carried);
@@ -799,18 +803,18 @@ namespace Universes.UniverseData.classic_horror.Client {
         }
 
         /// <summary>
-        /// The journal's pages: tonight's sermon page first (the "New" badge announces it), then tonight's radio log a few
+        /// The journal's pages: tonight's story pieces first (the "New" badge announces it), then tonight's radio log a few
         /// lines to a page, then the Choir Book from the save, opening on its contents.
         /// </summary>
         string[] TranscriptEntries() {
             var lines = voice.Transcript;
-            var entries = new List<string>(nightPages.Count + lines.Count / linesPerLogPage + CH_Story.SingerCount + CH_Story.EndingCount + CH_SermonBook.Count + 3);
+            var entries = new List<string>(nightPages.Count + lines.Count / linesPerLogPage + CH_Story.SingerCount + CH_Story.EndingCount + CH_StoryBooks.Sermon.Count + CH_StoryBooks.Lily.Count + 4);
             entries.AddRange(nightPages);
             if (lines.Count == 0 && nightPages.Count == 0) entries.Add($"{TonightHeading}{CH_StoryText.Separator}Nothing yet.");
             for (int first = 0; first < lines.Count; first += linesPerLogPage) entries.Add(LogPage(lines, first));
             if (hasProgress) {
-                entries.Add(CH_ChoirBook.Contents(progress.singersMet, progress.endingsSeen, progress.sermonPages));
-                foreach (string page in CH_ChoirBook.Pages(progress.singersMet, progress.endingsSeen, progress.sermonPages))
+                entries.Add(CH_ChoirBook.Contents(progress.singersMet, progress.endingsSeen, progress.sermonPages, progress.lilyDrawings));
+                foreach (string page in CH_ChoirBook.Pages(progress.singersMet, progress.endingsSeen, progress.sermonPages, progress.lilyDrawings))
                     if (!nightPages.Contains(page)) entries.Add(page); // tonight's page already heads the journal
             }
             return entries.ToArray();

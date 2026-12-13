@@ -76,6 +76,7 @@ namespace Universes.UniverseData.war_valley.Client {
         [Header("Game Feel")]
         [Tooltip("Hit flashes, death bursts, explosions, damage numbers, and construction dust.")]
         [SerializeField] WV_BattleFeedbackTuning battleFeedback = new();
+        [SerializeField] WV_SapperFeedbackTuning sapperFeedback = new();
         [Tooltip("Ground pings, the acknowledgement blip, and selection ring pulses for orders.")]
         [SerializeField] WV_OrderFeedbackTuning orderFeedback = new();
         [Tooltip("Coloured rings on the ground under every soldier and vehicle, by side.")]
@@ -99,6 +100,7 @@ namespace Universes.UniverseData.war_valley.Client {
         WV_BaseAlerts alerts;
         WV_BattlefieldMoodPresenter mood;
         WV_BattleFeedback battle;
+        WV_SapperFeedback sappers;
         WV_OrderFeedback orders;
         readonly WV_CameraPostProcessing postProcessing = new();
         WV_CommanderCamera cameraRange;
@@ -156,6 +158,7 @@ namespace Universes.UniverseData.war_valley.Client {
             alerts = new WV_BaseAlerts(hud.SetHint);
             mood = new WV_BattlefieldMoodPresenter();
             battle = new WV_BattleFeedback(battleFeedback, selection);
+            sappers = new WV_SapperFeedback(sapperFeedback);
             orders = new WV_OrderFeedback(orderFeedback, selection);
             cameraRange = new WV_CommanderCamera(commanderCamera);
             markers = new WV_UnitMarkers(unitMarkers, IsOwnEntity);
@@ -263,6 +266,7 @@ namespace Universes.UniverseData.war_valley.Client {
             PlayerData.OnPlayerRemoved += FitPlayerList;
             selection.Enable();
             battle.Enable();
+            sappers.Enable();
             // The commander camera only pans and zooms, and the commander is never steered directly.
             GameSettingsClient.HideSettings(UnusedSettings);
 
@@ -281,6 +285,7 @@ namespace Universes.UniverseData.war_valley.Client {
             PlayerData.OnPlayerRemoved -= FitPlayerList;
             selection?.Disable();
             battle?.Disable();
+            sappers?.Disable();
             GameSettingsClient.ShowAllSettings();
             postProcessing.Release();
             cameraRange?.Release();
@@ -305,6 +310,7 @@ namespace Universes.UniverseData.war_valley.Client {
                 InstanceFinder.ClientManager.UnregisterBroadcast<WV_DoctrineEffect>(doctrines.HandleEffect);
                 InstanceFinder.ClientManager.UnregisterBroadcast<WV_RoundBriefing>(HandleBriefing);
                 InstanceFinder.ClientManager.UnregisterBroadcast<WV_BattlefieldShown>(HandleBattlefieldShown);
+                InstanceFinder.ClientManager.UnregisterBroadcast<WV_SapperBlast>(sappers.HandleBlast);
             }
             broadcastsRegistered = false;
         }
@@ -363,6 +369,7 @@ namespace Universes.UniverseData.war_valley.Client {
             InstanceFinder.ClientManager.RegisterBroadcast<WV_DoctrineEffect>(doctrines.HandleEffect);
             InstanceFinder.ClientManager.RegisterBroadcast<WV_RoundBriefing>(HandleBriefing);
             InstanceFinder.ClientManager.RegisterBroadcast<WV_BattlefieldShown>(HandleBattlefieldShown);
+            InstanceFinder.ClientManager.RegisterBroadcast<WV_SapperBlast>(sappers.HandleBlast);
         }
 
         /// <summary>
@@ -441,6 +448,10 @@ namespace Universes.UniverseData.war_valley.Client {
 
         void HandleBriefing(WV_RoundBriefing briefing, Channel channel) {
             alerts.Muted = false;
+            // The server readies every ability for a new round; without this the keys still showed last
+            // round's cooldown and refused with an error sound.
+            if (hud.AbilityBar != null)
+                hud.AbilityBar.ResetCooldowns();
             doctrines.HandleBriefing(briefing, channel);
         }
 
@@ -458,6 +469,7 @@ namespace Universes.UniverseData.war_valley.Client {
         void Update() {
             RegisterBroadcasts();
             battle?.Tick();
+            sappers?.Tick(Camera.main);
             // The panel registers after this controller wakes; fit it once it exists.
             if (playerListForCompany == null)
                 FitPlayerList(null);

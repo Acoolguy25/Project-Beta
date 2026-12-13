@@ -22,6 +22,11 @@ namespace Universes.UniverseData.classic_horror.Client {
         public HudPopup newEntryBadge;
         [SerializeField] Color headingColor = new(0.86f, 0.62f, 0.32f);
         [SerializeField, Range(0.3f, 1f)] float headingScale = 0.72f;
+        [Header("Story books")]
+        [Tooltip("Crane's sermon pages are set in his book's old serif; anything else keeps the body's own font.")]
+        [SerializeField] TMP_FontAsset sermonFont;
+        [Tooltip("Lily's drawings are captioned in a child's hand.")]
+        [SerializeField] TMP_FontAsset drawingFont;
 
         [Header("Sounds")]
         public AudioClip openSound;
@@ -35,6 +40,7 @@ namespace Universes.UniverseData.classic_horror.Client {
         readonly CH_JournalPages pages = new();
         InputAction closeInput;
         string headingHex;
+        TMP_FontAsset bodyFont;
         /// <summary>The heading colour as hex, read on first use (so pages render even before Awake, as in an editor preview).</summary>
         string HeadingHex => headingHex ??= ColorUtility.ToHtmlStringRGB(headingColor);
 
@@ -107,7 +113,12 @@ namespace Universes.UniverseData.classic_horror.Client {
         void Refresh() {
             if (pages.Count == 0) return;
             int page = pages.Current;
-            body.text = Format(pages.Pages[page]);
+            string entry = pages.Pages[page];
+            bodyFont ??= body.font;
+            CH_StoryBook book = CH_StoryBooks.OfEntry(entry);
+            TMP_FontAsset hand = book == CH_StoryBooks.Sermon ? sermonFont : book == CH_StoryBooks.Lily ? drawingFont : null;
+            body.font = hand != null ? hand : bodyFont;
+            body.text = Format(entry);
             pageLabel.text = $"{page + 1} / {pages.Count}";
             SetTurnable(previous, page > 0);
             SetTurnable(next, page + 1 < pages.Count);

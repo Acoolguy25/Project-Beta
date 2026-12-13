@@ -74,6 +74,8 @@ namespace Universes.UniverseData.war_valley.Server {
                 Run(sender, ability, rank, request.position).Forget();
             } else if (result == WV_AbilityResultCode.Cooling) {
                 cooldown = Mathf.Max(0f, readyAt[(sender.ClientId, id)] - now);
+            } else if (result == WV_AbilityResultCode.NoRoom) {
+                WV_ServerCommand.Notify(sender, "Soldier limit reached");
             }
             InstanceFinder.ServerManager.Broadcast(sender, new WV_AbilityResult {
                 ability = request.ability, result = (byte)result, cooldown = cooldown
@@ -89,6 +91,8 @@ namespace Universes.UniverseData.war_valley.Server {
             if (readyAt.TryGetValue((sender.ClientId, ability.Id), out float ready) && Time.time < ready)
                 return WV_AbilityResultCode.Cooling;
             if (ability.Targeted && !IsSaneTarget(position)) return WV_AbilityResultCode.BadTarget;
+            if (ability.Id == WV_AbilityId.Reinforcements && !troops.HasRoomForTroop(sender.ClientId))
+                return WV_AbilityResultCode.NoRoom;
             return WV_AbilityResultCode.Ok;
         }
 
@@ -128,6 +132,18 @@ namespace Universes.UniverseData.war_valley.Server {
                     economy.Grant(clientId, (long)ability.PowerAt(rank), $"+{(long)ability.PowerAt(rank):N0}");
                     Broadcast(clientId, ability, rank, position, impact: true);
                     break;
+                case WV_AbilityId.Barrage:
+                    await Barrage(clientId, ability, rank, position);
+                    break;
+                case WV_AbilityId.Reinforcements:
+                    Reinforce(sender, clientId, ability, rank);
+                    break;
+                case WV_AbilityId.ShockWave:
+                    await UniTask.Delay(TimeSpan.FromSeconds(WV_Abilities.ShockWaveDelay), cancellationToken: destroyCancellationToken);
+                    if (!roundLive()) return;
+                    Stun(position, ability.RadiusAt(rank), ability.PowerAt(rank));
+                    Broadcast(clientId, ability, rank, position, impact: true);
+                    break;
             }
         }
 
@@ -135,6 +151,40 @@ namespace Universes.UniverseData.war_valley.Server {
             InstanceFinder.ServerManager.Broadcast(new WV_AbilityCast {
                 clientId = clientId, ability = (byte)ability.Id, rank = (byte)rank, position = position, impact = impact
             }, true);
+        }
+
+        /// <summary>
+        /// Salvo after salvo of shells over the circle. Each salvo's shells land on fixed points of the
+        /// circle turned a little every salvo, so the whole circle is covered without random gaps; the
+        /// clients get one impact per salvo and draw its shells on the same points.
+        /// </summary>
+        async UniTask Barrage(int clientId, WV_AbilityDefinition ability, int rank, Vector3 centre) {
+            await UniTask.Delay(TimeSpan.FromSeconds(WV_Abilities.BarrageDelay), cancellationToken: destroyCancellationToken);
+            for (int salvo = 0; salvo < WV_Abilities.BarrageSalvos; salvo++) {
+                if (!roundLive()) return;
+                Broadcast(clientId, ability, rank, centre, impact: true);
+                foreach (Vector3 shell in WV_Abilities.BarrageShells(centre, ability.RadiusAt(rank), salvo))
+                    AirStrike(clientId, shell, WV_Abilities.BarrageShellRadius, ability.PowerAt(rank));
+                await UniTask.Delay(TimeSpan.FromSeconds(WV_Abilities.BarrageSalvoInterval), cancellationToken: destroyCancellationToken);
+            }
+        }
+
+        /// <summary>Free soldiers beside the flag, within the commander's soldier limit.</summary>
+        void Reinforce(NetworkConnection sender, int clientId, WV_AbilityDefinition ability, int rank) {
+            WV_Flag flag = WV_Flag.Instance;
+            Vector3 muster = flag != null ? flag.MusterPoint : WV_Battlefield.Active != null ? WV_Battlefield.Active.FlagPosition : Vector3.zero;
+            int deployed = troops.DeployFreeTroops(clientId, WV_Abilities.ReinforcementKind, Mathf.RoundToInt(ability.PowerAt(rank)), muster);
+            if (deployed > 0)
+                WV_ServerCommand.Notify(sender, $"+{deployed} {WV_Rules.GetTroopDisplayName(WV_Abilities.ReinforcementKind)}");
+            Broadcast(clientId, ability, rank, muster, impact: true);
+        }
+
+        /// <summary>Every wave enemy in range stops moving and fighting for <paramref name="seconds"/>.</summary>
+        void Stun(Vector3 centre, float radius, float seconds) {
+            foreach (EntityBase entity in EntitiesIn(centre, radius)) {
+                if (entity.IsDead || !IsWave(entity) || !entity.TryGetComponent(out WV_NPC enemy)) continue;
+                enemy.Stun(seconds);
+            }
         }
 
         /// <summary>Every wave enemy in range takes <paramref name="damage"/>, less towards the edge.</summary>

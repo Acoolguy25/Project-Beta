@@ -174,6 +174,8 @@ between 1.5 m and 0.3 m, so a heal, dust or your own cosmetic trail still reads 
 `BeaconBeam`, `TrailFarFade` and `ShockwaveRingFarFade` fade between 5 m and 1.5 m: use them for a
 trail or ring that other bodies can drag through the lens (a flag carrier, a launch pad going off
 under you), where the plain kinds draw a screen-wide band. Confetti and coins never fade.
+Under an orthographic camera (Camera.main.orthographic) no effect fades: URP's fade reads perspective depth
+and would hide every particle, so the pool draws them with unfaded copies of their materials.
 
 ## Moods: `MoodVolume`, `MoodPreset`
 

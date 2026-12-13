@@ -82,14 +82,19 @@ lobby and on the results card.
 Coins appear round the house (30 at the start, then one every 0.8 s up to 45 on the map). Each player's bag
 holds 40 a round; the coin chip on the role chip counts it and a full bag says so. Every coin also pays account
 gold, which the **shop** spends (key **P**, or the button bottom right; the shared shop kit in
-`Packages/com.ryan.gameframework/Runtime/Shop`). The catalog is `Shared/MM_ShopCatalog.cs`, built from four lists:
-knife skins (`MM_KnifeSkins`, 12 from Rusty to Eclipse), gun skins (`MM_GunSkins`, 7), smoke colours
-(`MM_SmokeStyles`, 7) and the perks (`MM_Perks`). Items are bought once and equipped any time; an equipped
+`Packages/com.ryan.gameframework/Runtime/Shop`). The catalog is `Shared/MM_ShopCatalog.cs`, built from five lists:
+knife skins (`MM_KnifeSkins`, 15 from Rusty to Celestial), gun skins (`MM_GunSkins`, 10), smoke colours
+(`MM_SmokeStyles`, 10), kill effects (`MM_KillEffects`, 8) and the perks (`MM_Perks`, 9). Items are bought once and equipped any time; an equipped
 item applies when the next round starts. A murderer's knife, in the hand and in flight, wears the equipped knife
 skin for everyone to see (the skin colours the blade only, higher tiers glow, the trail matches); a sheriff or
 hero's gun wears the gun skin; NPCs do not pick up coins. What a player owns and wears is saved in the player's
 progress document (`shop` in `MM_SaveData`, version 6). The migration from version 5 keeps what players had:
 knife skins their lifetime coins had unlocked, perks their rounds had unlocked, and the perks they had picked.
+The **Kill effect** tab (`Shared/MM_KillEffects.cs`, 8 from Classic to Supernova) sets what a player murderer's knife
+kill looks like to everyone who sees it: a burst at the victim's chest, a ring on the floor in the effect's colour, and
+for some an echo ring or a few extra puffs round the feet (sparks, smoke, coins, confetti, the kit's heal glow or a small
+blast, `MM_KillFxPiece`). The server picks it (`MM_ClassicRound.KillEffectFor`) and sends it in `MM_KillBroadcast.effect`;
+gun kills and NPC murderers keep the plain red sparks.
 `Shared/MM_Milestones.cs` adds 15 long-term goals (rounds, wins, survivals, kills, throw kills, smoke bombs,
 coins, win streak) that pay gold once, at the end of the round that reaches them. XP: 1 per coin, 10 per kill,
 40 for stopping the murderer, 15 for surviving, 25 for winning.
@@ -116,10 +121,25 @@ chip names the perk in play.
 | Light Feet | Innocent | 260 | Smoke bomb cooldown x0.6 and the dash 1 s longer. |
 | Heartbeat | Innocent | 600 | The server tells you (state `heartbeat`, 0-255) how close the nearest murderer with the knife out is, within 24 m (`heartbeatRange`, full at `heartbeatNearDistance` 6 m); a heartbeat and a red edge quicken as they close in. |
 | Longshot | Murderer | 750 | Thrown knives fly 1.6x as far (`longshotRangeMultiplier`). |
+| Bloodlust | Murderer | 1100 | Every kill gives a 2.5 s burst of speed (`bloodlustSeconds`, x1.35 `bloodlustSpeedMultiplier`), with speed lines on your screen (`MM_KillBroadcast.boostSeconds`). |
+| Marathon | Innocent | 380 | A stamina bar 1.6x as big that refills 1.4x as fast (`marathonStaminaMultiplier`, `marathonRegenMultiplier`; applied by `MM_ServerRunner.ApplyStamina` once the role is dealt, and kept by a hero). |
 
 NPCs have no perks. The picks are saved (`murdererPerk`, `innocentPerk`, save v5) and re-checked against the
 unlocks on load, so a hand-edited save cannot equip a locked perk. Server: `Server/MM_PerkPicker.cs` (requests,
 `MM_PerksBroadcast`) and the effects in `MM_ClassicRound`. Client: `Client/MM_PerkHud.cs`.
+
+### Blackout
+
+In some hunts (`blackoutChance`, 45%) the power fails once, at a random moment between `blackoutEarliestSeconds` (40) and
+`blackoutLatestSeconds` (120) into the hunt, for `blackoutSeconds` (14); the window is squeezed so the lights are back
+15 s before the clock ends (`Shared/MM_Blackout.cs`, tested in `Tests/MM_ContentTests.cs`). While it lasts, townsfolk
+and NPC sheriffs notice a drawn knife only within `blackoutKnifeNoticeDistance` (10 m; kills and throws still show), so
+it is the murderer's moment. Everyone gets a "LIGHTS OUT" banner (the murderer's says "Strike unseen") and "POWER
+RESTORED" after. The server sends the seconds left in every `MM_StateBroadcast.blackoutSeconds`; the client
+(`Client/MM_BlackoutFx.cs`) makes the map's lamps stutter and die, sinks the moon and the ambient light, plays a
+synthesized power-down hum, and puts a faint cool glow round your own character so you can still find a door (a
+glowing knife skin stands out in the dark). When the power comes back the lamps stutter on and every light is put back
+exactly as it was; a map change or the HUD going away restores them at once.
 
 ### NPC murderers and the sheriff
 
@@ -141,7 +161,7 @@ does nothing in builds.
 |---|---|
 | Role reveal | The role card at the top of the screen (your character stays in view below it), a pizzicato sting and a flash in the role's colour; the camera swings behind your character at a low angle (`revealCameraPitch`, 16°; the shared camera default looks almost straight down). Again when you become the hero. |
 | Knife throw | A whoosh, the knife spinning along its line with a trail in the skin's colour; a thud, dust and sparks where it sticks in a wall, and a small light on the stuck knife so it reads in a dark room (`stuckGlow*`); a stuck knife is drawn at twice its flying size (`stuckScale`). |
-| Kill | Sparks, a shockwave ring under the victim and a kill sting where it happened, camera shake by distance (1.5x for the killer). Only players within earshot (`killAudibleDistance`, 45 m) are told. The victim gets a red flash and "YOU WERE KILLED". |
+| Kill | Sparks (or the murderer's kill effect from the shop), a shockwave ring under the victim and a kill sting where it happened, camera shake by distance (1.5x for the killer). Only players within earshot (`killAudibleDistance`, 45 m) are told. The victim gets a red flash and "YOU WERE KILLED". |
 | Coin | A spinning gold coin with a star on each face (shared coin prefab) that bursts on pickup, a coin sound that climbs in pitch while you pick them up in a row, a floating +1 over your head (at the coin it was hidden behind your own character), the bag chip pops; "BAG FULL" when it is. |
 | Smoke bomb | A pop and a whoosh, a thick grey cloud (`MM_SmokeFx`: a poof, a ring and a column of the kit's smoke, topped up five times so it hangs about 3 s), a smoke trail behind the runner, speed lines on the thrower's screen for the burst. |
 | Sheriff down | A horn and alarm, a blue flash, "The sheriff is down" with what it means for you; the floating gun is shown larger with a blue glow (`Prefabs/MM_GunGlow.prefab`), a beam, and a compass chip for living innocents. |
@@ -149,7 +169,8 @@ does nothing in builds.
 | Final 10 s | A beep every second, higher for the last three. |
 | Murderer cooldowns | The dagger chip counts the kill cooldown down, the throw prompt counts the throw down; a beep when the knife is ready. |
 | After death | The camera follows the character you spectate at `spectateCameraPitch` (20°), set once per new target. The shared spectate bar (themed for every game, `SpectateBarAuthoring`) says "Spectating", the name in a softened team colour, the level for players, and health only when hurt. |
-| Results | The shared spectate bar is hidden under the results card (`ClientSpectate.SetBarHidden`). A win or lose sting, confetti over you when you win, "NEW KNIFE SKIN" when this round's coins unlocked one, your win streak ("3 wins in a row · new best!"). |
+| Results | The shared spectate bar is hidden under the results card (`ClientSpectate.SetBarHidden`). A win or lose sting, confetti over you when you win, and your win streak from the second win in a row ("3 wins in a row · best"). |
+| Blackout | The lamps stutter and die with a power-down hum, glowing shades go dark, the moon and ambient sink and a faint cool glow stays round your own character; "LIGHTS OUT" (the murderer's banner says "Strike unseen"), then the lamps stutter back on with "POWER RESTORED" (`MM_BlackoutFx`). |
 
 The HUD also applies the kit's **WarmIndoor** post-processing mood while the game is open. Shot tracers,
 impacts and footsteps come from the shared weapon and character code.
@@ -257,10 +278,12 @@ The hotel's outside windows are frosted (they face the garden wall).
 
 ## Saved progress
 
-`Server/MM_SaveData.cs` (version 5): rounds played, Classic wins per role, the current and best win
-streak (only a round your team won *and* you survived extends it, `MM_RoundRules.ExtendsStreak`), rounds survived, murders and throw kills, murderers shot, guns picked up, lifetime coins (which
-unlock knife skins), smoke bombs thrown, the two perk picks, and the luck that raises a player's odds of being murderer or sheriff after rounds
-without the role.
+`Server/MM_SaveData.cs` (version 6): rounds played, Classic wins per role, the current and best win
+streak (only a round your team won *and* you survived extends it, `MM_RoundRules.ExtendsStreak`), rounds survived,
+murders and throw kills, murderers shot, guns picked up, coins collected, smoke bombs thrown, the shop inventory
+(`shop`: every perk, skin, smoke colour and kill effect you own and wear), the milestones already paid, and the luck
+that raises a player's odds of being murderer or sheriff after rounds without the role. New shop items need no
+save change: they are new ids in the same inventory.
 
 ## Code
 

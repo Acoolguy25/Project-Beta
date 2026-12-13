@@ -76,6 +76,8 @@ namespace Universes.UniverseData.dot_invaders {
         RallyCry = 2,
         /// <summary>Every base is much harder to take for a while.</summary>
         Bulwark = 3,
+        /// <summary>The team's troops march much faster for a while, those already on the road included.</summary>
+        Blitz = 4,
     }
 
     /// <summary>Tuning of the Rally Cry ability, exposed on the server runner.</summary>
@@ -106,6 +108,20 @@ namespace Universes.UniverseData.dot_invaders {
         [Range(1f, 60f)] public float seconds = DefaultSeconds;
         [Tooltip("Seconds into the match before it can be used.")]
         [Range(0f, 120f)] public float lockedSeconds = 45f;
+    }
+
+    /// <summary>Tuning of the Blitz ability, exposed on the server runner.</summary>
+    [Serializable]
+    public sealed class DI_BlitzTuning {
+        public const float DefaultSpeed = 1.8f;
+        public const float DefaultSeconds = 8f;
+
+        [Tooltip("Troop speed multiplier of the team while Blitz runs (on top of perks and speed bases).")]
+        [Range(1f, 4f)] public float speedMultiplier = DefaultSpeed;
+        [Tooltip("How long Blitz lasts (seconds).")]
+        [Range(1f, 30f)] public float seconds = DefaultSeconds;
+        [Tooltip("Seconds into the match before it can be used, so it cannot decide the opening land grab.")]
+        [Range(0f, 120f)] public float lockedSeconds = 30f;
     }
 
     /// <summary>Tuning of the Overdrive ability, exposed on the server runner.</summary>
@@ -150,6 +166,7 @@ namespace Universes.UniverseData.dot_invaders {
         public const string Berserker = "berserker";
         public const string RallyCry = "rally_cry";
         public const string Bulwark = "bulwark";
+        public const string Blitz = "blitz";
         /// <summary>Unlock id of the second perk slot (not a perk).</summary>
         public const string SecondSlot = "perk_slot_2";
         public const int SecondSlotLevel = 20;
@@ -198,6 +215,9 @@ namespace Universes.UniverseData.dot_invaders {
             new(Bulwark, "Bulwark",
                 $"Bases defend ×{DI_BulwarkTuning.DefaultDefence:0.#} for {DI_BulwarkTuning.DefaultSeconds:0}s. Replaces Overdrive.", "shield", 0,
                 With(e => { e.ability = DI_AbilityKind.Bulwark; return e; }), 500),
+            new(Blitz, "Blitz",
+                $"Troops march ×{DI_BlitzTuning.DefaultSpeed:0.#} faster for {DI_BlitzTuning.DefaultSeconds:0}s. Replaces Overdrive.", "speed", 0,
+                With(e => { e.ability = DI_AbilityKind.Blitz; return e; }), 550),
         };
 
         static string Percent(float multiplier) => $"{Mathf.RoundToInt((multiplier - 1f) * 100f)}%";

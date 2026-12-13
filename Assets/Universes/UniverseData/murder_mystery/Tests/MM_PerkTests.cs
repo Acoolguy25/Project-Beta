@@ -46,6 +46,10 @@ namespace Universes.UniverseData.murder_mystery.Tests {
             Assert.That(tuning.ThrowCooldownFor(MM_Perk.Haste), Is.LessThan(tuning.ThrowCooldownFor(MM_Perk.None)));
             Assert.That(tuning.SmokeCooldownFor(MM_Perk.LightFeet), Is.LessThan(tuning.smokeCooldownSeconds));
             Assert.That(tuning.SmokeBoostFor(MM_Perk.LightFeet), Is.GreaterThan(tuning.smokeBoostSeconds));
+            Assert.That(tuning.StaminaMultiplierFor(MM_Perk.Marathon), Is.GreaterThan(1f));
+            Assert.That(tuning.StaminaRegenMultiplierFor(MM_Perk.Marathon), Is.GreaterThan(1f));
+            Assert.That(tuning.StaminaMultiplierFor(MM_Perk.Lucky), Is.EqualTo(1f));
+            Assert.That(tuning.bloodlustSpeedMultiplier, Is.GreaterThan(1f));
         }
     }
 }

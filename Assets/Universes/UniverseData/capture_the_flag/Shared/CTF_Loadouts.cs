@@ -6,7 +6,7 @@ namespace Universes.UniverseData.capture_the_flag {
     public enum CTF_Weapon : byte { Sidearm, BurstRifle, Scattergun, Marksman, AssaultRifle, MachinePistol }
 
     /// <summary>A passive bonus a player picks for each life. Saved by id and sent over the wire: only ever append.</summary>
-    public enum CTF_Perk : byte { None, SecondWind, FleetFoot, FlagRunner, SteadyAim, Adrenaline, Guardian, FieldMedic, QuickHands, IronSkin, LongShot }
+    public enum CTF_Perk : byte { None, SecondWind, FleetFoot, FlagRunner, SteadyAim, Adrenaline, Guardian, FieldMedic, QuickHands, IronSkin, LongShot, Siphon, Tinkerer }
 
     /// <summary>Which half of the loadout a request changes.</summary>
     public enum CTF_LoadoutSlot : byte { Weapon, Perk }
@@ -161,6 +161,8 @@ namespace Universes.UniverseData.capture_the_flag {
             new(CTF_Perk.QuickHands, "quick_hands", "Quick Hands", "Faster reload", "bolt", CTF_ShopCatalog.QuickHands),
             new(CTF_Perk.IronSkin, "iron_skin", "Iron Skin", "More health", "shield", CTF_ShopCatalog.IronSkin),
             new(CTF_Perk.LongShot, "long_shot", "Long Shot", "Longer range", "my_location", CTF_ShopCatalog.LongShot),
+            new(CTF_Perk.Siphon, "siphon", "Siphon", "Your hits heal you", "heart_drop", CTF_ShopCatalog.Siphon),
+            new(CTF_Perk.Tinkerer, "tinkerer", "Tinkerer", "Gadget recharges faster", "auto_repair", CTF_ShopCatalog.Tinkerer),
         };
 
         public static CTF_WeaponDefinition Get(CTF_Weapon weapon) {

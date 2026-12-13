@@ -1033,6 +1033,21 @@ namespace Universes.UniverseData.dot_invaders.Tests {
         }
 
         [Test]
+        public void BlitzSpeedsTheTeamsTroopsWhileItRuns() {
+            object state = GiveAbility(1, DI_AbilityKind.Blitz);
+            var tuning = (DI_BlitzTuning)Get(runner, "blitz");
+            Set(runner, "matchElapsed", tuning.lockedSeconds + 1f);
+            float normal = (float)Call("TeamMoveSpeed", 1);
+            Assert.That(Call("AbilityStateOf", 1), Is.EqualTo(DI_AbilityState.Ready));
+            Set(state, "used", true);
+            Set(state, "endsAt", tuning.lockedSeconds + 1f + tuning.seconds);
+            Assert.That((float)Call("TeamMoveSpeed", 1), Is.EqualTo(normal * tuning.speedMultiplier).Within(1e-3f));
+            Assert.That((float)Call("TeamMoveSpeed", 0), Is.EqualTo(normal).Within(1e-3f), "Other teams march as before.");
+            Set(runner, "matchElapsed", tuning.lockedSeconds + 2f + tuning.seconds);
+            Assert.That((float)Call("TeamMoveSpeed", 1), Is.EqualTo(normal).Within(1e-3f), "It ends.");
+        }
+
+        [Test]
         public void EachAbilityKeepsItsOwnWaitAndKind() {
             GiveAbility(0, DI_AbilityKind.RallyCry);
             GiveAbility(1, DI_AbilityKind.Bulwark);

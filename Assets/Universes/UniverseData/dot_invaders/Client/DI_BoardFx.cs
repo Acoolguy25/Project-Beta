@@ -123,13 +123,26 @@ namespace Universes.UniverseData.dot_invaders.Client {
         [SerializeField, Range(0.1f, 1f)] float overdriveTextSize = 0.2f;
         [SerializeField, Min(0.1f)] float overdriveTextSeconds = 1.4f;
         [SerializeField] Color overdriveTextColor = new(1f, 0.82f, 0.3f);
-        [Header("Rally Cry and Bulwark")]
+        [Header("Rally Cry, Bulwark and Blitz")]
         [SerializeField] string rallyText = "RALLY!";
         [SerializeField] Color rallyColor = new(0.55f, 0.9f, 1f);
         [SerializeField] Color rallyFlash = new(0.5f, 0.85f, 1f, 0.16f);
         [SerializeField] string bulwarkText = "BULWARK!";
         [SerializeField] Color bulwarkColor = new(0.6f, 0.75f, 1f);
         [SerializeField] Color bulwarkFlash = new(0.55f, 0.7f, 1f, 0.16f);
+        [SerializeField] string blitzText = "BLITZ!";
+        [SerializeField] Color blitzColor = new(0.45f, 0.95f, 1f);
+        [SerializeField] Color blitzFlash = new(0.45f, 0.9f, 1f, 0.14f);
+
+        [Header("Capture flairs (shop)")]
+        [Tooltip("Size of a flair's burst next to the plain capture ring (captureRingScale).")]
+        [SerializeField, Min(0f)] float flairScale = 4f;
+        [Tooltip("Nova: the two rings that follow the capture ring, each this share of the one before, so they ripple " +
+                 "inside it instead of sweeping over the neighbouring bases.")]
+        [SerializeField, Range(0.1f, 1f)] float novaRingShare = 0.62f;
+        [SerializeField, Min(0f)] float novaRingDelay = 0.09f;
+        [Tooltip("Thunder: the wide outer ring, as a multiple of the capture ring.")]
+        [SerializeField, Min(1f)] float thunderRingFactor = 1.3f;
 
         [Header("Bounties")]
         [SerializeField] Color bountyColor = new(1f, 0.79f, 0.29f);
@@ -207,6 +220,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 PresentAbility(previous.overdriveTeams, next.overdriveTeams, DI_AbilityKind.Overdrive, next, teamColor);
                 PresentAbility(previous.rallyTeams, next.rallyTeams, DI_AbilityKind.RallyCry, next, teamColor);
                 PresentAbility(previous.bulwarkTeams, next.bulwarkTeams, DI_AbilityKind.Bulwark, next, teamColor);
+                PresentAbility(previous.blitzTeams, next.blitzTeams, DI_AbilityKind.Blitz, next, teamColor);
                 PresentBounty(previous, next, views);
                 PresentWarps(next, views);
             } else {
@@ -301,7 +315,9 @@ namespace Universes.UniverseData.dot_invaders.Client {
             int you = next.yourTeamId;
             foreach (DI_Capture capture in captures) {
                 Vector3 position = World(next.basePositions[capture.baseId]);
-                GameFx.Play(FxKind.ShockwaveRing, position, Color.Lerp(teamColor(capture.teamId), Color.white, captureRingWhiten), captureRingScale);
+                Color ring = Color.Lerp(teamColor(capture.teamId), Color.white, captureRingWhiten);
+                GameFx.Play(FxKind.ShockwaveRing, position, ring, captureRingScale);
+                PlayFlair(DI_Skins.OfTeam(next.skinTeams, next.skinFlairs, capture.teamId, DI_SkinSlot.Flair), position, ring);
                 if (capture.baseId < views.Count)
                     views[capture.baseId].PlayPunch(capturePunch, capturePunchSeconds);
                 if (you >= 0 && capture.teamId == you) {
@@ -312,6 +328,39 @@ namespace Universes.UniverseData.dot_invaders.Client {
                 } else {
                     GameSfx.Play(captureSound, otherCaptureVolume);
                 }
+            }
+        }
+
+        /// <summary>The capture flair the capturing team bought, on top of the plain ring (nothing for the default look).</summary>
+        void PlayFlair(DI_SkinDefinition flair, Vector3 position, Color ring) {
+            if (flair == null)
+                return;
+            switch (flair.Flair) {
+                case DI_FlairStyle.Fireworks:
+                    GameFx.Play(FxKind.Confetti, position, flairScale);
+                    break;
+                case DI_FlairStyle.Thunder:
+                    GameFx.Play(FxKind.Sparks, position, Vector3.up, ring, flairScale);
+                    GameFx.Play(FxKind.ShockwaveRing, position, ring, captureRingScale * thunderRingFactor);
+                    break;
+                case DI_FlairStyle.GoldRush:
+                    GameFx.Play(FxKind.CoinBurst, position, flairScale);
+                    break;
+                case DI_FlairStyle.Inferno:
+                    GameFx.Play(FxKind.ExplosionSmall, position, flairScale);
+                    break;
+                case DI_FlairStyle.Nova:
+                    StartCoroutine(NovaRings(position, ring));
+                    break;
+            }
+        }
+
+        IEnumerator NovaRings(Vector3 position, Color ring) {
+            float scale = captureRingScale;
+            for (int i = 0; i < 2; i++) {
+                yield return new WaitForSecondsRealtime(novaRingDelay);
+                scale *= novaRingShare;
+                GameFx.Play(FxKind.ShockwaveRing, position, ring, scale);
             }
         }
 
@@ -344,6 +393,7 @@ namespace Universes.UniverseData.dot_invaders.Client {
             (string text, Color textColor, Color flash) = kind switch {
                 DI_AbilityKind.RallyCry => (rallyText, rallyColor, rallyFlash),
                 DI_AbilityKind.Bulwark => (bulwarkText, bulwarkColor, bulwarkFlash),
+                DI_AbilityKind.Blitz => (blitzText, blitzColor, blitzFlash),
                 _ => (overdriveText, overdriveTextColor, overdriveFlash),
             };
             foreach (int team in after) {
