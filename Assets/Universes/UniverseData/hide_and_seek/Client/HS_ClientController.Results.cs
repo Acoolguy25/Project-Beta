@@ -150,9 +150,10 @@ namespace Universes.UniverseData.hide_and_seek.Client {
                 SetBannerRow(bannerMvp, "");
                 return;
             }
-            string muted = UITheme.ToRichTextHex(Theme.textMuted);
+            // "MVP  Sam · 70 pts": the label in the secondary colour, then the name, and the dot between name and score.
+            string label = UITheme.ToRichTextHex(Theme.textSecondary);
             string who = recap.mvpClientId == MyId ? "You" : recap.mvpName;
-            SetBannerRow(bannerMvp, $"<b>MVP</b>{Separator}{who}  <color=#{muted}>{recap.mvpPoints} pts</color>");
+            SetBannerRow(bannerMvp, $"<color=#{label}><b>MVP</b></color>  {who}{Separator}<color=#{UITheme.ToRichTextHex(Theme.textMuted)}>{recap.mvpPoints} pts</color>");
         }
     }
 }

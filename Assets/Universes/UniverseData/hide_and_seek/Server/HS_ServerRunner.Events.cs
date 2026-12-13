@@ -12,8 +12,9 @@ namespace Universes.UniverseData.hide_and_seek.Server {
     /// Mid-round map events, so no two rounds play the same: a Blackout (the house goes dark on every
     /// client), a seekers' Frenzy (they run faster), a Shuffle (hiders must reach another room in time
     /// or the seekers get a fix on them), a Freeze (the opposite: hiders who move are pinged, those who
-    /// hold still are paid) or a Gold Rush (one gold pumpkin worth a lot lights up far from everyone, see
-    /// <c>HS_ServerRunner.Pumpkins</c>). At most one per round, never the same kind twice in a row,
+    /// hold still are paid), a Gold Rush (one gold pumpkin worth a lot lights up far from everyone, see
+    /// <c>HS_ServerRunner.Pumpkins</c>) or Midnight (the clock counts down to twelve; at the stroke hiders in the
+    /// open are pinged and hiders shut in a closet are paid, see <see cref="HS_RoundEnd.AtMidnight"/>). At most one per round, never the same kind twice in a row,
     /// except today's featured event (<see cref="HS_Daily"/>), which comes most rounds and pays double for its play.
     /// </summary>
     public sealed partial class HS_ServerRunner {
@@ -143,12 +144,47 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             HS_RoundEvent kind = activeEvent;
             if (kind == HS_RoundEvent.None) return;
             if (kind == HS_RoundEvent.Freeze) PayStillHiders();
+            if (kind == HS_RoundEvent.Midnight && !roundOver) StrikeMidnight();
             activeEvent = HS_RoundEvent.None;
             if (kind == HS_RoundEvent.Shuffle && !roundOver) PingStayers();
             if (kind == HS_RoundEvent.Golden) PutOutGoldenPumpkin();
             if (kind == HS_RoundEvent.Frenzy) ApplyAll();
             InstanceFinder.ServerManager.Broadcast(new HS_EventBroadcast { round = round, kind = kind, started = false });
             MarkDirty();
+        }
+
+        /// <summary>
+        /// Twelve o'clock (the Midnight event ran its course): every hider shut in a closet is paid (doubled on the Witching
+        /// Hour), every hider out in the open is pinged to the seekers, and a blended hider is left alone.
+        /// </summary>
+        void StrikeMidnight() {
+            var positions = new List<Vector3>();
+            var pinged = new HashSet<NetworkConnection>();
+            foreach (var pair in roles) {
+                if (!pair.Key.IsActive || !TryGetLiveCharacter(pair.Key, out LocalCharacter hider)) continue;
+                Vector3 at = hider.transform.position;
+                switch (HS_RoundEnd.AtMidnight(pair.Value == HS_Role.Hider, InShutCloset(at), IsBlended(pair.Key))) {
+                    case HS_RoundEnd.MidnightFate.Paid:
+                        NetworkConnection safe = pair.Key;
+                        PlayerProgress.Modify<HS_SaveData>(safe, save => save.midnightsSafe++);
+                        AddFeaturedPoints(safe, scoring.midnightPoints, HS_RoundEvent.Midnight, "Safe at midnight", "Safe at midnight x2");
+                        break;
+                    case HS_RoundEnd.MidnightFate.Pinged:
+                        positions.Add(HS_Rules.Blur(at, random));
+                        pinged.Add(pair.Key);
+                        break;
+                }
+            }
+            SendPing(positions, HS_Rules.MidnightWarning, pair => pinged.Contains(pair.Key));
+        }
+
+        /// <summary>Whether <paramref name="position"/> is inside a walk-in hiding spot whose door is shut.</summary>
+        bool InShutCloset(Vector3 position) {
+            for (int i = 0; i < DoorCount; i++) {
+                HS_HideDoor door = map.doors[i];
+                if (door != null && !door.IsOpen && door.Contains(position)) return true;
+            }
+            return false;
         }
 
         void PingStayers() {

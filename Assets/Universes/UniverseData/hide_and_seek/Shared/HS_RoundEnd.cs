@@ -107,6 +107,16 @@ namespace Universes.UniverseData.hide_and_seek {
         /// </summary>
         public static bool HeldStillThroughFreeze(bool moved, bool stillHiding, bool seekerCameNear) => !moved && stillHiding && seekerCameNear;
 
+        /// <summary>What the stroke of twelve does to one player in the Midnight event.</summary>
+        public enum MidnightFate { Nothing, Pinged, Paid }
+
+        /// <summary>
+        /// The Midnight event's stroke of twelve: a hider still hiding who is shut in a closet is paid, a blended hider
+        /// is left alone (blending is its own way of hiding), and any other hider is pinged to the seekers.
+        /// </summary>
+        public static MidnightFate AtMidnight(bool stillHiding, bool inShutCloset, bool blended) =>
+            !stillHiding ? MidnightFate.Nothing : inShutCloset ? MidnightFate.Paid : blended ? MidnightFate.Nothing : MidnightFate.Pinged;
+
         /// <summary>Whether any of <paramref name="seekers"/> is within <paramref name="range"/> of <paramref name="hider"/>.</summary>
         public static bool AnyWithin(UnityEngine.Vector3 hider, IReadOnlyList<UnityEngine.Vector3> seekers, float range) {
             float rangeSq = range * range;

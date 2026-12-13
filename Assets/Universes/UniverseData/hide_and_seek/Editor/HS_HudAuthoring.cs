@@ -43,7 +43,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             // The map events and the pumpkins share the abilities' game-icons silhouettes, so everything that
             // happens in the round reads as one family next to the Material chrome icons.
             TauntIcon = "megaphone", BlackoutIcon = "moon", FrenzyIcon = "siren", ShuffleIcon = "cycle", PumpkinIcon = "pumpkin",
-            FreezeIcon = "snowflake", GoldenIcon = "pumpkin";
+            FreezeIcon = "snowflake", GoldenIcon = "pumpkin", MidnightIcon = "pocket_watch";
 
         const string AudioFolder = HS_Authoring.Root + "/Audio";
         /// <summary>The kit's edge-only vignette (clear centre), reused for the blended hider's tint.</summary>
@@ -54,6 +54,8 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
 #if UNITY_SERVER
             return UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
 #else
+            // Hats first: the shop's cards show their pictures.
+            HS_HatModel[] hats = HS_HatAuthoring.Build();
             RectTransform canvas = Canvas("HideAndSeekHUD", 25);
             var hud = canvas.gameObject.AddComponent<HS_ClientController>();
             BuildHeartbeat(canvas, hud);
@@ -89,6 +91,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             hud.shuffleIcon = UIThemeAssets.Icon(ShuffleIcon);
             hud.freezeIcon = UIThemeAssets.Icon(FreezeIcon);
             hud.goldenIcon = UIThemeAssets.Icon(GoldenIcon);
+            hud.midnightIcon = UIThemeAssets.Icon(MidnightIcon);
             hud.pumpkinIcon = UIThemeAssets.Icon(PumpkinIcon);
             hud.abilityIcons = new Sprite[HS_Abilities.Count];
             for (int i = 1; i < HS_Abilities.Count; i++) hud.abilityIcons[i] = UIThemeAssets.Icon(HS_Abilities.Info((HS_Ability)i).Icon);
@@ -98,6 +101,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             var flicker = canvas.gameObject.AddComponent<HS_LightFlicker>();
             BuildAbilityFeel(canvas, hud);
             BuildBlackout(canvas, hud, flicker);
+            canvas.gameObject.AddComponent<HS_Hats>().Configure(hats, canvas.GetComponent<HS_AbilityFeel>());
             return SavePrefab(canvas.gameObject, PrefabPath);
 #endif
         }
@@ -131,7 +135,10 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             hud.lastHiderSting = Sound(0.9f, 0f, 0.5f, 0f, 0f, "sting_last_hider");
             hud.lastHiderVoice = Sound(0.9f, 0f, 0.5f, 0f, 0f, "voice_hurry_up");
             // Taunts must carry: a seeker anywhere in the house hears roughly where it came from.
-            hud.tauntSound = Sound(1f, 1.5f, 0.3f, 15f, 170f, "taunt_1", "taunt_2", "taunt_3");
+            hud.tauntSound = Sound(1f, 1.5f, 0.3f, 15f, 170f, HS_Cosmetics.TauntOrClassic(HS_Cosmetics.ClassicTaunt).Clips);
+            // The shop's taunts carry as far; a little less pitch jitter, since several of them are tunes.
+            hud.tauntSounds = HS_Cosmetics.Taunts.Where(t => t.Id != HS_Cosmetics.ClassicTaunt)
+                .Select(t => new HS_TauntSound { id = t.Id, sound = Sound(1f, 0.5f, 0.3f, 15f, 170f, t.Clips) }).ToArray();
             hud.blindTick = Sound(0.55f, 0.2f, 0.2f, 0f, 0f, "tick");
             hud.pointsSound = Sound(KitAudioFolder, 0.55f, 1f, 0.1f, 0f, 0f, "coin");
             hud.eventSound = Sound(KitAudioFolder, 0.8f, 0f, 0.5f, 0f, 0f, "horn");
@@ -211,7 +218,8 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             // The clock is heard through the foyer and the rooms beside it (world units).
             AudioSource clock = Loop(canvas, "Clock", "clock_loop", 0.7f, 1f, 8f, 70f);
             // Door creaks belong to the real closet doors now, so the house's random creaks never fake one.
-            Wire(ambience, ("controller", hud), ("wind", wind), ("clock", clock),
+            // Midnight's stroke of twelve rings from the clock across the whole manor.
+            Wire(ambience, ("controller", hud), ("wind", wind), ("clock", clock), ("midnightBell", Sound(1f, 0f, 1f, 30f, 320f, "midnight_bell")),
                 ("creaks", Sound(0.55f, 2f, 1f, 6f, 60f, "creak_1", "creak_2", "creak_3")));
         }
 
@@ -313,6 +321,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             RectTransform layer = Layer(canvas, "Role");
             RectTransform card = Card(layer, "RoleCard", Vector2.zero, new Vector2(16f, 16f), new Vector2(300f, 88f), UIColorRole.Overlay, 18f);
             hud.roleCard = Fader(layer, false);
+            hud.roleCardRect = card;
             RectTransform accent = Pinned(card, "Accent", new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(6f, 64f));
             hud.roleAccent = Free(Rounded(accent, UIColorRole.Success, 3f, raycast: false));
             RectTransform badge = Pinned(card, "Badge", new Vector2(0f, 0.5f), new Vector2(28f, 0f), new Vector2(56f, 56f));
@@ -325,6 +334,16 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             // One line of keys and single words ("E tag  1-3 tools"), never a sentence.
             hud.roleHint.textWrappingMode = TextWrappingModes.NoWrap;
             hud.roleHint.overflowMode = TextOverflowModes.Overflow;
+            // The text column starts after the badge at a fixed inset, so the card can hug its text (the controller sets
+            // its width: HS_ClientController.roleCardWidth).
+            foreach (TMP_Text label in new[] { hud.roleTitle, hud.roleHint }) {
+                RectTransform rect = label.rectTransform;
+                rect.anchorMin = new Vector2(0f, rect.anchorMin.y);
+                rect.anchorMax = new Vector2(1f, rect.anchorMax.y);
+                rect.offsetMin = new Vector2(RoleTextLeft, 0f);
+                rect.offsetMax = new Vector2(-RoleTextRight, 0f);
+            }
+            hud.roleTextInset = RoleTextLeft + RoleTextRight;
 
             // The room chip and the points chip share one row over the role card, each hugging its text; the points
             // chip is hidden between rounds and the row closes up around it (a hidden fader deactivates its chip).
@@ -339,6 +358,9 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
             hud.locationLabel.overflowMode = TextOverflowModes.Overflow;
             hud.locationChip = Fader(chipLayer, false);
         }
+
+        /// <summary>Where the role card's text column starts (after the accent and badge) and its right margin.</summary>
+        const float RoleTextLeft = 98f, RoleTextRight = 20f;
 
         /// <summary>The row the room and points chips sit in (BuildRoleCard makes it, BuildPointsChip adds to it).</summary>
         static RectTransform chipsRow;
@@ -795,7 +817,7 @@ namespace Universes.UniverseData.hide_and_seek.Editor {
 
         /// <summary>The shared shop window; its small open button sits above the challenges panel's spot, bottom right.</summary>
         static void BuildShop(RectTransform canvas, HS_ClientController hud) {
-            var panel = ShopPanelAuthoring.AddTo(canvas, HS_Shop.Catalog);
+            var panel = ShopPanelAuthoring.AddTo(canvas, HS_Shop.Catalog, pictures: HS_HatAuthoring.Picture);
             panel.SetOpenButtonPlacement(new Vector2(1f, 0f), new Vector2(-16f, 124f));
             PrefabUtility.RecordPrefabInstancePropertyModifications(panel);
             hud.shopPanel = panel;

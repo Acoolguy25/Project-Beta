@@ -77,6 +77,8 @@ namespace Universes.UniverseData.hide_and_seek {
         public bool brave;
         /// <summary>Taunts the taunter has used this round, so their HUD's count survives a reconnect or a late state.</summary>
         public int used;
+        /// <summary>The taunter's taunt sound from the shop (<see cref="HS_Cosmetics.Taunts"/>); empty plays the Classic.</summary>
+        public string tauntId;
         /// <summary>
         /// Not a taunt: the server is correcting the taunter's count after refusing a request (sent to
         /// that client only, with <see cref="used"/> and no XP).
@@ -104,12 +106,13 @@ namespace Universes.UniverseData.hide_and_seek {
     /// <summary>A role ability. Hiders: Dash, Decoy, Blend. Seekers (and found hiders): Rush, Radar, Flashlight.</summary>
     public enum HS_Ability : byte { None, Dash, Decoy, Blend, Rush, Radar, Flashlight }
 
-    /// <summary>Something that shakes up a round while the seekers hunt.</summary>
     /// <summary>
-    /// Mid-round map events. Values travel as bytes and pick the day's twist (<see cref="HS_Daily"/>): only ever append.
-    /// Freeze: hiders who move are pinged. Golden: one gold pumpkin worth a lot lights up far from everyone.
+    /// Mid-round map events that shake up a round while the seekers hunt. Values travel as bytes and pick the day's
+    /// twist (<see cref="HS_Daily"/>): only ever append. Freeze: hiders who move are pinged. Golden: one gold pumpkin
+    /// worth a lot lights up far from everyone. Midnight: the clock counts down to twelve; at the stroke every hider
+    /// out in the open is pinged and every hider shut in a closet is paid.
     /// </summary>
-    public enum HS_RoundEvent : byte { None, Blackout, Frenzy, Shuffle, Freeze, Golden }
+    public enum HS_RoundEvent : byte { None, Blackout, Frenzy, Shuffle, Freeze, Golden, Midnight }
 
     /// <summary>A player asks to use one of their abilities; the server checks role, phase, unlock and cooldown.</summary>
     public struct HS_AbilityRequest : IBroadcast {

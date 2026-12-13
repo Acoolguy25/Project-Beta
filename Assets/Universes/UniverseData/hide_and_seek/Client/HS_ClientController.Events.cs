@@ -77,7 +77,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
 
         void OnEvent(HS_EventBroadcast message, Channel channel) => SetEvent(message.started ? message.kind : HS_RoundEvent.None, message.seconds, true);
 
-        int EventSecondsLeft => activeEvent == HS_RoundEvent.None ? 0 : Mathf.Max(0, Mathf.CeilToInt(eventEndsAt - Time.unscaledTime));
+        /// <summary>Seconds the running map event has left (0 when none runs).</summary>
+        public int EventSecondsLeft => activeEvent == HS_RoundEvent.None ? 0 : Mathf.Max(0, Mathf.CeilToInt(eventEndsAt - Time.unscaledTime));
 
         void SetEvent(HS_RoundEvent kind, int seconds, bool announce) {
             bool starting = kind != HS_RoundEvent.None && kind != activeEvent;
@@ -130,6 +131,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             HS_RoundEvent.Shuffle => shuffleIcon,
             HS_RoundEvent.Freeze => freezeIcon,
             HS_RoundEvent.Golden => goldenIcon,
+            HS_RoundEvent.Midnight => midnightIcon,
             _ => infoIcon,
         };
 
@@ -140,6 +142,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             HS_RoundEvent.Shuffle => shuffleColor,
             HS_RoundEvent.Freeze => coldColor,
             HS_RoundEvent.Golden => goldenColor,
+            HS_RoundEvent.Midnight => midnightColor,
             _ => Theme.warning,
         };
 
@@ -162,6 +165,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             HS_RoundEvent.Shuffle => "SHUFFLE",
             HS_RoundEvent.Freeze => "FREEZE",
             HS_RoundEvent.Golden => "GOLD RUSH",
+            HS_RoundEvent.Midnight => "MIDNIGHT",
             _ => "",
         };
 
@@ -185,6 +189,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             (HS_RoundEvent.Freeze, true) => "Movers get pinged",
             (HS_RoundEvent.Golden, false) => "Find the gold pumpkin",
             (HS_RoundEvent.Golden, true) => "Snuff the gold pumpkin",
+            (HS_RoundEvent.Midnight, false) => "Get behind a closed door",
+            (HS_RoundEvent.Midnight, true) => "Twelve pings the open",
             _ => "",
         };
     }

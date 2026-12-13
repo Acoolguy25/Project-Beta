@@ -36,6 +36,8 @@ namespace Universes.UniverseData.hide_and_seek {
         [Min(0)] public int shufflePoints = 20;
         [Tooltip("Paid at the end of a Freeze event to a hider who held still through it while a seeker came near (and was not found).")]
         [Min(0)] public int freezePoints = 20;
+        [Tooltip("Paid when the Midnight event strikes twelve to a hider shut in a closet (behind a closed door).")]
+        [Min(0)] public int midnightPoints = 15;
         [Tooltip("A hider grabbed the Gold Rush event's gold pumpkin.")]
         [Min(0)] public int goldenPoints = 40;
 
@@ -201,6 +203,8 @@ namespace Universes.UniverseData.hide_and_seek {
         [Tooltip("Holding still only pays when a seeker came this close (world units) during the Freeze: nerve near danger earns " +
                  "it, a hider tucked away across the map does not.")]
         [Min(0f)] public float freezeNearRange = 25f;
+        [Tooltip("Midnight: the clock counts down; at twelve hiders in the open are pinged and hiders shut in a closet are paid.")]
+        [Min(5)] public int midnightSeconds = 20;
         [Tooltip("Gold Rush: one gold pumpkin lights up far from everyone until a hider grabs it, a seeker snuffs it or time runs out.")]
         [Min(5)] public int goldenSeconds = 25;
         [Tooltip("The gold pumpkin never lights up closer than this to a player (fewer when the map has no such spot).")]
@@ -213,6 +217,7 @@ namespace Universes.UniverseData.hide_and_seek {
         [Min(0f)] public float shuffleWeight = 1f;
         [Min(0f)] public float freezeWeight = 1f;
         [Min(0f)] public float goldenWeight = 1f;
+        [Min(0f)] public float midnightWeight = 1f;
 
         [Tooltip("Today's featured event (HS_Daily) multiplies the points for its play by this.")]
         [Min(1)] public int featuredPayMultiplier = 2;
@@ -226,6 +231,7 @@ namespace Universes.UniverseData.hide_and_seek {
             HS_RoundEvent.Shuffle => shuffleSeconds,
             HS_RoundEvent.Freeze => freezeSeconds,
             HS_RoundEvent.Golden => goldenSeconds,
+            HS_RoundEvent.Midnight => midnightSeconds,
             _ => 0,
         };
 
@@ -235,6 +241,7 @@ namespace Universes.UniverseData.hide_and_seek {
             HS_RoundEvent.Shuffle => shuffleWeight,
             HS_RoundEvent.Freeze => freezeWeight,
             HS_RoundEvent.Golden => goldenWeight,
+            HS_RoundEvent.Midnight => midnightWeight,
             _ => 0f,
         };
 
@@ -251,6 +258,7 @@ namespace Universes.UniverseData.hide_and_seek {
             shuffleWeight = Mathf.Max(0f, shuffleWeight);
             freezeWeight = Mathf.Max(0f, freezeWeight);
             goldenWeight = Mathf.Max(0f, goldenWeight);
+            midnightWeight = Mathf.Max(0f, midnightWeight);
             featuredPayMultiplier = Mathf.Max(1, featuredPayMultiplier);
             featuredShare = Mathf.Clamp01(featuredShare);
         }
@@ -259,7 +267,7 @@ namespace Universes.UniverseData.hide_and_seek {
     /// <summary>Picks a round's event and its start time; pure so it can be tested.</summary>
     public static class HS_RoundEvents {
         /// <summary>Every event, in enum order (the daily twist walks through these).</summary>
-        public static readonly HS_RoundEvent[] All = { HS_RoundEvent.Blackout, HS_RoundEvent.Frenzy, HS_RoundEvent.Shuffle, HS_RoundEvent.Freeze, HS_RoundEvent.Golden };
+        public static readonly HS_RoundEvent[] All = { HS_RoundEvent.Blackout, HS_RoundEvent.Frenzy, HS_RoundEvent.Shuffle, HS_RoundEvent.Freeze, HS_RoundEvent.Golden, HS_RoundEvent.Midnight };
 
         /// <summary>
         /// This round's event (or None). Today's <paramref name="featured"/> event (<see cref="HS_Daily"/>) comes in

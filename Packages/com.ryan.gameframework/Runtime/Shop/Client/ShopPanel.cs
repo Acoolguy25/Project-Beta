@@ -35,6 +35,7 @@ namespace RyanAssets.Shop.Client {
         [SerializeField] TMP_Text goldLabel;
         [SerializeField] Image goldIcon;
         [SerializeField] RectTransform tabRoot;
+        bool tabsFitted;
         [SerializeField] Button tabTemplate;
         [SerializeField] RectTransform gridRoot;
         [SerializeField] ShopItemCard cardTemplate;
@@ -316,10 +317,28 @@ namespace RyanAssets.Shop.Client {
                 tabs.Add(tab);
             }
             tabRoot.gameObject.SetActive(tabs.Count > 1);
+            tabsFitted = false;
+        }
+
+        /// <summary>
+        /// A game with many slots (Hide and Seek has seven) would squeeze its tabs into each other: once the window is
+        /// laid out, tabs that do not fit with their icons drop the icons and keep their names. Runs once per catalog.
+        /// </summary>
+        void FitTabs() {
+            if (tabsFitted || tabs.Count < 2) return;
+            tabsFitted = true;
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)tabRoot.parent);
+            var row = tabRoot.GetComponent<HorizontalLayoutGroup>();
+            float need = row != null ? row.padding.horizontal + row.spacing * (tabs.Count - 1) : 0f;
+            foreach (Button tab in tabs) need += LayoutUtility.GetPreferredWidth((RectTransform)tab.transform);
+            if (need <= tabRoot.rect.width + 0.5f) return;
+            foreach (Button tab in tabs) tab.transform.Find("Icon")?.gameObject.SetActive(false);
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)tabRoot.parent);
         }
 
         void Refresh() {
             if (catalog == null || cardTemplate == null || !open) return;
+            FitTabs();
             ShopSlot slot = catalog.Slots[Mathf.Clamp(slotIndex, 0, catalog.Slots.Count - 1)];
             for (int i = 0; i < tabs.Count; i++) {
                 bool selected = i == slotIndex;

@@ -240,9 +240,15 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             blendVignette.alpha = Mathf.MoveTowards(blendVignette.alpha, target, Time.unscaledDeltaTime / blendFadeSeconds);
         }
 
-        /// <summary>Stops drawing a blended hider for this client (shadows keep casting, so a sharp seeker can still spot them).</summary>
+        /// <summary>Whether this client has stopped drawing <paramref name="clientId"/>'s character (a blend it seeks against).</summary>
+        public bool IsHiddenByBlend(int clientId) => hidden.ContainsKey(clientId);
+
+        /// <summary>
+        /// Stops drawing a blended hider for this client (shadows keep casting, so a sharp seeker can still spot them).
+        /// A worn hat is left to <see cref="HS_Hats"/>, which asks <see cref="IsHiddenByBlend"/>, since it can come and go mid-blend.
+        /// </summary>
         void Hide(int clientId, LocalCharacter hider) {
-            var renderers = hider.GetComponentsInChildren<Renderer>();
+            var renderers = System.Array.FindAll(hider.GetComponentsInChildren<Renderer>(), r => r.GetComponentInParent<HS_WornHat>() == null);
             var state = new Blended { renderers = renderers, modes = new ShadowCastingMode[renderers.Length] };
             for (int i = 0; i < renderers.Length; i++) {
                 state.modes[i] = renderers[i].shadowCastingMode;

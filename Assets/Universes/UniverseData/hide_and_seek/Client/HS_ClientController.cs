@@ -53,6 +53,11 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         public CanvasGroupController roleCard;
         public Image roleAccent, roleIcon;
         public TMP_Text roleTitle, roleHint;
+        [Tooltip("The role card, which hugs its text between these widths (canvas units).")]
+        public RectTransform roleCardRect;
+        public Vector2 roleCardWidth = new(220f, 460f);
+        [Tooltip("Card width that is not text: the accent, badge and margins (set by the HUD authoring).")]
+        public float roleTextInset = 118f;
 
         [Header("Where am I")]
         public CanvasGroupController locationChip;
@@ -141,11 +146,13 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         public TMP_Text eventLabel;
         [Tooltip("The chip's second row: what the event means for you (and, in a Gold Rush, how warm you are).")]
         public TMP_Text eventHelp;
-        public Sprite blackoutIcon, frenzyIcon, shuffleIcon, freezeIcon, goldenIcon;
+        public Sprite blackoutIcon, frenzyIcon, shuffleIcon, freezeIcon, goldenIcon, midnightIcon;
         [Tooltip("Each event's own colour on its headline and chip (Freeze and Gold Rush use the cold and gold colours of the pumpkin hunt).")]
         public Color blackoutColor = new(0.62f, 0.55f, 1f, 1f);
         public Color frenzyColor = new(1f, 0.42f, 0.25f, 1f);
         public Color shuffleColor = new(0.3f, 0.85f, 0.75f, 1f);
+        [Tooltip("Midnight (the witching hour): a rose pink, apart from the Blackout's violet, the Frenzy's red and the Freeze's ice.")]
+        public Color midnightColor = new(1f, 0.52f, 0.72f, 1f);
         [Tooltip("Freeze: the cold flash a hider's screen gives when the call comes.")]
         public Color freezeFlash = new(0.55f, 0.85f, 1f, 0.35f);
 
@@ -180,8 +187,10 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         public SfxSound tagSting = new();
         public SfxSound lastHiderSting = new();
         public SfxSound lastHiderVoice = new();
-        [Tooltip("The taunt, played in 3D where the hider stands (give it a long Max Distance).")]
+        [Tooltip("The Classic taunt, played in 3D where the hider stands (give it a long Max Distance).")]
         public SfxSound tauntSound = new();
+        [Tooltip("The shop's taunt sounds by item id (HS_Cosmetics.Taunts); an unknown id plays the Classic tauntSound.")]
+        public HS_TauntSound[] tauntSounds = System.Array.Empty<HS_TauntSound>();
         [Tooltip("Each second of the seekers' blindfold count; the last seconds use the kit's countdown beep.")]
         public SfxSound blindTick = new();
         [Tooltip("Seconds left in the hide phase from which everyone hears the countdown beep.")]
@@ -320,6 +329,8 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         public static bool Seeks(HS_Role role) => role is HS_Role.Seeker or HS_Role.Caught;
         /// <summary>The map event running now (from the server's event messages and round state).</summary>
         public HS_RoundEvent ActiveEvent => activeEvent;
+        /// <summary>The seeker's blindfold is down (the hide phase, seen by a seeker).</summary>
+        public bool Blindfolded => blindfold != null && blindfold.activeSelf;
         /// <summary>The map this HUD belongs to (its client prefabs: the flashlight beam, the decoy marker).</summary>
         public HS_Map Map => map;
 
@@ -626,6 +637,14 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         const float GlyphDarkAbove = 0.55f;
         static readonly Color DarkGlyph = new(0.06f, 0.07f, 0.09f, 1f);
 
+        /// <summary>The role card hugs its longest line, so "HIDER / Hide in a closet" is a compact card and today's twist a wider one.</summary>
+        void FitRoleCard() {
+            if (roleCardRect == null) return;
+            float text = Mathf.Max(roleTitle.preferredWidth, roleHint.text.Length > 0 ? roleHint.preferredWidth : 0f);
+            float width = Mathf.Clamp(Mathf.Ceil(roleTextInset + text), roleCardWidth.x, roleCardWidth.y);
+            roleCardRect.sizeDelta = new Vector2(width, roleCardRect.sizeDelta.y);
+        }
+
         /// <summary>The seeker's job in a few words: "Find 2 hiders".</summary>
         string HidersToFind() {
             int hiders = Mathf.Max(state.hidersLeft, 1);
@@ -656,6 +675,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             // Alone, the title spans the card's full height (its text is midline-aligned), so it sits in the middle.
             titleRect.anchorMin = alone ? new Vector2(roleTitleAnchorMin.Value.x, 0f) : roleTitleAnchorMin.Value;
             titleRect.anchorMax = alone ? new Vector2(roleTitleAnchorMax.Value.x, 1f) : roleTitleAnchorMax.Value;
+            FitRoleCard();
             Show(roleCard, state.phase != HS_Phase.Results);
         }
 
@@ -681,7 +701,9 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         /// apply (the door, tag and taunt prompts; the goals button), so the card never carries a second key style.
         /// </summary>
         string Hint(HS_Role me) => (state.phase, me) switch {
-            (HS_Phase.Waiting or HS_Phase.Intermission, _) when state.featuredEvent != HS_RoundEvent.None => HS_Daily.Title(state.featuredEvent),
+            // Today's twist with what it pays double for, in the same words as the blindfold and the event card.
+            (HS_Phase.Waiting or HS_Phase.Intermission, _) when state.featuredEvent != HS_RoundEvent.None =>
+                $"{HS_Daily.Title(state.featuredEvent)}{Separator}<color=#{UITheme.ToRichTextHex(Theme.warning)}>{HS_Daily.Bonus(state.featuredEvent)}</color>",
             // Only what no other HUD piece says: the taunt pill, the ability bar and the blindfold speak for themselves.
             (HS_Phase.Hiding, HS_Role.Hider) => "Hide in a closet",
             // While seeking, the side's goal in a few words, so the card never sits on one word and empty space.

@@ -18,7 +18,9 @@
         "RyanAssets.Retention",
         "RyanAssets.Retention.Client",
         "RyanAssets.Shop",
-        "RyanAssets.Shop.Client"
+        "RyanAssets.Shop.Client",
+        "RyanAssets.Cameras",
+        "RyanAssets.Shared.Declarations"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -45,6 +45,8 @@ namespace Universes.UniverseData.hide_and_seek {
         public int goldenPumpkins, goldenSnuffed;
         /// <summary>Freeze events this player held still through as a hider (and was paid for).</summary>
         public int freezesHeld;
+        /// <summary>Midnight events this player saw out shut in a closet as a hider (and was paid for).</summary>
+        public int midnightsSafe;
         /// <summary>What the player bought in the shop and wears (account gold pays; saved here per game).</summary>
         public ShopInventorySave shop = new();
 
@@ -105,6 +107,7 @@ namespace Universes.UniverseData.hide_and_seek {
             goldenPumpkins = Math.Max(0, goldenPumpkins);
             goldenSnuffed = Math.Max(0, goldenSnuffed);
             freezesHeld = Math.Max(0, freezesHeld);
+            midnightsSafe = Math.Max(0, midnightsSafe);
         }
     }
 }

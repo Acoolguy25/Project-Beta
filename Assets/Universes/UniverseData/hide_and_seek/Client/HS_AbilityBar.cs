@@ -32,13 +32,15 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         [Tooltip("The line above the bar for ability results.")]
         [SerializeField] TMP_Text messageLabel;
         [SerializeField, Min(0.05f)] float messageFadeSeconds = 0.3f;
+        [Tooltip("The bar's strength while the seeker is blindfolded: it is not usable yet, so it stays in the background.")]
+        [SerializeField, Range(0f, 1f)] float blindfoldedAlpha = 0.5f;
 
         ClientManager manager;
         int round = -1, tauntAllowance = HS_Rules.TauntsPerRound;
         float messageUntil = -1f, messageShownAt;
         float[] pendingUntil;
         bool[] wasReady;
-        bool visible;
+        bool visible, dimmed;
 
         /// <summary>Whether the bar is on screen (the player has abilities this phase).</summary>
         public bool Visible => visible;
@@ -87,6 +89,7 @@ namespace Universes.UniverseData.hide_and_seek.Client {
             }
             bool inRound = controller.HasState && (controller.Phase is HS_Phase.Hiding or HS_Phase.Seeking) && HS_Abilities.HasBar(controller.LocalRole);
             if (!inRound && visible) Show(false);
+            if (visible && dimmed != controller.Blindfolded) Show(true);
             float now = Time.unscaledTime;
             RefreshMessage(now);
             if (!visible) return;
@@ -110,8 +113,11 @@ namespace Universes.UniverseData.hide_and_seek.Client {
         }
 
         void Show(bool show, float? seconds = null) {
+            bool dim = show && controller.Blindfolded;
+            if (bar != null && (visible != show || dimmed != dim || bar.isVisible != show))
+                bar.TweenAlpha(show ? dim ? blindfoldedAlpha : 1f : 0f, seconds ?? UITheme.Active.fadeDuration);
             visible = show;
-            if (bar != null && bar.isVisible != show) bar.TweenAlpha(show ? 1f : 0f, seconds ?? UITheme.Active.fadeDuration);
+            dimmed = dim;
         }
 
         void OnState(HS_AbilityStateBroadcast message, Channel channel) {

@@ -97,20 +97,31 @@ namespace Universes.UniverseData.hide_and_seek.Client {
 
         void OnTaunt(HS_TauntBroadcast message, Channel channel) {
             if (message.clientId != MyId) {
-                GameSfx.PlayAt(tauntSound, message.position);
+                // The taunter's own sound from the shop, and its colour on the ring and the "!" (the Classic is the theme's amber).
+                HS_TauntInfo taunt = HS_Cosmetics.TauntOrClassic(message.tauntId);
+                Color mark = taunt.Id == HS_Cosmetics.ClassicTaunt ? Theme.warning : taunt.Color;
+                GameSfx.PlayAt(TauntSoundOf(taunt.Id), message.position);
                 // Seekers (and other hiders) also see where it came from, if they are looking that way.
-                GameFx.Play(FxKind.ShockwaveRing, message.position, Theme.warning, tauntRingScale);
-                FloatingText.Callout(message.position + Vector3.up * tauntMarkHeight, "!", Theme.warning, 1f, tauntMarkSeconds);
+                GameFx.Play(FxKind.ShockwaveRing, message.position, mark, tauntRingScale);
+                FloatingText.Callout(message.position + Vector3.up * tauntMarkHeight, "!", mark, 1f, tauntMarkSeconds);
                 return;
             }
             tauntsUsed = message.used;
             tauntPendingUntil = 0f;
             if (message.correction) return;
-            GameSfx.Play(tauntSound);
+            GameSfx.Play(TauntSoundOf(message.tauntId));
             lastTauntAt = Time.unscaledTime;
             // The XP shows on the HUD popup by the points chip (a label over your own head is out of view in first person).
             ShowPointsPopup(message.brave ? $"+{message.xp} Brave" : $"+{message.xp} Taunt");
             if (message.brave) Toast("Brave taunt", tauntIcon, null, ToastShort); // the popup carries the XP
+        }
+
+        /// <summary>The sound of a shop taunt, or the Classic one for an empty or unknown id.</summary>
+        SfxSound TauntSoundOf(string tauntId) {
+            if (!string.IsNullOrEmpty(tauntId))
+                foreach (HS_TauntSound entry in tauntSounds)
+                    if (entry.id == tauntId && entry.sound != null) return entry.sound;
+            return tauntSound;
         }
     }
 }

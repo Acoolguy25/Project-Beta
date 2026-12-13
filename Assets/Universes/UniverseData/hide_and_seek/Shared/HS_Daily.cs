@@ -37,6 +37,7 @@ namespace Universes.UniverseData.hide_and_seek {
             HS_RoundEvent.Shuffle => "Shuffle Day",
             HS_RoundEvent.Freeze => "Statue Day",
             HS_RoundEvent.Golden => "Gold Rush Day",
+            HS_RoundEvent.Midnight => "Witching Hour",
             _ => "",
         };
 
@@ -47,6 +48,7 @@ namespace Universes.UniverseData.hide_and_seek {
             HS_RoundEvent.Shuffle => "room swaps x2",
             HS_RoundEvent.Freeze => "held still x2",
             HS_RoundEvent.Golden => "gold grabs x2",
+            HS_RoundEvent.Midnight => "closets x2",
             _ => "",
         };
 

@@ -10,6 +10,8 @@ namespace Universes.UniverseData.hide_and_seek {
         public const string PingWarning = "Pinged: move";
         /// <summary>What a hider who moved in a Freeze reads.</summary>
         public const string MovedWarning = "You moved: pinged";
+        /// <summary>What a hider out in the open reads when the Midnight event strikes twelve.</summary>
+        public const string MidnightWarning = "Midnight found you: move";
         /// <summary>What a hider a seeker's radar picked up reads.</summary>
         public const string RadarWarning = "Radar found you: move";
         /// <summary>Seconds between two taunts by the same hider (the HUD shows the cooldown).</summary>

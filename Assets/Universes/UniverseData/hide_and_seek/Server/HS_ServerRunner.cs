@@ -403,19 +403,22 @@ namespace Universes.UniverseData.hide_and_seek.Server {
             retention.Count(connection, HS_Retention.Stats.Taunts);
             if (brave) retention.Count(connection, HS_Retention.Stats.BraveTaunts);
             PlayerProgress.Modify<HS_SaveData>(connection, save => save.RecordTaunt(brave));
-            InstanceFinder.ServerManager.Broadcast(connection, new HS_TauntBroadcast { clientId = connection.ClientId, position = position, xp = scoring.Xp(points), brave = brave, used = used + 1 });
+            InstanceFinder.ServerManager.Broadcast(connection, new HS_TauntBroadcast {
+                clientId = connection.ClientId, position = position, xp = scoring.Xp(points), brave = brave, used = used + 1, tauntId = TauntIdOf(connection),
+            });
             BroadcastTauntToOthers(connection, position);
         }
 
         /// <summary>
-        /// What everyone but the taunter hears and sees: only who and where. A decoy sends exactly this too,
-        /// so nothing in the message tells the two apart.
+        /// What everyone but the taunter hears and sees: only who, where and their taunt sound. A decoy sends exactly
+        /// this too (in its thrower's sound), so nothing in the message tells the two apart.
         /// </summary>
         void BroadcastTauntToOthers(NetworkConnection source, Vector3 position) {
             var others = new HashSet<NetworkConnection>();
             foreach (PlayerData player in PlayerData.Players.Values)
                 if (player.Owner != source && player.Owner.IsActive) others.Add(player.Owner);
-            if (others.Count > 0) InstanceFinder.ServerManager.Broadcast(others, new HS_TauntBroadcast { clientId = source.ClientId, position = position });
+            if (others.Count > 0)
+                InstanceFinder.ServerManager.Broadcast(others, new HS_TauntBroadcast { clientId = source.ClientId, position = position, tauntId = TauntIdOf(source) });
         }
 
         float NearestSeekerDistance(Vector3 position) {
