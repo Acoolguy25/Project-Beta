@@ -828,6 +828,7 @@ namespace Universes.UniverseData.tower_defense.Server {
                     ownerId = TryOwner(t.owner, out _, out _) ? t.owner : -1,
                     refund = t.Refund, gold = t.perks.gold, skin = t.perks.skin, veteran = t.perks.damageScale > 1f,
                     rangeBonus = (byte)Mathf.Clamp(Mathf.RoundToInt(t.perks.rangeBonus * 100f), 0, 255),
+                    aura = (byte)Mathf.Clamp(Mathf.RoundToInt(sim.AuraBonus(t.slot) * 100f), 0, 255),
                     target = t.target, kills = t.kills, damage = Mathf.RoundToInt(Mathf.Min(t.damageDealt, 2e9f)), path = t.path,
                 });
             }

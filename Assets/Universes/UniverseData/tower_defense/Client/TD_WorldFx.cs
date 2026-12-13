@@ -393,19 +393,22 @@ namespace Universes.UniverseData.tower_defense.Client {
                 GameFx.Play(FxKind.ExplosionSmall, TD_Rules.LaneTrack.Evaluate(Mathf.Lerp(stretch.x, stretch.y, i / 4f)), tuning.napalmFlareScale * 1.4f);
             GameSfx.PlayAt(SfxCue.ExplosionLarge, middle);
             CameraShake.Explosion(middle, tuning.shakeRadius, tuning.strikeShake * 0.6f);
-            Callout(middle, "NAPALM", color);
+            // Called out at the gate end: the stretch's middle can sit under the hotbar when the camera looks down the road.
+            Callout(TD_Rules.LaneTrack.Evaluate(stretch.y), "NAPALM", color);
         }
 
-        /// <summary>Flames along the burning stretch while Napalm lasts: a few flare-ups and smoke at random points of it.</summary>
+        /// <summary>Flames along the burning stretch while Napalm lasts: flare-ups with rising embers, and smoke, at random points of it.</summary>
         void Burn(float now) {
             if (now >= burnUntil || now < nextFlare) return;
             nextFlare = now + tuning.napalmInterval;
             float half = TD_Rules.RoadWidth * 0.35f;
+            Color embers = TD_Palette.Ability(TD_Ability.Napalm);
             for (int i = 0; i < tuning.napalmFlares; i++) {
                 Vector3 at = TD_Rules.LaneTrack.Evaluate(Random.Range(burnStretch.x, burnStretch.y), out Vector3 forward);
                 Vector3 side = Vector3.Cross(Vector3.up, forward).normalized;
                 at += side * Random.Range(-half, half);
                 GameFx.Play(FxKind.ExplosionSmall, at, tuning.napalmFlareScale * Random.Range(0.7f, 1.1f));
+                GameFx.Play(FxKind.Sparks, at + Vector3.up * 0.3f, Vector3.up, embers, tuning.napalmFlareScale);
                 if (i == 0) GameFx.Play(FxKind.Smoke, at + Vector3.up, tuning.napalmSmoke, tuning.napalmFlareScale);
             }
         }

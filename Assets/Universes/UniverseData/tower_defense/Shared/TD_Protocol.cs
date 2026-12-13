@@ -46,6 +46,8 @@ namespace Universes.UniverseData.tower_defense {
         public byte skin;
         /// <summary>The builder's extra range in whole percent (the Long Barrels perk), for the range ring and card. Appended 2026-12-13.</summary>
         public byte rangeBonus;
+        /// <summary>Extra damage in whole percent from the strongest Command Post reaching this tower (0 = none). Appended 2026-12-13.</summary>
+        public byte aura;
     }
 
     public struct TD_Shot {

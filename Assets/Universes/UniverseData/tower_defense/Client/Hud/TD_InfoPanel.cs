@@ -86,11 +86,14 @@ namespace Universes.UniverseData.tower_defense.Client {
             string owner = string.IsNullOrEmpty(tower.owner) ? "" : $"<color=#B4BCC8>by</color> {tower.owner}";
             if (elite) owner = $"<color=#{ColorUtility.ToHtmlStringRGB(TD_Palette.Elite(tower.path))}>Elite</color>" + (owner.Length > 0 ? $"  {owner}" : "");
             if (tower.veteran && t.Fires) owner += $"  <color=#7CFF8A>+{Mathf.RoundToInt((TD_Retention.VeteranDamage - 1f) * 100f)}%</color>";
-            float veteran = tower.veteran ? TD_Retention.VeteranDamage : 1f;
-            Header(tower.kind, towerPortrait, TD_Elites.Name(tower.kind, tower.path), owner, tower.level, veteran, tower.path);
+            // A Command Post's aura is someone else's building lifting this gun, so it is named, not just a number.
+            bool aura = tower.aura > 0 && t.Fires;
+            if (aura) owner += $"  <color=#{ColorUtility.ToHtmlStringRGB(TD_Palette.Tower(TD_TowerKind.Depot))}>Aura +{tower.aura}%</color>";
+            float damageScale = (tower.veteran ? TD_Retention.VeteranDamage : 1f) * (aura ? 1f + tower.aura * 0.01f : 1f);
+            Header(tower.kind, towerPortrait, TD_Elites.Name(tower.kind, tower.path), owner, tower.level, damageScale, tower.path);
             bool max = tower.level >= TD_Rules.MaxLevel;
             bool choosing = max && !elite;
-            Stats(tower.kind, tower.level, !max, veteran, tower.path, 1f + tower.rangeBonus * 0.01f);
+            Stats(tower.kind, tower.level, !max, damageScale, tower.path, 1f + tower.rangeBonus * 0.01f);
             ShowChoices(choosing);
             if (choosing) Choices(tower.kind, cash, eliteUnlocked, eliteDiscount, firstKey, secondKey);
             else if (max) Action(elite ? TD_Elites.Get(tower.kind, tower.path).blurb : "Max", actionDone);
