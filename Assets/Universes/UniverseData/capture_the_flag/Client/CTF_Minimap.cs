@@ -74,6 +74,13 @@ namespace Universes.UniverseData.capture_the_flag.Client {
         public void Sweep(CTF_Team team, float seconds) =>
             radarUntil[(int)team] = CTF_MapMath.Spot(radarUntil[(int)team], Time.time, seconds);
 
+        /// <summary>Your team's pulse found these enemies: they show for <paramref name="seconds"/> like a shooter does.</summary>
+        public void Reveal(int[] actorIds, float seconds) {
+            if (actorIds == null) return;
+            foreach (int id in actorIds)
+                spottedUntil[id] = CTF_MapMath.Spot(spottedUntil.TryGetValue(id, out float until) ? until : 0f, Time.time, seconds);
+        }
+
         /// <summary>Your team's radar sweep is running.</summary>
         public bool RadarOn => hud != null && hud.HasTeam && Time.time < radarUntil[(int)hud.MyTeam];
 

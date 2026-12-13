@@ -146,6 +146,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             var server = InstanceFinder.ServerManager;
             server.RegisterBroadcast<CTF_StateRequest>(OnStateRequest);
             server.RegisterBroadcast<CTF_LoadoutRequest>(OnLoadoutRequest);
+            server.RegisterBroadcast<CTF_GadgetRequest>(OnGadgetRequest);
         }
 
         static TeamColor Color(CTF_Team team) => team == CTF_Team.Red ? TeamColor.Red : TeamColor.Blue;
@@ -313,8 +314,9 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             Watch(actor, character);
             actor.NewLife();
             loadouts.Arm(actor);
-            // A fresh body keeps a running boost's speed and the perk's.
+            // A fresh body keeps a running boost's speed and the perk's, and the gadget keeps its recharge.
             RefreshSpeed(actor);
+            SendGadget(actor);
             // Everyone's board and this body's gun look (clients find the body by its object id).
             RosterDirty();
         }
@@ -348,6 +350,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             requestTimes.Remove(connection);
             loadouts.Left(connection);
             shopWorn.Remove(connection);
+            gadgetRequestTimes.Remove(connection);
             RebuildActors();
             // Nobody left to play with: the bots leave too (they come back with the next player).
             if (ActiveHumans() == 0) squad.Clear();
@@ -557,6 +560,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             if (players.TryGetValue(connection, out var actor)) {
                 SendTeam(actor);
                 loadouts.Refresh(actor);
+                SendGadget(actor);
             }
             BroadcastRoster(connection);
             InstanceFinder.ServerManager.Broadcast(connection, MakeState());
@@ -581,6 +585,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             bool known = shopWorn.TryGetValue(connection, out var before);
             shopWorn[connection] = (gun, perk);
             RosterDirty();
+            if (players.TryGetValue(connection, out var wearer)) SendGadget(wearer);
             if (!known || !players.TryGetValue(connection, out var actor)) return; // first sync: the saved pick stands
             CTF_Weapon? weapon = gun != null && gun != before.gun ? (CTF_Weapon)CTF_ShopCatalog.Find(gun).value : null;
             CTF_Perk? perkPick = perk != null && perk != before.perk ? (CTF_Perk)CTF_ShopCatalog.Find(perk).value : null;
@@ -641,6 +646,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             goldTracers = !actor.IsBot && retention.IsUnlocked(actor.Connection, CTF_Retention.UnlockGoldTracers),
             tracerSkin = actor.IsBot ? CTF_TracerSkin.Default : CTF_ShopCatalog.TracerOf(First(shop.Equipped(actor.Connection, CTF_ShopCatalog.SlotTracer))),
             trailSkin = actor.IsBot ? CTF_TrailSkin.Default : CTF_ShopCatalog.TrailOf(First(shop.Equipped(actor.Connection, CTF_ShopCatalog.SlotTrail))),
+            finisherSkin = actor.IsBot ? CTF_FinisherSkin.Default : CTF_ShopCatalog.FinisherOf(First(shop.Equipped(actor.Connection, CTF_ShopCatalog.SlotFinisher))),
         };
 
         void BroadcastRoster(NetworkConnection only) {
@@ -726,6 +732,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             if (server != null) {
                 server.UnregisterBroadcast<CTF_StateRequest>(OnStateRequest);
                 server.UnregisterBroadcast<CTF_LoadoutRequest>(OnLoadoutRequest);
+                server.UnregisterBroadcast<CTF_GadgetRequest>(OnGadgetRequest);
             }
             base.OnDestroy();
         }

@@ -43,6 +43,8 @@ namespace Universes.UniverseData.capture_the_flag.Server {
         public float BoostedUntil;
         /// <summary>A running overcharge power-up ends at this Time.time (0 = none). It belongs to one body: a new life starts without it.</summary>
         public float OverchargedUntil;
+        /// <summary>The Q gadget is ready again at this Time.time. Kept across lives, so dying never refreshes it.</summary>
+        public float GadgetReadyAt;
         /// <summary>How much of the match had gone when this player was dealt in (0 = from the start), for <see cref="CTF_Rules.WinCounts"/>.</summary>
         public float JoinedAtShare;
 
@@ -84,6 +86,7 @@ namespace Universes.UniverseData.capture_the_flag.Server {
             RecentAttackers.Clear();
             BoostedUntil = 0f;
             OverchargedUntil = 0f;
+            GadgetReadyAt = 0f;
         }
 
         public override string ToString() => IsBot ? $"bot {BotName} ({Team})" : $"player {Id} ({Team})";

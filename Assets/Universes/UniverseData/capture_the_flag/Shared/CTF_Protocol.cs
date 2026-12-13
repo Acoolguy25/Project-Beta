@@ -123,6 +123,8 @@ namespace Universes.UniverseData.capture_the_flag {
         public CTF_TracerSkin tracerSkin;
         /// <summary>The carried flag's trail colour (<see cref="flagTrail"/> is set whenever this is not Default).</summary>
         public CTF_TrailSkin trailSkin;
+        /// <summary>The effect a player's eliminations end in (<see cref="CTF_FinisherSkin.Default"/> = the plain poof).</summary>
+        public CTF_FinisherSkin finisherSkin;
     }
 
     /// <summary>
@@ -216,5 +218,43 @@ namespace Universes.UniverseData.capture_the_flag {
         public int wins, mvps, bestStreak, captures, matches, kills;
         /// <summary>Eliminations with each gun, in <see cref="CTF_Weapon"/> order (mastery at <see cref="CTF_Retention.MasteryKills"/>).</summary>
         public int[] gunKills;
+    }
+
+    /// <summary>The player pressed their gadget key (Q). The server decides; see <see cref="CTF_GadgetBroadcast"/>.</summary>
+    public struct CTF_GadgetRequest : IBroadcast {
+        /// <summary>The gadget the client's slot shows, so a press made just before a shop swap is not spent on the new one.</summary>
+        public CTF_Gadget gadget;
+    }
+
+    /// <summary>
+    /// Your gadget slot: what is on Q and how long until it is ready. Sent to the owner on spawn, on a
+    /// shop change, after every use and with every denied press (so a client that guessed wrong resyncs).
+    /// </summary>
+    public struct CTF_GadgetStateBroadcast : IBroadcast {
+        public CTF_Gadget gadget;
+        /// <summary>Seconds until it is ready (0 = ready) when the server sent this.</summary>
+        public float secondsLeft;
+        /// <summary>The full recharge after a use (Tinkerer applied), for the slot's ring.</summary>
+        public float cooldown;
+        /// <summary>Set when this answers a press the server turned down.</summary>
+        public CTF_GadgetDenial denial;
+    }
+
+    /// <summary>Someone used a gadget. Sent to everyone: the effect on their robot, and for a pulse the enemies it found.</summary>
+    public struct CTF_GadgetBroadcast : IBroadcast {
+        public int actorId;
+        public CTF_Team team;
+        public CTF_Gadget gadget;
+        /// <summary>Where the user stood (feet).</summary>
+        public Vector3 position;
+        /// <summary>Med kit: health given back. Pulse: how many enemies it found.</summary>
+        public int amount;
+        /// <summary>Pulse: the actor ids it revealed to the user's team, and for how long.</summary>
+        public int[] revealed;
+        public float seconds;
+        /// <summary>Pulse: its reach in metres (the ring's size).</summary>
+        public float radius;
+        /// <summary>Dash: the burst the user's client launches itself with (flat speed along its view, and up).</summary>
+        public float dashSpeed, dashLift;
     }
 }
