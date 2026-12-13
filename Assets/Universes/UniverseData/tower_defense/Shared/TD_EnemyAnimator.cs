@@ -28,6 +28,8 @@ namespace Universes.UniverseData.tower_defense {
         [Min(0f)] public float hoverFrequency = 2.2f;
         [Tooltip("Roll in degrees when the vehicle turns at the bends of the road.")]
         [Min(0f)] public float bankDegrees = 22f;
+        [Tooltip("A radar dish (a part named \"Dish\") turns this many degrees per second.")]
+        [Min(0f)] public float dishSpeed = 140f;
 
         struct Part {
             public Transform transform;
@@ -52,6 +54,7 @@ namespace Universes.UniverseData.tower_defense {
                 string n = t.name;
                 if (n.Contains("Wheel") && !n.EndsWith("Wheels") && style is Style.Wheeled or Style.Tracked)
                     Add(t, renderer, Vector3.right, degreesPerMetre: 360f * wheelTurnsPerMetre);
+                else if (n.Contains("Dish")) Add(t, renderer, Vector3.up, degreesPerSecond: dishSpeed);
                 else if (n.Contains("SubPropel")) Add(t, renderer, Vector3.right, degreesPerSecond: rotorSpeed);
                 else if (n.Contains("Propel") || n.Contains("Rotor")) Add(t, renderer, Vector3.up, degreesPerSecond: rotorSpeed);
             }

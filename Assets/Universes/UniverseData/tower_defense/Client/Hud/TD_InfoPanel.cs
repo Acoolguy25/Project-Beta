@@ -15,6 +15,13 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Tooltip("Padlock on the action row, shown instead of the key cap while the tower is still locked.")]
         public GameObject actionLock;
         public TMP_Text title, subtitle, damageValue, rangeValue, rateValue, actionLabel, tagsLabel;
+        [Tooltip("The first stat row's icon: damage for guns, a coin for buildings that pay income (the row then shows cash per wave).")]
+        public Image damageIcon;
+        public Sprite damageSprite, incomeSprite;
+        [Tooltip("The first stat row's icon tint for a gun (damage) and for a building that pays (cash).")]
+        public Color damageTint = Color.red, incomeTint = new(1f, 0.82f, 0.25f);
+        [Tooltip("Range and fire rate rows, hidden on a support building that has no reach or gun.")]
+        public GameObject rangeRow, rateRow;
         [Tooltip("What selling the focused tower pays back (hidden on an empty pad).")]
         public TMP_Text sellLabel;
         public TD_KeyCap sellKeyCap;
@@ -78,12 +85,12 @@ namespace Universes.UniverseData.tower_defense.Client {
             // The subtitle is just the builder's name (elite towers name their form in the title).
             string owner = string.IsNullOrEmpty(tower.owner) ? "" : $"<color=#B4BCC8>by</color> {tower.owner}";
             if (elite) owner = $"<color=#{ColorUtility.ToHtmlStringRGB(TD_Palette.Elite(tower.path))}>Elite</color>" + (owner.Length > 0 ? $"  {owner}" : "");
-            if (tower.veteran) owner += $"  <color=#7CFF8A>+{Mathf.RoundToInt((TD_Retention.VeteranDamage - 1f) * 100f)}%</color>";
+            if (tower.veteran && t.Fires) owner += $"  <color=#7CFF8A>+{Mathf.RoundToInt((TD_Retention.VeteranDamage - 1f) * 100f)}%</color>";
             float veteran = tower.veteran ? TD_Retention.VeteranDamage : 1f;
             Header(tower.kind, towerPortrait, TD_Elites.Name(tower.kind, tower.path), owner, tower.level, veteran, tower.path);
             bool max = tower.level >= TD_Rules.MaxLevel;
             bool choosing = max && !elite;
-            Stats(tower.kind, tower.level, !max, veteran, tower.path);
+            Stats(tower.kind, tower.level, !max, veteran, tower.path, 1f + tower.rangeBonus * 0.01f);
             ShowChoices(choosing);
             if (choosing) Choices(tower.kind, cash, eliteUnlocked, eliteDiscount, firstKey, secondKey);
             else if (max) Action(elite ? TD_Elites.Get(tower.kind, tower.path).blurb : "Max", actionDone);
@@ -94,7 +101,8 @@ namespace Universes.UniverseData.tower_defense.Client {
             sellLabel.text = $"<color=#B4BCC8>Sell</color>  ${RefundOf(tower)}"; // the confirm toast asks for the second press
             if (targetLabel != null) {
                 targetKeyCap.Set(targetKey, canSell);
-                targetLabel.text = $"<color=#B4BCC8>Target</color>  {TD_Targeting.Name(tower.target)}";
+                // A support building has no gun to aim: no target line.
+                targetLabel.text = t.Fires ? $"<color=#B4BCC8>Target</color>  {TD_Targeting.Name(tower.target)}" : "";
             }
             if (recordLabel != null)
                 recordLabel.text = tower.kills > 0 || tower.damage > 0
@@ -168,10 +176,26 @@ namespace Universes.UniverseData.tower_defense.Client {
         /// <summary>What selling pays: the server's figure (with the builder's Salvage perk), or the base rate from older servers.</summary>
         public static int RefundOf(in TD_TowerSnap tower) => tower.refund > 0 ? tower.refund : TD_Rules.SellRefund(tower.kind, tower.level);
 
-        void Stats(TD_TowerKind kind, int level, bool showNext, float damageScale = 1f, TD_TowerPath path = TD_TowerPath.None) {
+        void Stats(TD_TowerKind kind, int level, bool showNext, float damageScale = 1f, TD_TowerPath path = TD_TowerPath.None, float rangeScale = 1f) {
             int next = Mathf.Min(level + 1, TD_Rules.MaxLevel);
+            bool fires = TD_Rules.Tower(kind).Fires;
+            if (damageIcon != null && incomeSprite != null) {
+                damageIcon.sprite = fires ? damageSprite : incomeSprite;
+                damageIcon.color = fires ? damageTint : incomeTint;
+            }
+            Show(rateRow, fires);
+            // A support building: cash per wave in the first row; its reach only once it is a Command Post.
+            if (!fires) {
+                int income = TD_Elites.Income(kind, level, path), after = TD_Rules.Income(kind, next);
+                damageValue.text = showNext && after != income ? $"${income}  {Up}→ ${after}</color>" : $"${income}";
+                bool aura = TD_Elites.Get(kind, path).auraDamage > 0f;
+                Show(rangeRow, aura);
+                if (aura) rangeValue.text = $"{TD_Elites.Range(kind, level, path, modifier) * rangeScale:0}m";
+                return;
+            }
+            Show(rangeRow, true);
             damageValue.text = Value(TD_Elites.Damage(kind, level, path) * damageScale, TD_Rules.Damage(kind, next) * damageScale, showNext, "0");
-            rangeValue.text = Value(TD_Elites.Range(kind, level, path, modifier), TD_Daily.Range(kind, next, modifier), showNext, "0", "m");
+            rangeValue.text = Value(TD_Elites.Range(kind, level, path, modifier) * rangeScale, TD_Daily.Range(kind, next, modifier) * rangeScale, showNext, "0", "m");
             rateValue.text = Value(TD_Elites.FireRate(kind, level, path, modifier), TD_Daily.FireRate(kind, next, modifier), showNext, "0.0", "/s");
         }
 
@@ -195,6 +219,11 @@ namespace Universes.UniverseData.tower_defense.Client {
         public static string Tags(TD_TowerKind kind, int level, float damageScale = 1f, TD_TowerPath path = TD_TowerPath.None) {
             var t = TD_Rules.Tower(kind);
             var elite = TD_Elites.Get(kind, path);
+            if (!t.Fires) {
+                // A support building: what it does, not what it can hit.
+                string pays = elite.incomeScale > 1f ? $"Pays x{elite.incomeScale:0.#}" : "Pays after each wave";
+                return elite.auraDamage > 0f ? $"{pays}  ·  Aura +{Mathf.RoundToInt(elite.auraDamage * 100f)}% dmg" : $"{pays}  ·  No gun";
+            }
             var parts = new System.Collections.Generic.List<string> { t.hitsAir ? "Hits air" : "Ground only" };
             if (TD_Rules.BouncesOffShields(TD_Elites.Damage(kind, level, path) * damageScale)) parts.Add($"{Warn}Can't break shields</color>");
             if (t.splash > 0f) parts.Add("Splash");

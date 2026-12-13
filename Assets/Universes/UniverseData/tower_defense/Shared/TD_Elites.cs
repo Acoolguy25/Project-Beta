@@ -39,10 +39,15 @@ namespace Universes.UniverseData.tower_defense {
         public readonly float slowScale;
         /// <summary>Frost: enemies it chills take <see cref="TD_Elites.BrittleBonus"/> more damage from everything.</summary>
         public readonly bool brittle;
+        /// <summary>Supply Depot: its income multiplier (1 = none).</summary>
+        public readonly float incomeScale;
+        /// <summary>Supply Depot: extra damage (a share) for every tower within its range. Auras do not stack: a tower takes the strongest.</summary>
+        public readonly float auraDamage;
 
         public TD_EliteStats(string name, string blurb, int cost, float damageScale = 1f, float rateScale = 1f, float rangeScale = 1f,
             float splashScale = 1f, float airDamageScale = 1f, float airBurst = 0f, float stunSeconds = 0f, int extraChains = 0,
-            float slowScale = 1f, bool brittle = false) {
+            float slowScale = 1f, bool brittle = false, float incomeScale = 1f, float auraDamage = 0f) {
+            this.incomeScale = incomeScale; this.auraDamage = auraDamage;
             this.name = name; this.blurb = blurb; this.cost = cost;
             this.damageScale = damageScale; this.rateScale = rateScale; this.rangeScale = rangeScale; this.splashScale = splashScale;
             this.airDamageScale = airDamageScale; this.airBurst = airBurst * TD_Rules.WorldScale; this.stunSeconds = stunSeconds;
@@ -99,7 +104,17 @@ namespace Universes.UniverseData.tower_defense {
             // Laser
             new("Focus Beam", "2x dmg, +range", 820, damageScale: 2f, rangeScale: 1.2f, rateScale: 0.8f),
             new("Overdrive", "2.2x fire rate", 780, rateScale: 2.2f),
+            // Supply Depot
+            new("Trade Hub", "1.6x cash every wave", 700, incomeScale: 1.6f),
+            new("Command Post", $"Towers near +{Mathf.RoundToInt(CommandAura * 100f)}% dmg", 650, rangeScale: 1.2f, auraDamage: CommandAura),
         };
+
+        /// <summary>The Command Post's damage aura (a share).</summary>
+        const float CommandAura = 0.15f;
+
+        /// <summary>Team cash a Supply Depot (or any tower with income) of <paramref name="level"/> on <paramref name="path"/> pays after each wave.</summary>
+        public static int Income(TD_TowerKind kind, int level, TD_TowerPath path) =>
+            Mathf.RoundToInt(TD_Rules.Income(kind, level) * Get(kind, path).incomeScale);
 
         public static bool IsElite(TD_TowerPath path) => path is TD_TowerPath.First or TD_TowerPath.Second;
 

@@ -46,6 +46,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             (new[] { "SelfPropelledArtillery_Prefebs/SelfPropelledArtillery_01_Prefeb", "SelfPropelledArtillery_Prefebs/SelfPropelledArtillery_02_Prefeb", "MLRS_Prefebs/MLRS_01_Prefeb" }, 6f), // Artillery: light gun, heavy gun, rocket battery (team-painted, see TeamPaint)
             (new[] { "Building_Prefebs/MissilePort_Prefeb", "Building_Prefebs/MissilePort_Prefeb", "Building_Prefebs/MissilePort_Prefeb" }, 5f), // Missiles: the missile port, one model that grows with its level
             (new[] { "Building_Prefebs/Radar_Prefeb", "Building_Prefebs/Radar_Prefeb", "Building_Prefebs/Radar_Prefeb" }, 5f), // Laser: the radar dish, one model that grows with its level
+            (new[] { "Building_Prefebs/VehicleHangar_02_Prefeb", "Building_Prefebs/VehicleHangar_03_Prefeb", "Building_Prefebs/VehicleHangar_01_Prefeb" }, 4.6f), // Supply Depot: a low shed, a long shed, then the tall hangar
         };
 
         /// <summary>The Tesla's glowing coil orb: size (m) and how far above the mast's top it floats.</summary>
@@ -65,6 +66,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
         /// copies (<see cref="TeamTextureFolder"/>) and painted this strongly, with a faint glow.
         /// </summary>
         const float TeamPaint = 0.8f, TeamGlow = 0.1f;
+        /// <summary>How far the Supply Depot's grey hangars lean to its money green (their textures are light, so a tint carries).</summary>
+        const float DepotPaint = 0.6f;
         /// <summary>Greyscale copies of the pack textures the Artillery uses, named "{texture}_Team.png".</summary>
         const string TeamTextureFolder = Root + "/Textures/Team";
         /// <summary>Plinth plates in the tower's colour under the turret, per level (index 0 = level 1): the colour says which tower, the count which level.</summary>
@@ -92,6 +95,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             ("HoverCraft_Prefeb/HoverCraft_Prefeb.prefab", 6.8f), ("UAV_Prefebs/UAV_01_Prefeb.prefab", 2.8f),
             ("MLRS_Prefebs/MLRS_01_Prefeb.prefab", 5f), ("Tank_Prefebs/Tank_04_Prefeb.prefab", 7.2f), ("Chopper_Prefebs/Chopper_02_Prefeb.prefab", 6.6f),
             ("Bomber_Prefebs/Bomber_03_Prefeb.prefab", 21f), // Sky Fortress: the flying-wing bomber, the biggest thing on the field
+            ("Tank_Prefebs/Tank_02_Prefeb.prefab", 5f), // Jammer: a light tracked carrier with a radar dish on its back (JammerDish)
         };
 
         /// <summary>
@@ -114,6 +118,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
             [TD_EnemyKind.Medic] = new Color(1f, 1f, 0.96f), [TD_EnemyKind.Boss] = new Color(0.62f, 0.3f, 0.27f),
             [TD_EnemyKind.Chopper] = new Color(0.72f, 0.4f, 0.32f), [TD_EnemyKind.Gunship] = new Color(0.5f, 0.37f, 0.34f),
             [TD_EnemyKind.Carrier] = new Color(0.62f, 0.3f, 0.27f), [TD_EnemyKind.Drone] = new Color(0.72f, 0.4f, 0.32f),
+            [TD_EnemyKind.Jammer] = new Color(0.5f, 0.37f, 0.34f),
         };
 
         /// <summary>
@@ -294,7 +299,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
 
         internal sealed class Materials {
             public Material barBack, barFill, frost, blob, star, marker, ring, rangeRing, bossRing, tracer, projectile, ghost;
-            public Material shield, shieldFill, healRing, gold, coil;
+            public Material shield, shieldFill, healRing, jamRing, gold, coil;
             public Material[] trims;
             /// <summary>Painted (barely glowing) tower-colour plates under the turrets, per <see cref="TD_TowerKind"/>.</summary>
             public Material[] plinths;
@@ -320,6 +325,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 shield = Kit.Mat("ShieldBubble", TD_Palette.Shield, emission: 0.25f, alpha: 0.12f, smoothness: 0.95f),
                 shieldFill = Unlit("ShieldFill", TD_Palette.Shield),
                 healRing = Unlit("HealRing", new Color(TD_Palette.Heal.r, TD_Palette.Heal.g, TD_Palette.Heal.b, 0.45f), transparent: true),
+                jamRing = Unlit("JamRing", new Color(TD_Palette.Jam.r, TD_Palette.Jam.g, TD_Palette.Jam.b, 0.5f), transparent: true),
                 gold = Kit.Mat("GoldTrim", TD_Palette.Star, emission: 0.8f, smoothness: 0.7f),
                 coil = Kit.Mat("TeslaCoil", TD_Palette.Tower(TD_TowerKind.Tesla), emission: 1.1f, smoothness: 0.6f),
                 trims = System.Enum.GetValues(typeof(TD_TowerKind)).Cast<TD_TowerKind>()
@@ -545,6 +551,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
             float amount = LevelPaint[level - 1];
             float glow = 0f;
             bool team = kind == TD_TowerKind.Mortar;
+            // The Supply Depot's hangars are bare grey in the pack (they read as unfinished): painted in its green from level 1.
+            if (kind == TD_TowerKind.Depot) amount = Mathf.Max(amount, DepotPaint);
             if (kind == TD_TowerKind.Frost) {
                 amount = Mathf.Max(amount, FrostBasePaint);
                 glow = FrostGlow;
@@ -631,10 +639,29 @@ namespace Universes.UniverseData.tower_defense.Editor {
             return Kit.Save(root, "Ghosts");
         }
 
+        /// <summary>The Jammer's radar dish, on the back of its carrier (scaled to the hull; its panel turns, see TD_EnemyAnimator "Dish").</summary>
+        const float JammerDishSize = 0.3f, JammerDishBack = 0.14f;
+
+        /// <summary>
+        /// Turns a tracked carrier into the Jammer: its gun comes off (it fights by silencing towers, not by shooting) and a
+        /// radar dish goes on its back, its panel renamed so the animator turns it.
+        /// </summary>
+        static void JammerRig(Transform body, float size) {
+            foreach (var t in body.GetComponentsInChildren<Transform>(true))
+                if (t.name.Contains("MainGun")) t.gameObject.SetActive(false);
+            var hull = RendererBounds(body.gameObject);
+            var dish = Model(Military + "Building_Prefebs/Radar_Prefeb.prefab", body, size * JammerDishSize);
+            if (dish == null) return;
+            dish.name = "JammerDish";
+            dish.transform.position += new Vector3(0f, hull.max.y - body.position.y - size * 0.04f, 0f) - body.forward * size * JammerDishBack;
+            foreach (var t in dish.GetComponentsInChildren<Transform>(true))
+                if (t.name.Contains("Panel")) t.name = "Dish_Panel";
+        }
+
         /// <summary>How each enemy travels: wheels, tracks, rotors, a hovercraft cushion or a drone's buzz.</summary>
         static TD_EnemyAnimator.Style AnimationStyle(TD_EnemyKind kind) => kind switch {
             TD_EnemyKind.Scout or TD_EnemyKind.Apc or TD_EnemyKind.Medic or TD_EnemyKind.Raider => TD_EnemyAnimator.Style.Wheeled,
-            TD_EnemyKind.Tank or TD_EnemyKind.Boss or TD_EnemyKind.Shield or TD_EnemyKind.Juggernaut => TD_EnemyAnimator.Style.Tracked,
+            TD_EnemyKind.Tank or TD_EnemyKind.Boss or TD_EnemyKind.Shield or TD_EnemyKind.Juggernaut or TD_EnemyKind.Jammer => TD_EnemyAnimator.Style.Tracked,
             TD_EnemyKind.Chopper or TD_EnemyKind.Gunship => TD_EnemyAnimator.Style.Helicopter,
             TD_EnemyKind.Carrier or TD_EnemyKind.SkyFortress => TD_EnemyAnimator.Style.Hover,
             _ => TD_EnemyAnimator.Style.Drone,
@@ -649,7 +676,10 @@ namespace Universes.UniverseData.tower_defense.Editor {
             var body = Empty("Body", root.transform);
             view.body = body.transform;
             view.boss = TD_Rules.IsBoss(kind);
-            if (Model(Military + model, body.transform, size) == null)
+            var vehicle = Model(Military + model, body.transform, size);
+            // Before the paint: the Jammer's dish takes the hull's hostile paint, so it never reads as a Laser tower's white dish.
+            if (vehicle != null && TD_Rules.Jams(kind)) JammerRig(body.transform, size);
+            if (vehicle == null)
                 Cube("Hull", body.transform, new Vector3(0f, size * 0.25f, 0f), new Vector3(size * 0.5f, size * 0.4f, size), m.barFill, false);
             else if (HullPaint.TryGetValue(kind, out var paint)) {
                 var hull = Tinted($"{stats.name.Replace(" ", "")}Hull", paint.texture, paint.tint);
@@ -706,6 +736,12 @@ namespace Universes.UniverseData.tower_defense.Editor {
                 // Medic: its repair radius drawn on the ground in heal green, so players see what to kill first.
                 var heal = FlatRing("HealRing", root.transform, TD_Rules.HealRadius, 0.18f, m.healRing, 72);
                 heal.widthMultiplier = 0.3f;
+            }
+
+            if (stats.jam > 0f) {
+                // Jammer: its reach drawn on the ground in magenta (the towers inside it go quiet), like the Medic's heal ring.
+                var jam = FlatRing("JamRing", root.transform, stats.jam, 0.2f, m.jamRing, 96);
+                jam.widthMultiplier = 0.3f;
             }
 
             if (TD_Rules.IsBoss(kind)) {

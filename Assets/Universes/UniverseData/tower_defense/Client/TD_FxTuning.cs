@@ -155,6 +155,20 @@ namespace Universes.UniverseData.tower_defense.Client {
         public Color empFlash = new(0.45f, 0.75f, 1f, 0.35f);
         [Min(0.05f)] public float empFlashSeconds = 0.35f;
         public SfxSound empSound = new();
+        [Tooltip("Napalm: seconds between flare-ups along the burning road, flare-ups per burst, and their size.")]
+        [Min(0.05f)] public float napalmInterval = 0.16f;
+        [Min(1)] public int napalmFlares = 3;
+        [Min(0f)] public float napalmFlareScale = 1.1f;
+        [Tooltip("Napalm: the smoke tint drifting off the flames.")]
+        public Color napalmSmoke = new(0.25f, 0.2f, 0.18f, 0.8f);
+        [Tooltip("Jammer: seconds between the pulses of its jamming field, and the pulse ring's size as a share of its reach.")]
+        [Min(0.1f)] public float jamPulseInterval = 1.3f;
+        [Min(0f)] public float jamPulseScale = 0.5f;
+        [Tooltip("A jammed tower: seconds between its static sparks, their size, and how hard its head twitches (degrees).")]
+        [Min(0.05f)] public float jamSparkInterval = 0.45f;
+        [Min(0f)] public float jamSparkScale = 0.7f, jamTwitch = 14f;
+        [Tooltip("Supply Depot payout: the \"+$\" popup's size over each depot after a wave.")]
+        [Min(0f)] public float depotPopupSize = 1.2f;
         [Tooltip("Callout over the strike or the base (the toast pill names who called it). Kept low and short: "
             + "at 8 m and with the caster's name it ran over the top panel.")]
         [Min(0.1f)] public float abilityCalloutSize = 0.9f;

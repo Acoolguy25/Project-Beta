@@ -15,6 +15,7 @@ namespace Universes.UniverseData.tower_defense {
             new(0.36f, 0.56f, 1f),   // Artillery (the Mortar kind): a team blue, as no enemy is painted (they are army green and desert tan)
             new(1f, 0.4f, 0.55f),    // Missiles
             new(0.3f, 1f, 0.8f),     // Laser
+            new(0.55f, 0.85f, 0.35f), // Supply Depot: money green
         };
 
         /// <summary>
@@ -37,7 +38,11 @@ namespace Universes.UniverseData.tower_defense {
             new(0.75f, 0.45f, 0.95f), // Juggernaut
             new(0.35f, 0.95f, 0.85f), // Gunship
             new(1f, 0.72f, 0.3f),     // Sky Fortress (amber: its war-red hull stands out on the tinted portrait backing)
+            new(0.95f, 0.45f, 0.85f), // Jammer (the magenta of its jamming field)
         };
+
+        /// <summary>A Jammer's field and the static on the towers it silences.</summary>
+        public static readonly Color Jam = new(0.95f, 0.45f, 0.85f);
 
         /// <summary>Energy shields (bubbles, the shield bar, the break flash).</summary>
         public static readonly Color Shield = new(0.4f, 0.85f, 1f);
@@ -59,6 +64,7 @@ namespace Universes.UniverseData.tower_defense {
             new(0.45f, 0.75f, 1f), // EMP
             new(1f, 0.85f, 0.2f), // Overclock
             new(0.4f, 0.9f, 0.5f), // Repair
+            new(1f, 0.42f, 0.12f), // Napalm
         };
 
         public static readonly Color HealthHigh = new(0.35f, 0.9f, 0.45f);

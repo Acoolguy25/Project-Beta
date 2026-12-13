@@ -26,6 +26,7 @@ namespace Universes.UniverseData.tower_defense {
         public const string SupplyUnlock = "supply_drop";
         public const string ReloadUnlock = "rapid_reload";
         public const string EliteUnlock = "elite_towers";
+        public const string DepotUnlock = "supply_depot";
 
         public const int EndlessLevel = 5;
         /// <summary>The level that unlocks elite specialisations (<see cref="EliteUnlock"/>).</summary>
@@ -57,6 +58,7 @@ namespace Universes.UniverseData.tower_defense {
             new(9, VeteranUnlock, "Veteran Crews", "+10% damage: L3 Gunners break shields", "military_tech"),
             new(10, MissileUnlock, "Missiles", "New tower: blasts that hit air", "campaign"),
             new(11, EmpUnlock, "EMP Blast", "V in a wave: stun all", "hub"),
+            new(12, DepotUnlock, "Supply Depot", "New building: cash every wave", "barracks"),
             new(13, EngineersUnlock, "Field Engineers", "Upgrades 15% cheaper", "trending_up"),
             new(14, LaserUnlock, "Laser", "New tower: a beam that ignores armour", "radio"),
             new(16, GoldUnlock, "Gold Trim", "Your towers glow gold", "star_medal"),
@@ -78,6 +80,8 @@ namespace Universes.UniverseData.tower_defense {
         public const string MedicsStat = "medics";
         public const string StarsStat = "stars";
         public const string HardWinStat = "hard_win";
+        public const string JammersStat = "jammers";
+        public const string DepotCashStat = "depot_cash";
 
         /// <summary>The daily pool: one entry per stat key, so every day's three challenges ask for different things.</summary>
         public static readonly ChallengeDefinition[] Challenges = {
@@ -94,6 +98,8 @@ namespace Universes.UniverseData.tower_defense {
             new("medics_8", MedicsStat, 8, 110, 30, "Destroy {target} Medics"),
             new("stars_3", StarsStat, 3, 180, 50, "Win a game with {target} stars"),
             new("hard_win_1", HardWinStat, 1, 260, 80, "Win a game on Hard"),
+            new("jammers_4", JammersStat, 4, 120, 30, "Destroy {target} Jammers"),
+            new("depot_cash_600", DepotCashStat, 600, 120, 30, "Earn ${target} from Supply Depots"),
         };
 
         public static RetentionRules Rules(RetentionTuning tuning) => new(Universe, tuning, Unlocks, Challenges);
@@ -145,6 +151,10 @@ namespace Universes.UniverseData.tower_defense {
         public byte skin;
         /// <summary>Extra fire rate (0 = none; Rapid Reload).</summary>
         public float fireRateBonus;
+        /// <summary>Extra range as a share (0 = none; the Long Barrels shop perk).</summary>
+        public float rangeBonus;
+        /// <summary>Extra cash for each enemy this tower destroys, as a share of its reward (0 = none; the Bounty Hunter shop perk).</summary>
+        public float bountyBonus;
 
         public static TD_TowerPerks None => new() { damageScale = 1f, refundRate = TD_Rules.SellRefundRate };
     }

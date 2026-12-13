@@ -35,6 +35,10 @@ namespace Universes.UniverseData.tower_defense.Server {
         public int bestEndlessWave;
         public int shieldsBroken;
         public int abilitiesUsed;
+        /// <summary>Team cash the player's Supply Depots paid out, over every game.</summary>
+        public long depotCash;
+        /// <summary>Jammers finished off by the player's towers and abilities.</summary>
+        public int jammersDestroyed;
 
         /// <summary>Levels, daily challenges and the play streak (the shared retention kit).</summary>
         public RetentionSave retention = new();
@@ -106,6 +110,8 @@ namespace Universes.UniverseData.tower_defense.Server {
             bestEndlessWave = Math.Max(0, bestEndlessWave);
             shieldsBroken = Math.Max(0, shieldsBroken);
             abilitiesUsed = Math.Max(0, abilitiesUsed);
+            depotCash = Math.Max(0, depotCash);
+            jammersDestroyed = Math.Max(0, jammersDestroyed);
             retention = RetentionSave.Repair(retention);
             shop ??= new ShopInventorySave();
             ShopRules.Repair(TD_Shop.Catalog, shop);

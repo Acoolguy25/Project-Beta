@@ -31,13 +31,16 @@ namespace Universes.UniverseData.tower_defense.Editor {
         const float Gap = 12f;
         const float CardRadius = 14f;
         /// <summary>Shop card size: six cards fit between the level chip (bottom left) and the tower card (bottom right) at 1920 wide.</summary>
-        static readonly Vector2 CardSize = new(168f, 172f);
+        /// <summary>A hotbar card. Nine of them (with gaps) must clear the level chip at the bottom left on a 16:9 screen.</summary>
+        static readonly Vector2 CardSize = new(150f, 172f);
         static readonly Vector2 ModeCardSize = new(264f, 292f);
         /// <summary>Height of a map's picture on its vote card (16:9 across the card's content width).</summary>
         const float MapPictureHeight = 126f;
         /// <summary>Top of the retention toasts (canvas units from the top): below the leaderboard with four rows.</summary>
         const float ToastsTop = 260f;
-        static readonly Vector2 AbilityPillSize = new(252f, 54f);
+        /// <summary>One ability pill. Five owned ones stack above the tower card and must stay under four player-list rows.</summary>
+        static readonly Vector2 AbilityPillSize = new(244f, 46f);
+        const float AbilityPillGap = 6f;
         const float InfoHeight = 334f;
         /// <summary>The tower card's bottom edge: above the hotbar (its 18 px margin, card height and padding) plus a gap, so it never covers the last card.</summary>
         static float InfoBottom => 18f + CardSize.y + 14f + Gap;
@@ -71,11 +74,11 @@ namespace Universes.UniverseData.tower_defense.Editor {
         /// game-icons.net set of the original towers and enemies); see the theme's CREDITS.md.
         /// </summary>
         static readonly Dictionary<string, string> ThemeIcons = new() {
-            ["tower_tesla"] = "bolt", ["tower_mortar"] = "my_location", ["tower_missile"] = "campaign", ["tower_laser"] = "radio",
-            ["enemy_raider"] = "speed", ["enemy_juggernaut"] = "templar_shield", ["enemy_gunship"] = "jet_fighter", ["enemy_skyfortress"] = "crosshair",
+            ["tower_tesla"] = "bolt", ["tower_mortar"] = "my_location", ["tower_missile"] = "campaign", ["tower_laser"] = "radio", ["tower_depot"] = "barracks",
+            ["enemy_raider"] = "speed", ["enemy_juggernaut"] = "templar_shield", ["enemy_gunship"] = "jet_fighter", ["enemy_skyfortress"] = "crosshair", ["enemy_jammer"] = "radar_sweep",
             ["enemy_shield"] = "shield", ["enemy_medic"] = "favorite", ["enemy_carrier"] = "meeple_army", ["enemy_drone"] = "navigation",
             ["mode_normal"] = "flag", ["mode_hard"] = "local_fire_department", ["mode_endless"] = "hourglass_bottom",
-            ["ability_airstrike"] = "jet_fighter", ["ability_emp"] = "power", ["ability_overclock"] = "speed", ["ability_repair"] = "shield", ["level"] = "military_tech",
+            ["ability_airstrike"] = "jet_fighter", ["ability_emp"] = "power", ["ability_overclock"] = "speed", ["ability_repair"] = "shield", ["ability_napalm"] = "local_fire_department", ["level"] = "military_tech",
             ["lock"] = "lock", ["chain"] = "hub",
         };
 
@@ -185,6 +188,8 @@ namespace Universes.UniverseData.tower_defense.Editor {
                     new TD_FxTuning.TowerFx { fire = Sound(0.5f, 1.1f, 1f, 0.1f, Numbered(game, "cannon", 3)), impact = Sound(0.45f, 1.2f, 1.5f, 0.1f, Numbered(KitAudio, "explosion", 5)), muzzleSparks = 0.6f },
                     // Laser: the frost zap, low and long.
                     new TD_FxTuning.TowerFx { fire = Sound(0.22f, 0.9f, 1.5f, 0.1f, Numbered(game, "frost", 3)), impact = new SfxSound(), muzzleSparks = 0.3f },
+                    // Supply Depot: never fires (its payout has its own coin sound).
+                    new TD_FxTuning.TowerFx { fire = new SfxSound(), impact = new SfxSound(), muzzleSparks = 0f },
                 },
                 enemies = new[] {
                     // Blasts are sized to the vehicles (3.6-8.5 m), so a kill reads from the top-down camera.
@@ -201,6 +206,7 @@ namespace Universes.UniverseData.tower_defense.Editor {
                     new TD_FxTuning.EnemyFx { largeExplosion = true, explosionScale = 2.2f, shake = 0.7f, debrisScale = 2.6f },    // Juggernaut
                     new TD_FxTuning.EnemyFx { largeExplosion = true, explosionScale = 2.2f, shake = 0.4f, debrisScale = 2f },      // Gunship
                     new TD_FxTuning.EnemyFx { largeExplosion = true, explosionScale = 3.2f, shake = 1f, debrisScale = 2f },      // Sky Fortress (the final boss)
+                    new TD_FxTuning.EnemyFx { largeExplosion = false, explosionScale = 2.1f, shake = 0.3f, debrisScale = 1.6f },  // Jammer (the towers it held wake up)
                 },
                 shieldBreakSound = Sound(0.6f, 1.45f, 1f, 0.08f, Numbered(KitAudio, "hit", 5)),
                 // A bounce off a shield: the hit sound pitched way up and quiet, a thin "tink" (rate-limited: many Gunners fire 5 times a second).
@@ -532,6 +538,11 @@ namespace Universes.UniverseData.tower_defense.Editor {
             Size(head, -1f, 24f);
             var title = Label(head, "Name", stats.name, UIText.Title, UIColorRole.TextPrimary);
             title.fontSize = 17f;
+            // A long name shrinks rather than running into the price ("Artillery" beside "$360" on a narrow card).
+            title.enableAutoSizing = true;
+            title.fontSizeMin = 12f;
+            title.fontSizeMax = 17f;
+            title.textWrappingMode = TextWrappingModes.NoWrap;
             Size(title, -1f, -1f, 1f);
             RectTransform cost = Group(head, "Cost", false, 3f, TextAnchor.MiddleRight);
             card.costGroup = cost.gameObject;
@@ -584,9 +595,15 @@ namespace Universes.UniverseData.tower_defense.Editor {
 
             info.tagsLabel = Label(content, "Tags", "", UIText.Small, UIColorRole.TextMuted);
             Divider(content);
-            info.damageValue = StatRow(content, "damage", "Damage", Theme.danger);
-            info.rangeValue = StatRow(content, "range", "Range", Theme.accent);
-            info.rateValue = StatRow(content, "rate", "Fire rate", Theme.warning);
+            info.damageValue = StatRow(content, "damage", "Damage", Theme.danger, out info.damageIcon);
+            info.damageSprite = info.damageIcon.sprite;
+            info.incomeSprite = IconSprite("coins");
+            info.damageTint = info.damageIcon.color;
+            info.incomeTint = TD_Palette.Star;
+            info.rangeValue = StatRow(content, "range", "Range", Theme.accent, out _);
+            info.rateValue = StatRow(content, "rate", "Fire rate", Theme.warning, out _);
+            info.rangeRow = info.rangeValue.transform.parent.gameObject;
+            info.rateRow = info.rateValue.transform.parent.gameObject;
             // Keyed lines: the same key cap as everywhere else, then the words (TD_InfoPanel sets both).
             RectTransform targetRow = Group(content, "TargetRow", false, 8f, TextAnchor.MiddleLeft);
             info.targetKeyCap = KeyCap(targetRow, "T", 20f);
@@ -642,10 +659,10 @@ namespace Universes.UniverseData.tower_defense.Editor {
             choices.gameObject.SetActive(false);
         }
 
-        static TextMeshProUGUI StatRow(Transform parent, string icon, string label, Color tint) {
+        static TextMeshProUGUI StatRow(Transform parent, string icon, string label, Color tint, out Image iconImage) {
             RectTransform row = Group(parent, label, false, 10f, TextAnchor.MiddleLeft);
             Size(row, -1f, 24f);
-            TdIcon(row, icon, 20f, tint); // tinted so the three icon-only rows tell apart at a glance
+            iconImage = TdIcon(row, icon, 20f, tint); // tinted so the three icon-only rows tell apart at a glance
             // Icon and number only, side by side: the icon names the stat, and the eye needn't cross the card.
             return Label(row, "Value", "", UIText.Strong, UIColorRole.TextPrimary);
         }
@@ -748,13 +765,15 @@ namespace Universes.UniverseData.tower_defense.Editor {
 
         // ---------------------------------------------------------------- abilities
         /// <summary>The ability pills on the right edge, stacked above the tower card (index-aligned with TD_Ability).</summary>
-        static readonly string[] TD_AbilityKeys = { "F", "V", "C", "H" };
+        static readonly string[] TD_AbilityKeys = { "F", "V", "C", "H", "N" };
 
         static void Abilities(RectTransform root, TD_Hud hud) {
             hud.abilityPills = new TD_AbilityPill[TD_Abilities.Count];
+            hud.abilityPillBottom = InfoBottom + InfoHeight + Gap;
+            hud.abilityPillStep = AbilityPillSize.y + AbilityPillGap;
             for (int i = 0; i < hud.abilityPills.Length; i++) {
                 var ability = (TD_Ability)i;
-                float y = InfoBottom + InfoHeight + Gap + i * (AbilityPillSize.y + 8f);
+                float y = InfoBottom + InfoHeight + Gap + i * (AbilityPillSize.y + AbilityPillGap);
                 RectTransform holder = Pinned(root, TD_Abilities.Get(ability).name, new Vector2(1f, 0f), new Vector2(-18f, y), AbilityPillSize);
                 var pill = new TD_AbilityPill { group = holder.gameObject.AddComponent<CanvasGroup>() };
                 pill.group.blocksRaycasts = false;

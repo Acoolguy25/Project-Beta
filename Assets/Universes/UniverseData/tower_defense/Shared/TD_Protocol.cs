@@ -44,6 +44,8 @@ namespace Universes.UniverseData.tower_defense {
         public TD_TowerPath path;
         /// <summary>The builder's skin (index into <see cref="TD_Shop.Skins"/>; 0 = standard). Appended 2026-11-29.</summary>
         public byte skin;
+        /// <summary>The builder's extra range in whole percent (the Long Barrels perk), for the range ring and card. Appended 2026-12-13.</summary>
+        public byte rangeBonus;
     }
 
     public struct TD_Shot {
@@ -195,7 +197,7 @@ namespace Universes.UniverseData.tower_defense {
         public string caster;
         /// <summary>Enemies around the target when called (airstrike) or stunned (EMP).</summary>
         public int hits;
-        /// <summary>Simulation seconds until the Airstrike's bombs land (the client times the jet to it; 0 for EMP).</summary>
+        /// <summary>Airstrike: simulation seconds until the bombs land (the client times the jet to it). Napalm: simulation seconds the road burns. 0 for the others.</summary>
         public float delay;
         /// <summary>Share of full power (<see cref="TD_Abilities.RepeatScale"/>: lower for a second call in the same wave). Appended in try 2; 0 from older servers = full.</summary>
         public float power;

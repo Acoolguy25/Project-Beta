@@ -44,6 +44,8 @@ namespace Universes.UniverseData.tower_defense.Client {
         public Key overclockKey = Key.C;
         [Tooltip("Repairs the base (bought in the shop).")]
         public Key repairKey = Key.H;
+        [Tooltip("Sets the road by the base alight (Napalm, bought in the shop).")]
+        public Key napalmKey = Key.N;
         [Tooltip("On a level 3 tower: specialises it into its second elite form (the action key picks the first).")]
         public Key eliteKey = Key.Z;
         [Tooltip("Degrees per second an elite tower's glowing cores orbit it.")]
@@ -146,7 +148,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             hud.SetDropKey(dropKey.ToString());
             hud.SetEliteKey(eliteKey.ToString());
             hud.SetKeys(BindingLabel("ReloadTool", "R"), fastForwardKey.ToString(), BindingLabel("Interact", "E"));
-            hud.SetAbilityKeys(BindingLabel("Journal", "F"), empKey.ToString(), overclockKey.ToString(), repairKey.ToString());
+            hud.SetAbilityKeys(BindingLabel("Journal", "F"), empKey.ToString(), overclockKey.ToString(), repairKey.ToString(), napalmKey.ToString());
             if (shopPanel != null) shopPanel.Bind(TD_Shop.Catalog, () => Level);
             padTop = map.slotPrefab.GetComponent<TD_SlotView>().topHeight;
             ShowShop();
@@ -236,7 +238,9 @@ namespace Universes.UniverseData.tower_defense.Client {
             }
             ReadKeys();
             MoveEnemies(Time.deltaTime);
+            UpdateJamming();
             TurnTowers(Time.deltaTime);
+            AnimateSkins();
             UpdateBadges();
             UpdateEnemyBars();
             ScreenConfetti();
@@ -398,6 +402,7 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (keyboard[empKey].wasPressedThisFrame) UseAbility(TD_Ability.Emp);
             if (keyboard[overclockKey].wasPressedThisFrame) UseAbility(TD_Ability.Overclock);
             if (keyboard[repairKey].wasPressedThisFrame) UseAbility(TD_Ability.Repair);
+            if (keyboard[napalmKey].wasPressedThisFrame) UseAbility(TD_Ability.Napalm);
             if (keyboard[eliteKey].wasPressedThisFrame) Specialise(TD_TowerPath.Second);
         }
 
@@ -446,6 +451,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         void CycleTarget() {
             UpdateFocus();
             if (focusedSlot < 0 || towerViews[focusedSlot] == null || manager == null || !manager.Started) return;
+            if (!TD_Rules.Tower(towerSnaps[focusedSlot].kind).Fires) return; // a Supply Depot has nothing to aim
             var tower = towerSnaps[focusedSlot];
             if (!CanSell(tower)) {
                 hud.Toast($"{tower.owner}'s tower", TD_Hud.ToastKind.Bad, tuning.shortToastSeconds);
@@ -573,33 +579,36 @@ namespace Universes.UniverseData.tower_defense.Client {
                 pad.focused = on;
                 pad.Refresh();
                 if (pad.rangeRing != null) {
-                    pad.rangeRing.gameObject.SetActive(on && empty && placing);
-                    if (on && empty && placing) {
-                        var kind = (TD_TowerKind)selected;
-                        SetRing(pad.rangeRing, TD_Daily.Range(kind, 1, Modifier), CanBuildSelected ? TD_Palette.Tower(kind) : invalidColor, rangeRingAlpha);
-                    }
+                    var kind = (TD_TowerKind)selected;
+                    // A Supply Depot has no reach until it becomes a Command Post: no ring while placing it.
+                    bool ring = on && empty && placing && TD_Rules.Tower(kind).Fires;
+                    pad.rangeRing.gameObject.SetActive(ring);
+                    if (ring) SetRing(pad.rangeRing, TD_Daily.Range(kind, 1, Modifier), CanBuildSelected ? TD_Palette.Tower(kind) : invalidColor, rangeRingAlpha);
                 }
             }
             var tower = towerViews[slot];
             if (tower == null) return;
             var snap = towerSnaps[slot];
             Color color = TD_Palette.Tower(snap.kind);
+            // Reach is a gun's range, or a Command Post's aura; a plain Supply Depot has none to show.
+            bool reaches = TD_Rules.Tower(snap.kind).Fires || TD_Elites.Get(snap.kind, snap.path).auraDamage > 0f;
+            float perk = 1f + snap.rangeBonus * 0.01f; // the builder's Long Barrels
             if (tower.rangeRing != null) {
-                tower.rangeRing.gameObject.SetActive(on);
-                if (on) SetRing(tower.rangeRing, TD_Elites.Range(snap.kind, snap.level, snap.path, Modifier), color, rangeRingAlpha);
+                tower.rangeRing.gameObject.SetActive(on && reaches);
+                if (on && reaches) SetRing(tower.rangeRing, TD_Elites.Range(snap.kind, snap.level, snap.path, Modifier) * perk, color, rangeRingAlpha);
             }
             if (tower.nextRangeRing != null) {
                 // The next step's reach: the next level, or at level 3 the longer of the two elite forms (when one adds range).
-                float now = TD_Elites.Range(snap.kind, snap.level, snap.path, Modifier), next = now;
+                float now = TD_Elites.Range(snap.kind, snap.level, snap.path, Modifier) * perk, next = now;
                 bool can = false;
                 if (snap.level < TD_Rules.MaxLevel) {
-                    next = TD_Daily.Range(snap.kind, snap.level + 1, Modifier);
+                    next = TD_Daily.Range(snap.kind, snap.level + 1, Modifier) * perk;
                     can = CanUpgrade(slot);
                 } else if (TD_Elites.CanSpecialise(snap.level, snap.path)) {
-                    next = Mathf.Max(TD_Elites.Range(snap.kind, snap.level, TD_TowerPath.First, Modifier), TD_Elites.Range(snap.kind, snap.level, TD_TowerPath.Second, Modifier));
+                    next = perk * Mathf.Max(TD_Elites.Range(snap.kind, snap.level, TD_TowerPath.First, Modifier), TD_Elites.Range(snap.kind, snap.level, TD_TowerPath.Second, Modifier));
                     can = CanSpecialise(slot);
                 }
-                bool show = on && next > now + 0.01f;
+                bool show = on && reaches && next > now + 0.01f;
                 tower.nextRangeRing.gameObject.SetActive(show);
                 if (show) SetRing(tower.nextRangeRing, next, can ? color : invalidColor, nextRangeRingAlpha);
             }
@@ -670,7 +679,9 @@ namespace Universes.UniverseData.tower_defense.Client {
             if (!first) {
                 if (message.phase == TD_Phase.Wave && message.wave != bannerWave) WaveStarted(message);
                 if (message.phase == TD_Phase.Build && previousPhase == TD_Phase.Wave && message.wave > 1) {
-                    hud.Toast($"Cleared  +${TD_Daily.WaveBonus(message.wave - 1, message.mode, message.modifier)}", TD_Hud.ToastKind.Money, tuning.toastSeconds);
+                    int depots = PayDepots(message.towers);
+                    string income = depots > 0 ? $"  Depots +${depots}" : "";
+                    hud.Toast($"Cleared  +${TD_Daily.WaveBonus(message.wave - 1, message.mode, message.modifier)}{income}", TD_Hud.ToastKind.Money, tuning.toastSeconds);
                     GameSfx.Play(SfxCue.Purchase);
                 }
                 if (message.phase == TD_Phase.Build && message.secondsLeft != lastSecondsLeft && message.secondsLeft <= countdownBeeps && message.secondsLeft > 0)
@@ -719,8 +730,25 @@ namespace Universes.UniverseData.tower_defense.Client {
             RefreshFocusCard();
         }
 
+        /// <summary>
+        /// The wave was cleared: every Supply Depot pays out (the server paid the same, from the same rules), each with
+        /// coins and a "+$" over it. Returns the total for the cleared toast.
+        /// </summary>
+        int PayDepots(TD_TowerSnap[] towers) {
+            int total = 0;
+            if (towers == null) return 0;
+            foreach (var t in towers) {
+                int income = TD_Elites.Income(t.kind, t.level, t.path);
+                if (income <= 0) continue;
+                total += income;
+                fx.DepotPaid(PadTop(t.slot), income);
+            }
+            return total;
+        }
+
         /// <summary>The server moved to another battlefield: swaps the road and scene, and drops every tower and pad of the old one.</summary>
         void ChangeMap(TD_MapId id) {
+            fx.Extinguish();
             for (int i = 0; i < towerViews.Length; i++) {
                 if (towerViews[i] != null) Destroy(towerViews[i].gameObject);
                 towerViews[i] = null;
@@ -786,6 +814,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         }
 
         void GameOver(bool won) {
+            fx.Extinguish();
             Vector3 at = map.baseModel != null ? map.baseModel.position : TD_Rules.Lane[^1];
             if (won) {
                 // Smaller the closer the camera is (Spiral's base sits right by it): a burst in the lens is a wall of cards.
@@ -959,8 +988,22 @@ namespace Universes.UniverseData.tower_defense.Client {
             bool visible = skinned || t.gold;
             if (view.goldTrim.activeSelf != visible) view.goldTrim.SetActive(visible);
             if (!skinned || !view.goldTrim.TryGetComponent(out Renderer ring)) return;
+            PaintTrim(ring, TD_Shop.SkinColor(t.skin, Time.time));
+        }
+
+        /// <summary>Animated skins (Prism) shift their ring's colour every frame; still skins are painted once, in <see cref="ShowTrim"/>.</summary>
+        void AnimateSkins() {
+            for (int i = 0; i < towerViews.Length; i++) {
+                var view = towerViews[i];
+                if (view == null || view.goldTrim == null || !view.goldTrim.activeSelf) continue;
+                byte skin = towerSnaps[i].skin;
+                if (skin <= 0 || skin >= TD_Shop.Skins.Length || TD_Shop.Skins[skin].id != TD_Shop.PrismSkin) continue;
+                if (view.goldTrim.TryGetComponent(out Renderer ring)) PaintTrim(ring, TD_Shop.SkinColor(skin, Time.time + i * 0.13f));
+            }
+        }
+
+        void PaintTrim(Renderer ring, Color color) {
             trimBlock ??= new MaterialPropertyBlock();
-            Color color = TD_Shop.Skins[t.skin].color;
             ring.GetPropertyBlock(trimBlock);
             trimBlock.SetColor(BaseColorId, color);
             trimBlock.SetColor(EmissionColorId, color * 0.8f);
@@ -993,6 +1036,9 @@ namespace Universes.UniverseData.tower_defense.Client {
                 fx.Overclock(map.baseModel != null ? map.baseModel.position : TD_Rules.Lane[^1], empTargets);
             } else if (message.ability == TD_Ability.Repair) {
                 fx.Repair(map.baseModel != null ? map.baseModel.position : TD_Rules.Lane[^1], message.hits);
+            } else if (message.ability == TD_Ability.Napalm) {
+                float speed = hasState && state.speed > 0f ? state.speed : 1f;
+                fx.Napalm(TD_Abilities.NapalmStretch(), message.delay / speed);
             } else {
                 empTargets.Clear();
                 foreach (var view in enemyViews.Values) empTargets.Add(view.transform.position + Vector3.up * tuning.aimHeight);
@@ -1223,11 +1269,68 @@ namespace Universes.UniverseData.tower_defense.Client {
             }
         }
 
+        // ---------------------------------------------------------------- jamming
+        /// <summary>Towers a Jammer is silencing now (index = slot), from the enemies as drawn (the server's rule: TD_Simulation.Jammed).</summary>
+        readonly bool[] jammed = new bool[TD_Rules.MaxSlots];
+        readonly float[] nextJamSpark = new float[TD_Rules.MaxSlots];
+        readonly Dictionary<ushort, float> nextJamPulse = new();
+        readonly List<Vector3> jammers = new();
+        readonly List<float> jammerReach = new();
+
+        /// <summary>
+        /// Jammers pulse their field on the road, and every gun inside one twitches and throws magenta static. A stunned
+        /// Jammer (EMP, a stun tower) jams nothing, as on the server.
+        /// </summary>
+        void UpdateJamming() {
+            jammers.Clear();
+            jammerReach.Clear();
+            foreach (var pair in enemyViews) {
+                var kind = enemyKinds[pair.Key];
+                float reach = TD_Rules.Enemy(kind).jam;
+                if (reach <= 0f || pair.Value.speed <= 0.01f) continue; // not a jammer, or stunned
+                Vector3 at = pair.Value.transform.position;
+                jammers.Add(at);
+                jammerReach.Add(reach);
+                if (!nextJamPulse.TryGetValue(pair.Key, out float next) || Time.time >= next) {
+                    nextJamPulse[pair.Key] = Time.time + tuning.jamPulseInterval;
+                    fx.JamPulse(at, reach);
+                }
+            }
+            if (nextJamPulse.Count > enemyViews.Count) PruneJamPulses();
+            for (int i = 0; i < towerViews.Length; i++) {
+                var tower = towerViews[i];
+                bool on = false;
+                if (tower != null && jammers.Count > 0 && TD_Rules.Tower(towerSnaps[i].kind).Fires) {
+                    Vector3 cell = TD_Rules.Slots[i];
+                    for (int j = 0; j < jammers.Count && !on; j++) {
+                        float dx = jammers[j].x - cell.x, dz = jammers[j].z - cell.z;
+                        on = dx * dx + dz * dz <= jammerReach[j] * jammerReach[j];
+                    }
+                }
+                jammed[i] = on;
+                if (!on || Time.time < nextJamSpark[i]) continue;
+                nextJamSpark[i] = Time.time + tuning.jamSparkInterval * Random.Range(0.8f, 1.2f);
+                fx.JamSpark((tower.head != null ? tower.head.position : tower.transform.position) + Vector3.up * tuning.aimHeight);
+            }
+        }
+
+        readonly List<ushort> stalePulses = new();
+
+        void PruneJamPulses() {
+            stalePulses.Clear();
+            foreach (var id in nextJamPulse.Keys)
+                if (!enemyViews.ContainsKey(id)) stalePulses.Add(id);
+            foreach (var id in stalePulses) nextJamPulse.Remove(id);
+        }
+
         void TurnTowers(float dt) {
             for (int i = 0; i < towerViews.Length; i++) {
                 var tower = towerViews[i];
                 if (tower == null || tower.head == null) continue;
+                if (!TD_Rules.Tower(towerSnaps[i].kind).Fires) continue; // support buildings have no gun to turn
                 Quaternion wanted = tower.aim;
+                // A jammed gun twitches on the spot instead of sweeping or tracking.
+                if (jammed[i]) wanted = tower.head.rotation * Quaternion.Euler(0f, Mathf.Sin(Time.time * 37f + i) * tuning.jamTwitch, 0f);
                 if (Time.time - towerLastShot[i] > idleSweepDelay)
                     wanted = Quaternion.Euler(0f, Mathf.Sin(Time.time * 0.4f + i) * 70f + i * 40f, 0f);
                 tower.head.rotation = Quaternion.RotateTowards(tower.head.rotation, wanted, tower.turnSpeed * dt);

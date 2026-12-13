@@ -83,6 +83,8 @@ namespace Universes.UniverseData.tower_defense.Client {
         [Range(0f, 1f)] public float abilityIdleIconAlpha = 0.45f;
         [Tooltip("Opacity of a locked ability's key, icon, name and level (the backdrop stays opaque).")]
         [Range(0f, 1f)] public float abilityLockedAlpha = 0.5f;
+        [Tooltip("The lowest ability pill's y (from the bottom of the screen) and the step to the next one up: shown pills stack from here with no gaps.")]
+        public float abilityPillBottom = 400f, abilityPillStep = 62f;
         [Tooltip("A usable pill's background leans this far from the dark surface toward the ability's colour.")]
         [Range(0f, 1f)] public float abilityReadyTint = 0.22f;
         [Tooltip("Background alpha of every pill (the theme surface alone is see-through).")]
@@ -132,7 +134,7 @@ namespace Universes.UniverseData.tower_defense.Client {
 
         // Key labels come from TD_ClientController (SetKeys), which reads the keys.
         string readyKey = "R", fastForwardKey = "G", interactKey = "E", dropKey = "Q", eliteKey = "Z";
-        readonly string[] abilityKeys = { "F", "V", "C", "H" };
+        readonly string[] abilityKeys = { "F", "V", "C", "H", "N" };
 
         int shownCash = -1, shownBase = -1, shownBosses = -1, shownChipWave = -1, shownTitleWave = -1, myVote = -1;
         int shownOtherBosses = -1;
@@ -376,7 +378,7 @@ namespace Universes.UniverseData.tower_defense.Client {
 
         /// <summary>
         /// The boss bar, in the pill row under the status bar: the lead boss's name and health, how many more of
-        /// its kind are on the road ("×2") and how many other bosses ("+ 1"). While it shows, the fast-forward pill
+        /// its kind are on the road ("×2") and how many other bosses ("+1 BOSS"). While it shows, the fast-forward pill
         /// steps aside to its right.
         /// </summary>
         public void ShowBoss(int count, int others, float health, TD_EnemyKind lead = TD_EnemyKind.Boss) {
@@ -388,7 +390,7 @@ namespace Universes.UniverseData.tower_defense.Client {
                 if (count > 0) {
                     string name = TD_Rules.Enemy(lead).name.ToUpperInvariant();
                     if (bossIcon != null && Portrait(lead) is { } portrait) bossIcon.sprite = portrait;
-                    string more = (count > 1 ? $"  ×{count}" : "") + (others > 0 ? $"   +{others} MORE" : "");
+                    string more = (count > 1 ? $"  ×{count}" : "") + (others > 0 ? $"   +{others} {(others == 1 ? "BOSS" : "BOSSES")}" : ""); // "+1 MORE" never said more what
                     bossLabel.text = more.Length > 0 ? $"{name}<color=#B4BCC8>{more}</color>" : name;
                 }
                 PlaceSpeedPill(count > 0);
@@ -578,17 +580,16 @@ namespace Universes.UniverseData.tower_defense.Client {
 
         // ---------------------------------------------------------------- abilities
         /// <summary>
-        /// The ability pills: hidden until the first ability unlocks; a locked one says its level, a
-        /// recharging one its waves left, and a ready one lights up (and pops once as it becomes ready).
+        /// The ability pills: hidden until the first ability unlocks; a locked one says its level, a recharging one
+        /// its waves left, and a ready one lights up (and pops once as it becomes ready). Shop abilities show only once
+        /// bought (a column of "Buy in shop" pills was an advert, not a tool), and the shown pills stack without gaps.
         /// </summary>
-        /// <summary>What a bought ability that is not owned yet says in place of an unlock level.</summary>
-        const string ShopLabel = "Buy in shop";
-
         public void ShowAbilities(in TD_AbilityStateBroadcast abilities, TD_Phase phase, int level) {
             if (abilityPills == null) return;
             bool any = false;
             for (int i = 0; i < TD_Abilities.Count && abilities.unlocked != null && i < abilities.unlocked.Length; i++) any |= abilities.unlocked[i];
             bool playing = phase is TD_Phase.Build or TD_Phase.Wave;
+            int shown = 0;
             for (int i = 0; i < abilityPills.Length && i < TD_Abilities.Count; i++) {
                 var pill = abilityPills[i];
                 var ability = (TD_Ability)i;
@@ -597,12 +598,17 @@ namespace Universes.UniverseData.tower_defense.Client {
                 int left = abilities.wavesLeft != null && i < abilities.wavesLeft.Length ? abilities.wavesLeft[i] : 0;
                 bool ready = unlocked && left == 0;
                 bool usable = ready && phase == TD_Phase.Wave;
-                // Shown once any ability is owned (the locked one then says when it comes); hidden at game over.
+                // Shown once any ability is owned (a locked level one then says when it comes); hidden at game over.
                 // Never see-through while shown: "2 waves" or "Level 11" has to read over grass and towers.
-                pill.group.alpha = !any || !playing ? 0f : 1f;
+                bool visible = any && playing && (unlocked || !TD_Abilities.IsBought(ability));
+                pill.group.alpha = visible ? 1f : 0f;
+                if (visible) {
+                    var rect = (RectTransform)pill.group.transform;
+                    rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, abilityPillBottom + shown++ * abilityPillStep);
+                }
                 pill.nameLabel.text = stats.name;
                 // Locked: padlock + the level that unlocks it, and the whole pill dimmed next to the owned one.
-                pill.stateLabel.text = !unlocked ? (TD_Abilities.IsBought(ability) ? ShopLabel : $"Level {TD_Retention.LevelOf(stats.unlockId)}")
+                pill.stateLabel.text = !unlocked ? $"Level {TD_Retention.LevelOf(stats.unlockId)}"
                     : left > 0 ? (left == 1 ? "1 wave" : $"{left} waves")
                     : "Ready";
                 if (pill.lockIcon != null) pill.lockIcon.gameObject.SetActive(!unlocked);

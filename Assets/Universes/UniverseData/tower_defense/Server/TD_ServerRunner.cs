@@ -355,6 +355,7 @@ namespace Universes.UniverseData.tower_defense.Server {
 
         void WaveCleared() {
             sim.PayWaveBonus();
+            PayDepots();
             int xp = Xp(waveXp);
             foreach (var player in GetActivePlayers()) {
                 if (!runs.TryGetValue(player.Owner, out var run) || !run.playing) continue;
@@ -362,6 +363,19 @@ namespace Universes.UniverseData.tower_defense.Server {
                 if (!waveLeaked) retention.Count(player.Owner, TD_Retention.CleanWaveStat);
             }
             MarkDirty();
+        }
+
+        readonly Dictionary<int, int> depotIncome = new();
+
+        /// <summary>Supply Depots pay the team after the wave; each builder's share counts for their saved total and daily challenge.</summary>
+        void PayDepots() {
+            depotIncome.Clear();
+            if (sim.PayIncome(depotIncome) <= 0) return;
+            foreach (var (owner, income) in depotIncome) {
+                if (!TryOwner(owner, out var connection, out var player)) continue;
+                PlayerProgress.Modify<TD_SaveData>(player, save => save.depotCash += income);
+                retention.Count(connection, TD_Retention.DepotCashStat, income);
+            }
         }
 
         /// <summary>Game XP scaled by the mode (Hard pays more).</summary>
@@ -486,6 +500,10 @@ namespace Universes.UniverseData.tower_defense.Server {
                 if (boss) retention.Count(connection, TD_Retention.BossStat);
                 if (kill.kind == TD_EnemyKind.Drone) retention.Count(connection, TD_Retention.DronesStat);
                 if (kill.kind == TD_EnemyKind.Medic) retention.Count(connection, TD_Retention.MedicsStat);
+                if (TD_Rules.Jams(kill.kind)) {
+                    retention.Count(connection, TD_Retention.JammersStat);
+                    PlayerProgress.Modify<TD_SaveData>(player, save => save.jammersDestroyed++);
+                }
             }
             foreach (var shield in sim.Events.shieldBreaks) {
                 if (!TryOwner(shield.owner, out var connection, out var player)) continue;
@@ -697,6 +715,8 @@ namespace Universes.UniverseData.tower_defense.Server {
         TD_TowerPerks PerksOf(NetworkConnection connection) {
             var perks = TD_Retention.PerksFor(id => retention.IsUnlocked(connection, id));
             perks.refundRate += TD_Shop.ScrapRefundBonus(EquippedRank(connection, TD_Shop.ScrapItem));
+            perks.rangeBonus = TD_Shop.LongBarrelsBonus(EquippedRank(connection, TD_Shop.LongBarrelsItem));
+            perks.bountyBonus = TD_Shop.BountyBonus(EquippedRank(connection, TD_Shop.BountyItem));
             var skins = shop.Equipped(connection, TD_Shop.SkinSlot);
             perks.skin = (byte)(skins.Count > 0 ? TD_Shop.SkinIndex(skins[0]) : 0);
             return perks;
@@ -729,7 +749,11 @@ namespace Universes.UniverseData.tower_defense.Server {
             float distance = 0f, delay = 0f;
             int hits;
             // A second call in the same wave (by anyone) is weaker: abilities are per player, the army is not.
-            float power = TD_Abilities.RepeatScale(request.ability == TD_Ability.Airstrike ? sim.StrikesThisWave : sim.EmpsThisWave);
+            float power = request.ability switch {
+                TD_Ability.Airstrike => TD_Abilities.RepeatScale(sim.StrikesThisWave),
+                TD_Ability.Emp => TD_Abilities.RepeatScale(sim.EmpsThisWave),
+                _ => 1f, // the bought abilities have no repeat falloff (Napalm keeps the stronger burn, Overclock only extends)
+            };
             if (request.ability == TD_Ability.Overclock) {
                 sim.Overclock(TD_Shop.OverclockSeconds(shop.Rank(connection, stats.unlockId)));
                 hits = sim.Towers.Count(t => t != null);
@@ -739,6 +763,11 @@ namespace Universes.UniverseData.tower_defense.Server {
                     Refuse(connection, "Base is fine");
                     return;
                 }
+            } else if (request.ability == TD_Ability.Napalm) {
+                int rank = shop.Rank(connection, stats.unlockId);
+                sim.Napalm(connection.ClientId, TD_Abilities.NapalmDps(wave, sim.Mode, rank) * sim.ModifierStats.healthScale, TD_Abilities.NapalmSeconds(rank));
+                delay = TD_Abilities.NapalmSeconds(rank); // the client burns the road this long (simulation seconds)
+                hits = sim.Enemies.Count;
             } else if (request.ability == TD_Ability.Airstrike) {
                 if (!sim.CallAirstrike(connection.ClientId, airstrikeDelay, out distance, out hits)) {
                     Refuse(connection, "No targets");
@@ -798,6 +827,7 @@ namespace Universes.UniverseData.tower_defense.Server {
                     slot = t.slot, kind = t.kind, level = (byte)t.level, owner = ownerNames[t.slot] ?? "",
                     ownerId = TryOwner(t.owner, out _, out _) ? t.owner : -1,
                     refund = t.Refund, gold = t.perks.gold, skin = t.perks.skin, veteran = t.perks.damageScale > 1f,
+                    rangeBonus = (byte)Mathf.Clamp(Mathf.RoundToInt(t.perks.rangeBonus * 100f), 0, 255),
                     target = t.target, kills = t.kills, damage = Mathf.RoundToInt(Mathf.Min(t.damageDealt, 2e9f)), path = t.path,
                 });
             }

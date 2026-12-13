@@ -169,6 +169,7 @@ namespace Universes.UniverseData.tower_defense.Tests {
             // Damage per second on one armourless target: every elite is a real step up from level 3.
             for (int k = 0; k < TD_Rules.Towers.Length; k++) {
                 var kind = (TD_TowerKind)k;
+                if (!TD_Rules.Tower(kind).Fires) continue; // support buildings: their elites pay more or boost others (TD_SupplyJamTests)
                 float baseDps = TD_Rules.Damage(kind, 3) * TD_Rules.FireRate(kind, 3);
                 for (int p = 1; p <= TD_Elites.PathCount; p++) {
                     var path = (TD_TowerPath)p;

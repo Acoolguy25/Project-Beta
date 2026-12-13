@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace Universes.UniverseData.tower_defense {
     // Wire enums (bytes on the network): APPEND-ONLY, never renumber.
-    public enum TD_EnemyKind : byte { Scout, Apc, Tank, Chopper, Boss, Shield, Medic, Carrier, Drone, Raider, Juggernaut, Gunship, SkyFortress }
-    public enum TD_TowerKind : byte { Gunner, Cannon, Frost, Sniper, Tesla, Mortar, Missile, Laser }
+    public enum TD_EnemyKind : byte { Scout, Apc, Tank, Chopper, Boss, Shield, Medic, Carrier, Drone, Raider, Juggernaut, Gunship, SkyFortress, Jammer }
+    public enum TD_TowerKind : byte { Gunner, Cannon, Frost, Sniper, Tesla, Mortar, Missile, Laser, Depot }
 
     public readonly struct TD_EnemyStats {
         public readonly string name;
@@ -26,6 +26,8 @@ namespace Universes.UniverseData.tower_defense {
         public readonly TD_EnemyKind deployKind;
         public readonly float deployEvery;
         public readonly int deployTimes;
+        /// <summary>Towers whose cell is this close to it (metres) cannot fire while it is on the road and not stunned (0 = it jams nothing).</summary>
+        public readonly float jam;
         /// <summary>A short line for the new-enemy card on why this enemy is a threat ("Shield blocks weak hits").</summary>
         public readonly string trait;
         /// <summary>What beats it, for the new-enemy card the first time it comes ("Use Cannons, Snipers or Tesla").</summary>
@@ -33,11 +35,12 @@ namespace Universes.UniverseData.tower_defense {
 
         public TD_EnemyStats(string name, int health, float speed, int reward, int leakDamage, bool flying, float armor,
             float shield = 0f, float heal = 0f, int splits = 0, string trait = "", string counter = "",
-            int deploy = 0, float deployEvery = 0f, int deployTimes = 0, TD_EnemyKind deployKind = TD_EnemyKind.Drone) {
+            int deploy = 0, float deployEvery = 0f, int deployTimes = 0, TD_EnemyKind deployKind = TD_EnemyKind.Drone, float jam = 0f) {
             this.name = name; this.health = health; this.speed = speed * TD_Rules.WorldScale; this.reward = reward;
             this.leakDamage = leakDamage; this.flying = flying; this.armor = armor;
             this.shield = shield; this.heal = heal; this.splits = splits; this.trait = trait; this.counter = counter;
             this.deploy = deploy; this.deployEvery = deployEvery; this.deployTimes = deploy > 0 ? deployTimes : 0; this.deployKind = deployKind;
+            this.jam = jam * TD_Rules.WorldScale;
         }
 
         /// <summary>Enemies it launches over its whole life (on top of the drones a carrier releases when destroyed).</summary>
@@ -60,9 +63,18 @@ namespace Universes.UniverseData.tower_defense {
         public readonly float minRange;
         /// <summary>Retention unlock id that lets a player build it; empty = everyone can.</summary>
         public readonly string unlockId;
+        /// <summary>
+        /// Team cash it pays after every wave cleared at level 1 (0 = none). A tower with income is a support building:
+        /// it never fires, and its range is the reach of its elite aura (<see cref="TD_EliteStats.auraDamage"/>).
+        /// </summary>
+        public readonly int income;
+
+        /// <summary>Whether it shoots at all (support buildings such as the Supply Depot do not).</summary>
+        public bool Fires => damage > 0f && fireRate > 0f;
 
         public TD_TowerStats(string name, int cost, float range, float damage, float fireRate, float splash, float slow, bool hitsAir, string blurb,
-            int chain = 0, float minRange = 0f, string unlockId = "") {
+            int chain = 0, float minRange = 0f, string unlockId = "", int income = 0) {
+            this.income = income;
             this.name = name; this.cost = cost; this.range = range * TD_Rules.WorldScale; this.damage = damage; this.fireRate = fireRate;
             this.splash = splash * TD_Rules.WorldScale; this.slow = slow; this.hitsAir = hitsAir; this.blurb = blurb;
             this.chain = chain; this.minRange = minRange * TD_Rules.WorldScale; this.unlockId = unlockId ?? "";
@@ -287,7 +299,17 @@ namespace Universes.UniverseData.tower_defense {
             // field, so a defence with no anti-air (or only one gun for it) falls on the last wave.
             new("Sky Fortress", 8000, 1.9f, 400, 45, true, 8f, trait: "Launches drone flights",
                 counter: "Snipers, Lasers, Missiles", deploy: 3, deployEvery: 7f, deployTimes: 6),
+            // A radio truck that jams every tower near the road it drives past: kill it from out of its reach
+            // (Snipers, Artillery) or stun it (an EMP or a stun silences it too).
+            new("Jammer", 420, 4.2f, 26, 6, false, 4f, trait: "Towers near it can't fire",
+                counter: "Snipers, Artillery, EMP", jam: JamDesignRadius),
         };
+
+        /// <summary>A Jammer's reach in design metres: the two rows of cells nearest the road, never a Sniper's or Artillery's range.</summary>
+        const float JamDesignRadius = 15f;
+
+        /// <summary>Whether enemies of <paramref name="kind"/> jam towers.</summary>
+        public static bool Jams(TD_EnemyKind kind) => Enemy(kind).jam > 0f;
 
         public static readonly TD_TowerStats[] Towers = {
             new("Gunner", 120, 15f, 11f, 5f, 0f, 0f, true, "Fast shots"),
@@ -299,7 +321,17 @@ namespace Universes.UniverseData.tower_defense {
             new("Artillery", 360, 44f, 150f, 0.3f, 7f, 0f, false, "Long-range shells", minRange: 12f, unlockId: TD_Retention.MortarUnlock),
             new("Missiles", 340, 20f, 46f, 0.9f, 3.5f, 0f, true, "Blasts that hit air", unlockId: TD_Retention.MissileUnlock),
             new("Laser", 400, 22f, 22f, 2.4f, 0f, 0f, true, "Beam ignores armour", unlockId: TD_Retention.LaserUnlock),
+            // A support building: no gun, it pays the team after every wave (more per level). Its range is the
+            // reach of the Command Post elite's damage aura.
+            new("Depot", 300, 14f, 0f, 0f, 0f, 0f, false, "Cash after every wave", unlockId: TD_Retention.DepotUnlock, income: 40),
         };
+
+        /// <summary>Income at level 2 and 3 as a multiple of level 1's.</summary>
+        static readonly float[] IncomeByLevel = { 1f, 1.9f, 3f };
+
+        /// <summary>Team cash a <paramref name="kind"/> tower of <paramref name="level"/> pays after each wave (0 for towers that fire).</summary>
+        public static int Income(TD_TowerKind kind, int level) =>
+            Mathf.RoundToInt(Tower(kind).income * IncomeByLevel[Mathf.Clamp(level, 1, MaxLevel) - 1]);
 
         public static PathTrack LaneTrack => current.Track;
 
@@ -465,6 +497,8 @@ namespace Universes.UniverseData.tower_defense {
             if (wave >= 12 && wave % 4 == 0) Add(TD_EnemyKind.Gunship, 1 + (wave - 12) / 4, 3f, 3f);
             // Juggernauts (a shielded heavy) from wave 13 on, one more every fourth wave (Endless keeps adding them).
             if (wave >= 13) Add(TD_EnemyKind.Juggernaut, 1 + (wave - 13) / 4, 5f, 4f);
+            // Jammers from wave 9 every third wave, riding with the heavy armour so the towers they silence are needed most.
+            if (wave >= 9 && wave % 3 == 0) Add(TD_EnemyKind.Jammer, 1 + (wave - 9) / 6, 3.5f, 1.5f);
             if (IsBossWave(wave)) {
                 int fortresses = wave % FortressEvery == 0 ? wave / FortressEvery : 0;
                 Add(TD_EnemyKind.Boss, wave / BossEvery - fortresses, 8f, 4f);

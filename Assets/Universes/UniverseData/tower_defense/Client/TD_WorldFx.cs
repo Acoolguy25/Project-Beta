@@ -378,6 +378,54 @@ namespace Universes.UniverseData.tower_defense.Client {
             Callout(origin, $"+{restored}", color);
         }
 
+        /// <summary>The road Napalm is burning: start and end distance, and when it goes out (game time).</summary>
+        Vector2 burnStretch;
+        float burnUntil, nextFlare;
+
+        /// <summary>Napalm: a burst of flame down the stretch of road by the base, which keeps flaring for <paramref name="seconds"/>.</summary>
+        public void Napalm(Vector2 stretch, float seconds) {
+            Color color = TD_Palette.Ability(TD_Ability.Napalm);
+            burnStretch = stretch;
+            burnUntil = Time.time + Mathf.Max(0.1f, seconds);
+            nextFlare = Time.time;
+            Vector3 middle = TD_Rules.LaneTrack.Evaluate((stretch.x + stretch.y) * 0.5f);
+            for (int i = 0; i <= 4; i++)
+                GameFx.Play(FxKind.ExplosionSmall, TD_Rules.LaneTrack.Evaluate(Mathf.Lerp(stretch.x, stretch.y, i / 4f)), tuning.napalmFlareScale * 1.4f);
+            GameSfx.PlayAt(SfxCue.ExplosionLarge, middle);
+            CameraShake.Explosion(middle, tuning.shakeRadius, tuning.strikeShake * 0.6f);
+            Callout(middle, "NAPALM", color);
+        }
+
+        /// <summary>Flames along the burning stretch while Napalm lasts: a few flare-ups and smoke at random points of it.</summary>
+        void Burn(float now) {
+            if (now >= burnUntil || now < nextFlare) return;
+            nextFlare = now + tuning.napalmInterval;
+            float half = TD_Rules.RoadWidth * 0.35f;
+            for (int i = 0; i < tuning.napalmFlares; i++) {
+                Vector3 at = TD_Rules.LaneTrack.Evaluate(Random.Range(burnStretch.x, burnStretch.y), out Vector3 forward);
+                Vector3 side = Vector3.Cross(Vector3.up, forward).normalized;
+                at += side * Random.Range(-half, half);
+                GameFx.Play(FxKind.ExplosionSmall, at, tuning.napalmFlareScale * Random.Range(0.7f, 1.1f));
+                if (i == 0) GameFx.Play(FxKind.Smoke, at + Vector3.up, tuning.napalmSmoke, tuning.napalmFlareScale);
+            }
+        }
+
+        /// <summary>Puts any burning road out at once (a new game or map).</summary>
+        public void Extinguish() => burnUntil = 0f;
+
+        /// <summary>A pulse of a Jammer's field: a magenta ring the size of its reach, on the road under it.</summary>
+        public void JamPulse(Vector3 at, float reach) =>
+            GameFx.Play(FxKind.ShockwaveRing, at + Vector3.up * tuning.ringLift, TD_Palette.Jam, reach * tuning.jamPulseScale);
+
+        /// <summary>Static on a jammed tower's head.</summary>
+        public void JamSpark(Vector3 at) => GameFx.Play(FxKind.Sparks, at, TD_Palette.Jam, tuning.jamSparkScale);
+
+        /// <summary>A Supply Depot paid out after a wave: coins and a "+$" over it.</summary>
+        public void DepotPaid(Vector3 pad, int income) {
+            GameFx.Play(FxKind.CoinBurst, pad + Vector3.up * 1.5f, tuning.sellBurstScale);
+            Money(pad + Vector3.up * tuning.rewardPopupHeight, income, tuning.depotPopupSize);
+        }
+
         void Callout(Vector3 at, string text, Color color) =>
             Shout(at + Vector3.up * tuning.abilityCalloutHeight, text, color, tuning.abilityCalloutSize);
 
@@ -419,6 +467,7 @@ namespace Universes.UniverseData.tower_defense.Client {
         public void Update() {
             ShowRewards();
             float now = Time.time;
+            Burn(now);
             for (int i = lines.Count - 1; i >= 0; i--) {
                 var l = lines[i];
                 float t = Mathf.InverseLerp(l.start, l.until, now);

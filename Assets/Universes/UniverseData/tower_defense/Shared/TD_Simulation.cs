@@ -101,6 +101,8 @@ namespace Universes.UniverseData.tower_defense {
         readonly List<PendingStrike> strikes = new();
         readonly List<TD_SimEnemy> chainHits = new();
         int nextSpawn, strikesThisWave, empsThisWave;
+        /// <summary>A Jammer is on the road this tick (only then does each tower check whether it is jammed).</summary>
+        bool checkJam;
         float waveStart;
         ushort nextId = 1;
 
@@ -132,6 +134,7 @@ namespace Universes.UniverseData.tower_defense {
             Wave = 0;
             Time = 0f;
             OverclockUntil = 0f;
+            napalm = default;
             Enemies.Clear();
             schedule.Clear();
             strikes.Clear();
@@ -220,6 +223,7 @@ namespace Universes.UniverseData.tower_defense {
             Time += dt;
             while (nextSpawn < schedule.Count && schedule[nextSpawn].time <= Time - waveStart) AddEnemy(schedule[nextSpawn++].kind);
             TD_Battle.Heal(Enemies, dt, Events.healed);
+            BurnRoad(dt);
             int leak = TD_Battle.Advance(Enemies, dt, Time, Events.leaked, ModifierStats.speedScale);
             Deploy();
             if (leak > 0) {
@@ -231,12 +235,111 @@ namespace Universes.UniverseData.tower_defense {
                 StrikeAt(strikes[i].distance, strikes[i].owner, strikes[i].scale);
                 strikes.RemoveAt(i);
             }
+            checkJam = AnyJammer();
             foreach (var tower in Towers)
                 if (tower != null) Fire(tower, dt);
         }
 
         /// <summary>Airstrikes called and still on their way.</summary>
         public int PendingStrikes => strikes.Count;
+
+        // ---------------------------------------------------------------- napalm and jamming
+
+        /// <summary>Napalm burning on the road: until when, over which stretch, how hard and whose it is.</summary>
+        struct Burn {
+            public float until, from, to, dps;
+            public int owner;
+        }
+
+        Burn napalm;
+
+        /// <summary>Whether Napalm is burning now.</summary>
+        public bool Burning => Time < napalm.until;
+
+        /// <summary>
+        /// Napalm: the last stretch of road before the base (<see cref="TD_Abilities.NapalmStretch"/>) burns every ground
+        /// enemy on it for <paramref name="seconds"/>, at <paramref name="dps"/> a second (through armour, shields and
+        /// the shield bounce rule). A second call while it burns restarts it at the stronger of the two.
+        /// </summary>
+        public void Napalm(int owner, float dps, float seconds) {
+            Vector2 stretch = TD_Abilities.NapalmStretch();
+            if (Burning) dps = Mathf.Max(dps, napalm.dps);
+            napalm = new Burn { until = Time + seconds, from = stretch.x, to = stretch.y, dps = dps, owner = owner };
+        }
+
+        void BurnRoad(float dt) {
+            if (!Burning) return;
+            for (int i = Enemies.Count - 1; i >= 0; i--) {
+                if (i >= Enemies.Count) continue;
+                var e = Enemies[i];
+                if (!e.Flying && e.distance >= napalm.from && e.distance <= napalm.to)
+                    Hit(-1, napalm.owner, e, napalm.dps * dt, true, ignoreBlock: true);
+            }
+        }
+
+        /// <summary>
+        /// Whether a Jammer is silencing the tower on <paramref name="slot"/>: one on the road (not stunned) within its
+        /// jam radius of the cell. Support buildings are never jammed (they have no gun to silence).
+        /// </summary>
+        public bool Jammed(int slot) {
+            var tower = IsSlot(slot) ? Towers[slot] : null;
+            if (tower == null || !TD_Rules.Tower(tower.kind).Fires) return false;
+            Vector2 at = Flat(TD_Rules.Slots[slot]);
+            foreach (var e in Enemies) {
+                float jam = TD_Rules.Enemy(e.kind).jam;
+                if (jam <= 0f || Time < e.stunUntil) continue;
+                if ((Flat(TD_Rules.LaneTrack.Evaluate(e.distance)) - at).sqrMagnitude <= jam * jam) return true;
+            }
+            return false;
+        }
+
+        bool AnyJammer() {
+            foreach (var e in Enemies)
+                if (TD_Rules.Jams(e.kind)) return true;
+            return false;
+        }
+
+        // ---------------------------------------------------------------- support buildings
+
+        /// <summary>Team cash every Supply Depot pays at the end of a wave, per slot (0 for other towers).</summary>
+        public int Income(int slot) {
+            var tower = IsSlot(slot) ? Towers[slot] : null;
+            return tower == null ? 0 : TD_Elites.Income(tower.kind, tower.level, tower.path);
+        }
+
+        /// <summary>Pays every Supply Depot's income into the purse and returns the total (each depot's owner is in <paramref name="byOwner"/> when given).</summary>
+        public int PayIncome(Dictionary<int, int> byOwner = null) {
+            int total = 0;
+            for (int slot = 0; slot < Towers.Length; slot++) {
+                int income = Income(slot);
+                if (income <= 0) continue;
+                total += income;
+                if (byOwner != null) {
+                    byOwner.TryGetValue(Towers[slot].owner, out int sum);
+                    byOwner[Towers[slot].owner] = sum + income;
+                }
+            }
+            Cash += total;
+            return total;
+        }
+
+        /// <summary>
+        /// The strongest Command Post aura (a damage share) over the tower on <paramref name="slot"/>: the best of every
+        /// support building whose range reaches the cell (auras never stack). 0 for none.
+        /// </summary>
+        public float AuraBonus(int slot) {
+            if (!IsSlot(slot)) return 0f;
+            Vector2 at = Flat(TD_Rules.Slots[slot]);
+            float best = 0f;
+            foreach (var post in Towers) {
+                if (post == null || post.slot == slot) continue;
+                float aura = post.Elite.auraDamage;
+                if (aura <= best) continue;
+                float range = TD_Elites.Range(post.kind, post.level, post.path, Modifier);
+                if ((Flat(TD_Rules.Slots[post.slot]) - at).sqrMagnitude <= range * range) best = aura;
+            }
+            return best;
+        }
 
         /// <summary>
         /// Enemies that launch drones (a Sky Fortress) do so on their timer, the flight spread out just behind
@@ -269,7 +372,7 @@ namespace Universes.UniverseData.tower_defense {
         /// re-freezing one enemy.
         /// </summary>
         TD_SimEnemy Target(TD_SimTower tower) {
-            float range = TD_Elites.Range(tower.kind, tower.level, tower.path, Modifier);
+            float range = TD_Elites.Range(tower.kind, tower.level, tower.path, Modifier) * (1f + tower.perks.rangeBonus);
             Vector2 at = Flat(TD_Rules.Slots[tower.slot]);
             TD_SimEnemy target = null;
             float targetSqr = 0f;
@@ -322,14 +425,17 @@ namespace Universes.UniverseData.tower_defense {
         }
 
         void Fire(TD_SimTower tower, float dt) {
+            if (!TD_Rules.Tower(tower.kind).Fires) return;
             tower.cooldown -= dt;
             if (tower.cooldown > 0f) return;
+            // A jammed tower holds its shot (loaded, so it fires the moment the Jammer is gone).
+            if (checkJam && Jammed(tower.slot)) { tower.cooldown = 0f; return; }
             var target = Target(tower);
             if (target == null) { tower.cooldown = 0f; return; }
             tower.cooldown = 1f / (TD_Elites.FireRate(tower.kind, tower.level, tower.path, Modifier) * (1f + tower.perks.fireRateBonus) * (Overclocked ? TD_Abilities.Get(TD_Ability.Overclock).amount : 1f));
             var stats = TD_Rules.Tower(tower.kind);
             var elite = tower.Elite;
-            float raw = TD_Elites.Damage(tower.kind, tower.level, tower.path) * tower.perks.damageScale;
+            float raw = TD_Elites.Damage(tower.kind, tower.level, tower.path) * tower.perks.damageScale * (1f + AuraBonus(tower.slot));
             int shot = Events.shots.Count;
             Events.shots.Add(new TD_Shot { slot = tower.slot, enemy = target.id });
             if (stats.slow > 0f && !target.Shielded) {
@@ -427,6 +533,7 @@ namespace Universes.UniverseData.tower_defense {
                 Events.shieldBreaks.Add(new TD_Kill { enemy = e.id, kind = e.kind, slot = slot, owner = owner });
             if (result != TD_HitResult.Killed) return result;
             int reward = TD_Daily.KillReward(e.kind, Mode, Modifier);
+            if (tower != null && tower.perks.bountyBonus > 0f) reward = Mathf.RoundToInt(reward * (1f + tower.perks.bountyBonus));
             Cash += reward;
             Events.cashEarned += reward;
             Events.kills.Add(new TD_Kill { enemy = e.id, kind = e.kind, slot = slot, owner = owner, reward = reward });
