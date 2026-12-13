@@ -6,7 +6,7 @@ namespace Universes.UniverseData.tycoon {
     public enum TY_Rarity : byte { Common, Uncommon, Rare, Epic, Legendary }
 
     /// <summary>Body plan the authoring builds a pet's blocky model from.</summary>
-    public enum TY_PetShape : byte { Dog, Cat, Duck, Bunny, Fox, Owl, Pig, Mole, Dragon, Unicorn }
+    public enum TY_PetShape : byte { Dog, Cat, Duck, Bunny, Fox, Owl, Pig, Mole, Dragon, Unicorn, Turtle, Penguin, Phoenix }
 
     /// <summary>One collectible pet ("Brick Buddy").</summary>
     public readonly struct TY_Pet {
@@ -49,6 +49,10 @@ namespace Universes.UniverseData.tycoon {
             /*7*/ new("Robo Mole", TY_Rarity.Epic, TY_PetShape.Mole, Hex(0x9AA7B8), Hex(0x3DE0FF)),
             /*8*/ new("Brick Dragon", TY_Rarity.Legendary, TY_PetShape.Dragon, Hex(0xD9342B), Hex(0xFFC93C)),
             /*9*/ new("Crystal Unicorn", TY_Rarity.Legendary, TY_PetShape.Unicorn, Hex(0xEAF6FF), Hex(0xB98CFF)),
+            // The 2026-12 additions: one more of the common, rare and epic pets, so each crate tier has fresh finds.
+            /*10*/ new("Mossy Turtle", TY_Rarity.Common, TY_PetShape.Turtle, Hex(0x6FBF5A), Hex(0x8A5A34)),
+            /*11*/ new("Frost Penguin", TY_Rarity.Rare, TY_PetShape.Penguin, Hex(0x2B3A55), Hex(0xFFB020)),
+            /*12*/ new("Ember Phoenix", TY_Rarity.Epic, TY_PetShape.Phoenix, Hex(0xFF5A1F), Hex(0xFFD23C)),
         };
 
         public static int Count => All.Length;

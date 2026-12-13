@@ -9,7 +9,7 @@ using RyanAssets.Shared.Requests;
 
 namespace Universes.UniverseData.tycoon.Server {
     /// <summary>
-    /// Brick Tycoon's rush-hour testing and tuning commands, StartRushHour and RushMultiplier (com.ryan.commands).
+    /// Brick Tycoon's timed-event testing and tuning commands, StartRushHour, RushMultiplier and StartLuckyStorm (com.ryan.commands).
     /// They are registered only when the runner's rushCommands flag is on (test servers), because the command service
     /// has no permissions and rush earnings are saved. The tycoon client has no chat command box
     /// (ClientCommandController), so a tester sends them as a CommandBroadcast from an Editor client.
@@ -35,12 +35,20 @@ namespace Universes.UniverseData.tycoon.Server {
             },
         };
 
+        static readonly CommandConfig StartStorm = new() {
+            commandType = Type,
+            commandName = "StartLuckyStorm",
+            description = "Starts a lucky storm now for every tycoon.",
+            arguments = Array.Empty<CommandArgumentConfig>(),
+        };
+
         static TY_ServerRunner runner;
 
         internal static void Register(TY_ServerRunner serverRunner) {
             runner = serverRunner;
             ServerCommandService.RegisterCommand(StartRush, OnStartRush);
             ServerCommandService.RegisterCommand(RushMultiplier, OnRushMultiplier, (_, _) => runner.RushMultiplier);
+            ServerCommandService.RegisterCommand(StartStorm, OnStartStorm);
         }
 
         internal static void Unregister(TY_ServerRunner serverRunner) {
@@ -48,6 +56,7 @@ namespace Universes.UniverseData.tycoon.Server {
             if (runner != serverRunner) return;
             ServerCommandService.UnregisterCommand(StartRush.commandName);
             ServerCommandService.UnregisterCommand(RushMultiplier.commandName);
+            ServerCommandService.UnregisterCommand(StartStorm.commandName);
             runner = null;
         }
 
@@ -57,6 +66,14 @@ namespace Universes.UniverseData.tycoon.Server {
                 return;
             }
             runner.StartRushHour();
+        }
+
+        static void OnStartStorm(NetworkConnection caller, string commandName, string[] args) {
+            if (runner.LuckyStormActive || runner.RushHourActive) {
+                Reply(caller, "Wait for the running event to end first.");
+                return;
+            }
+            runner.StartLuckyStorm();
         }
 
         static void OnRushMultiplier(NetworkConnection caller, string commandName, string[] args) {

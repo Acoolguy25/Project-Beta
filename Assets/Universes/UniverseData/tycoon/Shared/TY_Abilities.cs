@@ -1,12 +1,14 @@
 using UnityEngine;
 
 namespace Universes.UniverseData.tycoon {
-    /// <summary>The abilities a player can buy: two they trigger and two that work on their own.</summary>
-    public enum TY_AbilityId : byte { Dash, Overdrive, Magnet, Radar }
+    /// <summary>The abilities a player can buy: two they trigger and the rest work on their own. Saved and sent by value: append only.</summary>
+    public enum TY_AbilityId : byte { Dash, Overdrive, Magnet, Radar, LuckyCharm, GoldenTouch }
 
     /// <summary>A player's level in each ability (0 = not bought). Plain fields: FishNet generates the serializer.</summary>
     public struct TY_AbilityLevels {
         public byte dash, overdrive, magnet, radar;
+        /// <summary>Appended 2026-12.</summary>
+        public byte luckyCharm, goldenTouch;
     }
 
     public readonly struct TY_Ability {
@@ -25,7 +27,7 @@ namespace Universes.UniverseData.tycoon {
 
     /// <summary>
     /// Ability rules, shared so the server applies them and the HUD shows the same numbers.
-    /// Dash and Overdrive are triggered (keys Q and E) and then recharge; Magnet and Radar are always on.
+    /// Dash and Overdrive are triggered (keys Q and E) and then recharge; the others are always on.
     /// </summary>
     public static class TY_Abilities {
         public static readonly TY_Ability[] All = {
@@ -33,6 +35,8 @@ namespace Universes.UniverseData.tycoon {
             new(TY_AbilityId.Overdrive, "Overdrive", "local_fire_department", true, 200, 420, 800),
             new(TY_AbilityId.Magnet, "Coin Magnet", "paid", false, 100, 240, 480),
             new(TY_AbilityId.Radar, "Coin Radar", "explore", false, 100, 240, 480),
+            new(TY_AbilityId.LuckyCharm, "Lucky Charm", "auto_awesome", false, 160, 340, 680),
+            new(TY_AbilityId.GoldenTouch, "Golden Touch", "pan_tool", false, 140, 300, 600),
         };
 
         public static TY_Ability Get(TY_AbilityId id) => All[(int)id];
@@ -42,6 +46,8 @@ namespace Universes.UniverseData.tycoon {
             TY_AbilityId.Overdrive => levels.overdrive,
             TY_AbilityId.Magnet => levels.magnet,
             TY_AbilityId.Radar => levels.radar,
+            TY_AbilityId.LuckyCharm => levels.luckyCharm,
+            TY_AbilityId.GoldenTouch => levels.goldenTouch,
             _ => 0,
         };
 
@@ -52,6 +58,8 @@ namespace Universes.UniverseData.tycoon {
                 case TY_AbilityId.Overdrive: levels.overdrive = v; break;
                 case TY_AbilityId.Magnet: levels.magnet = v; break;
                 case TY_AbilityId.Radar: levels.radar = v; break;
+                case TY_AbilityId.LuckyCharm: levels.luckyCharm = v; break;
+                case TY_AbilityId.GoldenTouch: levels.goldenTouch = v; break;
             }
             return levels;
         }
@@ -72,6 +80,12 @@ namespace Universes.UniverseData.tycoon {
 
         /// <summary>Radar: share of the wait between gold coins that is saved.</summary>
         public static float RadarFactor(int level) => 1f - 0.12f * Mathf.Clamp(level, 0, 3);
+
+        /// <summary>Lucky Charm: share of the wait between lucky bricks that is kept (lower = lucky bricks come sooner).</summary>
+        public static float LuckyWaitFactor(int level) => 1f - 0.15f * Mathf.Clamp(level, 0, 3);
+
+        /// <summary>Golden Touch: what a grabbed gold coin pays, times the usual reward.</summary>
+        public static float GoldenTouchMultiplier(int level) => 1f + 0.3f * Mathf.Clamp(level, 0, 3);
 
         public static float Cooldown(TY_AbilityId id, int level) => id == TY_AbilityId.Dash ? DashCooldown(level) : OverdriveCooldown(level);
 

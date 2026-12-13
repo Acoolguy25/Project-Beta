@@ -36170,6 +36170,9 @@ MonoBehaviour:
   - {fileID: 1536320646317844140, guid: 180a4a4bea31aef219314ff397077dc3, type: 3}
   - {fileID: 4024405947731890715, guid: 8f8f1beb5775b9b6fa44b4c89e5636cb, type: 3}
   - {fileID: 3916802459953131098, guid: b17ed3dc7ac34adfe8fb35ea0c85568f, type: 3}
+  - {fileID: 7047790691576087919, guid: a0c64fa9b2a7357d194423dabc02f915, type: 3}
+  - {fileID: 7399174339474264470, guid: 0c4102a25ff781b708d34048fa5db634, type: 3}
+  - {fileID: 343159600423664950, guid: 213f6c7d8020200519205d6f6c661200, type: 3}
   oreMaterials:
   - {fileID: 2100000, guid: a0703a628d62666a39303fb3ab81df15, type: 2}
   - {fileID: 2100000, guid: 345fab1305d21c2a598e18e6154a5dae, type: 2}

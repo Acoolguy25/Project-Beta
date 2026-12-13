@@ -17,6 +17,10 @@ namespace Universes.UniverseData.tycoon {
         Ability,
         /// <summary>A lucky brick reached the furnace and paid. item = <see cref="TY_LuckyTier"/>, amount = cash paid.</summary>
         LuckyBrick,
+        /// <summary>A lucky storm started (sent to every player). amount = its seconds.</summary>
+        LuckyStorm,
+        /// <summary>The lucky storm ended. amount = lucky bricks this player sold during it.</summary>
+        LuckyStormOver,
     }
 
     public struct TY_PlotState {
@@ -83,6 +87,8 @@ namespace Universes.UniverseData.tycoon {
         public float dashReady, overdriveReady;
         /// <summary>Seconds of the running Overdrive and its multiplier (0 when off).</summary>
         public float overdriveLeft, overdriveMultiplier;
+        /// <summary>Seconds left of the server's lucky storm, 0 when none runs (appended).</summary>
+        public float stormSeconds;
     }
 
     /// <summary>Something happened to this player (purchase, collection, refusal).</summary>

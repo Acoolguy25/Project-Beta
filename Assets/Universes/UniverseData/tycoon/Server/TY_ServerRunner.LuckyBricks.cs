@@ -19,20 +19,23 @@ namespace Universes.UniverseData.tycoon.Server {
         /// <summary>Owned droppers of the plot being rolled (reused).</summary>
         readonly List<int> dropperBuffer = new();
 
-        float LuckyWait() => luckyBricks.Wait(Random.value);
+        /// <summary>The wait before a plot's next lucky brick, shortened by its owner's Lucky Charm.</summary>
+        float LuckyWait(NetworkConnection owner) => luckyBricks.Wait(Random.value) * LuckyCharmFactorOf(owner);
 
-        /// <summary>Drops a lucky brick on the plot when its time has come (called from the earning tick).</summary>
+        /// <summary>Drops a lucky brick on the plot when its time has come (called from the earning tick). A lucky storm drops them far more often, on every plot.</summary>
         void TickLuckyBrick(Plot plot, Tycooner t, float now) {
             if (now < plot.nextLucky) return;
-            plot.nextLucky = now + LuckyWait();
-            if (!luckyBricks.UnlockedAt(t.rebirths)) return;
+            bool storm = StormActive(now);
+            plot.nextLucky = now + (storm ? luckyStorm.BrickWait(Random.value) : LuckyWait(plot.owner));
+            if (!storm && !luckyBricks.UnlockedAt(t.rebirths)) return;
             dropperBuffer.Clear();
             for (int i = 0; i < TY_Catalog.Count; i++)
                 if (TY_Catalog.Items[i].kind == TY_ItemKind.Dropper && TY_Catalog.Owns(plot.purchased, i)) dropperBuffer.Add(i);
             if (dropperBuffer.Count == 0) return;
 
             int dropper = dropperBuffer[Random.Range(0, dropperBuffer.Count)];
-            TY_LuckyTier tier = luckyBricks.Roll(Random.value);
+            TY_LuckyTier tier = storm ? luckyStorm.Roll(Random.value) : luckyBricks.Roll(Random.value);
+            if (storm) t.stormBricks++;
             long value = luckyBricks.Reward(IncomeOf(plot, t), tier);
             ridingBricks.Add(new TY_RidingBrick<NetworkConnection>(plot.owner, t.plot, tier, value, now + TY_LuckyBricks.TravelSeconds(dropper)));
             var message = new TY_LuckyBrickBroadcast { plot = (byte)t.plot, dropper = (byte)dropper, tier = tier, value = value };

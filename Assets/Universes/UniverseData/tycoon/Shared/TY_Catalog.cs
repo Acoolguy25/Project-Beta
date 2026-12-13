@@ -125,6 +125,37 @@ namespace Universes.UniverseData.tycoon {
         /// and the buy pads, so a coin never lands inside a building or landmark.
         /// </summary>
         public static readonly Rect GoldenArea = new(-15f, 0f, 29f, 9f);
+        /// <summary>Room (metres, from a pad's edge) a gold coin keeps from the pads, the chest and the crate.</summary>
+        public const float CoinPadClearance = 0.9f;
+
+        /// <summary>
+        /// Whether a gold coin at <paramref name="spot"/> (plot space) stands clear of every pad, the collector, the chest and the
+        /// crate: a coin on a buy pad looked like part of the pad, and grabbing it could step on the pad and buy something.
+        /// </summary>
+        public static bool CoinSpotIsClear(Vector3 spot) {
+            foreach (TY_ItemKind lane in TY_Lanes.PadLanes)
+                if (Near(spot, LanePosition(lane), ButtonSize.x * 0.5f)) return false;
+            return !Near(spot, CollectPosition, PadSize.x * 0.5f) && !Near(spot, ClaimPosition, PadSize.x * 0.5f)
+                && !Near(spot, ChestPosition, ChestPadSize * 0.5f) && !Near(spot, CratePosition, ChestPadSize * 0.5f);
+
+            static bool Near(Vector3 spot, Vector3 centre, float half) =>
+                Mathf.Abs(spot.x - centre.x) < half + CoinPadClearance && Mathf.Abs(spot.z - centre.z) < half + CoinPadClearance;
+        }
+
+        /// <summary>
+        /// A spot for the next gold coin in <see cref="GoldenArea"/> that is clear of the pads, from <paramref name="random01"/>
+        /// (a source of numbers in 0..1). Tries a few times, then settles for the walkway's middle, which is always clear.
+        /// </summary>
+        public static Vector3 CoinSpot(Func<float> random01) {
+            for (int attempt = 0; attempt < 24; attempt++) {
+                var spot = new Vector3(Mathf.Lerp(GoldenArea.xMin, GoldenArea.xMax, random01()), 0f, Mathf.Lerp(GoldenArea.yMin, GoldenArea.yMax, random01()));
+                if (CoinSpotIsClear(spot)) return spot;
+            }
+            return CoinFallback;
+        }
+
+        /// <summary>Where a coin lands when no random spot came up clear: the open floor between the upgrader and landmark pads.</summary>
+        public static readonly Vector3 CoinFallback = new(-3.5f, 0f, 1.5f);
 
         /// <summary>Where each lane's buy pad sits (plot space).</summary>
         public static Vector3 LanePosition(TY_ItemKind kind) => kind switch {

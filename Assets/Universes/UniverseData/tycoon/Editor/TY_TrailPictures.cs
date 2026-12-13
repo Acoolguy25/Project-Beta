@@ -20,8 +20,24 @@ namespace Universes.UniverseData.tycoon.Editor {
 
         public static void DrawAll() {
             foreach (TY_Trail trail in TY_Cosmetics.Trails)
-                if (trail.tint.a > 0f) // "None" keeps its plain glyph
-                    TY_BrickPictures.Save(TY_Shop.PictureOf(trail), Draw(trail));
+                // "None" gets a picture too (a quiet "no" sign), so its card's name sits on the same line as every other card's.
+                TY_BrickPictures.Save(TY_Shop.PictureOf(trail), trail.tint.a > 0f ? Draw(trail) : DrawNone());
+        }
+
+        /// <summary>Colour of the "None" card's sign: the cards' muted grey, so it reads as an option, not a trail.</summary>
+        static readonly Color NoneColor = new(0.62f, 0.66f, 0.74f);
+
+        /// <summary>"No trail": a thin ring crossed by one diagonal, centred where the swooshes are.</summary>
+        static Texture2D DrawNone() {
+            const float radius = 34f, stroke = 4.5f;
+            var centre = new Vector2(Size * 0.5f, Size * 0.5f);
+            Vector2 diagonal = new Vector2(1f, -1f).normalized;
+            return Rasterize(at => {
+                Vector2 d = at - centre;
+                bool ring = Mathf.Abs(d.magnitude - radius) < stroke * 0.5f;
+                bool slash = d.magnitude < radius && Mathf.Abs(d.x * diagonal.y - d.y * diagonal.x) < stroke * 0.5f;
+                return ring || slash ? NoneColor : Color.clear;
+            });
         }
 
         /// <summary>Height of the swoosh's centre line at <paramref name="t"/> (0 tail, 1 head): a rising, gently waving arc.</summary>
@@ -29,6 +45,12 @@ namespace Universes.UniverseData.tycoon.Editor {
 
         static Texture2D Draw(in TY_Trail trail) {
             bool party = trail.style == TY_TrailStyle.Confetti;
+            Color tint = trail.tint;
+            return Rasterize(at => Sample(at, tint, party));
+        }
+
+        /// <summary>A supersampled picture of <paramref name="sample"/> (the colour at a point in pixels).</summary>
+        static Texture2D Rasterize(System.Func<Vector2, Color> sample) {
             var pixels = new Color[Size * Size];
             int n = Supersample * Supersample;
             for (int py = 0; py < Size; py++)
@@ -36,7 +58,7 @@ namespace Universes.UniverseData.tycoon.Editor {
                     Color sum = Color.clear;
                     for (int sy = 0; sy < Supersample; sy++)
                         for (int sx = 0; sx < Supersample; sx++) {
-                            Color c = Sample(new Vector2(px + (sx + 0.5f) / Supersample, py + (sy + 0.5f) / Supersample), trail.tint, party);
+                            Color c = sample(new Vector2(px + (sx + 0.5f) / Supersample, py + (sy + 0.5f) / Supersample));
                             sum += new Color(c.r * c.a, c.g * c.a, c.b * c.a, c.a);
                         }
                     pixels[py * Size + px] = sum.a > 0f ? new Color(sum.r / sum.a, sum.g / sum.a, sum.b / sum.a, sum.a / n) : Color.clear;

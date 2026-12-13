@@ -176,6 +176,10 @@ namespace Universes.UniverseData.tycoon.Client {
         public Color rushColor = new(1f, 0.62f, 0.15f);
         [Tooltip("Screen flash when a rush hour starts; alpha is the peak opacity.")]
         public Color rushFlash = new(1f, 0.62f, 0.15f, 0.3f);
+        [Tooltip("Banner colour of a lucky storm, and its screen flash (alpha is the peak opacity).")]
+        public Color stormColor = new(0.78f, 0.5f, 1f), stormFlash = new(0.78f, 0.5f, 1f, 0.28f);
+        [Tooltip("Size of the sparkle burst over the player when a lucky storm starts.")]
+        [Min(0f)] public float stormBurstScale = 2.2f;
         [Min(0.5f)] public float bannerSeconds = 2.2f;
         [Tooltip("Size of the centre banners (rebirth, rush hour), as a fraction of the kit's largest size.")]
         [Range(0.2f, 1f)] public float bannerSize = 0.6f;
@@ -419,8 +423,8 @@ namespace Universes.UniverseData.tycoon.Client {
         [Tooltip("As calloutClearance, for a \"+$\" popup.")]
         public Vector2 popupClearance = new(0.24f, 0.16f);
 
-        /// <summary>A callout is up over this screen rect (pixels) for that many seconds: world plates and price tags under it fold away.</summary>
-        public event System.Action<Rect, float> ScreenReserved;
+        /// <summary>A callout (false) or banner (true) is up over this screen rect (pixels) for that many seconds: world plates and price tags under it fold away.</summary>
+        public event System.Action<Rect, float, bool> ScreenReserved;
 
         /// <summary>
         /// Reserves the screen round text spawned at <paramref name="world"/> for <paramref name="seconds"/>: from just under
@@ -434,7 +438,7 @@ namespace Universes.UniverseData.tycoon.Client {
             float climb = Mathf.Max(0f, view.WorldToScreenPoint(world + Vector3.up * rise).y - centre.y);
             float width = clearance.x * Screen.width;
             float bottom = centre.y - 0.04f * Screen.height;
-            ScreenReserved(new Rect(centre.x - width * 0.5f, bottom, width, clearance.y * Screen.height + climb), seconds);
+            ScreenReserved(new Rect(centre.x - width * 0.5f, bottom, width, clearance.y * Screen.height + climb), seconds, false);
         }
 
         /// <summary>
@@ -537,7 +541,7 @@ namespace Universes.UniverseData.tycoon.Client {
             // World labels (gate boards, plates) under the banner give way while it is solid, and come back as it fades out.
             float centre = (0.5f + bannerRaise) * Screen.height, half = bannerClearance.y * 0.5f * Screen.height;
             ScreenReserved?.Invoke(Rect.MinMaxRect((0.5f - bannerClearance.x * 0.5f) * Screen.width, centre - half,
-                (0.5f + bannerClearance.x * 0.5f) * Screen.width, centre + half), seconds * bannerSolidShare);
+                (0.5f + bannerClearance.x * 0.5f) * Screen.width, centre + half), seconds * bannerSolidShare, true);
         }
 
         // ---------------------------------------------------------------- building
@@ -732,6 +736,16 @@ namespace Universes.UniverseData.tycoon.Client {
         }
 
         public void RushEnded() => GameSfx.Play(SfxCue.Whoosh, rushEndVolume);
+
+        /// <summary>A lucky storm started: flash, a banner in the storm's purple, a sparkle burst over the player and a chime.</summary>
+        public void LuckyStormStarted(Vector3 player) {
+            ScreenFx.Flash(stormFlash);
+            Banner("LUCKY STORM", stormColor, bannerSeconds, bannerSize);
+            GameFx.Play(FxKind.Sparks, player + Vector3.up * 2.2f, stormColor, stormBurstScale);
+            GameSfx.Play(SfxCue.LevelUp);
+        }
+
+        public void LuckyStormEnded() => GameSfx.Play(SfxCue.Whoosh, rushEndVolume);
 
         // ---------------------------------------------------------------- landmarks and the Brick Rocket
         /// <summary>The local player built a landmark (a rebirth milestone's reward): banner, flash, gold confetti, a punch.</summary>

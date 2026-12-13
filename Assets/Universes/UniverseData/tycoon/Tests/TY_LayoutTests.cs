@@ -49,6 +49,19 @@ namespace Universes.UniverseData.tycoon.Tests {
         }
 
         [Test]
+        public void GoldCoinsNeverLandOnAPad() {
+            var random = new System.Random(7);
+            for (int i = 0; i < 500; i++) {
+                Vector3 spot = TY_Catalog.CoinSpot(() => (float)random.NextDouble());
+                Assert.IsTrue(TY_Catalog.CoinSpotIsClear(spot), $"coin at {spot} sits on a pad");
+                Assert.IsTrue(TY_Catalog.GoldenArea.Contains(new Vector2(spot.x, spot.z)), $"coin at {spot} left the walkway");
+            }
+            Assert.IsTrue(TY_Catalog.CoinSpotIsClear(TY_Catalog.CoinFallback));
+            Assert.IsFalse(TY_Catalog.CoinSpotIsClear(TY_Catalog.CollectPosition));
+            Assert.IsFalse(TY_Catalog.CoinSpotIsClear(TY_Catalog.LanePosition(TY_ItemKind.Dropper)));
+        }
+
+        [Test]
         public void EveryLandmarkHasAFootprint() {
             foreach (Area landmark in Landmarks()) Assert.Greater(landmark.rect.width, 3f, $"{landmark.name} needs a base to stand on");
             Assert.AreEqual(TY_Catalog.LandmarkCount, Landmarks().Count);

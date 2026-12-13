@@ -45,6 +45,8 @@ namespace Universes.UniverseData.tycoon.Client {
         public Image collectorFill;
         public TMP_Text collectorText;
         public Color collectorNormal = new(0.3f, 0.75f, 1f), collectorFull = new(1f, 0.35f, 0.35f);
+        [Tooltip("Seconds the hint pill says the collector is full once it fills; after that the red bar says it and the pill goes back to the next step.")]
+        [Min(1f)] public float fullHintSeconds = 6f;
 
         [Header("Build list")]
         public GameObject buildPanel;
@@ -82,7 +84,7 @@ namespace Universes.UniverseData.tycoon.Client {
         public Sprite iconBought, iconCash, iconDenied, iconRebirth, iconGolden, iconPerk, iconInfo, iconFull, iconRush, iconGoal, iconChest;
         public Color toastBought = new(0.2f, 0.78f, 0.48f), toastCash = new(0.24f, 0.55f, 1f), toastDenied = new(0.95f, 0.33f, 0.36f),
             toastRebirth = new(1f, 0.42f, 0.84f), toastGold = new(1f, 0.79f, 0.24f), toastFull = new(1f, 0.71f, 0.28f), toastRush = new(1f, 0.62f, 0.15f),
-            toastGoal = new(0.36f, 0.85f, 1f);
+            toastGoal = new(0.36f, 0.85f, 1f), toastStorm = new(0.72f, 0.45f, 1f);
         [Min(0.5f)] public float toastGoalSeconds = 3.5f, toastChestSeconds = 3.5f;
 
         [Header("Shop (brick skins, trails, abilities)")]
@@ -106,6 +108,8 @@ namespace Universes.UniverseData.tycoon.Client {
 
         TY_WalletBroadcast wallet;
         bool hasWallet;
+        /// <summary>When the collector filled up (unscaled time), or +infinity while it has room.</summary>
+        float fullSince = float.PositiveInfinity;
         float toastUntil;
 
         readonly struct HeldToast {
@@ -303,7 +307,9 @@ namespace Universes.UniverseData.tycoon.Client {
             collectorGroup.SetActive(!auto);
             collectorFill.fillAmount = p.capacity > 0 ? Mathf.Clamp01((float)p.bank / p.capacity) : 0f;
             collectorFill.color = full ? collectorFull : collectorNormal;
-            collectorText.text = $"${TY_Catalog.Money(p.bank)} / ${TY_Catalog.Money(p.capacity)}";
+            collectorText.text = full ? $"Full  ·  ${TY_Catalog.Money(p.capacity)}" : $"${TY_Catalog.Money(p.bank)} / ${TY_Catalog.Money(p.capacity)}";
+            if (!full) fullSince = float.PositiveInfinity;
+            else if (float.IsPositiveInfinity(fullSince)) fullSince = Time.unscaledTime;
 
             RefreshBuildList(p, map);
             RefreshHint(p, auto, full);
@@ -355,7 +361,7 @@ namespace Universes.UniverseData.tycoon.Client {
             // While the first goal ("Collect at the blue pad") is up, it is the next step: the pill would only repeat it
             // or point somewhere else.
             if (wallet.goalIndex == TY_Goals.CollectGoal) SetHint("", null);
-            else if (full) SetHint("Collector full  ·  collect at the blue pad", iconFull);
+            else if (full && Time.unscaledTime - fullSince < fullHintSeconds) SetHint("Collector full  ·  collect at the blue pad", iconFull);
             else if (cheapest < 0) SetHint("", null);
             else if (wallet.cash >= cheapestPrice)
                 SetHint($"Build {TY_Catalog.Items[cheapest].name}", hintBuild);
@@ -381,8 +387,8 @@ namespace Universes.UniverseData.tycoon.Client {
 
         // ---------------------------------------------------------------- feedback
         public void ShowEvent(in TY_EventBroadcast e) {
-            // A rush hour's start already has the banner and the top pill: no toast as well.
-            if (e.kind == TY_EventKind.RushHour) return;
+            // A rush hour's or lucky storm's start already has the banner and the top line: no toast as well.
+            if (e.kind is TY_EventKind.RushHour or TY_EventKind.LuckyStorm) return;
             // A full collector already shows in the hint pill and the wallet's bar; a rebirth has its banner and
             // the summary card: a toast would only say the same thing a third time.
             if (e.kind is TY_EventKind.CollectorFull or TY_EventKind.Rebirth) return;
@@ -406,6 +412,7 @@ namespace Universes.UniverseData.tycoon.Client {
                 TY_EventKind.Perk => (iconPerk, toastGold, toastPerkSeconds),
                 TY_EventKind.CollectorFull => (iconFull, toastFull, toastFullSeconds),
                 TY_EventKind.RushHourOver => (iconRush, toastRush, toastRushOverSeconds),
+                TY_EventKind.LuckyStormOver => (iconGolden, toastStorm, toastRushOverSeconds),
                 TY_EventKind.Goal => (iconGoal, toastGoal, toastGoalSeconds),
                 TY_EventKind.DailyChest => (iconChest, toastGold, toastChestSeconds),
                 _ => (iconInfo, toastCash, toastDefaultSeconds),

@@ -43,6 +43,27 @@ namespace Universes.UniverseData.tycoon.Editor {
             }
         }
 
+        /// <summary>
+        /// Redraws every brick and trail picture and reloads the HUD shop's icons in place, after items were added to
+        /// <see cref="TY_Cosmetics"/> or <see cref="TY_Abilities"/> (the cards are made from the catalog at runtime).
+        /// </summary>
+        [MenuItem("Ryan/Tycoon/Refresh Shop Items")]
+        public static void RefreshShopItems() {
+            TY_BrickPictures.DrawAll();
+            TY_TrailPictures.DrawAll();
+            AssetDatabase.Refresh();
+            GameObject root = PrefabUtility.LoadPrefabContents(TY_HudAuthoring.PrefabPath);
+            try {
+                var hud = root.GetComponent<TY_Hud>();
+                if (hud.shopPanel == null) throw new System.InvalidOperationException("The tycoon HUD has no shop: run Ryan/Tycoon/Add Shop To HUD.");
+                ShopPanelAuthoring.RefreshIcons(hud.shopPanel, TY_Shop.Catalog, TY_BrickPictures.Load);
+                PrefabUtility.SaveAsPrefabAsset(root, TY_HudAuthoring.PrefabPath);
+                Debug.Log("[Tycoon] Shop items refreshed.");
+            } finally {
+                PrefabUnloadAndDestroy(root);
+            }
+        }
+
         static void PrefabUnloadAndDestroy(GameObject root) => PrefabUtility.UnloadPrefabContents(root);
 
         /// <summary>Batchmode entry (-executeMethod).</summary>
@@ -71,7 +92,25 @@ namespace Universes.UniverseData.tycoon.Editor {
 
         public static void DrawAll() {
             foreach (TY_BrickSkin skin in TY_Cosmetics.BrickSkins)
-                Save(TY_Shop.PictureOf(skin), Draw(skin.stages.Length > 0 ? skin.stages : ClassicStages));
+                Save(TY_Shop.PictureOf(skin), skin.stages.Length > 0 ? Draw(skin.stages, IsMultiColour(skin.stages)) : Draw(ClassicStages, false));
+        }
+
+        /// <summary>
+        /// A skin whose stages are different hues (Neon, Prism), not shades of one: one body colour would hide what makes it
+        /// special, so its studs show the stage colours instead.
+        /// </summary>
+        static bool IsMultiColour(Color[] stages) {
+            var hues = new System.Collections.Generic.List<float>();
+            foreach (Color c in stages) {
+                Color.RGBToHSV(c, out float h, out float sat, out _);
+                if (sat >= 0.25f) hues.Add(h); // whites and greys carry no hue
+            }
+            if (hues.Count < 2) return false;
+            // Hue is a circle (red sits at both 0 and 1): the hues' spread is the circle minus its widest empty gap.
+            hues.Sort();
+            float widestGap = 1f - hues[^1] + hues[0];
+            for (int i = 1; i < hues.Count; i++) widestGap = Mathf.Max(widestGap, hues[i] - hues[i - 1]);
+            return 1f - widestGap > 0.3f;
         }
 
         /// <summary>Writes a shop picture (brick or trail) as a sprite in the pictures folder, where <see cref="Load"/> finds it.</summary>
@@ -98,7 +137,7 @@ namespace Universes.UniverseData.tycoon.Editor {
 
         static Vector2 P(float x, float y, float z) => Origin + (AxisX * x + AxisZ * z) * Scale + Vector2.up * (y * Scale);
 
-        static Texture2D Draw(Color[] stages) {
+        static Texture2D Draw(Color[] stages, bool studStages) {
             Color body = stages[Mathf.Min(1, stages.Length - 1)];
             var pixels = new Color[Size * Size];
             int n = Supersample * Supersample;
@@ -108,7 +147,7 @@ namespace Universes.UniverseData.tycoon.Editor {
                     for (int sy = 0; sy < Supersample; sy++)
                         for (int sx = 0; sx < Supersample; sx++) {
                             var at = new Vector2(px + (sx + 0.5f) / Supersample, py + (sy + 0.5f) / Supersample);
-                            Color c = Sample(at, body);
+                            Color c = Sample(at, body, studStages ? stages : null);
                             sum += new Color(c.r * c.a, c.g * c.a, c.b * c.a, c.a);
                         }
                     pixels[py * Size + px] = sum.a > 0f ? new Color(sum.r / sum.a, sum.g / sum.a, sum.b / sum.a, sum.a / n) : Color.clear;
@@ -121,15 +160,16 @@ namespace Universes.UniverseData.tycoon.Editor {
 
         static Color Shade(Color c, float k) => new(Mathf.Clamp01(c.r * k), Mathf.Clamp01(c.g * k), Mathf.Clamp01(c.b * k), 1f);
 
-        /// <summary>The colour at one sample point: studs over the top face over the two side faces.</summary>
-        static Color Sample(Vector2 at, Color body) {
+        /// <summary>The colour at one sample point: studs over the top face over the two side faces. With <paramref name="studColours"/>, each stud takes one of them.</summary>
+        static Color Sample(Vector2 at, Color body, Color[] studColours) {
             // Studs: a short cylinder on each stud cell of the top face (drawn back to front).
             const float studR = 0.32f, studH = 0.32f;
             for (int i = (int)W - 1; i >= 0; i--)
                 for (int k = (int)D - 1; k >= 0; k--) {
                     float cx = i + 0.5f, cz = k + 0.5f;
-                    if (InEllipse(at, P(cx, H + studH, cz), studR)) return Shade(body, 1.32f);
-                    if (InStudSide(at, cx, cz, studR, studH)) return Shade(body, 0.95f);
+                    Color stud = studColours != null ? studColours[(i + k) % studColours.Length] : body;
+                    if (InEllipse(at, P(cx, H + studH, cz), studR)) return Shade(stud, 1.32f);
+                    if (InStudSide(at, cx, cz, studR, studH)) return Shade(stud, 0.95f);
                 }
             if (InQuad(at, P(0, H, 0), P(W, H, 0), P(W, H, D), P(0, H, D))) return Shade(body, 1.15f);
             if (InQuad(at, P(0, 0, D), P(W, 0, D), P(W, H, D), P(0, H, D))) return Shade(body, 0.78f);

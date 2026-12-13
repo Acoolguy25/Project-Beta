@@ -4,7 +4,7 @@ namespace Universes.UniverseData.tycoon {
     /// <summary>A look for the bricks riding a plot's belt: one colour per upgrade stage (raw, then each upgrader passed).</summary>
     public readonly struct TY_BrickSkin {
         public readonly string id, name;
-        /// <summary>Gems the shop asks for (0 = every player owns it).</summary>
+        /// <summary>Account gold the shop asks for (0 = every player owns it).</summary>
         public readonly int price;
         public readonly Color[] stages;
         /// <summary>Glow strength added to the brick body (HDR emission), 0 = matte.</summary>
@@ -51,6 +51,11 @@ namespace Universes.UniverseData.tycoon {
             new("brick_gold", "Gold", 250, 0.8f, C(0xFFE27A), C(0xFFC81E), C(0xFFA600), C(0xFFF6C8)),
             new("brick_neon", "Neon", 350, 1.6f, C(0x35F0FF), C(0xFF3DF2), C(0xB6FF1F), C(0xFFFFFF)),
             new("brick_void", "Void", 500, 1.2f, C(0x6A4DFF), C(0x3B1FA8), C(0x1A0E5A), C(0xC7B8FF)),
+            // 2026-12: four more looks. Each still reads as a brick that gets richer at every upgrader.
+            new("brick_cocoa", "Cocoa", 80, 0f, C(0xB07A52), C(0x8A5434), C(0x5E3420), C(0xF3DDBE)),
+            new("brick_frost", "Frost", 200, 0.4f, C(0xE8F7FF), C(0xA9DDF7), C(0x6FC1EE), C(0xFFFFFF)),
+            new("brick_lava", "Lava", 400, 1.4f, C(0x4A2C24), C(0xFF5A1F), C(0xFF8F1F), C(0xFFD23C)),
+            new("brick_prism", "Prism", 650, 1f, C(0xFF5C7A), C(0xFFC23D), C(0x3DDC84), C(0x5AA8FF)),
         };
 
         public static readonly TY_Trail[] Trails = {
@@ -62,6 +67,11 @@ namespace Universes.UniverseData.tycoon {
             new("trail_rose", "Rose", 200, TY_TrailStyle.Ribbon, C(0xFF6FAE)),
             new("trail_violet", "Violet", 260, TY_TrailStyle.Ribbon, C(0xA070FF), 0.9f),
             new("trail_confetti", "Party", 400, TY_TrailStyle.Confetti, Color.white, 0.5f),
+            // 2026-12: hues the list had no answer for yet (white, lime, deep blue, red), so no two swooshes look alike.
+            new("trail_snow", "Snow", 160, TY_TrailStyle.Ribbon, C(0xF4F8FF)),
+            new("trail_lime", "Lime", 180, TY_TrailStyle.Ribbon, C(0xB6FF1F)),
+            new("trail_ocean", "Deep Sea", 240, TY_TrailStyle.Ribbon, C(0x2E6BFF), 1.2f),
+            new("trail_crimson", "Crimson", 320, TY_TrailStyle.Ribbon, C(0xE0243F), 1.2f),
         };
 
         public static int BrickCount => BrickSkins.Length;

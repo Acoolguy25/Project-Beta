@@ -159,6 +159,7 @@ namespace Universes.UniverseData.tycoon.Client {
             preview.UsePlates(plates);
             preview.UseBlockers(map.transform);
             plates.UseBlockedTest(preview.Blocked);
+            plates.UseOpenCard(preview.OpenCard);
             if (feedback != null) feedback.ScreenReserved += plates.Reserve;
             // A rebirth's summary card waits for the rebirth banner to finish fading, rather than open under it.
             if (feedback != null && hud.retentionHud != null) hud.retentionHud.HoldSummary = () => feedback.BannerShowing;
@@ -388,6 +389,8 @@ namespace Universes.UniverseData.tycoon.Client {
                     break;
                 case TY_EventKind.RushHour: feedback.RushStarted(hasWallet ? wallet.rushMultiplier : 0f); break;
                 case TY_EventKind.RushHourOver: feedback.RushEnded(); break;
+                case TY_EventKind.LuckyStorm: feedback.LuckyStormStarted(LocalPlayerPosition()); break;
+                case TY_EventKind.LuckyStormOver: feedback.LuckyStormEnded(); break;
                 case TY_EventKind.Goal: feedback.GoalCompleted(e.extra > 0); break;
                 case TY_EventKind.DailyChest when onPlot:
                     feedback.ChestOpened(map.World(e.plot, TY_Catalog.ChestPosition), e.amount);

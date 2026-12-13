@@ -14,7 +14,7 @@ namespace Universes.UniverseData.tycoon {
         const string AbilityPrefix = "ability_";
 
         /// <summary>Level each ability opens at on the tycoon's account level track (the shop locks it until then).</summary>
-        static readonly int[] AbilityLevels = { 2, 6, 4, 8 };
+        static readonly int[] AbilityLevels = { 2, 6, 4, 8, 5, 10 };
 
         public static readonly ShopCatalog Catalog = Build();
 
@@ -28,10 +28,10 @@ namespace Universes.UniverseData.tycoon {
                     Tint = PictureBackdrop, IconIsPicture = true, EquippedByDefault = skin.price == 0,
                 });
             foreach (TY_Trail trail in TY_Cosmetics.Trails)
-                // Each trail shows its own swoosh picture (TY_TrailPictures draws them); "None" keeps a plain cross.
-                items.Add(trail.tint.a > 0f
-                    ? new ShopItem(trail.id, TrailSlot, trail.name, "", PictureOf(trail), trail.price) { Tint = PictureBackdrop, IconIsPicture = true, EquippedByDefault = trail.price == 0 }
-                    : new ShopItem(trail.id, TrailSlot, trail.name, "", "close", trail.price) { Tint = PictureBackdrop, EquippedByDefault = trail.price == 0 });
+                // Each trail shows its own swoosh picture and "None" a quiet "no" sign (TY_TrailPictures draws them all).
+                items.Add(new ShopItem(trail.id, TrailSlot, trail.name, "", PictureOf(trail), trail.price) {
+                    Tint = PictureBackdrop, IconIsPicture = true, EquippedByDefault = trail.price == 0,
+                });
             foreach (TY_Ability ability in TY_Abilities.All)
                 items.Add(new ShopItem(AbilityItem(ability.id), AbilitySlot, ability.name, Describe(ability), ability.icon, ability.costs) { Tint = SkillBackdrop, AlwaysActive = true, MinLevel = AbilityLevels[(int)ability.id] });
             return new ShopCatalog(new[] {
@@ -57,7 +57,10 @@ namespace Universes.UniverseData.tycoon {
             TY_AbilityId.Dash => "Q: speed burst",
             TY_AbilityId.Overdrive => "E: bonus income",
             TY_AbilityId.Magnet => "Gold coins come to you",
-            _ => "Gold coins come sooner",
+            TY_AbilityId.Radar => "Gold coins come sooner",
+            TY_AbilityId.LuckyCharm => "More lucky bricks",
+            TY_AbilityId.GoldenTouch => "Gold coins pay more",
+            _ => "",
         };
 
         /// <summary>The cosmetic index (into <see cref="TY_Cosmetics"/>) of the item a slot wears, 0 when it wears none.</summary>

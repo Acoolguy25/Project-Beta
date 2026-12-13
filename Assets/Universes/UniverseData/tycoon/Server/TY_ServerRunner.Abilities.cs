@@ -9,9 +9,9 @@ using Channel = FishNet.Transporting.Channel;
 
 namespace Universes.UniverseData.tycoon.Server {
     // Shop abilities and the equipped look. Dash and Overdrive are triggered by the player (TY_AbilityRequest)
-    // and recharge; Coin Magnet and Coin Radar work on their own. All of it is server-side: Dash scales the
-    // character's speed values, Overdrive scales the plot's income, Magnet widens the gold coin's grab zone and
-    // Radar shortens the wait for the next coin.
+    // and recharge; the rest work on their own. All of it is server-side: Dash scales the character's speed values,
+    // Overdrive scales the plot's income, Magnet widens the gold coin's grab zone, Radar shortens the wait for the
+    // next coin, Lucky Charm shortens the wait for the next lucky brick and Golden Touch raises what a coin pays.
     public sealed partial class TY_ServerRunner {
         /// <summary>What a player equipped and bought from the shop, plus the live state of their triggered abilities.</summary>
         sealed class Loadout {
@@ -85,6 +85,13 @@ namespace Universes.UniverseData.tycoon.Server {
         /// <summary>Seconds a Coin Radar saves on the wait for the next gold coin (a factor on the wait).</summary>
         float RadarFactorOf(NetworkConnection owner) =>
             owner != null && players.TryGetValue(owner, out Tycooner t) ? TY_Abilities.RadarFactor(t.loadout.abilities.radar) : 1f;
+
+        /// <summary>The factor on the wait between lucky bricks from the owner's Lucky Charm (1 when none).</summary>
+        float LuckyCharmFactorOf(NetworkConnection owner) =>
+            owner != null && players.TryGetValue(owner, out Tycooner t) ? TY_Abilities.LuckyWaitFactor(t.loadout.abilities.luckyCharm) : 1f;
+
+        /// <summary>What the player's Golden Touch multiplies a gold coin's reward by (1 when none).</summary>
+        static float GoldenTouchOf(Tycooner t) => TY_Abilities.GoldenTouchMultiplier(t.loadout.abilities.goldenTouch);
 
         // ---------------------------------------------------------------- shop
         void CreateShop() {

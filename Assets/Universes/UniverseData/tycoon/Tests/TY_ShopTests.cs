@@ -40,9 +40,28 @@ namespace Universes.UniverseData.tycoon.Tests {
                 Assert.Greater(TY_Abilities.OverdriveMultiplier(level + 1), TY_Abilities.OverdriveMultiplier(level));
                 Assert.Greater(TY_Abilities.MagnetRange(level + 1), TY_Abilities.MagnetRange(level));
                 Assert.Less(TY_Abilities.RadarFactor(level + 1), TY_Abilities.RadarFactor(level));
+                Assert.Less(TY_Abilities.LuckyWaitFactor(level + 1), TY_Abilities.LuckyWaitFactor(level));
+                Assert.Greater(TY_Abilities.GoldenTouchMultiplier(level + 1), TY_Abilities.GoldenTouchMultiplier(level));
             }
             Assert.AreEqual(0f, TY_Abilities.MagnetRange(0));
             Assert.AreEqual(1f, TY_Abilities.RadarFactor(0));
+            Assert.AreEqual(1f, TY_Abilities.LuckyWaitFactor(0));
+            Assert.AreEqual(1f, TY_Abilities.GoldenTouchMultiplier(0));
+        }
+
+        [Test]
+        public void AbilityLevelsRoundTripForEveryAbility() {
+            var levels = new TY_AbilityLevels();
+            foreach (TY_Ability ability in TY_Abilities.All) levels = levels.WithLevel(ability.id, ability.maxLevel);
+            foreach (TY_Ability ability in TY_Abilities.All) Assert.AreEqual(ability.maxLevel, levels.Level(ability.id), ability.name);
+        }
+
+        [Test]
+        public void IdsAndNamesAreUnique() {
+            Assert.AreEqual(TY_Cosmetics.BrickSkins.Select(s => s.id).Distinct().Count(), TY_Cosmetics.BrickCount);
+            Assert.AreEqual(TY_Cosmetics.Trails.Select(t => t.id).Distinct().Count(), TY_Cosmetics.TrailCount);
+            Assert.AreEqual(TY_Cosmetics.BrickSkins.Select(s => s.name).Distinct().Count(), TY_Cosmetics.BrickCount);
+            Assert.AreEqual(TY_Cosmetics.Trails.Select(t => t.name).Distinct().Count(), TY_Cosmetics.TrailCount);
         }
     }
 }

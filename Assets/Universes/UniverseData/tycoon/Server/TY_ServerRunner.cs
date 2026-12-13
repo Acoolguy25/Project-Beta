@@ -100,6 +100,8 @@ namespace Universes.UniverseData.tycoon.Server {
             public int hatches, sinceEpic;
             /// <summary>Lucky bricks sold, lifetime (saved).</summary>
             public int luckyBricks;
+            /// <summary>Lucky bricks dropped on this player's plot during the running (or last) lucky storm.</summary>
+            public int stormBricks;
             public bool onCrate;
             /// <summary>Equipped look, bought abilities and their live state (see TY_ServerRunner.Abilities).</summary>
             public readonly Loadout loadout = new();
@@ -143,6 +145,7 @@ namespace Universes.UniverseData.tycoon.Server {
             InstanceFinder.ServerManager.RegisterBroadcast<TY_AbilityRequest>(OnAbilityRequest);
             CreateShop();
             rushHour.Validate();
+            luckyStorm.Validate();
             petCrate.Validate();
             luckyBricks.Validate();
             ValidateRetentionTuning();
@@ -152,6 +155,7 @@ namespace Universes.UniverseData.tycoon.Server {
 
         void OnValidate() {
             rushHour?.Validate();
+            luckyStorm?.Validate();
             petCrate?.Validate();
             luckyBricks?.Validate();
             ValidateRetentionTuning();
@@ -260,10 +264,13 @@ namespace Universes.UniverseData.tycoon.Server {
             // A tycoon has no rounds: earn and report forever, until the server restarts the runner.
             float last = Time.time;
             rushHour.Schedule(last, Random.value);
+            luckyStorm.Schedule(last, Random.value);
             while (!token.IsCancellationRequested) {
                 float now = Time.time, dt = now - last;
                 last = now;
-                UpdateRushHour(now);
+                bool anyOwner = plots.Any(p => p.owner != null);
+                UpdateRushHour(now, anyOwner);
+                UpdateLuckyStorm(now, anyOwner);
                 for (int i = 0; i < plots.Length; i++) Earn(plots[i], dt, now);
                 SetTopMessage(TopMessage(now));
                 connectionBuffer.Clear();
@@ -283,6 +290,8 @@ namespace Universes.UniverseData.tycoon.Server {
         string TopMessage(float now) {
             if (rushHour.IsActive(now))
                 return $"Rush x{rushHour.multiplier:0.#}  ·  {Mathf.CeilToInt(rushHour.Remaining(now))}s";
+            if (StormActive(now))
+                return $"Lucky storm  ·  {Mathf.CeilToInt(luckyStorm.Remaining(now))}s";
             string plotsLine = "";
             if (players.Values.Any(t => t.plot < 0)) {
                 int free = plots.Count(p => p.owner == null);
@@ -296,12 +305,11 @@ namespace Universes.UniverseData.tycoon.Server {
         }
 
         // ---------------------------------------------------------------- rush hour
-        void UpdateRushHour(float now) {
-            bool anyOwner = false;
-            foreach (Plot plot in plots) anyOwner |= plot.owner != null;
-            switch (rushHour.Tick(now, Random.value, anyOwner)) {
-                case TY_RushChange.Started: AnnounceRush(true); break;
-                case TY_RushChange.Ended: AnnounceRush(false); break;
+        void UpdateRushHour(float now, bool anyOwner) {
+            // A due rush hour waits out a running lucky storm (the two events take turns).
+            switch (rushHour.Tick(now, Random.value, anyOwner && !StormActive(now))) {
+                case TY_EventChange.Started: AnnounceRush(true); break;
+                case TY_EventChange.Ended: AnnounceRush(false); break;
             }
         }
 
@@ -336,8 +344,7 @@ namespace Universes.UniverseData.tycoon.Server {
 
             if (plot.golden && now > plot.goldenUntil) { plot.golden = false; plotsDirty = true; }
             if (!plot.golden && now >= plot.nextGolden) {
-                Rect area = TY_Catalog.GoldenArea;
-                plot.goldenPosition = new Vector3(Random.Range(area.xMin, area.xMax), 0f, Random.Range(area.yMin, area.yMax));
+                plot.goldenPosition = TY_Catalog.CoinSpot(RandomValue);
                 plot.golden = true;
                 plot.goldenUntil = now + goldCoins.lifetime;
                 plot.nextGolden = now + GoldenWait(plot.owner);
@@ -387,11 +394,13 @@ namespace Universes.UniverseData.tycoon.Server {
             if (plotsDirty) BroadcastPlots();
         }
 
+        static readonly Func<float> RandomValue = () => Random.value;
+
         void Claim(NetworkConnection connection, Tycooner t, int index) {
             plots[index] = new Plot {
                 owner = connection, purchased = TY_Catalog.StarterMask,
                 nextGolden = Time.time + GoldenWait(connection) * 0.5f,
-                nextLucky = Time.time + LuckyWait() * 0.5f,
+                nextLucky = Time.time + LuckyWait(connection) * 0.5f,
             };
             t.plot = index;
             RestoreBuild(connection, index);
@@ -432,7 +441,7 @@ namespace Universes.UniverseData.tycoon.Server {
         void GrabGolden(NetworkConnection connection, Tycooner t, Plot plot) {
             plot.golden = false;
             float lucky = Has(connection, TY_Retention.LuckyCoins) ? unlockTuning.luckyCoinsMultiplier : 1f;
-            long reward = goldCoins.Reward(IncomeOf(plot, t), lucky);
+            long reward = goldCoins.Reward(IncomeOf(plot, t), lucky * GoldenTouchOf(t));
             Pay(connection, t, reward);
             t.coins++;
             retention.Count(connection, TY_Retention.StatCoins);
@@ -610,6 +619,7 @@ namespace Universes.UniverseData.tycoon.Server {
                 multiplier = (float)MultiplierOf(purchased, t, connection),
                 tokens = t.tokens, perks = t.perks, lifetime = (long)t.lifetime,
                 rushSeconds = rushHour.Remaining(Time.time),
+                stormSeconds = luckyStorm.Remaining(Time.time),
                 rushMultiplier = rushHour.IsActive(Time.time) ? RushMultiplierFor(connection) : rushHour.multiplier,
                 goalIndex = t.goalIndex, goalProgress = GoalStats(connection, t).Get(goal.stat), goalReward = GoalCash(connection, t, goal),
                 chestReady = chestReady, chestSeconds = chestReady ? 0f : RetentionDay.SecondsUntilReset(now),

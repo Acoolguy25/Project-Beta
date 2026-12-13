@@ -113,6 +113,9 @@ namespace Universes.UniverseData.tycoon.Editor {
                 case TY_PetShape.Pig: Pig(model.transform, m); break;
                 case TY_PetShape.Mole: Mole(model.transform, m); break;
                 case TY_PetShape.Dragon: Dragon(model.transform, m); break;
+                case TY_PetShape.Turtle: Turtle(model.transform, m); break;
+                case TY_PetShape.Penguin: Penguin(model.transform, m); break;
+                case TY_PetShape.Phoenix: Phoenix(model.transform, m); break;
                 default: Unicorn(model.transform, m); break;
             }
             foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
@@ -279,6 +282,69 @@ namespace Universes.UniverseData.tycoon.Editor {
             }
             Box(p, "Belly", new Vector3(0f, 0.21f, 0f), new Vector3(0.3f, 0.03f, 0.5f), m.accent);
             Eyes(p, h, 0.19f, 0.1f, 0.07f, m);
+        }
+
+        /// <summary>A low turtle under a stepped shell (accent plates on the body colour), stubby legs and a round head.</summary>
+        static void Turtle(Transform p, PetMats m) {
+            var skin = Kit.Mat("PetTurtleSkin", new Color(0.62f, 0.8f, 0.45f), smoothness: 0.35f);
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sz = -1; sz <= 1; sz += 2)
+                    Box(p, "Leg", new Vector3(sx * 0.2f, 0.07f, sz * 0.18f), new Vector3(0.12f, 0.14f, 0.14f), skin, new Vector3(0f, sx * sz * 20f, 0f));
+            Box(p, "Belly", new Vector3(0f, 0.15f, 0f), new Vector3(0.46f, 0.08f, 0.5f), Kit.Mat("PetTurtleBelly", new Color(0.95f, 0.86f, 0.55f)));
+            Box(p, "Shell", new Vector3(0f, 0.27f, 0f), new Vector3(0.5f, 0.18f, 0.56f), m.body);
+            Box(p, "ShellTop", new Vector3(0f, 0.39f, 0f), new Vector3(0.36f, 0.1f, 0.42f), m.body);
+            // Shell plates: a ring of accent tiles round the rim and one on the crown.
+            for (int i = 0; i < 6; i++) {
+                float a = i * 60f * Mathf.Deg2Rad;
+                Box(p, "Plate", new Vector3(Mathf.Sin(a) * 0.2f, 0.33f, Mathf.Cos(a) * 0.22f), new Vector3(0.12f, 0.03f, 0.12f), m.accent, new Vector3(0f, i * 60f, 0f));
+            }
+            Box(p, "Crown", new Vector3(0f, 0.445f, 0f), new Vector3(0.16f, 0.02f, 0.18f), m.accent);
+            Vector3 h = new(0f, 0.24f, 0.36f);
+            Box(p, "Neck", new Vector3(0f, 0.2f, 0.27f), new Vector3(0.14f, 0.12f, 0.12f), skin);
+            Box(p, "Head", h, new Vector3(0.24f, 0.2f, 0.22f), skin);
+            Box(p, "Tail", new Vector3(0f, 0.14f, -0.31f), new Vector3(0.06f, 0.05f, 0.1f), skin, new Vector3(-15f, 0f, 0f));
+            Eyes(p, h, 0.11f, 0.065f, 0.05f, m);
+        }
+
+        /// <summary>An upright penguin: dark back, white front, orange beak and feet (the accent), flippers held out a little.</summary>
+        static void Penguin(Transform p, PetMats m) {
+            var front = Kit.Mat("PetPenguinFront", new Color(0.97f, 0.97f, 1f), smoothness: 0.5f);
+            for (int s = -1; s <= 1; s += 2) Box(p, "Foot", new Vector3(s * 0.09f, 0.025f, 0.08f), new Vector3(0.12f, 0.05f, 0.18f), m.accent, new Vector3(0f, s * 12f, 0f));
+            Box(p, "Body", new Vector3(0f, 0.34f, 0f), new Vector3(0.42f, 0.56f, 0.36f), m.body);
+            Box(p, "Front", new Vector3(0f, 0.3f, 0.175f), new Vector3(0.3f, 0.42f, 0.02f), front);
+            for (int s = -1; s <= 1; s += 2)
+                Box(p, "Flipper", new Vector3(s * 0.235f, 0.36f, 0f), new Vector3(0.05f, 0.32f, 0.18f), m.body, new Vector3(0f, 0f, s * 18f));
+            Vector3 h = new(0f, 0.76f, 0.02f);
+            Box(p, "Head", h, new Vector3(0.34f, 0.28f, 0.3f), m.body);
+            Box(p, "Face", h + new Vector3(0f, -0.02f, 0.152f), new Vector3(0.24f, 0.18f, 0.01f), front);
+            Box(p, "Beak", h + new Vector3(0f, -0.06f, 0.2f), new Vector3(0.1f, 0.06f, 0.1f), m.accent);
+            // A little scarf: the frost penguin dresses for the weather.
+            Box(p, "Scarf", new Vector3(0f, 0.6f, 0.01f), new Vector3(0.44f, 0.06f, 0.38f), Kit.Mat("PetScarf", new Color(0.3f, 0.75f, 1f)));
+            Box(p, "ScarfEnd", new Vector3(0.14f, 0.5f, 0.19f), new Vector3(0.08f, 0.16f, 0.02f), Kit.Mat("PetScarf", new Color(0.3f, 0.75f, 1f)), new Vector3(0f, 0f, 10f));
+            Eyes(p, h, 0.15f, 0.075f, 0.055f, m);
+        }
+
+        /// <summary>A fiery bird: wings swept up and out, tail plumes fanned behind, a crest of accent feathers.</summary>
+        static void Phoenix(Transform p, PetMats m) {
+            var claw = Kit.Mat("PetClaw", new Color(1f, 0.7f, 0.2f));
+            for (int s = -1; s <= 1; s += 2) Box(p, "Foot", new Vector3(s * 0.09f, 0.03f, 0.06f), new Vector3(0.09f, 0.06f, 0.12f), claw);
+            Box(p, "Body", new Vector3(0f, 0.32f, 0f), new Vector3(0.36f, 0.4f, 0.46f), m.body, new Vector3(-12f, 0f, 0f));
+            Box(p, "Breast", new Vector3(0f, 0.3f, 0.21f), new Vector3(0.24f, 0.26f, 0.04f), m.accent, new Vector3(-12f, 0f, 0f));
+            Vector3 h = new(0f, 0.66f, 0.16f);
+            Box(p, "Head", h, new Vector3(0.26f, 0.26f, 0.26f), m.body);
+            Box(p, "Beak", h + new Vector3(0f, -0.04f, 0.17f), new Vector3(0.07f, 0.07f, 0.1f), claw, new Vector3(15f, 0f, 0f));
+            for (int i = 0; i < 3; i++)
+                Box(p, "Crest", h + new Vector3(0f, 0.17f + i * 0.02f, -0.04f - i * 0.07f), new Vector3(0.05f, 0.16f - i * 0.03f, 0.05f), m.accent, new Vector3(-25f - i * 15f, 0f, 0f));
+            for (int s = -1; s <= 1; s += 2) {
+                var wing = Empty("Wing", p, new Vector3(s * 0.18f, 0.44f, -0.02f));
+                wing.transform.localRotation = Quaternion.Euler(0f, s * -20f, s * -40f);
+                // Three feathers per wing, longest at the tip, body colour fading to the accent.
+                for (int f = 0; f < 3; f++)
+                    Box(wing.transform, "Feather", new Vector3(s * (0.12f + f * 0.08f), 0f, -0.04f * f), new Vector3(0.12f, 0.04f, 0.34f - f * 0.06f), f == 2 ? m.accent : m.body);
+            }
+            for (int i = -1; i <= 1; i++)
+                Box(p, "Plume", new Vector3(i * 0.08f, 0.34f - Mathf.Abs(i) * 0.04f, -0.42f), new Vector3(0.07f, 0.04f, 0.4f), i == 0 ? m.accent : m.body, new Vector3(20f, i * 18f, 0f));
+            Eyes(p, h, 0.13f, 0.07f, 0.055f, m);
         }
 
         static void Unicorn(Transform p, PetMats m) {

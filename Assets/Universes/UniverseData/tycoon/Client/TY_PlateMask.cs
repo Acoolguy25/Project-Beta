@@ -95,7 +95,8 @@ namespace Universes.UniverseData.tycoon.Client {
         }
 
         readonly List<TMP_Text> labels = new();
-        readonly List<bool> labelDimmed = new();
+        /// <summary>The alpha each tracked label was last given (1 = shown whole).</summary>
+        readonly List<float> labelAlphas = new();
 
         /// <summary>
         /// Starts watching a large world label (a gate board's owner name) that gives way only to a reserved rect (a
@@ -105,7 +106,7 @@ namespace Universes.UniverseData.tycoon.Client {
         public void TrackLabel(TMP_Text label) {
             if (label == null) return;
             labels.Add(label);
-            labelDimmed.Add(false);
+            labelAlphas.Add(1f);
         }
 
         void LateUpdate() {
@@ -126,7 +127,7 @@ namespace Universes.UniverseData.tycoon.Client {
             shownDistance.Clear();
             foreach (Plate plate in byDistance) {
                 bool hide = plate.onScreen && (plate.rect.height < minPixelHeight || hud.Covers(plate.rect) || InReserved(plate.rect)
-                    || Overlaps(plate.rect) || (blocked != null && blocked(view, plate.back.bounds, plate.owner.transform))
+                    || Overlaps(plate.rect) || BehindOpenCard(view, plate) || (blocked != null && blocked(view, plate.back.bounds, plate.owner.transform))
                     || BodyHidden(view, plate));
                 if (plate.onScreen && !hide) {
                     shown.Add(Grow(plate.rect, gapPixels * 0.5f));
@@ -146,21 +147,33 @@ namespace Universes.UniverseData.tycoon.Client {
             for (int i = 0; i < labels.Count; i++) {
                 TMP_Text label = labels[i];
                 if (label == null) continue;
-                bool dim = reserved.Count > 0 && view != null && BoundsRect(view, label.GetComponent<Renderer>().bounds, out Rect rect)
-                    && InReserved(TY_HudMask.Grow(rect, labelClearance));
-                if (dim == labelDimmed[i]) continue;
-                labelDimmed[i] = dim;
+                float alpha = 1f;
+                if (reserved.Count > 0 && view != null && BoundsRect(view, label.GetComponent<Renderer>().bounds, out Rect rect))
+                    alpha = ReservedAlpha(TY_HudMask.Grow(rect, labelClearance));
+                if (Mathf.Approximately(alpha, labelAlphas[i])) continue;
+                labelAlphas[i] = alpha;
                 // Colour tags (the gold rebirth tag) ignore the label's alpha: while dimmed the whole name takes the
                 // label's own colour, so no bright fragment stays lit behind the big text.
-                label.overrideColorTags = dim;
-                label.alpha = dim ? labelDimAlpha : 1f;
+                label.overrideColorTags = alpha < 1f;
+                label.alpha = alpha;
             }
         }
 
         [Tooltip("Screen pixels round a tracked label (TrackLabel) that also count as touching a reserved rect.")]
         [SerializeField, Min(0f)] float labelClearance = 24f;
-        [Tooltip("Opacity of a tracked label while a banner or callout shows over it.")]
+        [Tooltip("Opacity of a tracked label while a callout shows over it (a banner hides it completely: faint letters between a banner's read as noise).")]
         [SerializeField, Range(0f, 1f)] float labelDimAlpha = 0.08f;
+
+        /// <summary>The alpha of a label at screen <paramref name="rect"/>: 0 under a banner, dimmed under a callout, else 1.</summary>
+        float ReservedAlpha(Rect rect) {
+            float now = Time.unscaledTime, alpha = 1f;
+            foreach (Reservation area in reserved) {
+                if (now >= area.until || !area.rect.Overlaps(rect)) continue;
+                if (area.banner) return 0f;
+                alpha = labelDimAlpha;
+            }
+            return alpha;
+        }
 
         /// <summary>The screen rect (pixels) of world bounds; false when any corner is behind the camera.</summary>
         static bool BoundsRect(Camera view, Bounds bounds, out Rect rect) {
@@ -199,21 +212,41 @@ namespace Universes.UniverseData.tycoon.Client {
         /// </summary>
         public void UseBlockedTest(System.Func<Camera, Bounds, Transform, bool> test) => blocked = test;
 
-        readonly List<(Rect rect, float until)> reserved = new();
+        /// <summary>Gives the open pad card's screen rect and distance (see <see cref="TY_BuildPreview.OpenCard"/>).</summary>
+        public delegate bool CardRect(Camera view, out Rect rect, out float distance);
+
+        CardRect openCard;
+
+        /// <summary>The test for the open pad card: plates farther away that it overlaps fold away while it is open.</summary>
+        public void UseOpenCard(CardRect card) => openCard = card;
+
+        bool BehindOpenCard(Camera view, Plate plate) =>
+            openCard != null && openCard(view, out Rect card, out float distance) && distance < plate.distance && Grow(card, gapPixels).Overlaps(plate.rect);
+
+        /// <summary>A screen rect kept clear until a time; a banner's also hides tracked labels completely.</summary>
+        readonly struct Reservation {
+            public readonly Rect rect;
+            public readonly float until;
+            public readonly bool banner;
+            public Reservation(Rect rect, float until, bool banner) { this.rect = rect; this.until = until; this.banner = banner; }
+        }
+
+        readonly List<Reservation> reserved = new();
 
         /// <summary>
         /// Keeps a screen rect (pixels) clear of plates and tags for <paramref name="seconds"/>: a lucky callout's word
-        /// reads whole instead of tangling with the "$/s" plates behind it.
+        /// reads whole instead of tangling with the "$/s" plates behind it. A <paramref name="banner"/> also hides the
+        /// tracked labels under it completely (a callout only dims them).
         /// </summary>
-        public void Reserve(Rect screenRect, float seconds) {
-            reserved.Add((screenRect, Time.unscaledTime + seconds));
+        public void Reserve(Rect screenRect, float seconds, bool banner) {
+            reserved.Add(new Reservation(screenRect, Time.unscaledTime + seconds, banner));
             checkAt = 0f;
         }
 
         bool InReserved(Rect rect) {
             float now = Time.unscaledTime;
-            foreach ((Rect area, float until) in reserved)
-                if (now < until && area.Overlaps(rect)) return true;
+            foreach (Reservation area in reserved)
+                if (now < area.until && area.rect.Overlaps(rect)) return true;
             return false;
         }
 

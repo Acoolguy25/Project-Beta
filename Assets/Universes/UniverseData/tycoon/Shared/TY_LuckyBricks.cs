@@ -50,11 +50,14 @@ namespace Universes.UniverseData.tycoon {
         public float Wait(float roll) => Mathf.Lerp(interval.x, interval.y, Mathf.Clamp01(roll));
 
         /// <summary>The tier a random <paramref name="roll"/> in 0..1 lands on.</summary>
-        public TY_LuckyTier Roll(float roll) {
-            float total = weights.x + weights.y + weights.z;
+        public TY_LuckyTier Roll(float roll) => Roll(weights, roll);
+
+        /// <summary>The tier a random <paramref name="roll"/> in 0..1 lands on, with relative odds <paramref name="tierWeights"/> (Gold, Diamond, Cosmic).</summary>
+        public static TY_LuckyTier Roll(Vector3 tierWeights, float roll) {
+            float total = tierWeights.x + tierWeights.y + tierWeights.z;
             float pick = Mathf.Clamp01(roll) * total;
-            if (pick < weights.x) return TY_LuckyTier.Gold;
-            return pick < weights.x + weights.y ? TY_LuckyTier.Diamond : TY_LuckyTier.Cosmic;
+            if (pick < tierWeights.x) return TY_LuckyTier.Gold;
+            return pick < tierWeights.x + tierWeights.y ? TY_LuckyTier.Diamond : TY_LuckyTier.Cosmic;
         }
 
         public float Seconds(TY_LuckyTier tier) => tier switch {

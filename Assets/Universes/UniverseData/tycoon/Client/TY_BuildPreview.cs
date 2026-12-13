@@ -206,7 +206,24 @@ namespace Universes.UniverseData.tycoon.Client {
                 color.a = 0.3f * pulse;
                 slot.material.SetColor(BaseColor, color);
             }
+            openSlot = nearest;
             CoverTags(nearest);
+        }
+
+        /// <summary>The pad whose sign is open into its full card (null: none).</summary>
+        Slot openSlot;
+
+        /// <summary>
+        /// The open pad card's screen rect (pixels) and its distance from <paramref name="view"/>; false while no card is open.
+        /// The plate mask folds away world plates behind it, so a landmark's name never peeks over the card's top edge.
+        /// </summary>
+        public bool OpenCard(Camera view, out Rect rect, out float distance) {
+            rect = default;
+            distance = 0f;
+            if (openSlot == null || openSlot.signBack == null || view == null || !openSlot.signBack.gameObject.activeInHierarchy) return false;
+            if (!TY_HudMask.ScreenRect(view, openSlot.signBack, out rect)) return false;
+            distance = Vector3.Distance(view.transform.position, openSlot.signBack.transform.position);
+            return true;
         }
 
         /// <summary>
