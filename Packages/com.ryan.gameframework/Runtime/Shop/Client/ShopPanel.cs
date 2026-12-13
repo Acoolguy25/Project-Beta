@@ -116,6 +116,32 @@ namespace RyanAssets.Shop.Client {
         }
 
         /// <summary>
+        /// Moves the tabs from beside the window's title to a row of their own under it, the full width of the
+        /// window, for a catalog with more tabs than fit next to the title and the gold (about five). The window
+        /// grows by the row. Call once, before <see cref="Bind"/>; later calls do nothing.
+        /// </summary>
+        public void PutTabsOnOwnRow(float rowHeight = 44f) {
+            if (tabsOnOwnRow || tabRoot == null || windowCard == null || tabRoot.parent == null || tabRoot.parent == windowCard) return;
+            tabsOnOwnRow = true;
+            RectTransform header = (RectTransform)tabRoot.parent;
+            // Something must still push the gold and the close button to the right edge.
+            var spacer = new GameObject("TabsSpacer", typeof(RectTransform), typeof(LayoutElement));
+            spacer.transform.SetParent(header, false);
+            spacer.transform.SetSiblingIndex(tabRoot.GetSiblingIndex());
+            spacer.GetComponent<LayoutElement>().flexibleWidth = 1f;
+
+            tabRoot.SetParent(windowCard, false);
+            tabRoot.SetSiblingIndex(header.GetSiblingIndex() + 1);
+            if (!tabRoot.TryGetComponent(out LayoutElement row)) row = tabRoot.gameObject.AddComponent<LayoutElement>();
+            row.minHeight = row.preferredHeight = rowHeight;
+            row.flexibleWidth = 1f;
+            float gap = windowCard.TryGetComponent(out VerticalLayoutGroup column) ? column.spacing : 0f;
+            windowChrome += rowHeight + gap;
+        }
+
+        bool tabsOnOwnRow;
+
+        /// <summary>
         /// Gives the panel the game's catalog. <paramref name="level"/> reports the player's level in the
         /// game, for items that need one (leave null when none does).
         /// </summary>

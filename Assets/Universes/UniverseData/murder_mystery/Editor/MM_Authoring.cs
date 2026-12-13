@@ -1202,6 +1202,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             hud.survivorIcon = HudKit.Icon("person");
             hud.mistakeIcon = HudKit.Icon("warning");
             hud.endgameIcon = HudKit.Icon("hourglass_bottom");
+            hud.blackoutIcon = HudKit.Icon("power");
+            hud.powerIcon = HudKit.Icon("bolt");
             hud.smokeIcon = HudKit.Icon(SmokeIcon);
             hud.innocentsWinIcon = HudKit.Icon(ResultsIcon);
             hud.murdererWinsIcon = HudKit.Icon("crowned_skull");
@@ -1280,6 +1282,8 @@ namespace Universes.UniverseData.murder_mystery.Editor {
             hud.killSting.minDistance = 8f;
             hud.killSting.maxDistance = 55f;
             hud.gunDroppedSound = Sound(0.55f, Sounds + "Horn.mp3");
+            hud.blackout.powerDownSound = Sound(0.7f, OwnSounds + "power_down.ogg");
+            hud.blackout.powerUpSound = Sound(0.6f, OwnSounds + "power_up.ogg");
         }
 
         static SfxSound Sound(float volume, params string[] paths) {

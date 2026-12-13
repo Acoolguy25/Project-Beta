@@ -216,6 +216,26 @@ namespace Universes.UniverseData.murder_mystery {
         [Min(1f)] public float heartbeatRange = 24f;
         [Tooltip("Heartbeat: at this distance or closer the heartbeat is at its strongest (metres).")]
         [Min(0f)] public float heartbeatNearDistance = 6f;
+        [Tooltip("Bloodlust: how long a murderer's burst of speed lasts after each kill (seconds).")]
+        [Min(0f)] public float bloodlustSeconds = 2.5f;
+        [Tooltip("Bloodlust: walk and sprint speed during the burst, as a multiple of the normal speeds.")]
+        [Min(1f)] public float bloodlustSpeedMultiplier = 1.35f;
+        [Tooltip("Marathon: the stamina bar is this many times as big.")]
+        [Min(1f)] public float marathonStaminaMultiplier = 1.6f;
+        [Tooltip("Marathon: stamina refills this many times as fast.")]
+        [Min(1f)] public float marathonRegenMultiplier = 1.4f;
+
+        [Header("Blackout")]
+        [Tooltip("Chance that the power fails once during a hunt (0 = never).")]
+        [Range(0f, 1f)] public float blackoutChance = 0.45f;
+        [Tooltip("The blackout starts at a random moment this many seconds into the hunt, at the earliest...")]
+        [Min(0f)] public float blackoutEarliestSeconds = 40f;
+        [Tooltip("...and at the latest.")]
+        [Min(0f)] public float blackoutLatestSeconds = 120f;
+        [Tooltip("How long the lights stay out (seconds).")]
+        [Min(1f)] public float blackoutSeconds = 14f;
+        [Tooltip("In the dark, townsfolk and NPC sheriffs notice a drawn knife only this close (metres; kills and throws still show).")]
+        [Min(0f)] public float blackoutKnifeNoticeDistance = 10f;
 
         [Header("Rewards (XP)")]
         [Min(0)] public int xpPerKill = 10;
@@ -247,6 +267,10 @@ namespace Universes.UniverseData.murder_mystery {
         /// <summary>Seconds between smoke bombs, and the burst's length, for an innocent with <paramref name="perk"/>.</summary>
         public float SmokeCooldownFor(MM_Perk perk) => smokeCooldownSeconds * (perk == MM_Perk.LightFeet ? lightFeetSmokeCooldownMultiplier : 1f);
         public float SmokeBoostFor(MM_Perk perk) => smokeBoostSeconds + (perk == MM_Perk.LightFeet ? lightFeetExtraBoostSeconds : 0f);
+
+        /// <summary>Multipliers for the stamina bar's size and refill rate of a character with <paramref name="perk"/>.</summary>
+        public float StaminaMultiplierFor(MM_Perk perk) => perk == MM_Perk.Marathon ? marathonStaminaMultiplier : 1f;
+        public float StaminaRegenMultiplierFor(MM_Perk perk) => perk == MM_Perk.Marathon ? marathonRegenMultiplier : 1f;
 
         /// <summary>How many murderers and sheriffs a round with this many characters gets.</summary>
         public int MurderersFor(int characters) => MM_RoleOdds.RoleCount(characters, charactersPerMurderer);

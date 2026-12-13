@@ -75,6 +75,10 @@ namespace Universes.murder_mystery.Server {
         readonly HashSet<GameCharacter> gunSeekersTried = new();
         float nextCoinAt;
         int huntLength;
+        // The blackout: when the hunt began (Time.time), when the lights go out (seconds into the hunt, negative for
+        // none this round), and whether its start and end were announced.
+        float huntStartedAt, blackoutStart = -1f;
+        bool blackoutAnnounced, powerRestoredAnnounced;
         // Cancelled the moment a death decides the hunt, so the round ends then rather than on the next clock tick.
         CancellationTokenSource huntDecided;
         bool resolvingThrow, playersOut, lastSurvivorAnnounced, manhuntRanksStale = true;
@@ -135,6 +139,8 @@ namespace Universes.murder_mystery.Server {
             playersOut = false;
             lastSurvivorAnnounced = false;
             manhuntRanksStale = true;
+            blackoutStart = -1f;
+            blackoutAnnounced = powerRestoredAnnounced = false;
         }
 
         /// <summary>Adds a character dealt <paramref name="role"/> this round (<paramref name="player"/> is null for NPCs).</summary>
@@ -152,8 +158,11 @@ namespace Universes.murder_mystery.Server {
             participants.Add(participant);
             byCharacter[character] = participant;
             manhuntRanksStale = true;
-            if (player != null)
+            if (player != null) {
                 PlayerProgress.Modify<MM_SaveData>(player, save => save.RecordDealt(role));
+                // The team (and with it the stamina bar) was set before the perk was known.
+                runner.ApplyStamina(player);
+            }
         }
 
         /// <summary>The perk a player brings as <paramref name="role"/>; NPCs have none.</summary>
@@ -288,9 +297,23 @@ namespace Universes.murder_mystery.Server {
         public bool IsVisibleThreatFrom(GameCharacter murderer, Vector3 observer) {
             if (!IsVisibleThreat(murderer))
                 return false;
-            if (PerkOf(murderer) != MM_Perk.Ninja || RecentlyAttacked(murderer, Mathf.Max(tuning.npcPanicAfterKillSeconds, tuning.throwPanicSeconds)))
+            float noticeDistance = KnifeNoticeDistance(murderer);
+            if (float.IsPositiveInfinity(noticeDistance) || RecentlyAttacked(murderer, Mathf.Max(tuning.npcPanicAfterKillSeconds, tuning.throwPanicSeconds)))
                 return true;
-            return (murderer.transform.position - observer).sqrMagnitude <= tuning.ninjaKnifeNoticeDistance * tuning.ninjaKnifeNoticeDistance;
+            return (murderer.transform.position - observer).sqrMagnitude <= noticeDistance * noticeDistance;
+        }
+
+        /// <summary>
+        /// How close an NPC must be to notice this murderer's drawn knife: anywhere, unless the murderer has the
+        /// Ninja perk or the lights are out (the shorter of the two applies).
+        /// </summary>
+        float KnifeNoticeDistance(GameCharacter murderer) {
+            float distance = float.PositiveInfinity;
+            if (PerkOf(murderer) == MM_Perk.Ninja)
+                distance = tuning.ninjaKnifeNoticeDistance;
+            if (BlackoutActive)
+                distance = Mathf.Min(distance, tuning.blackoutKnifeNoticeDistance);
+            return distance;
         }
 
         static bool KnifeDrawn(GameCharacter character) {
@@ -405,6 +428,7 @@ namespace Universes.murder_mystery.Server {
             if (huntDecided != null && Decide(false) != MM_Outcome.None)
                 huntDecided.Cancel();
             TickSixthSense();
+            TickBlackout();
             if (Time.time >= nextCoinAt) {
                 nextCoinAt = Time.time + tuning.coinSpawnInterval;
                 SpawnCoins(1);
@@ -465,7 +489,7 @@ namespace Universes.murder_mystery.Server {
             p.coins -= tuning.smokeCoinCost;
             if (p.player != null) {
                 PlayerProgress.Modify<MM_SaveData>(p.player, save => save.smokeBombs++);
-                Boost(p.player, now + boostSeconds);
+                Boost(p.player, now + boostSeconds, tuning.smokeSpeedMultiplier);
             }
             MM_SmokeBroadcast message = new() {
                 position = character.transform.position,
@@ -488,9 +512,10 @@ namespace Universes.murder_mystery.Server {
         public bool HiddenBySmoke(GameCharacter character) =>
             character != null && smokedUntil.TryGetValue(character, out float until) && Time.time < until;
 
-        void Boost(PlayerData player, float until) {
+        /// <summary>Makes a player run <paramref name="multiplier"/> times as fast until <paramref name="until"/> (a later boost replaces it).</summary>
+        void Boost(PlayerData player, float until, float multiplier) {
             boostedUntil[player] = until;
-            runner.ApplyPlayerSpeed(player, tuning.smokeSpeedMultiplier);
+            runner.ApplyPlayerSpeed(player, multiplier);
         }
 
         void TickBoosts() {
@@ -561,6 +586,64 @@ namespace Universes.murder_mystery.Server {
             return (byte)Mathf.RoundToInt(best * 255f);
         }
 
+        /// <summary>
+        /// The <see cref="MM_KillEffects"/> effect everyone sees for this kill: a player murderer's knife kill wears
+        /// the effect they equipped; gun kills and NPCs get the plain one.
+        /// </summary>
+        public byte KillEffectFor(GameCharacter killer, bool byGun) {
+            if (byGun || killer == null || !byCharacter.TryGetValue(killer, out Participant p) || p.role != MM_Role.Murderer)
+                return 0;
+            return WornSkin(p.player, MM_ShopCatalog.KillEffectSlot, MM_ShopCatalog.KillEffectIndex);
+        }
+
+        /// <summary>Seconds of Bloodlust speed this kill gives <paramref name="killer"/> (0 without the perk).</summary>
+        public float BloodlustSecondsFor(GameCharacter killer) =>
+            killer != null && byCharacter.TryGetValue(killer, out Participant p) && p.role == MM_Role.Murderer && p.perk == MM_Perk.Bloodlust
+                ? tuning.bloodlustSeconds : 0f;
+
+        // ---------- blackout ----------
+
+        float HuntElapsed => Phase == MM_Phase.Hunt ? Time.time - huntStartedAt : 0f;
+
+        /// <summary>Seconds the lights stay out from now (0 while they are on, and outside the hunt).</summary>
+        public float BlackoutSecondsLeft =>
+            Active && Phase == MM_Phase.Hunt ? MM_Blackout.SecondsLeft(blackoutStart, tuning.blackoutSeconds, HuntElapsed) : 0f;
+
+        public bool BlackoutActive => BlackoutSecondsLeft > 0f;
+
+        /// <summary>Rolls whether and when this hunt's blackout comes.</summary>
+        void ScheduleBlackout(int huntSeconds) {
+            huntStartedAt = Time.time;
+            blackoutStart = MM_Blackout.PickStart(tuning.blackoutChance, tuning.blackoutEarliestSeconds, tuning.blackoutLatestSeconds,
+                tuning.blackoutSeconds, huntSeconds, UnityEngine.Random.value, UnityEngine.Random.value);
+            blackoutAnnounced = powerRestoredAnnounced = false;
+        }
+
+        /// <summary>Starts the blackout on time (now, from the debug command) and tells everyone when it begins and ends.</summary>
+        void TickBlackout() {
+            if (blackoutStart < 0f)
+                return;
+            bool dark = BlackoutActive;
+            if (dark && !blackoutAnnounced) {
+                blackoutAnnounced = true;
+                Announce(MM_Announcement.Blackout, null);
+                runner.SendClassicStateToAll();
+            } else if (!dark && blackoutAnnounced && !powerRestoredAnnounced) {
+                powerRestoredAnnounced = true;
+                Announce(MM_Announcement.PowerRestored, null);
+                runner.SendClassicStateToAll();
+            }
+        }
+
+        /// <summary>Cuts the lights now (test probes). Does nothing outside the hunt or while they are out.</summary>
+        public bool ForceBlackout() {
+            if (!Active || Phase != MM_Phase.Hunt || BlackoutActive)
+                return false;
+            blackoutStart = HuntElapsed;
+            blackoutAnnounced = powerRestoredAnnounced = false;
+            return true;
+        }
+
         // ---------- deaths ----------
 
         public void OnCharacterDied(GameCharacter victim, DamageType source, GameCharacter killer) {
@@ -575,6 +658,8 @@ namespace Universes.murder_mystery.Server {
                     lastKillAt[killer] = now;
                     SyncDagger(killer);
                     Award(attacker, tuning.xpPerKill);
+                    if (attacker.perk == MM_Perk.Bloodlust && attacker.player != null)
+                        Boost(attacker.player, now + tuning.bloodlustSeconds, tuning.bloodlustSpeedMultiplier);
                     bool thrown = resolvingThrow;
                     if (attacker.player != null)
                         PlayerProgress.Modify<MM_SaveData>(attacker.player, save => {
@@ -789,6 +874,7 @@ namespace Universes.murder_mystery.Server {
                 p.nextSenseAt = p.perk == MM_Perk.SixthSense ? firstPing : float.PositiveInfinity;
             SpawnCoins(tuning.coinsAtStart);
             nextCoinAt = Time.time + tuning.coinSpawnInterval;
+            ScheduleBlackout(seconds);
             bool skipped = false;
             CancellationTokenSource decidedSource = CancellationTokenSource.CreateLinkedTokenSource(token);
             huntDecided = decidedSource;
@@ -989,6 +1075,9 @@ namespace Universes.murder_mystery.Server {
                 gunPosition = gunDropped ? droppedGun.transform.position : Vector3.zero,
                 murdererChance = murdererChance,
                 sheriffChance = sheriffChance,
+                // Every state names the map, including the ones sent straight away (a smoke bomb, the blackout):
+                // a state without it read as the Mansion, and a client on the hotel switched maps and showed its title.
+                map = MM_MapSite.Current,
             };
             Participant me = Active ? FindPlayer(player) : null;
             state.role = me != null ? me.role : Active && classic ? MM_Role.Spectator : MM_Role.None;
@@ -996,6 +1085,7 @@ namespace Universes.murder_mystery.Server {
             if (!Active || !classic)
                 return state;
             state.survivorsLeft = SurvivorsAlive();
+            state.blackoutSeconds = BlackoutSecondsLeft;
             if (me == null)
                 return state;
             state.hero = me.hero;

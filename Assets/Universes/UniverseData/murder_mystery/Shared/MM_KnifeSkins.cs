@@ -37,6 +37,9 @@ namespace Universes.UniverseData.murder_mystery {
             new("Inferno", 2000, new Color(1f, 0.42f, 0.08f), 1.4f),
             new("Prism", 3200, new Color(0.9f, 0.95f, 1f), 1.6f),
             new("Eclipse", 5000, new Color(0.08f, 0.02f, 0.2f), 1.8f),
+            new("Bloodmoon", 6500, new Color(0.75f, 0.04f, 0.08f), 1.6f),
+            new("Aurora", 8500, new Color(0.25f, 1f, 0.8f), 1.9f),
+            new("Celestial", 12000, new Color(1f, 0.93f, 0.7f), 2.2f),
         };
 
         public static Skin Get(int index) => All[Mathf.Clamp(index, 0, All.Length - 1)];
