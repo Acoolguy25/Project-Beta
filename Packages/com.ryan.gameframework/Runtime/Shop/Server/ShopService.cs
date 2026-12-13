@@ -83,6 +83,26 @@ namespace RyanAssets.Shop.Server {
             return false;
         }
 
+        /// <summary>
+        /// Gives <paramref name="conn"/> an item for something they did (an <see cref="ShopItem.EarnedBy"/> reward), saving it
+        /// and telling their client. Equips it too when <paramref name="equip"/> and its slot has room. Returns whether it
+        /// was new; false when it was already owned or their save is not loaded.
+        /// </summary>
+        public bool Grant(NetworkConnection conn, string itemId, bool equip = false) {
+            if (conn == null || !catalog.TryGet(itemId, out ShopItem item) || !PlayerData.TryGetPlayerData(conn, out PlayerData player)) return false;
+            bool granted = false;
+            PlayerProgress.Modify<TSave>(player, data => {
+                ShopInventorySave save = select(data);
+                granted = ShopRules.Grant(catalog, save, item.id);
+                if (granted && equip && ShopRules.Equipped(catalog, save, item.slot).Count < catalog.Slot(item.slot).capacity)
+                    ShopRules.TryEquip(catalog, save, item.id);
+            });
+            if (!granted) return false;
+            SendInventory(conn);
+            PublishLoadout(conn);
+            return true;
+        }
+
         // ---------------------------------------------------------------- requests
 
         void OnRequest(NetworkConnection conn, ShopRequest request, Channel channel) {

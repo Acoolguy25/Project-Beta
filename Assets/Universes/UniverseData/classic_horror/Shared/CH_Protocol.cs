@@ -31,24 +31,28 @@ namespace Universes.UniverseData.classic_horror {
     }
 
     /// <summary>
-    /// Everything an investigator can pick up. Items never vanish: they rest, are carried, or are placed. The one exception
-    /// is a sermon page, which is read where it lies and then leaves the night.
+    /// Everything an investigator can pick up. Items never vanish: they rest, are carried, or are placed. The exceptions are
+    /// the pieces of a story book (<see cref="CH_StoryBooks"/>), which are read where they hang and then leave the night.
     /// </summary>
     public enum CH_ItemKind : byte {
         Fuel = 0, Toolbox = 1, Lantern = 2, Hymnal = 3, Photograph = 4, Candle = 5, MusicBox = 6, Bell = 7,
-        /// <summary>A torn page of Crane's sermon book (<see cref="CH_SermonBook"/>): read where it lies, never carried.</summary>
-        SermonPage = 8
+        /// <summary>A torn page of Crane's sermon book (<see cref="CH_StoryBooks.Sermon"/>): read where it lies, never carried.</summary>
+        SermonPage = 8,
+        /// <summary>One of Lily's crayon drawings (<see cref="CH_StoryBooks.Lily"/>): read where it is tied, never carried.</summary>
+        Drawing = 9
     }
 
     public enum CH_ItemState : byte {
-        /// <summary>Not part of the night yet (a later act's item), or gone from it (a sermon page that was read).</summary>
+        /// <summary>Not part of the night yet (a later act's item).</summary>
         Hidden = 0,
         /// <summary>Lying in the world where it was found or dropped.</summary>
         Resting = 1,
         /// <summary>In an investigator's hands.</summary>
         Carried = 2,
         /// <summary>Set down where it belongs (on the boat, on a grave); it stays there.</summary>
-        Placed = 3
+        Placed = 3,
+        /// <summary>A story book's piece that has been read: it fell apart where it hung and is gone from the night.</summary>
+        Read = 4
     }
 
     /// <summary>Where an item belongs.</summary>
@@ -133,6 +137,11 @@ namespace Universes.UniverseData.classic_horror {
         public string message;
     }
 
+    public static class CH_ItemStates {
+        /// <summary>The item is somewhere in the world (lying, in a hand or placed), not waiting for its act or read and gone.</summary>
+        public static bool IsInWorld(this CH_ItemState state) => state is CH_ItemState.Resting or CH_ItemState.Carried or CH_ItemState.Placed;
+    }
+
     public struct CH_ItemView {
         public int id;
         public CH_ItemKind kind;
@@ -146,7 +155,7 @@ namespace Universes.UniverseData.classic_horror {
         /// <summary>The drowned singer a relic belonged to (<see cref="CH_Story.Singers"/>), or -1.</summary>
         public sbyte singer;
         public string title;
-        /// <summary>For a sermon page, which page it is (<see cref="CH_SermonBook"/>); otherwise -1 (appended last).</summary>
+        /// <summary>For a story book's piece, which piece it is (<see cref="CH_StoryBook"/>); otherwise -1 (appended last).</summary>
         public sbyte page;
     }
 
@@ -244,16 +253,23 @@ namespace Universes.UniverseData.classic_horror {
         public int bestSeconds;
         /// <summary>Minigames finished across all nights, and hymns among them.</summary>
         public int puzzlesSolved, hymnsSung;
-        /// <summary>Bit per page of Crane's sermon book they have read (<see cref="CH_SermonBook"/>; appended last).</summary>
+        /// <summary>Bit per page of Crane's sermon book they have read (<see cref="CH_StoryBooks.Sermon"/>; appended).</summary>
         public int sermonPages;
+        /// <summary>Bit per drawing of Lily's they have seen (<see cref="CH_StoryBooks.Lily"/>; appended last).</summary>
+        public int lilyDrawings;
+
+        /// <summary>What they have read of <paramref name="book"/>.</summary>
+        public readonly int Found(CH_StoryBook book) => book == CH_StoryBooks.Lily ? lilyDrawings : sermonPages;
     }
 
-    /// <summary>Someone read tonight's sermon page aloud: everyone hears it, and it goes into every journal.</summary>
+    /// <summary>Someone read one of tonight's story pieces aloud: everyone hears it, and it goes into every journal.</summary>
     public struct CH_PageBroadcast : IBroadcast {
         public int seed;
         public int page;
         public Vector3 position;
         /// <summary>The reader's character (network object id).</summary>
         public int readerId;
+        /// <summary>The piece's item kind, which names its book (<see cref="CH_StoryBooks.Of"/>; appended last).</summary>
+        public CH_ItemKind kind;
     }
 }

@@ -38,3 +38,5 @@ Equipping is allowed any time; a game decides when an equipped item takes effect
 - `ShopPanel.ContainsPointer(screenPoint)` tells a board or world click it landed on the shop.
 - `ShopService.EquipOnPurchase = true` makes a buy also equip the item in one step.
 - `ShopItem.EquippedByDefault` puts a free starter item on the player once (first save).
+- `ShopItem.EarnedBy = "All 8 pages"` makes an item a reward, not stock: it is never sold (its card shows a lock and that
+  text) and the game gives it with `ShopService.Grant(conn, id, equip)` (`ShopRules.Grant` in tests). Give it a price of 0.

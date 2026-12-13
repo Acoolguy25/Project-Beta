@@ -180,13 +180,16 @@ namespace Universes.UniverseData.classic_horror.Editor {
         static readonly Color LanternTin = new(0.3f, 0.29f, 0.28f);
         const float LanternTinSmoothness = 0.3f, FlameMinSaturation = 0.45f, FlameMinValue = 0.45f, FlameHueMin = 0.03f, FlameHueMax = 0.17f;
         /// <summary>
-        /// The atlas's pale, unsaturated texels are the lantern's glass panes: they glow with the flame (at GlassGlow of its
-        /// strength), so the glass reads as lit from within rather than as milky white catching the lantern's own light.
+        /// The atlas's pale, unsaturated texels are the lantern's glass panes. They glow, so they read as lit from within
+        /// rather than as milky white catching the lantern's own light, but through <see cref="GlassTint"/>: the mask is the
+        /// emission's colour filter, and a grey mask only gave the panes the flame's own hue, which clipped to cream. Times
+        /// the flame's (1, 0.58, 0.24) this is a deep amber under the clip, with the white-hot flame visible inside it.
         /// </summary>
-        const float GlassMaxSaturation = 0.25f, GlassMinValue = 0.7f, GlassGlow = 1f;
+        const float GlassMaxSaturation = 0.25f, GlassMinValue = 0.7f;
+        static readonly Color GlassTint = new(0.42f, 0.22f, 0.06f);
         const string LanternFlameMaskPath = Root + "/Materials/SearchLanternFlameMask.png";
 
-        /// <summary>A copy of <paramref name="atlas"/> that is white where it is flame-coloured, GlassGlow on the glass, and black elsewhere.</summary>
+        /// <summary>A copy of <paramref name="atlas"/> that is white where it is flame-coloured, <see cref="GlassTint"/> on the glass, and black elsewhere.</summary>
         static Texture2D FlameMask(Texture2D atlas) {
             // Read back through the GPU: the atlas may be embedded in its model and not CPU-readable.
             var target = RenderTexture.GetTemporary(atlas.width, atlas.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -203,7 +206,7 @@ namespace Universes.UniverseData.classic_horror.Editor {
                 Color.RGBToHSV(texels[i], out float hue, out float saturation, out float value);
                 bool flame = hue >= FlameHueMin && hue <= FlameHueMax && saturation >= FlameMinSaturation && value >= FlameMinValue;
                 bool glass = saturation <= GlassMaxSaturation && value >= GlassMinValue;
-                texels[i] = flame ? Color.white : glass ? new Color(GlassGlow, GlassGlow, GlassGlow) : Color.black;
+                texels[i] = flame ? Color.white : glass ? GlassTint : Color.black;
             }
             mask.SetPixels(texels);
             System.IO.File.WriteAllBytes(LanternFlameMaskPath, mask.EncodeToPNG());
@@ -1241,6 +1244,35 @@ namespace Universes.UniverseData.classic_horror.Editor {
         static readonly Color JournalArrow = new(0.12f, 0.08f, 0.04f);
 
         /// <summary>The field journal: a readable card with page buttons; the world keeps running behind it.</summary>
+        /// <summary>The characters a story font carries: printable ASCII and the book's typographic marks.</summary>
+        const string StoryFontCharacters = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\u2018\u2019\u201C\u201D\u2013\u2014\u2026\u00B7";
+
+        /// <summary>
+        /// The journal's font for a story book's pages: Fonts/<paramref name="name"/>.ttf (OFL, licence beside it) baked once
+        /// into a static SDF asset beside it, so the atlas never changes at runtime or dirties the asset.
+        /// </summary>
+        static TMPro.TMP_FontAsset StoryFont(string name) {
+            string path = Root + $"/Fonts/{name} SDF.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(path);
+            if (existing != null) return existing;
+            var source = AssetDatabase.LoadAssetAtPath<Font>(Root + $"/Fonts/{name}.ttf");
+            if (source == null) throw new System.InvalidOperationException($"The story font {name}.ttf is missing from {Root}/Fonts.");
+            TMPro.TMP_FontAsset font = TMPro.TMP_FontAsset.CreateFontAsset(source, 72, 7, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 1024, 1024,
+                TMPro.AtlasPopulationMode.Dynamic);
+            font.name = name + " SDF";
+            if (!font.TryAddCharacters(StoryFontCharacters, out string missing) && !string.IsNullOrEmpty(missing))
+                Debug.LogWarning($"Classic Horror: {name} has no glyph for \"{missing}\".");
+            font.atlasPopulationMode = TMPro.AtlasPopulationMode.Static;
+            AssetDatabase.CreateAsset(font, path);
+            font.atlasTextures[0].name = name + " Atlas";
+            AssetDatabase.AddObjectToAsset(font.atlasTextures[0], font);
+            font.material.name = name + " Material";
+            AssetDatabase.AddObjectToAsset(font.material, font);
+            EditorUtility.SetDirty(font);
+            AssetDatabase.SaveAssets();
+            return font;
+        }
+
         static void BuildJournal(RectTransform canvas, CH_Journal journal) {
             RectTransform card = HudKit.Card(canvas, "FieldJournal", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(JournalWidth, 0f));
             journal.panel = card.gameObject;
@@ -1271,6 +1303,10 @@ namespace Universes.UniverseData.classic_horror.Editor {
             journal.body.overflowMode = TextOverflowModes.Overflow;
             journal.body.richText = true;
             UIKit.Size(journal.body, -1f, JournalBodyHeight);
+            var fonts = new SerializedObject(journal);
+            fonts.FindProperty("sermonFont").objectReferenceValue = StoryFont("IMFellEnglish-Regular");
+            fonts.FindProperty("drawingFont").objectReferenceValue = StoryFont("PatrickHand-Regular");
+            fonts.ApplyModifiedPropertiesWithoutUndo();
 
             RectTransform footer = UIKit.Node(card, "Footer");
             UIKit.Row(footer.gameObject, 10f, null, TextAnchor.MiddleLeft);

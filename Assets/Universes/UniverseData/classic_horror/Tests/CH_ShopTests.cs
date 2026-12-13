@@ -22,7 +22,7 @@ namespace Universes.UniverseData.classic_horror.Tests {
         }
 
         [Test] public void EveryCardHasAVisibleTileAndIcon() {
-            foreach (string slot in new[] { CH_Shop.PerkSlot, CH_Shop.LanternSlot })
+            foreach (string slot in new[] { CH_Shop.PerkSlot, CH_Shop.KeepsakeSlot, CH_Shop.LanternSlot })
                 foreach (ShopItem item in CH_Shop.Catalog.InSlot(slot)) {
                     Assert.AreEqual(1f, item.Tint.a, $"{item.id}: an invisible tile (the catalog read its colours before they were set).");
                     Assert.IsTrue(item.GlyphTint.HasValue && item.GlyphTint.Value.a > 0f, $"{item.id}: an invisible icon.");
@@ -70,6 +70,49 @@ namespace Universes.UniverseData.classic_horror.Tests {
             ulong gold = 10;
             Assert.AreEqual(ShopResult.NotOwned, ShopRules.TryEquip(CH_Shop.Catalog, save.shop, CH_PerkIds.LastBreath));
             Assert.AreEqual(ShopResult.NotEnoughGold, ShopRules.TryBuy(CH_Shop.Catalog, save.shop, CH_PerkIds.LastBreath, ref gold));
+        }
+
+        [Test] public void EveryKeepsakeDoesSomethingAndOnlyOneFitsThePocket() {
+            int keepsakes = 0;
+            foreach (ShopItem item in CH_Shop.Catalog.InSlot(CH_Shop.KeepsakeSlot)) {
+                keepsakes++;
+                Assert.AreNotEqual(CH_PerkEffects.Neutral, CH_PerkEffects.Of(item.id), item.id);
+                Assert.IsFalse(item.IsFree, $"{item.id}: keepsakes are bought or earned.");
+            }
+            Assert.AreEqual(4, keepsakes);
+            Assert.AreEqual(1, CH_Shop.Catalog.Slot(CH_Shop.KeepsakeSlot).capacity);
+            var save = new CH_SaveData();
+            save.Validate();
+            Assert.AreEqual(0, ShopRules.Equipped(CH_Shop.Catalog, save.shop, CH_Shop.KeepsakeSlot).Count, "The pocket starts empty.");
+        }
+
+        [Test] public void KeepsakesStackWithKit() {
+            CH_PerkEffects all = CH_PerkEffects.Combine(new[] { CH_PerkIds.SecondWind, CH_PerkIds.Flask, CH_PerkIds.SaintMedal, CH_PerkIds.Rosary, CH_PerkIds.LilysRibbon });
+            Assert.AreEqual(1.3f, all.StaminaScale, 1e-4f);
+            Assert.AreEqual(1.35f, all.StaminaRegenScale, 1e-4f);
+            Assert.AreEqual(4f, all.ShieldBonus, 1e-4f);
+            Assert.AreEqual(2, all.ExtraWarnings);
+            Assert.AreEqual(0.8f, all.DragOutHoldBonus, 1e-4f);
+            Assert.AreEqual(1f, CH_PerkEffects.Neutral.StaminaRegenScale);
+        }
+
+        [Test] public void BookRewardsAreEarnedNeverSoldAndGivenOnce() {
+            Assert.AreEqual(CH_StoryBooks.All.Length, CH_Shop.BookRewards.Length, "Every book earns something.");
+            foreach ((CH_StoryBook book, string itemId) in CH_Shop.BookRewards) {
+                ShopItem reward = Item(itemId);
+                Assert.IsTrue(reward.IsEarned, itemId);
+                StringAssert.Contains(book.Count.ToString(), reward.EarnedBy, "The lock says how many pieces it takes.");
+                Assert.LessOrEqual(reward.EarnedBy.Length, 14, "The lock's label fits its button.");
+                var save = new CH_SaveData();
+                save.Validate();
+                ulong gold = 100_000;
+                Assert.AreEqual(ShopResult.Locked, ShopRules.TryBuy(CH_Shop.Catalog, save.shop, itemId, ref gold));
+                Assert.IsTrue(ShopRules.Grant(CH_Shop.Catalog, save.shop, itemId));
+                Assert.IsFalse(ShopRules.Grant(CH_Shop.Catalog, save.shop, itemId));
+                var reloaded = ProgressCodec.Deserialize<CH_SaveData>(ProgressCodec.Serialize(save), save.LatestVersion);
+                Assert.AreEqual(1, ShopRules.RankOf(reloaded.shop, reward), "The reward is saved with the account.");
+            }
+            Assert.AreNotEqual(CH_LanternSkins.BeamOf(CH_LanternSkins.Crane), CH_LanternSkins.BeamOf(CH_LanternSkins.Marsh));
         }
 
         static ShopItem Item(string id) {

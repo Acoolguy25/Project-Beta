@@ -7,7 +7,7 @@ namespace RyanAssets.Shop {
         Ok = 0,
         UnknownItem = 1,
         NotEnoughGold = 2,
-        /// <summary>The player's level is below the item's <see cref="ShopItem.MinLevel"/>.</summary>
+        /// <summary>The player's level is below the item's <see cref="ShopItem.MinLevel"/>, or the item is earned, not sold.</summary>
         Locked = 3,
         /// <summary>Already at the top rank.</summary>
         MaxRank = 4,
@@ -49,7 +49,7 @@ namespace RyanAssets.Shop {
             int rank = RankOf(save, item);
             int price = item.NextPrice(rank);
             if (price < 0) return ShopResult.MaxRank;
-            if (level < item.MinLevel) return ShopResult.Locked;
+            if (item.IsLockedFor(rank, level)) return ShopResult.Locked;
             if (gold < (ulong)price) return ShopResult.NotEnoughGold;
             gold -= (ulong)price;
             SetRank(save, item, rank + 1);
@@ -118,6 +118,16 @@ namespace RyanAssets.Shop {
                     break;
                 }
             }
+        }
+
+        /// <summary>
+        /// Gives an item without payment (an <see cref="ShopItem.EarnedBy"/> reward, say) at rank 1. Returns whether it was
+        /// new: an item already owned, or an unknown id, changes nothing.
+        /// </summary>
+        public static bool Grant(ShopCatalog catalog, ShopInventorySave save, string itemId) {
+            if (!catalog.TryGet(itemId, out ShopItem item) || RankOf(save, item) > 0) return false;
+            SetRank(save, item, 1);
+            return true;
         }
 
         static void SetRank(ShopInventorySave save, ShopItem item, int rank) {

@@ -532,7 +532,7 @@ namespace Universes.UniverseData.classic_horror.Server {
                 return;
             }
             runner.OnHidingPlaceOpened(spot, inside);
-            Hunt(inside, tuning.dragOutHoldSeconds);
+            Hunt(inside, tuning.dragOutHoldSeconds + runner.DragOutBonusOf(inside));
         }
 
         void ForgetQuarry() {

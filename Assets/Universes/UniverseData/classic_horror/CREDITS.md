@@ -11,13 +11,22 @@
 | wood-thud.ogg | Kenney, *Impact Sounds* (`impactWood_heavy_000.ogg`) | CC0 1.0 |
 | heartbeat.ogg, breathing.ogg, radio-static.ogg | Synthesised for this project by `Audio/Source~/synth_horror_audio.py` | CC0 1.0 (project-owned) |
 | objective-collect.mp3 | Existing project asset | as originally added |
-| Voice/*.ogg (68 voice lines) | Spoken by Piper TTS (MIT licence, github.com/rhasspy/piper) with the `en_US-libritts_r-medium` voice, trained on LibriTTS-R; script in `Voice/Source~/lines.tsv`, processing (pitch, whisper, reverb, radio) in `Voice/Source~/gen_voices.py` | voice model CC BY 4.0 (LibriTTS-R, Koizumi et al. 2023); generated clips project-owned |
+| Voice/*.ogg (91 voice lines) | Spoken by Piper TTS (MIT licence, github.com/rhasspy/piper) with the `en_US-libritts_r-medium` voice, trained on LibriTTS-R; script in `Voice/Source~/lines.tsv`, processing (pitch, whisper, reverb, radio) in `Voice/Source~/gen_voices.py` | voice model CC BY 4.0 (LibriTTS-R, Koizumi et al. 2023); generated clips project-owned |
 
 Kenney packs (www.kenney.nl) were taken from the GitHub mirror github.com/ETdoFresh/kenney.nl, because
 kenney.nl is not reachable from the cloud environment. Credit is not required by CC0 but given gladly.
 
+## Fonts (`Fonts/`)
+
+| File | Source | Licence |
+| --- | --- | --- |
+| IMFellEnglish-Regular.ttf | IM FELL English, Igino Marini (fonts.google.com, github.com/google/fonts `ofl/imfellenglish`); the journal's sermon pages | SIL Open Font License 1.1 (`IMFellEnglish-OFL.txt`) |
+| PatrickHand-Regular.ttf | Patrick Hand, Patrick Wagesreiter (github.com/google/fonts `ofl/patrickhand`); Lily's captions | SIL Open Font License 1.1 (`PatrickHand-OFL.txt`) |
+
 ## Other assets used by the game
 
+- Lily's drawings (`Materials/Drawings/drawing_1..6.png`) are drawn for this project by `Materials/Drawings/Source~/draw_lily.py`
+  (project-owned); the post they are tied to is the Flooded Grounds fence column.
 - **Flooded Grounds** (`Flooded_Grounds/`): third-party environment pack (map, props, `DeepRattle.mp3`,
   `WindHowl.mp3`); see `Flooded_Grounds/Readme.pdf`. Not modified.
 - **Cursed Priest** (`Cursed Priest/`): third-party character model used for the Presence.

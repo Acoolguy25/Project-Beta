@@ -13,6 +13,7 @@ namespace RyanAssets.Shop.Tests {
                 new ShopItem("strike", "ability", "Strike", "", "", 100, 200, 300),
                 new ShopItem("repair", "ability", "Repair", "", "", 50),
                 new ShopItem("rally", "ability", "Rally", "", "", 50),
+                new ShopItem("crown", "skin", "Crown", "", "", 0) { EarnedBy = "Win once" },
             });
 
         static ShopInventorySave Fresh() {
@@ -142,6 +143,24 @@ namespace RyanAssets.Shop.Tests {
                 new ShopItem("x", "a", "X", "", "", 1), new ShopItem("x", "a", "Y", "", "", 1) }));
             Assert.Throws<System.ArgumentException>(() => new ShopCatalog(new[] { new ShopSlot("a", "A", "") }, new[] {
                 new ShopItem("x", "missing", "X", "", "", 1) }));
+        }
+
+        [Test]
+        public void EarnedItem_IsNeverFreeNorSoldButCanBeGranted() {
+            ShopInventorySave save = Fresh();
+            Catalog.TryGet("crown", out ShopItem crown);
+            Assert.IsFalse(crown.IsFree, "an earned item is nobody's from the start");
+            Assert.AreEqual(0, ShopRules.RankOf(save, crown));
+            Assert.AreEqual(new[] { "plain" }, save.equipped.ToArray(), "an earned item is never the default skin");
+            ulong gold = 10_000;
+            Assert.AreEqual(ShopResult.Locked, ShopRules.TryBuy(Catalog, save, "crown", ref gold));
+            Assert.AreEqual(10_000UL, gold);
+            Assert.IsTrue(ShopRules.Grant(Catalog, save, "crown"));
+            Assert.IsFalse(ShopRules.Grant(Catalog, save, "crown"), "granting twice changes nothing");
+            Assert.AreEqual(1, ShopRules.RankOf(save, crown));
+            Assert.AreEqual(ShopResult.MaxRank, ShopRules.TryBuy(Catalog, save, "crown", ref gold));
+            Assert.AreEqual(ShopResult.Ok, ShopRules.TryEquip(Catalog, save, "crown"));
+            Assert.IsFalse(ShopRules.Grant(Catalog, save, "nope"));
         }
     }
 }

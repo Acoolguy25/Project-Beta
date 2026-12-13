@@ -22,7 +22,7 @@ namespace Universes.UniverseData.classic_horror {
             public int Slot = -1;
             /// <summary>The drowned singer a relic belonged to (<see cref="CH_Story.Singers"/>), or -1.</summary>
             public int Singer = -1;
-            /// <summary>For a sermon page, which page of the book it is (<see cref="CH_SermonBook"/>), or -1.</summary>
+            /// <summary>For a story book's piece (a sermon page, a drawing), which piece of its book it is (<see cref="CH_StoryBook"/>), or -1.</summary>
             public int Page = -1;
             /// <summary>Has anyone picked it up yet (its first pick-up line plays once).</summary>
             public bool Touched;
@@ -88,10 +88,21 @@ namespace Universes.UniverseData.classic_horror {
             public Pose engine;
             /// <summary>The locks that chain the bell to the altar.</summary>
             public Pose bellLock;
-            /// <summary>Tonight's page of Crane's sermon book (<see cref="CH_SermonBook.PageForTonight"/>), or null for a night without one.</summary>
-            public int? sermonPage;
-            /// <summary>Where the sermon page lies, off the objective routes.</summary>
-            public Pose sermonPageSpot;
+            /// <summary>Tonight's story pieces (one per book at most, <see cref="CH_StoryBook.PageForTonight"/>); null or empty for none.</summary>
+            public StoryPiece[] storyPieces;
+        }
+
+        /// <summary>One piece of a story book put out tonight, and where it hangs (off the objective routes).</summary>
+        public struct StoryPiece {
+            public CH_ItemKind kind;
+            public int page;
+            public Pose spot;
+
+            public StoryPiece(CH_ItemKind kind, int page, Pose spot) {
+                this.kind = kind;
+                this.page = page;
+                this.spot = spot;
+            }
         }
 
         public readonly int Seed;
@@ -143,8 +154,14 @@ namespace Universes.UniverseData.classic_horror {
                 AddItem(CH_Story.Relics[i], layout.relicSpots[i], CH_ItemState.Hidden).Singer = Singers[i];
             AddItem(CH_ItemKind.MusicBox, layout.musicBoxSpot, CH_ItemState.Hidden);
             AddItem(CH_ItemKind.Bell, layout.bellSpot, CH_ItemState.Hidden);
-            if (layout.sermonPage is int page && CH_SermonBook.IsValid(page))
-                AddItem(CH_ItemKind.SermonPage, layout.sermonPageSpot, CH_ItemState.Resting).Page = page;
+            if (layout.storyPieces != null)
+                foreach (StoryPiece piece in layout.storyPieces) {
+                    CH_StoryBook book = CH_StoryBooks.Of(piece.kind);
+                    if (book == null || !book.IsValid(piece.page) || PieceOf(piece.kind) != null) continue;
+                    // A book whose piece lies out from Act I is there from the start; a later one waits for its act.
+                    var state = book.LiesOutFrom == CH_Phase.Stranded ? CH_ItemState.Resting : CH_ItemState.Hidden;
+                    AddItem(piece.kind, piece.spot, state).Page = piece.page;
+                }
 
             for (int i = 0; i < CH_Story.BoatParts.Length; i++)
                 AddSlot((CH_SlotKind)i, CH_Story.BoatParts[i], layout.boatSlots[i]);
@@ -273,25 +290,23 @@ namespace Universes.UniverseData.classic_horror {
         public const float BellLockLift = 1.2f;
 
         /// <summary>Whether <paramref name="item"/> may be picked up now: the bell stays chained to the altar until its locks are open.</summary>
-        public bool CanTake(Item item) => item != null && item.Kind != CH_ItemKind.SermonPage && (item.Kind != CH_ItemKind.Bell || BellUnchained);
+        public bool CanTake(Item item) => item != null && !CH_StoryBooks.IsReadable(item.Kind) && (item.Kind != CH_ItemKind.Bell || BellUnchained);
 
-        /// <summary>The sermon page lying out tonight, read or not, or null.</summary>
-        public Item SermonPage {
-            get {
-                foreach (Item item in Items) if (item.Kind == CH_ItemKind.SermonPage) return item;
-                return null;
-            }
+        /// <summary>The piece of <paramref name="kind"/>'s book out tonight (read, waiting or not out yet), or null.</summary>
+        public Item PieceOf(CH_ItemKind kind) {
+            foreach (Item item in Items) if (item.Kind == kind) return item;
+            return null;
         }
 
         /// <summary>
-        /// Reads the sermon page where it lies. It falls apart in the reader's hands and leaves the night (it goes back to
-        /// <see cref="CH_ItemState.Hidden"/>, which no act reveals again). Returns the page's index through <paramref name="page"/>.
+        /// Reads a story piece where it hangs. It falls apart in the reader's hands and leaves the night
+        /// (<see cref="CH_ItemState.Read"/>). Returns the piece's index in its book through <paramref name="page"/>.
         /// </summary>
         public bool TryRead(int itemId, out int page) {
             page = -1;
             Item item = GetItem(itemId);
-            if (item == null || item.Kind != CH_ItemKind.SermonPage || item.State != CH_ItemState.Resting || !CH_Story.IsPlayable(Phase)) return false;
-            item.State = CH_ItemState.Hidden;
+            if (item == null || !CH_StoryBooks.IsReadable(item.Kind) || item.State != CH_ItemState.Resting || !CH_Story.IsPlayable(Phase)) return false;
+            item.State = CH_ItemState.Read;
             item.Touched = true;
             page = item.Page;
             return true;
@@ -305,7 +320,7 @@ namespace Universes.UniverseData.classic_horror {
             Phase = next;
             foreach (Item item in Items) {
                 if (item.State != CH_ItemState.Hidden) continue;
-                bool reveal = next switch {
+                bool reveal = CH_StoryBooks.Of(item.Kind) is CH_StoryBook book ? book.LiesOutFrom == next : next switch {
                     CH_Phase.Choir => item.Kind is CH_ItemKind.Hymnal or CH_ItemKind.Photograph or CH_ItemKind.Candle or CH_ItemKind.MusicBox,
                     CH_Phase.ChapelOpens or CH_Phase.Sermon => item.Kind == CH_ItemKind.Bell,
                     _ => false
@@ -364,12 +379,12 @@ namespace Universes.UniverseData.classic_horror {
         public static bool IsAboard(CH_SlotKind kind) =>
             kind is CH_SlotKind.BoatFuel or CH_SlotKind.BoatToolbox or CH_SlotKind.BoatLantern or CH_SlotKind.BoatBell;
 
-        /// <summary>Height above a resting item that investigators reach for; the sermon page is nailed to a stake at chest height.</summary>
-        public const float ItemReachLift = 0.3f, SermonPageReachLift = 0.75f;
+        /// <summary>Height above a resting item that investigators reach for. A story piece hangs higher, above the grass (<see cref="CH_StoryBook.ReachLift"/>).</summary>
+        public const float ItemReachLift = 0.3f;
 
         /// <summary>The point the client focuses and the server checks reach and line of sight to, for a resting item.</summary>
         public static Vector3 ItemReachPoint(CH_ItemKind kind, Vector3 position) =>
-            position + Vector3.up * (kind == CH_ItemKind.SermonPage ? SermonPageReachLift : ItemReachLift);
+            position + Vector3.up * (CH_StoryBooks.Of(kind)?.ReachLift ?? ItemReachLift);
 
         /// <summary>Height above a slot that investigators reach for. Aboard it clears the gunwale, which would otherwise hide the boards from the jetty.</summary>
         public const float ReachLiftAshore = 0.9f, ReachLiftAboard = 1.6f;
@@ -449,7 +464,7 @@ namespace Universes.UniverseData.classic_horror {
 
         /// <summary>Items the team still has to bring somewhere in this act (resting or carried, not yet placed).</summary>
         public bool IsObjective(Item item) {
-            if (item.State is CH_ItemState.Hidden or CH_ItemState.Placed) return false;
+            if (item.State is CH_ItemState.Hidden or CH_ItemState.Placed or CH_ItemState.Read) return false;
             if (item.Kind == CH_ItemKind.MusicBox) return false; // a secret; it never gets an arrow
             if (item.Kind == CH_ItemKind.Bell && !BellUnchained) return false; // the locks come first
             return DestinationFor(item) != null;

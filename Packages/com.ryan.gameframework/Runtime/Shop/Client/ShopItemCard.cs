@@ -90,7 +90,7 @@ namespace RyanAssets.Shop.Client {
             (rankBadge != null ? rankBadge : rankLabel.gameObject).SetActive(item.Ranked && rank > 0);
             if (item.Ranked) rankLabel.text = $"{rank}/{item.MaxRank}";
 
-            bool locked = level < item.MinLevel;
+            bool locked = item.IsLockedFor(rank, level);
             bool affordable = gold >= (ulong)Mathf.Max(0, price);
             buyButton.gameObject.SetActive(price >= 0);
             // Three looks: buyable (gold), level-locked (lock + level) and short of gold (the coin and price, muted),
@@ -104,7 +104,7 @@ namespace RyanAssets.Shop.Client {
             buyIcon.color = buyButton.interactable ? onGoldText : muted;
             // An owned item's next purchase is a rank-up, not a second copy: the button says so (with its price,
             // affordable or not, so an owned skill never looks like one still to buy).
-            buyLabel.text = locked ? $"Lv {item.MinLevel}"
+            buyLabel.text = locked ? (item.IsEarned && rank <= 0 ? item.EarnedBy : $"Lv {item.MinLevel}")
                 : rank > 0 ? $"Upgrade · {price:N0}"
                 : price.ToString("N0");
             buyLabel.color = buyButton.interactable ? onGoldText : muted;

@@ -67,6 +67,11 @@ namespace RyanAssets.Shop {
         /// equip button.
         /// </summary>
         public bool AlwaysActive { get; set; }
+        /// <summary>
+        /// Set for an item that is earned, not bought: a few words on how ("All 8 pages"), shown on its locked button until the
+        /// game gives it with <see cref="ShopRules.Grant"/>. Null for an item that is sold. An earned item is never free.
+        /// </summary>
+        public string EarnedBy { get; set; }
 
         public ShopItem(string id, string slot, string title, string description, string icon, params int[] prices) {
             this.id = id;
@@ -80,10 +85,15 @@ namespace RyanAssets.Shop {
         public int MaxRank => prices.Length;
         public bool Ranked => prices.Length > 1;
         /// <summary>Owned from the start, without buying.</summary>
-        public bool IsFree => prices[0] <= 0;
+        public bool IsFree => prices[0] <= 0 && !IsEarned;
+        /// <summary>Given by the game for something done (<see cref="EarnedBy"/>), never sold.</summary>
+        public bool IsEarned => EarnedBy != null;
 
-        /// <summary>Price of the next purchase when the player holds <paramref name="rank"/>; -1 at the top rank.</summary>
+        /// <summary>Price of the next purchase when the player holds <paramref name="rank"/>; -1 at the top rank (and for an earned item once it is owned).</summary>
         public int NextPrice(int rank) => rank >= prices.Length ? -1 : prices[Mathf.Max(0, rank)];
+
+        /// <summary>Whether a player holding <paramref name="rank"/> at <paramref name="level"/> may not buy the next rank yet: below its level, or earned and not given.</summary>
+        public bool IsLockedFor(int rank, int level) => level < MinLevel || (IsEarned && rank <= 0);
     }
 
     /// <summary>
